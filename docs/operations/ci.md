@@ -6,7 +6,7 @@ is the index.
 
 ## Required contexts
 
-Four contexts should be required on `main` in branch protection. Required contexts
+Five contexts should be required on `main` in branch protection. Required contexts
 are a repo setting, not a file here: renaming or adding a job does not update
 protection, so changing the list is a human step in the repo settings.
 
@@ -27,6 +27,12 @@ protection, so changing the list is a human step in the repo settings.
   `review-paths` block of [review.md](../agents/review.md)) and a code commit pushed
   after the reviewed one. Dependabot's PRs pass without one; a draft is skipped
   until it is marked ready. Its own file for the same `edited` reason as `pr-title`.
+- `test-edits` (`test-edits.yml`): the `check:test-edits` script, under plain Node with
+  no install: no test file on `main` deleted, none with fewer test cases, and no skip,
+  `only`, `todo`, expected failure or run condition added
+  ([coding-standards.md](../agents/coding-standards.md#tests-on-main)). The PR's
+  `allow-test-edits` label, which only Leo adds, passes it. Its own file so that
+  `labeled` and `unlabeled` re-judge the PR without rerunning `ci.yml`.
 
 Not required yet:
 
@@ -36,21 +42,41 @@ Not required yet:
   the count. Until then a red `e2e` is read, not ignored: a real failure blocks the
   merge like any other.
 
-Also required, in branch protection: direct pushes to `main` forbidden, and
-"require branches to be up to date" on, so each required context runs against the
-current `main`.
+Also required, in branch protection: direct pushes to `main` forbidden, and no
+bypass of these rules, since agents push as the maintainer's account. Branches need
+not be up to date with `main` to merge; `main` is tested after each merge instead
+(§ On `main`).
+
+## On `main`
+
+`ci.yml` runs again on every push to `main`, that is after every merge, each with a
+run of its own that a later merge does not cancel. Two PRs green on their own can
+break `main` together, and this run is where that shows. On it `origin/main` is the
+pushed commit, so the diff is empty and counts as code: every step runs, gitleaks scans
+the pushed commits (`before..HEAD`, the squash commit no PR run scanned), and the two
+gates that judge what a branch introduces, the dependency audit and `fallow audit`,
+skip, since their PR ran them. GitHub skips a push run whose commit message holds `[skip ci]` or a
+sibling marker, so a PR title never carries one: it becomes the squash commit's subject.
+
+A red run on `main` is fixed forward: a new PR from `main` that repairs it, through
+the same gates, never a revert pushed directly or a rerun until it is green. Until it
+merges, every PR branched from the broken commit inherits the failure; say so in their
+reports rather than fixing it on each.
 
 ## What `checks` does, in order
 
 1. **Fetch `origin/main`** with full history, once, for every step below that
-   compares against it. Never `--depth=1`: fallow needs the merge base.
+   compares against it. Never `--depth=1`: fallow needs the merge base. On a push to
+   `main` it is set back to the pushed commit, so a merge landing meanwhile cannot make
+   the ratchets compare this commit with a newer `main`.
 2. **Classify the diff.** A diff made only of `*.md` files and `docs/` is
    docs-only: steps 11 to 15 skip on it, except `test:unit`, which reads
    `GLOSSARY.md` and the tracked Markdown. The job still reports, so the required
    context passes. An empty diff counts as code, and a rename counts its old path.
    The skip is per step, not a `paths:` filter on the workflow, because a required
    context that never runs stays pending and blocks the merge.
-3. **gitleaks** over `origin/main..HEAD` (the PR's own commits). Rules in
+3. **gitleaks** over `origin/main..HEAD` (the PR's own commits), or over the pushed
+   commits on a push to `main`. Rules in
    `.gitleaks.toml`. The same scan runs locally as the first line of
    `.vite-hooks/pre-commit`, which warns when the binary is missing; CI is the blocking
    half. gitleaks and GitHub push protection are the secret scans; the GitGuardian app
@@ -73,10 +99,10 @@ current `main`.
 10. **`pnpm check:migrations`**: every migration on `origin/main` is unchanged and
     the journal only appends ([coding-standards.md](../agents/coding-standards.md#underthing-rules)).
 11. **`pnpm check:dependency-audit`**: fails only on high and critical advisories this
-    branch introduces, compared with `origin/main`.
+    branch introduces, compared with `origin/main`. Skipped on a push to `main`.
 12. **`pnpm check:fallow`**: dead code, unused dependencies and duplication this
     branch introduces ([fallow.md](../agents/fallow.md)). Exit 2 (fallow could not
-    run) fails the job too.
+    run) fails the job too. Skipped on a push to `main`.
 13. **`pnpm check:dupes`**: the whole codebase's duplicated lines against the 3%
     ceiling ([fallow.md](../agents/fallow.md#the-gate)).
 14. **`pnpm test:unit`** and **`pnpm test:workers`**.
@@ -114,18 +140,18 @@ PRs for minor and patch updates of the action pins only (`.github/dependabot.yml
 A major, of either, stays a hand-written issue. The other pins below are bumped by
 hand; the weekly task reports the ones behind.
 
-| Pin                                        | Where                                        | Source of the value                                 |
-| ------------------------------------------ | -------------------------------------------- | --------------------------------------------------- |
-| `setup-vp`                                 | `ci.yml`, `pr-title.yml` (SHA + `# v1.21.2`) | the release tag's commit, `gh api`                  |
-| `actions/checkout`                         | all jobs (SHA + `# v5`)                      | the tag's commit                                    |
-| `agent-workflow/actions/review-record`     | `review-record.yml` (SHA + `# v1.1.0`)       | the release tag's commit, `gh api`                  |
-| `GITLEAKS_VERSION` + `GITLEAKS_SHA256`     | `ci.yml`, `checks` job                       | `gitleaks_<version>_checksums.txt` on the release   |
-| `ACTIONLINT_VERSION` + `ACTIONLINT_SHA256` | `ci.yml`, `actions-gate` job                 | `actionlint_<version>_checksums.txt` on the release |
-| `zizmor==<version>`                        | `ci.yml`, `actions-gate` job (`pipx run`)    | the PyPI release                                    |
-| `actions/upload-artifact`                  | `ci.yml`, `e2e` job (SHA + `# v7.0.2`)       | the release tag's commit, `gh api`                  |
-| `@playwright/test`                         | `package.json` (exact version)               | npm; the Chromium it installs follows it            |
-| Node                                       | `.nvmrc` and `engines.node`                  | both must match; see below                          |
-| pnpm                                       | `packageManager` in `package.json`           | the pnpm release                                    |
+| Pin                                        | Where                                                          | Source of the value                                 |
+| ------------------------------------------ | -------------------------------------------------------------- | --------------------------------------------------- |
+| `setup-vp`                                 | `ci.yml`, `pr-title.yml`, `test-edits.yml` (SHA + `# v1.21.2`) | the release tag's commit, `gh api`                  |
+| `actions/checkout`                         | all jobs (SHA + `# v5`)                                        | the tag's commit                                    |
+| `agent-workflow/actions/review-record`     | `review-record.yml` (SHA + `# v1.1.0`)                         | the release tag's commit, `gh api`                  |
+| `GITLEAKS_VERSION` + `GITLEAKS_SHA256`     | `ci.yml`, `checks` job                                         | `gitleaks_<version>_checksums.txt` on the release   |
+| `ACTIONLINT_VERSION` + `ACTIONLINT_SHA256` | `ci.yml`, `actions-gate` job                                   | `actionlint_<version>_checksums.txt` on the release |
+| `zizmor==<version>`                        | `ci.yml`, `actions-gate` job (`pipx run`)                      | the PyPI release                                    |
+| `actions/upload-artifact`                  | `ci.yml`, `e2e` job (SHA + `# v7.0.2`)                         | the release tag's commit, `gh api`                  |
+| `@playwright/test`                         | `package.json` (exact version)                                 | npm; the Chromium it installs follows it            |
+| Node                                       | `.nvmrc` and `engines.node`                                    | both must match; see below                          |
+| pnpm                                       | `packageManager` in `package.json`                             | the pnpm release                                    |
 
 ### How to bump
 

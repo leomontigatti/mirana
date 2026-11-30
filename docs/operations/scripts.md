@@ -75,6 +75,14 @@ Scripts that call `scripts/*.ts` run under `tsx`.
   staged, or when `meta/_journal.json` does anything but append entries, each with the
   next `idx` and a later `when`; it fails closed when `origin/main` is
   missing. The pre-commit hook and CI run it.
+- `check:test-edits`: tests on `main` are not deleted or weakened. Fails when what is
+  staged, against its merge base with `origin/main`, deletes a unit, Workers or e2e test
+  file, holds fewer test cases in one (renames followed), or adds a `.skip`, `.only`,
+  `.todo`, `.fails`, `.fixme`, `skipIf` or `runIf`; it fails closed when `origin/main`
+  is missing. `ALLOW_TEST_EDITS=true` passes it, which only the `test-edits` workflow
+  sets, from the PR's `allow-test-edits` label
+  ([coding-standards.md](../agents/coding-standards.md#tests-on-main)). The pre-commit hook
+  runs it as a warning; CI's `test-edits` blocks.
 
 ## Repository
 
