@@ -1,0 +1,54 @@
+# Test-protection gate. A PR cannot get green by deleting or weakening the tests main
+# already has: `pnpm check:test-edits` is the whole rule (a test file deleted, fewer
+# test cases in one, or a skip, `only`, `todo`, expected failure or run condition
+# added), and this file only runs it.
+#
+# Its own workflow rather than a job in `ci.yml`, for one reason: the override is the
+# `allow-test-edits` label, which only Leo adds, and `labeled`/`unlabeled` re-judge
+# the PR when it changes. Those events in `ci.yml` would rerun the whole suite. Like
+# `pr-title`, every run checks, and the job is cheap: no install, Node alone runs the
+# script, which imports only `node:` builtins and calls git.
+#
+# Branch protection: `test-edits` is a required context on `main` (docs/operations/ci.md).
+# That is a repo setting outside this repo; this file only produces the check.
+name: Test edits
+
+on:
+  pull_request:
+    branches: [main]
+    # `opened`, `reopened` and `synchronize` keep the check present on every new
+    # head, so the required context is never missing; `labeled` and `unlabeled` are
+    # the reason this workflow exists.
+    types: [opened, reopened, synchronize, labeled, unlabeled]
+
+# Reads the repository and nothing else (zizmor `excessive-permissions`).
+permissions:
+  contents: read
+
+# No `concurrency`, as in `pr-title.yml`: GitHub does not order runs entering a
+# group, so an older run could cancel the newest one and leave `test-edits` cancelled.
+
+jobs:
+  test-edits:
+    name: test-edits
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+          # Full history: the script compares against the merge base with main.
+          fetch-depth: 0
+      # `origin/main` with its full history, so the merge base is always reachable.
+      - name: fetch origin/main
+        run: git fetch --no-tags origin +refs/heads/main:refs/remotes/origin/main
+      - uses: voidzero-dev/setup-vp@cab1ab9eaff52d4857875f4f2c016e36af8f2c76 # v1.22.0
+        with:
+          node-version-file: .nvmrc
+          cache: false
+          run-install: false
+      - name: check:test-edits (no test on main deleted or weakened)
+        env:
+          # Through the environment, never interpolated into `run:` (zizmor
+          # `template-injection`). The expression yields only `true` or `false`.
+          ALLOW_TEST_EDITS: ${{ contains(github.event.pull_request.labels.*.name, 'allow-test-edits') }}
+        run: node scripts/check-test-edits.ts

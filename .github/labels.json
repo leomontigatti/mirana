@@ -104,6 +104,13 @@
         "color": "168700",
         "description": "Pull requests that update javascript code"
       }
+    ],
+    "gates": [
+      {
+        "name": "allow-test-edits",
+        "color": "b60205",
+        "description": "Leo only: lets this PR delete or weaken tests on main (test-edits)"
+      }
     ]
   }
 }
