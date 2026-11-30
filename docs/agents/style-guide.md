@@ -15,6 +15,16 @@ entry there in the same PR.
 What is settled already:
 
 - The base is shadcn/ui on Tailwind 4, in the `base-nova` style, on Base UI (see [shadcn.md](./shadcn.md)).
+- **The palette is neutral greys with a near-black `primary`** (`src/styles.css`). Colour carries a
+  meaning and nothing else: blue is focus (`ring`), and the semantic tokens (`destructive`,
+  `warning`, `info`, `success`) are states. A brand colour, if one comes, is never one of them.
+- **The type is Geist, and the interface reads at 13px**: `text-sm` is 13px on a 20px line, so
+  labels, buttons and cells leave more room for what a screen holds. Rows stay 40px. Numbers are
+  tabular everywhere (`tabular-nums` on the body), so times and counts line up in a column.
+- **Icons are `lucide` at a 1.75 stroke**, set once by `LucideProvider` in `__root.tsx`: an icon
+  never sets its own `strokeWidth` (`ui/no-icon-stroke`).
+- **Every clickable element shows a pointer**, and a disabled one the arrow, from the base style in
+  `src/styles.css`: a class never sets `cursor-pointer` or `cursor-default` (`ui/no-cursor-class`).
 - The UI is Spanish; the copy is written with the user's terms from `GLOSSARY.md`
   (the `ui:` values), not with code identifiers.
 - **Tokens and variants before classes.** A colour, radius or state comes from a token or a
@@ -94,7 +104,7 @@ add beyond them reads as generated and buries the rest.
 ## Page shell
 
 Every signed-in screen sits in one shell, `_app.tsx`, for every role: the sidebar, and the page
-beside it.
+beside it, as a rounded panel inset on the sidebar's background (`Sidebar`'s `variant="inset"`).
 
 - **Every role opens on the calendar**: `/` goes to `/agenda`.
 - **A new screen gets one link in the sidebar**, in `src/components/app-nav.ts`, in the group that
@@ -109,6 +119,12 @@ beside it.
 - **A link is hidden only when the screen has nothing for that role.** The menu spares a click and
   guards nothing: the screen's server functions decide what a member may do.
 - **Every link has a `lucide` icon**, the only thing left when the sidebar is collapsed.
+- **The links are muted and fill grey on hover; the current page is one white pill** with the
+  resting edge (Edges) and the foreground's text. It is a single element, `SidebarCurrentPill`
+  (`src/components/ui/sidebar.tsx`), that slides to the next link when the page changes, rather
+  than one link's background fading into another's.
+- **A navigation that waits shows a thin bar across the top** (`NavigationProgress`), only once it
+  has waited 160ms, so a quick one shows nothing. A page has no skeleton and no spinner of its own.
 - **Every page opens with `PageHeader`**, never its own `<h1>` (`pnpm lint` enforces it): `title`,
   `status` for its `Badge`, `description` for a line of detail, and `actions` for the buttons
   that act on the whole page. The way up is the top bar's breadcrumbs, not a link in the header. A page in the sidebar has a one-line
@@ -127,11 +143,50 @@ beside it.
 
 - **What narrows a list or the calendar is `FilterBar`** (`src/components/filter-bar.tsx`), never
   a row of selects. A form that asks and answers, such as `/disponibilidad`, stays a form.
-- **An applied filter is a button group**: its name, its value as a menu, a trash button; the
-  rest come from `Agregar filtro`. A filter that always holds a value, the calendar's
-  `Consultorio`, is `required`: always shown, with no trash button.
-- **A filter's icon is the one the sidebar gives its concept.** A value's menu has no search; the
-  picker gets one past seven values.
+- **Every filter is a button of its own, always shown**: a plus and its name while off; once
+  applied, its icon, its name, a divider and the value as a `secondary` badge. Its popover lists
+  the values, the picked one checked, and ends with `Limpiar filtro`. There is no button that
+  clears every filter at once. A filter that always holds a value, the calendar's `Consultorio`,
+  is `required`: it has no `Limpiar filtro`.
+- **A filter's icon is the one the sidebar gives its concept.** Its list gets a search box past
+  seven values.
+
+## Edges
+
+What rests on the page and what floats over it each have one edge, a token in `src/styles.css`,
+never a border and a shadow together (`ui/edge-tokens` rejects the stock `shadow-*` scale and
+hand-drawn rings):
+
+| Edge             | For                                                                                                 |
+| ---------------- | --------------------------------------------------------------------------------------------------- |
+| `shadow-edge`    | What rests on the page: a field, an outline button, a card, a list's frame, the current page's pill |
+| `shadow-popover` | What floats over it: a menu, a popover, a dialog, a sheet, a toast                                  |
+| `shadow-primary` | The filled `primary` button: a faint highlight on its top edge                                      |
+
+- **A group of controls has one edge around it** (`ButtonGroup`), with a hairline between its
+  parts: the phone field's country and number read as one field.
+- **The page itself is flat**: the inset panel the shell draws and the sidebar's grey behind it.
+
+## Motion
+
+Motion says where something came from and that something changed; it never decorates. Every
+duration and easing is a step of one scale (`ui/motion-tokens`):
+
+| Duration | For                                                             |
+| -------- | --------------------------------------------------------------- |
+| 150ms    | A hover, a press, a focus: what follows the pointer as it moves |
+| 200ms    | What opens from the pointer: a menu, a select, a popover        |
+| 250ms    | What crosses the page: a dialog, a sheet, the sidebar, a folder |
+
+- **One easing, `ease-house`** (`cubic-bezier(.22, 1, .36, 1)`): fast out, gentle into place.
+  No springs, no bounce.
+- **What opens grows from what opened it**, with a slight blur as it enters; a dialog also rises
+  8px. What closes fades.
+- **A list's rows rise in one after another as they arrive** (`stagger-rows` on `TableBody`), 20ms
+  apart and the first 15 only, so a long list is done in half a second.
+- **A count that changes pops** (`animate-badge-pop`): the sidebar's `A reprogramar`.
+- **Under the system's reduced-motion setting, nothing moves**: every animation and transition
+  ends at once.
 
 ## Empty states
 
@@ -454,7 +509,7 @@ draws that variant's one icon itself.
   the page's own (`FormPage`'s `alerts`: why a field is locked, `IncompleteAlert`). An alert is
   never inside the form or between its fields, and a page with none shows no gap.
 - **The semantic colours are not the brand's.** `success`, `info` and `warning` are tokens of
-  their own; check them against the brand palette when it lands (#37). Their text keeps 4.5:1 on
+  their own, apart from the neutral palette. Their text keeps 4.5:1 on
   their tint, which is why tints are 6%.
 - **A toast is an alert's kind of message too.** `toast.add` takes the alert variant as its
   `type` (`type: "destructive"` for an error), and the toast draws in that variant's colours
@@ -466,49 +521,12 @@ draws that variant's one icon itself.
 
 Which channel carries a message, and where the user lands.
 
-| What happened                                         | Channel                                                                                                                                                                                |
-| ----------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| The form's own check failed                           | The error display above ([Forms](#forms)).                                                                                                                                             |
-| The server refused the submit                         | The same display, with copy that says what to fix and names and links what blocks it: `DocumentTakenAlert`.                                                                            |
-| A likely duplicate, which may be legitimate           | A confirmation that lists the matches and saves only when confirmed: `DuplicateWarning` (`src/components/patient-duplicates.tsx`).                                                     |
-| Saved, and the change shows on the screen             | No message: the page it goes back to, with the updated row or value, is the answer.                                                                                                    |
-| Saved, and nothing on the screen shows it             | An `Alert` that stays: the starting password's `Listo.` (`src/routes/_app/personal/$memberId_/contrasena.tsx`).                                                                        |
-| A field locked by the record's state                  | An `Alert` above the form listing every reason and what unlocks it, or saying nothing does; a lock icon alone explains nothing.                                                        |
-| A condition to know before acting, found by the app   | A `warning` `Alert` on the page.                                                                                                                                                       |
-| An action with no form failed, or the network dropped | A toast (`toast.add` from `#/components/ui/toast.tsx`; a submit's thrown call goes through `serverAnswer`); it disappears on its own, so it never carries something the user must fix. |
-
-- **After a save, a form page goes back**, and the screen's data reloads (`useFormAction`). A
-  create whose next step is on the new record goes there: a registered patient opens their page.
-  Never navigate only to show a message.
-- **A message is about one submit or one state.** A refusal of what was just submitted goes
-  with the form; a state of the record (archived, incomplete) is a badge or an `Alert` on
-  the page, shown to everyone who sees the record, whatever their role.
-
-## An action that cannot run
-
-What decides the treatment is whether the user can do anything about it. A button is never
-disabled with no reason beside it: the user cannot tell why, and a disabled button is skipped by
-the keyboard and by screen readers.
-
-| Why it cannot run                                     | Treatment                                                                                                          |
-| ----------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
-| The user's role never allows it                       | Hidden.                                                                                                            |
-| A state of the record that never reverts (it started) | Hidden: a schedule's `Eliminar` shows only before its first date. Where people look for it, a short note says why. |
-| A state the user can clear                            | Enabled; on use, an `Alert` or dialog lists every reason and what unblocks it. The server refuses all the same.    |
-
-## Confirming an action
-
-A confirmation interrupts, so it is kept for what the user cannot undo or would not expect.
-It is a `ConfirmDialog` (`src/components/confirm-dialog.tsx`), never `AlertDialog` directly: a
-question that names the thing, what is lost in the description, and a destructive button
-repeating the action's name. It carries no `destructive` `Alert`: the dialog is already the
-warning, and `destructive` means something went wrong. A `warning` `Alert` joins it only when
-the loss goes beyond the record being deleted.
-
-| Action                                     | Treatment                                                                                                                                                                 |
-| ------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `Eliminar`                                 | Always confirmed: `¿Eliminar este horario?`. A record that must stay is deactivated, never deleted.                                                                       |
-| `Archivar` with consequences               | Confirmed, saying what happens: `useDeactivation` gives the count of future appointments; from a form dialog, in its place.                                               |
-| `Archivar` with none, `Restaurar`          | At once: it can be reversed the same way.                                                                                                                                 |
-| A save that sends appointments to the list | Asked with the count, two answers and no destructive button: a time off's or a closure's `Avisar por WhatsApp` or `Guardar sin avisar` (`ConfirmDialog`'s `alternative`). |
-| A hand-over that loses nothing             | Asked once, its button the default one, not destructive: a handoff's `Pasar al profesional`, which changes who answers it (`ConfirmDialog`'s `destructive={false}`).      |
+| What happened                                       | Channel                                                                                                                            |
+| --------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
+| The form's own check failed                         | The error display above ([Forms](#forms)).                                                                                         |
+| The server refused the submit                       | The same display, with copy that says what to fix and names and links what blocks it: `DocumentTakenAlert`.                        |
+| A likely duplicate, which may be legitimate         | A confirmation that lists the matches and saves only when confirmed: `DuplicateWarning` (`src/components/patient-duplicates.tsx`). |
+| Saved, and the change shows on the screen           | No message: the page it goes back to, with the updated row or value, is the answer.                                                |
+| Saved, and nothing on the screen shows it           | An `Alert` that stays: the starting password's `Listo.` (`src/routes/_app/personal/$memberId_/contrasena.tsx`).                    |
+| A field locked by the record's state                | An `Alert` above the form listing every reason and what unlocks it, or saying nothing does; a lock icon alone explains nothing.    |
+| A condition to know before acting, found by the app | A `warning` `Alert` on the page.                                                                                                   |

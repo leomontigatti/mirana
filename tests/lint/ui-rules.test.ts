@@ -372,6 +372,48 @@ describe("UI lint rules", { timeout: 30_000 }, () => {
     expect(rule("no-menu-item-icon", codes(menuIconProbe))).toHaveLength(1);
   });
 
+  const motionProbe = probe(
+    "motion.tsx",
+    `export const panel = "duration-100 ease-in-out [transition:opacity_500ms] duration-200 ease-house data-open:duration-250";\n`,
+  );
+
+  it("reject motion off the scale or the house easing, and accept the scale", () => {
+    const found = lint(motionProbe).filter((d) => d.code.includes("motion-tokens"));
+
+    expect(found.map(text).map((message) => message.split("`")[1])).toEqual([
+      "duration-100",
+      "ease-in-out",
+      "[transition:opacity_500ms]",
+    ]);
+  });
+
+  const edgeProbe = probe(
+    "edge.tsx",
+    `export const card = "shadow-md ring-1 ring-foreground/10 hover:shadow-[0_0_0_1px_red] shadow-edge shadow-popover shadow-primary";\n`,
+  );
+
+  it("reject an edge drawn by hand, and accept the edge tokens", () => {
+    expect(rule("edge-tokens", codes(edgeProbe))).toHaveLength(3);
+  });
+
+  const cursorProbe = probe(
+    "cursor.tsx",
+    `export const item = "cursor-pointer data-open:cursor-default cursor-not-allowed cursor-text";\n`,
+  );
+
+  it("reject a pointer or default cursor set by hand, and keep the others", () => {
+    expect(rule("no-cursor-class", codes(cursorProbe))).toHaveLength(2);
+  });
+
+  const strokeProbe = probe(
+    "stroke.tsx",
+    `import { ArchiveIcon } from "lucide-react";\n\nexport const Icon = () => <ArchiveIcon strokeWidth={2} />;\n`,
+  );
+
+  it("reject an icon that sets its own stroke", () => {
+    expect(rule("no-icon-stroke", codes(strokeProbe))).toHaveLength(1);
+  });
+
   const uiComponents = [
     existing("src/components/ui/input.tsx"),
     existing("src/components/ui/select.tsx"),

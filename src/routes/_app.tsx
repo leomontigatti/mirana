@@ -3,6 +3,7 @@ import { Outlet, createFileRoute, redirect, useRouter } from "@tanstack/react-ro
 import { passwordChangePath } from "#/components/app-nav.ts";
 import { AppBreadcrumbs } from "#/components/app-breadcrumbs.tsx";
 import { AppSidebar } from "#/components/app-sidebar.tsx";
+import { NavigationProgress } from "#/components/navigation-progress.tsx";
 import { NotificationsBell } from "#/components/notifications-bell.tsx";
 import { serverAnswer, shownPath } from "#/components/save-failure.ts";
 import { useSignOut } from "#/components/sign-in-provider.tsx";
@@ -78,6 +79,7 @@ function AppShell() {
 
   return (
     <TooltipProvider>
+      <NavigationProgress />
       <SidebarProvider defaultOpen={sidebarOpen}>
         <AppSidebar viewer={viewer} counts={{ toReschedule: counts.toReschedule }} />
         <SidebarInset className="min-w-0">

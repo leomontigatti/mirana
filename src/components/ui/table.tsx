@@ -6,7 +6,7 @@ import { cn } from "cn";
 
 function Table({ className, ...props }: React.ComponentProps<"table">) {
   return (
-    <div data-slot="table-container" className="relative w-full overflow-x-auto">
+    <div data-slot="table-container" className="relative w-full overflow-x-auto overflow-y-hidden">
       <table
         data-slot="table"
         className={cn("w-full caption-bottom text-sm", className)}
@@ -24,7 +24,7 @@ function TableBody({ className, ...props }: React.ComponentProps<"tbody">) {
   return (
     <tbody
       data-slot="table-body"
-      className={cn("[&_tr:last-child]:border-0", className)}
+      className={cn("stagger-rows [&_tr:last-child]:border-0", className)}
       {...props}
     />
   );
