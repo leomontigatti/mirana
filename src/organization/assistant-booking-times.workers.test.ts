@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { z } from "zod";
 
+import type { AssistantToolArgs } from "#/organization/assistant-model.ts";
 import {
   adminCaller,
   afterTheWait,
@@ -48,7 +49,7 @@ const bookingTimes = z.looseObject({
 });
 
 /** Runs a turn that asks for times, and returns what find_booking_times gave for `args`. */
-async function bookingTimesAsked(args: Record<string, unknown>) {
+async function bookingTimesAsked(args: AssistantToolArgs<"find_booking_times">) {
   await patientWrites(world.organization, "quiero un turno", martinaPhone);
   let found: unknown;
   scriptedModel.script((one) => {

@@ -2,25 +2,29 @@ import { describe, expect, it } from "vite-plus/test";
 
 import { compareAdvisories, formatAdvisory, parseAuditReport } from "./audit.mjs";
 
-function advisory(ghsa: string, overrides: Record<string, unknown> = {}) {
+const anAdvisory = {
+  id: 1102341,
+  title: "A request smuggling hole in the parser.",
+  module_name: "some-package",
+  vulnerable_versions: "<=1.2.3",
+  patched_versions: ">=1.2.4",
+  severity: "high",
+  findings: [
+    {
+      version: "1.2.3",
+      paths: [".>some-package", ".>other>some-package"],
+      dev: false,
+      optional: false,
+      bundled: false,
+    },
+  ],
+};
+
+function advisory(ghsa: string, overrides: Partial<typeof anAdvisory> = {}) {
   return {
-    id: 1102341,
-    title: "A request smuggling hole in the parser.",
-    module_name: "some-package",
-    vulnerable_versions: "<=1.2.3",
-    patched_versions: ">=1.2.4",
-    severity: "high",
+    ...anAdvisory,
     github_advisory_id: ghsa,
     url: `https://github.com/advisories/${ghsa}`,
-    findings: [
-      {
-        version: "1.2.3",
-        paths: [".>some-package", ".>other>some-package"],
-        dev: false,
-        optional: false,
-        bundled: false,
-      },
-    ],
     ...overrides,
   };
 }

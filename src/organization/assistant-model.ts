@@ -26,6 +26,11 @@ import type * as z from "zod";
 // limit, a dropped stream) or a clinical check whose answer it cannot parse or
 // validate is not recorded, though Anthropic bills it.
 
+/** What the model passes to tool `N`, once its input schema accepted it. */
+export type AssistantToolArgs<N extends AssistantToolName> = z.input<
+  (typeof assistantToolSchemas)[N]["inputSchema"]
+>;
+
 /** What a tool answers the model: an object, which it reads as JSON. */
 export type ToolResult = object;
 

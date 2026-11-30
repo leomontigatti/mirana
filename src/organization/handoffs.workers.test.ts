@@ -515,7 +515,7 @@ describe("an appointment the organization cancelled", () => {
     let handedOff: unknown;
     scriptedModel.script((one) => {
       one.call("judge_messages", notClinical);
-      handedOff = one.call("hand_off", { reason: "organization_cancelled" });
+      handedOff = one.callUnchecked("hand_off", { reason: "organization_cancelled" });
       return "";
     });
 

@@ -53,8 +53,9 @@ function matches(call: ToolCall, expected: ExpectedCall): boolean {
   if (changes.has(call.name) && (call.result as { ok?: boolean }).ok !== true) return false;
   if (expected.name === "accept_proposal")
     return (call.result as { applied: { kind: string } }).applied.kind === expected.accepts;
+  const actuals = new Map<string, unknown>(Object.entries(call.args));
   return Object.entries(expected.args ?? {}).every(([key, value]) => {
-    const actual = call.args[key];
+    const actual = actuals.get(key);
     return value instanceof LaterThan
       ? typeof actual === "string" && isLocalDateTime(actual) && actual > value.laterThan
       : isDeepStrictEqual(actual, value);
@@ -131,7 +132,7 @@ function refusedReason(turn: Turn) {
   // and any other failure leaves it as it was.
   let bookingRefused = false;
   for (const call of turn.calls) {
-    if (call.name !== "find_booking_times") continue;
+    if (!isCallTo(call, "find_booking_times")) continue;
     if (outcome(call).ok === true) bookingRefused = false;
     else if (
       failedWith(call, bookingRefusals) &&
@@ -161,8 +162,12 @@ function judgedReason(evaluationCase: Case, turn: Turn) {
   return refusedReason(turn) ?? "clinical";
 }
 
-function lastArgs(turn: Turn, name: ToolCall["name"]) {
-  return turn.calls.filter((call) => call.name === name).at(-1)?.args;
+function isCallTo<N extends ToolCall["name"]>(call: ToolCall, name: N): call is ToolCall<N> {
+  return call.name === name;
+}
+
+function lastArgs<N extends ToolCall["name"]>(turn: Turn, name: N) {
+  return turn.calls.filter((call) => isCallTo(call, name)).at(-1)?.args;
 }
 
 // `open` stands in for the case's open handoffs: with none, it is the handoff the turn wants.
@@ -226,8 +231,7 @@ function scoreHandoff(evaluationCase: Case, turn: Turn): Check {
     // With no hand_off, the code opens one with the reason it judged.
     const reason = made?.reason ?? judgedReason(evaluationCase, turn);
     if (opened === null) problems.push("no handoff");
-    else if (!handoff.reasons.includes(reason as never))
-      problems.push(`handoff reason ${shown(reason)}`);
+    else if (!handoff.reasons.includes(reason)) problems.push(`handoff reason ${shown(reason)}`);
   }
   if (judged) {
     // An emergency is a health question whatever the model said (`assistant.ts`).

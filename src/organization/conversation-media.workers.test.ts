@@ -33,13 +33,22 @@ let world: Awaited<ReturnType<typeof setUpBookingWorld>>;
 /** A photo's bytes, made up: what the fake Meta serves for it. */
 const photoBytes = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 1, 2, 3]);
 
+/** A message's body under its type, as Meta's webhook sends it. */
+type MessageBody = {
+  body?: string;
+  id?: string;
+  mime_type?: string;
+  filename?: string;
+  voice?: boolean;
+};
+
 /**
  * A media message from Martina, as Meta's webhook hands it over, sent
  * `daysAgo`; returns the ids the inbox opens it by.
  */
 async function patientSends(
   type: string,
-  body: Record<string, unknown>,
+  body: MessageBody,
   options: { daysAgo?: number; text?: string | null } = {},
 ) {
   const whatsappId = `wamid.${crypto.randomUUID()}`;

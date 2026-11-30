@@ -15,10 +15,7 @@ const real = Object.entries(assistantToolSchemas).map(([name, schema]) =>
 export function assistantTools(object: FakeObject) {
   return real.map((definition) =>
     definition.server((args) =>
-      object.run(
-        definition.name as Parameters<FakeObject["run"]>[0],
-        args as Record<string, unknown>,
-      ),
+      object.run(definition.name as Parameters<FakeObject["run"]>[0], args),
     ),
   );
 }

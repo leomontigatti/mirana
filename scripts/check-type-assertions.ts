@@ -44,7 +44,7 @@ export type BaseAllowlist =
   | { state: "absent" }
   | { state: "unreadable"; detail: string };
 
-type LintOverride = { files: string[]; rules: Record<string, unknown> };
+type LintOverride = z.infer<typeof lintConfigSchema>["overrides"][number];
 
 export type RatchetInput = {
   /** Assertions per file, as the rule counts them, the override aside. */
@@ -98,8 +98,8 @@ function baseProblems({ allowlist, base }: RatchetInput): string[] {
 }
 
 // A rule set to anything but an error, in an override, lets assertions through.
-function exempts(setting: unknown): boolean {
-  const severity: unknown = Array.isArray(setting) ? setting[0] : setting;
+function exempts(setting: z.infer<typeof ruleSettingSchema> | undefined): boolean {
+  const severity = Array.isArray(setting) ? setting[0] : setting;
   return severity !== "deny" && severity !== "error" && severity !== 2;
 }
 
@@ -198,9 +198,13 @@ function readBase(): BaseAllowlist {
   }
 }
 
+// A rule's setting: its severity, alone or first in a tuple with its options.
+const severitySchema = z.union([z.string(), z.number()]);
+const ruleSettingSchema = z.union([severitySchema, z.tuple([severitySchema], z.unknown())]);
+
 const lintConfigSchema = z.object({
   overrides: z
-    .array(z.object({ files: z.array(z.string()), rules: z.record(z.string(), z.unknown()) }))
+    .array(z.object({ files: z.array(z.string()), rules: z.record(z.string(), ruleSettingSchema) }))
     .default([]),
 });
 
