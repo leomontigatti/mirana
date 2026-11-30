@@ -1,6 +1,9 @@
-# CI pipeline for underthing. PR-only: every change reaches `main` through a pull
-# request, and nothing pushes to `main` directly. Two gates, both meant to be
-# required on `main` (branch protection is a repo setting, not a file here, so
+# CI pipeline for underthing. Every change reaches `main` through a pull request, and
+# nothing pushes to `main` directly. It runs on each PR and again on each push to
+# `main`: branches need not be up to date with `main` to merge, so two PRs green on
+# their own can still break it together, and the run after the merge is where that
+# shows. A red run on `main` is fixed forward on a PR (docs/operations/ci.md). Two
+# gates, both meant to be required on `main` (branch protection is a repo setting, not a file here, so
 # renaming a job does not update it):
 #   - checks      : secrets scan, format/lint/typecheck, label, comment-language,
 #                   file-size and frozen-migration checks, dependency audit, fallow, unit tests, the
@@ -14,12 +17,15 @@
 #   - e2e         : the Playwright suite (`pnpm test:e2e`) against the production
 #                   Worker, served locally; required after about two weeks
 #                   without a flaky run (docs/operations/ci.md).
-# `pr-title`, from `pr-title.yml`, is the third required context. The full list and
+# `pr-title` (`pr-title.yml`), `test-edits` (`test-edits.yml`) and `review-record`
+# (`review-record.yml`) are the other required contexts. The full list and
 # how to change it: docs/operations/ci.md.
 name: CI
 
 on:
   pull_request:
+    branches: [main]
+  push:
     branches: [main]
   workflow_dispatch:
 
@@ -29,8 +35,10 @@ on:
 permissions:
   contents: read
 
+# A new push to a PR cancels its older run. On `main` every merge keeps its own run, so
+# each commit there gets a verdict and a red one names the merge that broke it.
 concurrency:
-  group: ci-${{ github.ref }}
+  group: ci-${{ github.ref }}-${{ github.event_name == 'push' && github.sha || 'pr' }}
   cancel-in-progress: true
 
 jobs:
@@ -47,15 +55,24 @@ jobs:
       # `origin/main` with its full history, once, for every step that compares this
       # branch against main: gitleaks, the dependency audit and fallow, which needs
       # the merge base. Not `--depth=1`: a shallow main can cut the merge base off,
-      # and fallow then exits 2 instead of judging the branch.
+      # and fallow then exits 2 instead of judging the branch. On a push to main it is
+      # set back to the pushed commit: a merge that lands while this runs would
+      # otherwise put main ahead of HEAD, and the type-assertion and migration checks
+      # would read the newer main's allowlist and migrations as ones HEAD dropped.
       - name: fetch origin/main
-        run: git fetch --no-tags origin +refs/heads/main:refs/remotes/origin/main
+        run: |
+          set -euo pipefail
+          git fetch --no-tags origin +refs/heads/main:refs/remotes/origin/main
+          if [ "$GITHUB_EVENT_NAME" = push ]; then
+            git update-ref refs/remotes/origin/main "$GITHUB_SHA"
+          fi
       # A diff made only of Markdown and `docs/` cannot change what the audits, the
       # Workers tests or the build see, so those steps skip on it (`docs_only`). The job still runs, so the required context reports; a
       # `paths:` filter on the workflow would leave it pending and block the merge.
       # The secrets scan, the checks that read prose and `test:unit` still run: the
       # comment-language tests read `GLOSSARY.md` and every tracked `*.md`. An empty
-      # diff (a manual run on main) counts as code, so every step runs.
+      # diff (a push to main, or a manual run on it, where origin/main is HEAD) counts as
+      # code, so every step runs.
       # `--no-renames`: a rename lists only its new path, so a file moved into
       # `docs/` would hide the path it left. A here-string, not a pipe: under
       # `pipefail`, `grep -q` exiting early can SIGPIPE the writer, and the `!`
@@ -78,9 +95,12 @@ jobs:
       # them together from `gitleaks_<version>_checksums.txt` on the release page.
       # Scope is `origin/main..HEAD`, the PR's own commits: history before the merge
       # base is main's problem, and rescanning it on every PR would turn any
-      # pre-existing finding into a permanently red gate.
-      - name: gitleaks (secrets in this PR's commits)
+      # pre-existing finding into a permanently red gate. On a push to main that range
+      # is empty, so the scan covers the pushed commits, `before..HEAD`: the squash
+      # commit a merge writes is one no PR run scanned.
+      - name: gitleaks (secrets in this PR's commits, or in a push to main)
         env:
+          PUSHED_FROM: ${{ github.event_name == 'push' && github.event.before || '' }}
           GITLEAKS_VERSION: 8.30.1
           GITLEAKS_SHA256: 551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb
         run: |
@@ -92,7 +112,7 @@ jobs:
             "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz"
           echo "${GITLEAKS_SHA256}  /tmp/gitleaks.tar.gz" | sha256sum --check --strict -
           tar -xzf /tmp/gitleaks.tar.gz -C /tmp gitleaks
-          /tmp/gitleaks git --no-banner --redact --verbose --log-opts="origin/main..HEAD"
+          /tmp/gitleaks git --no-banner --redact --verbose --log-opts="${PUSHED_FROM:-origin/main}..HEAD"
       # Vite+ installs Node (from .nvmrc), the pnpm version from `packageManager`,
       # and caches the package store. The action is pinned to an exact release
       # commit; the tag it names is in the comment, which is what Dependabot and
@@ -130,15 +150,17 @@ jobs:
       # Dependency hygiene: `pnpm audit --prod` over this branch's tree and over
       # main's, failing only on the high and critical advisories the branch
       # introduces. Auditing the whole tree would redden every open PR the day a CVE
-      # lands on a dependency nobody here touched.
+      # lands on a dependency nobody here touched. Skipped on a push to main, where
+      # there is no branch to compare: its PR ran it.
       - name: dependency audit (advisories this branch introduces)
-        if: steps.diff.outputs.docs_only != 'true'
+        if: github.event_name != 'push' && steps.diff.outputs.docs_only != 'true'
         run: pnpm check:dependency-audit
       # Dead code, unused dependencies and duplication (docs/agents/fallow.md), gated
       # on what this branch adds against `origin/main`. Exit 2 means fallow could not
-      # run (bad config, unresolvable base) and fails the job like a finding.
+      # run (bad config, unresolvable base) and fails the job like a finding. Skipped
+      # on a push to main, where it would compare main with itself and judge nothing.
       - name: fallow audit (findings this branch introduces)
-        if: steps.diff.outputs.docs_only != 'true'
+        if: github.event_name != 'push' && steps.diff.outputs.docs_only != 'true'
         run: pnpm check:fallow
       # The whole codebase's duplicated share against `duplicates.threshold`
       # (.fallowrc.json), which `fallow audit` does not read.

@@ -45,3 +45,7 @@ pnpm check:labels
 pnpm check:file-tokens
 pnpm check:type-assertions
 pnpm check:migrations
+# Tests on main deleted or weakened (docs/agents/coding-standards.md § Tests on main).
+# A warning, not a stop: the override is a PR label only Leo adds, which a commit
+# cannot see, so CI's `test-edits` is the gate.
+pnpm check:test-edits || echo "pre-commit: committing anyway; the PR's test-edits check fails until the tests are restored or Leo adds allow-test-edits." >&2

@@ -257,7 +257,8 @@ The open `#N` issues follow every rule
 above with GitHub's commands and labels. The label list is
 [`.github/labels.json`](../../.github/labels.json), pushed with `pnpm labels:sync` and held
 to by `pnpm check:labels` ([scripts.md](../operations/scripts.md)). It changes only for a
-label a GitHub issue still needs.
+label a GitHub issue still needs, or one a PR gate reads: `allow-test-edits`, which only Leo
+adds ([coding-standards.md](./coding-standards.md#tests-on-main)).
 
 | Here                      | On GitHub                                                        |
 | ------------------------- | ---------------------------------------------------------------- |
