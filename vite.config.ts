@@ -259,6 +259,7 @@ export default defineConfig({
       "quality/no-reflect-apply": "error",
       "quality/no-reflect-get": "error",
       "quality/no-unknown-type-aliases": "error",
+      "oxc/no-accumulating-spread": "error",
       "object/no-await-in-transaction": "error",
       "ui/alert-structure": "error",
       "ui/create-names-thing": "error",
