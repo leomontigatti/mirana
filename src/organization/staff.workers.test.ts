@@ -837,6 +837,8 @@ describe("setting an organization up", () => {
       offices: [{ name: "Sede Centro", address: "Av. Colón 100" }],
     });
     const staff = await organization.listStaff(adminCaller);
-    expect(staff.ok && staff.staff.map((member) => member.email)).toEqual(["ana@example.com"]);
+    expect(staff.ok && staff.staff).toMatchObject([
+      { name: "Ana Admin", email: "ana@example.com" },
+    ]);
   });
 });

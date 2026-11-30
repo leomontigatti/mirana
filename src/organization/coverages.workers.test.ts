@@ -192,7 +192,9 @@ describe("a patient's coverage", () => {
     ).toEqual({ ok: false, reason: "insurerInactive" });
     expect(await coverages()).toMatchObject([{ insurerName: "Apross", memberNumber: "123" }]);
 
-    await organization.removeCoverage(receptionist, { coverageId: added.id });
+    expect(await organization.removeCoverage(receptionist, { coverageId: added.id })).toEqual({
+      ok: true,
+    });
     expect(
       await organization.addCoverage(receptionist, {
         patientId,
