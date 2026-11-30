@@ -543,14 +543,17 @@ describe("free starts and working time on any input", () => {
               continue;
             }
             const occurrenceEnd = instantOf(date, slot.endTime, practiceTimeZone);
+            const blocked = blockedFor(input, slot.roomId);
             for (let point = 0; point < 24 * 60; point += input.gridMinutes) {
+              if (point < minutesOf(slot.startTime) || point >= minutesOf(slot.endTime)) {
+                continue;
+              }
               const span = spanOf(instantOf(date, clockTime(point), practiceTimeZone), input);
               const free =
-                point >= minutesOf(slot.startTime) &&
                 span.end <= occurrenceEnd &&
                 span.start >= input.window.start &&
                 span.start < input.window.end &&
-                !blockedFor(input, slot.roomId).some((range) => meets(range, span));
+                !blocked.some((range) => meets(range, span));
               if (free) {
                 expect(offered).toContain(`${+span.start} ${slot.officeId} ${slot.roomId}`);
               }
