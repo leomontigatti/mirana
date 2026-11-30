@@ -24,12 +24,12 @@ const fix = "a schema change adds a new migration (`pnpm organization:generate`)
 /** The migrations' SQL by file name, and the journal's text. */
 export type Migrations = { sql: Record<string, string>; journal: string | undefined };
 
-const journalSchema = z.record(z.string(), z.unknown());
+const journalSchema = z.looseObject({ entries: z.unknown() });
 // An entry drizzle runs: the SQL it reads by `idx`, run when `when` is newer than
 // the last one an object applied.
 const entrySchema = z.looseObject({ idx: z.number(), when: z.number() });
 
-function parsed(journal: string | undefined): Record<string, unknown> | undefined {
+function parsed(journal: string | undefined) {
   if (journal === undefined) return undefined;
   try {
     return journalSchema.parse(JSON.parse(journal));

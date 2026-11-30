@@ -32,7 +32,11 @@ export function signupEventOf(origin: string, data: unknown): SignupEvent | null
   if (!isFacebook(origin) || typeof data !== "string") {
     return null;
   }
-  let message: { type?: unknown; event?: unknown; data?: Record<string, unknown> };
+  let message: {
+    type?: unknown;
+    event?: unknown;
+    data?: { error_message?: unknown; phone_number_id?: unknown; waba_id?: unknown };
+  };
   try {
     message = JSON.parse(data) as typeof message;
   } catch {

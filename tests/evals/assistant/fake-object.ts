@@ -2,8 +2,9 @@
 // every tool answers from world.ts, and nothing is written anywhere.
 
 import { assistantToolSchemas } from "#/lib/assistant.ts";
+import type { AssistantToolArgs } from "#/organization/assistant-model.ts";
 
-import type { Case, HandoffReason, Proposal, ToolName } from "./cases.ts";
+import type { Case, Proposal, ToolName } from "./cases.ts";
 import {
   bookingSlots,
   medicalServices,
@@ -17,14 +18,18 @@ import {
 const newPatientNameSchema =
   assistantToolSchemas.propose_booking.inputSchema.shape.newPatientName.unwrap();
 
-export type ToolCall = { name: ToolName; args: Record<string, unknown>; result: object };
+export type ToolCall<N extends ToolName = ToolName> = {
+  name: N;
+  args: AssistantToolArgs<N>;
+  result: object;
+};
 
 // A booking proposal: the patient, or the name of a person the practice does
 // not know, and a time find_booking_times offered.
 type Booking = { kind: "book"; patientId: string | null; newPatient?: string; slotId: string };
 
 export type FakeObject = {
-  run(name: ToolName, args: Record<string, unknown>): object;
+  run<N extends ToolName>(name: N, args: AssistantToolArgs<N>): object;
   calls: ToolCall[];
   // Every time the turn's tools showed the model, the only times it may offer.
   knownTimes: Set<string>;
@@ -72,7 +77,7 @@ export function fakeObject(evaluationCase: Case): FakeObject {
   };
 
   // Who a booking is for, as propose_booking settles it.
-  const bookedFor = ({ patientId, newPatientName }: Record<string, unknown>) => {
+  const bookedFor = ({ patientId, newPatientName }: AssistantToolArgs<"propose_booking">) => {
     const named = newPatientNameSchema.safeParse(newPatientName);
     if (named.success) {
       const { firstName, lastName } = named.data;
@@ -85,7 +90,7 @@ export function fakeObject(evaluationCase: Case): FakeObject {
     return patient ? { ok: true, patientId: patient.patientId } : { ok: false, reason: "notFound" };
   };
 
-  const handlers: Record<ToolName, (args: Record<string, unknown>) => object> = {
+  const handlers: { [N in ToolName]: (args: AssistantToolArgs<N>) => object } = {
     list_patients: () => {
       for (const each of appointments) knownTimes.add(each.time);
       return {
@@ -137,7 +142,7 @@ export function fakeObject(evaluationCase: Case): FakeObject {
     propose_change: (args) => {
       const target = appointment(args.appointmentId);
       if (!target) return { ok: false, reason: "not_found" };
-      const kind = args.kind as Proposal["kind"];
+      const kind = args.kind;
       if (kind === "move") {
         if (target.moveRefusal) return { ok: false, reason: target.moveRefusal };
         const slot: Slot | undefined = target.freeSlots.find((each) => each.slotId === args.slotId);
@@ -182,7 +187,7 @@ export function fakeObject(evaluationCase: Case): FakeObject {
     },
     hand_off: (args) => ({
       ok: true,
-      reason: args.reason as HandoffReason,
+      reason: args.reason,
       recipient:
         args.reason === "clinical" || args.reason === "emergency"
           ? "the appointment's practitioner"

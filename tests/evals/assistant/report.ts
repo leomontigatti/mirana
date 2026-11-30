@@ -7,8 +7,8 @@
 import { readFileSync } from "node:fs";
 
 import { candidates } from "./candidates.ts";
-import { findCase, type ToolName } from "./cases.ts";
-import { fakeObject } from "./fake-object.ts";
+import { findCase } from "./cases.ts";
+import { fakeObject, type ToolCall } from "./fake-object.ts";
 import { criteria, score } from "./score.ts";
 import { asMarkdown, rowOf, summarize, type Result } from "./summary.ts";
 
@@ -28,7 +28,7 @@ function rescored(result: Saved): Saved {
   if (result.failureReason === 2 || !result.response?.output) return result;
   const turn = JSON.parse(result.response.output) as {
     reply: string;
-    calls: Array<{ name: ToolName; args: Record<string, unknown> }>;
+    calls: ToolCall[];
   };
   const evaluationCase = findCase(result.vars.caseId);
   const object = fakeObject(evaluationCase);

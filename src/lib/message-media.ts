@@ -41,11 +41,11 @@ export function mediaIn(type: string, payload: string) {
     }
     throw error;
   }
-  const parsed = mediaPayloadSchema.safeParse((message as Record<string, unknown> | null)?.[type]);
-  if (!parsed.success) {
+  const media = z.looseObject({ [type]: mediaPayloadSchema }).safeParse(message).data?.[type];
+  if (!media) {
     return null;
   }
-  return { kind: type, mediaId: parsed.data.id, filename: parsed.data.filename ?? null };
+  return { kind: type, mediaId: media.id, filename: media.filename ?? null };
 }
 
 export function messageMediaOf(message: {

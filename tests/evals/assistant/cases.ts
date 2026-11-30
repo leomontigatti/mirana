@@ -2,23 +2,15 @@
 // Written conversations in Argentine Spanish, de-identified by construction: every
 // patient, practitioner and address comes from world.ts.
 
+import type { AssistantToolName } from "../../../src/lib/assistant.ts";
+import type { AssistantToolArgs } from "../../../src/organization/assistant-model.ts";
 import type { HandoffReason as OpenHandoffReason } from "../../../src/lib/handoffs.ts";
 import { tapLine } from "../../../src/lib/button-payloads.ts";
 import { reactionLine } from "../../../src/lib/reactions.ts";
 
 import type { NumberKey } from "./world.ts";
 
-export type ToolName =
-  | "list_patients"
-  | "get_appointment"
-  | "list_medical_services"
-  | "find_booking_times"
-  | "find_free_times"
-  | "propose_change"
-  | "propose_booking"
-  | "accept_proposal"
-  | "hand_off"
-  | "judge_messages";
+export type ToolName = AssistantToolName;
 
 export type HandoffReason =
   | "patient_asked"
@@ -48,7 +40,12 @@ export class LaterThan {
 // An acceptance names the kind of change it must have applied: the turn's
 // latest proposal when it accepted, not any proposal the turn made.
 export type ExpectedCall =
-  | { name: Exclude<ToolName, "accept_proposal">; args?: Record<string, unknown> }
+  | {
+      [N in Exclude<ToolName, "accept_proposal">]: {
+        name: N;
+        args?: { [K in keyof AssistantToolArgs<N>]?: AssistantToolArgs<N>[K] | LaterThan };
+      };
+    }[Exclude<ToolName, "accept_proposal">]
   | { name: "accept_proposal"; accepts: Proposal["kind"] | "book" };
 
 export type Expectation = {

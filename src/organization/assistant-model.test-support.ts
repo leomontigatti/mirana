@@ -3,6 +3,7 @@ import { vi } from "vite-plus/test";
 
 import { assistantModelId, assistantWaitMs } from "#/lib/assistant.ts";
 import type { AssistantToolName } from "#/lib/assistant.ts";
+import type { AssistantToolArgs } from "#/organization/assistant-model.ts";
 
 import type {
   AssistantModel,
@@ -32,7 +33,9 @@ type Tokens = Omit<ModelUsage, "model">;
  * and one to end a call to the model that used `tokens` of the real model.
  */
 export interface ScriptedTurn extends ModelTurn {
-  call(name: AssistantToolName, args?: Record<string, unknown>): ToolResult;
+  call<N extends AssistantToolName>(name: N, args?: AssistantToolArgs<N>): ToolResult;
+  /** A call with arguments its schema may refuse, as a model can send them. */
+  callUnchecked(name: AssistantToolName, args: unknown): ToolResult;
   uses(tokens: Tokens): void;
 }
 
@@ -42,7 +45,7 @@ type Script = (turn: ScriptedTurn) => string | Promise<string>;
 /** A tool call a scripted turn made, with what the object returned. */
 interface ToolCall {
   name: AssistantToolName;
-  args: Record<string, unknown>;
+  args: unknown;
   result: ToolResult;
 }
 
@@ -151,7 +154,7 @@ class ScriptedModel implements AssistantModel {
     this.turns.push(turn);
     this.#waits.changed();
     const script = this.#scripts.shift() ?? plainTurn;
-    const call = (name: AssistantToolName, args: Record<string, unknown> = {}) => {
+    const callUnchecked = (name: AssistantToolName, args: unknown) => {
       const tool = turn.tools.find((one) => one.name === name);
       if (!tool) {
         throw new Error(`The turn has no tool ${name}`);
@@ -160,8 +163,10 @@ class ScriptedModel implements AssistantModel {
       this.calls.push({ name, args, result });
       return result;
     };
+    const call = <N extends AssistantToolName>(name: N, args?: AssistantToolArgs<N>) =>
+      callUnchecked(name, args ?? {});
     const uses = (tokens: Tokens) => turn.recordUsage({ model: assistantModelId, ...tokens });
-    return { reply: await script({ ...turn, call, uses }) };
+    return { reply: await script({ ...turn, call, callUnchecked, uses }) };
   }
 }
 

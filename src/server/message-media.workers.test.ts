@@ -61,7 +61,10 @@ async function bytesOf(response: Response) {
   return new TextDecoder().decode(await response.arrayBuffer());
 }
 
-async function patientSends(type: string, body: Record<string, unknown>, daysAgo = 0) {
+/** A media message's body under its type, as Meta's webhook sends it. */
+type MediaBody = { id: string; mime_type: string; filename?: string; voice?: boolean };
+
+async function patientSends(type: string, body: MediaBody, daysAgo = 0) {
   const whatsappId = `wamid.${crypto.randomUUID()}`;
   expectOk(
     await organization.storeWhatsappEvents({
@@ -91,7 +94,13 @@ async function patientSends(type: string, body: Record<string, unknown>, daysAgo
 }
 
 /** A file Meta holds as `mediaId`, of `mimeType`, sent by Martina. */
-function fileSent(type: string, mediaId: string, mimeType: string, extra = {}, daysAgo = 0) {
+function fileSent(
+  type: string,
+  mediaId: string,
+  mimeType: string,
+  extra: Omit<MediaBody, "id" | "mime_type"> = {},
+  daysAgo = 0,
+) {
   fakeMeta.media.set(mediaId, new TextEncoder().encode(`bytes of ${mediaId}`));
   fakeMeta.mediaTypes.set(mediaId, mimeType);
   return patientSends(type, { id: mediaId, mime_type: mimeType, ...extra }, daysAgo);

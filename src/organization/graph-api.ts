@@ -17,6 +17,7 @@ import {
   tokenAnswer,
 } from "#/organization/graph-api-answers.ts";
 import { fromMediaHost } from "#/organization/graph-api-media.ts";
+import type { MessageContent, MessageRequest } from "#/organization/graph-api-requests.ts";
 import type { MediaHostAnswer } from "#/organization/graph-api-media.ts";
 import { componentsToCreate, componentsToSend } from "#/organization/template-components.ts";
 
@@ -239,7 +240,7 @@ export function whatsappCloudFor(
   }
 
   /** Posts `body` to the number's `/messages`, Meta's answer to it; requires every setting. */
-  async function postToMessages(body: Record<string, unknown>) {
+  async function postToMessages(body: MessageRequest) {
     const settings = connection.settings();
     const token = settings.WHATSAPP_ACCESS_TOKEN;
     const phoneNumberId = settings.WHATSAPP_PHONE_NUMBER_ID;
@@ -258,7 +259,7 @@ export function whatsappCloudFor(
   }
 
   /** Sends `content` (a message's type and its body) to `to`; requires every setting. */
-  async function sendMessage(to: string, content: Record<string, unknown>): Promise<SendResult> {
+  async function sendMessage(to: string, content: MessageContent): Promise<SendResult> {
     const answer = await postToMessages({
       recipient_type: "individual",
       to: to.replace(/^\+/, ""),

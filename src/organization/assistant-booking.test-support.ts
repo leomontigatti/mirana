@@ -5,6 +5,7 @@ import {
   patientWrites,
   scriptedModel,
 } from "#/organization/assistant-model.test-support.ts";
+import type { AssistantToolArgs } from "#/organization/assistant-model.ts";
 import type { Organization } from "#/organization/organization.ts";
 
 // A booking in the conversation as the assistant's tests play it
@@ -50,7 +51,7 @@ export async function offeredBookingSlot(
 export async function proposesBooking(
   organization: DurableObjectStub<Organization>,
   phone: string,
-  args: { slotId: string; patientId?: string; newPatientName?: object },
+  args: AssistantToolArgs<"propose_booking">,
 ) {
   await patientWrites(organization, "el lunes 5 a las 10", phone);
   let proposed: unknown;

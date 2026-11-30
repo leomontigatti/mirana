@@ -101,7 +101,7 @@ export function textAdapter(candidate: Candidate): AnyTextAdapter {
 // Haiku 5.5 refuses `temperature` outright. Workers AI's default output cap cuts
 // a reasoning model off mid-thought, which would score the platform's default,
 // not the model; the cap counts reasoning tokens too.
-export function modelOptions(candidate: Candidate): Record<string, unknown> {
+export function modelOptions(candidate: Candidate): { temperature?: number; max_tokens?: number } {
   if (candidate.provider === "anthropic") return {};
   if (candidate.provider === "cloudflare") return { temperature: 0, max_tokens: 16384 };
   return { temperature: 0 };

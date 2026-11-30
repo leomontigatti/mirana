@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
+import type { AssistantToolArgs } from "#/organization/assistant-model.ts";
 import {
   acceptsProposal,
   adminCaller,
@@ -42,7 +43,7 @@ let world: Awaited<ReturnType<typeof setUpBookingWorld>>;
 let medicalServiceId: string;
 
 /** Runs a turn from `phone` that is offered Monday 5 January at 10:00, then one that proposes it with `args`; returns what propose_booking gave. */
-async function proposes(phone: string, args: { patientId?: string; newPatientName?: object }) {
+async function proposes(phone: string, args: Omit<AssistantToolArgs<"propose_booking">, "slotId">) {
   const slotId = await offeredBookingSlot(world.organization, phone, {
     date: "lunes 5 de enero",
     time: "10:00",

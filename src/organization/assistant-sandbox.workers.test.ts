@@ -1,8 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { z } from "zod";
 
+import type { AssistantToolArgs } from "#/organization/assistant-model.ts";
 import { sandboxModelCallsPerHour } from "#/lib/assistant-sandbox.ts";
 import type { SandboxState } from "#/lib/assistant-sandbox.ts";
+import { present } from "#/lib/present.ts";
 
 import {
   addRefusedAdmin,
@@ -81,14 +83,21 @@ function mondayAtTen(turn: ScriptedTurn) {
   const found = bookingTimes.parse(
     turn.call("find_booking_times", { medicalService: "Consulta", from: "2099-01-05" }),
   );
-  return found.slots.find((one) => one.date === "lunes 5 de enero" && one.time === "10:00")?.slotId;
+  return present(
+    found.slots.find((one) => one.date === "lunes 5 de enero" && one.time === "10:00"),
+    "Monday 5 January at 10:00 is offered",
+  ).slotId;
 }
 
 /**
  * Two sandbox turns from `state`: the first, on `text`, proposes Monday 5
  * January at 10:00 with `args`; the second accepts it on the patient's yes.
  */
-async function booksMondayAtTen(state: SandboxState, text: string, args: Record<string, unknown>) {
+async function booksMondayAtTen(
+  state: SandboxState,
+  text: string,
+  args: Omit<AssistantToolArgs<"propose_booking">, "slotId">,
+) {
   scriptedModel.script((turn) => {
     turn.call("judge_messages", { ...notClinical, booking: true });
     turn.call("propose_booking", { ...args, slotId: mondayAtTen(turn) });
@@ -116,10 +125,11 @@ const listing = z.object({
 
 /** The appointment at 10:00 that list_patients lists. */
 function bookedAtTen(listed: unknown) {
-  return listing
+  const booked = listing
     .parse(listed)
     .patients.flatMap((one) => one.upcomingAppointments)
-    .find((one) => one.time === "10:00")?.appointmentId;
+    .find((one) => one.time === "10:00");
+  return present(booked, "an appointment is booked at 10:00").appointmentId;
 }
 
 /** The next sandbox turn's list_patients, from `state`. */
@@ -421,7 +431,10 @@ describe("a sandbox conversation", () => {
       const found = moveTimes.parse(
         turn.call("find_free_times", { appointmentId: newAppointment }),
       );
-      const slotId = found.slots.find((one) => one.time === "10:30")?.slotId;
+      const slotId = present(
+        found.slots.find((one) => one.time === "10:30"),
+        "10:30 is offered",
+      ).slotId;
       turn.call("propose_change", { appointmentId: newAppointment, kind: "move", slotId });
       turn.call("accept_proposal");
       return "Listo, te lo pasé a las 10:30.";
@@ -486,7 +499,10 @@ describe("a sandbox conversation", () => {
       const found = bookingTimes.parse(
         turn.call("find_booking_times", { medicalService: "Consulta", from: "2099-01-05" }),
       );
-      const slotId = found.slots.find((one) => one.time === "10:30")?.slotId;
+      const slotId = present(
+        found.slots.find((one) => one.time === "10:30"),
+        "10:30 is offered",
+      ).slotId;
       turn.call("propose_booking", { patientId: tomas?.patientId, slotId });
       return "Te reservo otra consulta para Tomás el lunes 5 de enero a las 10:30. Te parece bien?";
     });
@@ -590,7 +606,10 @@ describe("a sandbox conversation", () => {
       const found = bookingTimes.parse(
         turn.call("find_booking_times", { medicalService: "Consulta", from: "2099-01-05" }),
       );
-      const slotId = found.slots.find((one) => one.time === "10:30")?.slotId;
+      const slotId = present(
+        found.slots.find((one) => one.time === "10:30"),
+        "10:30 is offered",
+      ).slotId;
       turn.call("propose_booking", { patientId: tomas?.patientId, slotId });
       return "Te reservo otra consulta para Tomás el lunes 5 de enero a las 10:30. Te parece bien?";
     });
