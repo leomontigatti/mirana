@@ -75,19 +75,29 @@ there are no seams to test first, only the steps below.
    `curl -s https://pypi.org/pypi/zizmor/json | jq -r .info.version`; the newest Node in the
    `.nvmrc` major from `https://nodejs.org/dist/index.json`; `pnpm view 'pnpm@<major>' version`
    for the major `packageManager` names. A new major of any of them is reported as one.
-10. **Open the PR**, or end without one when steps 1 to 5 changed nothing; the thread's last
-    message then carries the audit's findings and the pins behind, since there is no PR to hold
-    them. One PR titled `build(deps): update the npm dependencies for the week of <date>`,
+10. **List the majors waiting.** Steps 1 and 2 never cross a major, so nothing else shows one.
+    After them, `pnpm outdated --format json` gives each direct dependency's `current` and
+    `latest`; a major is waiting when `latest` has a higher major, or, on `0.x`, a higher minor.
+    The run bumps none of them. Each one no open issue tracks yet gets an issue
+    ([issue-tracker.md](./issue-tracker.md)) titled `Update <package> to <version>`, linking its
+    release notes, for a person to read against this repo (§ What stays by hand). A package in
+    `updateConfig.ignoreDependencies` is skipped: its own issue tracks it.
+11. **Open the PR**, or end without one when steps 1 to 5 changed nothing; the thread's last
+    message then carries the audit's findings, the pins behind and the majors waiting, since
+    there is no PR to hold them. One PR titled
+    `build(deps): update the npm dependencies for the week of <date>`,
     written by the `pr` skill. Its `## Review` record lists the packages that moved (from, to),
     the skills that changed, a new or widened instruction in a changed skill (it is instructions
-    agents will follow, so it is read as such), the packages held back, the audit's findings and
-    the pins behind. The review tier is the one `review.py tier` prints. Then this thread
+    agents will follow, so it is read as such), the packages held back, the audit's findings,
+    the pins behind and the majors waiting, each with its issue. The review tier is the one
+    `review.py tier` prints. Then this thread
     babysits the PR by the `babysit-pr` skill until it is ready to merge, and merges it under the
     standing merge permission in the root `AGENTS.md`.
 
 ## What stays by hand
 
-- **A major**, of any package: a hand-written issue, because it needs its release notes read
-  against this repo ([ADR-0001](../adr/0001-stack.md)).
+- **A major** of a direct dependency: the run opens its issue (step 10), and a person bumps it,
+  because it needs its release notes read against this repo ([ADR-0001](../adr/0001-stack.md)).
+  A transitive dependency's major comes with its parent's.
 - **A package in `updateConfig.ignoreDependencies`**: its comment says what has to happen before it
   moves again, and the issue it names tracks that.
