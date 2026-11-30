@@ -77,7 +77,7 @@ there are no seams to test first, only the steps below.
    for the major `packageManager` names. A new major of any of them is reported as one.
 10. **List the majors waiting.** Steps 1 and 2 never cross a major, so nothing else shows one.
     After them, `pnpm outdated --format json` gives each direct dependency's `current` and
-    `latest`; a major is waiting when `latest` has a higher major (on `0.x`, a higher minor).
+    `latest`; a major is waiting when `latest` has a higher major, or, on `0.x`, a higher minor.
     The run bumps none of them. Each one no open issue tracks yet gets an issue
     ([issue-tracker.md](./issue-tracker.md)) titled `Update <package> to <version>`, linking its
     release notes, for a person to read against this repo (§ What stays by hand). A package in
@@ -96,7 +96,8 @@ there are no seams to test first, only the steps below.
 
 ## What stays by hand
 
-- **A major**, of any package: the run opens its issue (step 10), and a person bumps it, because
-  it needs its release notes read against this repo ([ADR-0001](../adr/0001-stack.md)).
+- **A major** of a direct dependency: the run opens its issue (step 10), and a person bumps it,
+  because it needs its release notes read against this repo ([ADR-0001](../adr/0001-stack.md)).
+  A transitive dependency's major comes with its parent's.
 - **A package in `updateConfig.ignoreDependencies`**: its comment says what has to happen before it
   moves again, and the issue it names tracks that.
