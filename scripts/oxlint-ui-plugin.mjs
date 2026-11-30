@@ -684,7 +684,8 @@ const offMotionScale = (base) => {
   if (base.startsWith("ease-")) return base !== "ease-house";
   const arbitrary = /^\[(transition|animation):(.+)\]$/.exec(base);
   if (!arbitrary) return false;
-  const value = arbitrary[2].replaceAll("var(--ease-house)", "");
+  // Tailwind writes the value's spaces as underscores.
+  const value = arbitrary[2].replaceAll("_", " ").replaceAll("var(--ease-house)", "");
   const times = [...value.matchAll(/(\d*\.?\d+)(ms|s)(?![a-z])/g)].map(([, amount, unit]) =>
     String(Number(amount) * (unit === "s" ? 1000 : 1)),
   );

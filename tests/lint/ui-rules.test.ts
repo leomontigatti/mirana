@@ -374,7 +374,7 @@ describe("UI lint rules", { timeout: 30_000 }, () => {
 
   const motionProbe = probe(
     "motion.tsx",
-    `export const panel = "duration-100 ease-in-out [transition:opacity_500ms] [transition:opacity_1s_steps(2)] duration-200 ease-house data-open:duration-250 [transition:opacity_250ms_var(--ease-house)]";\n`,
+    `export const panel = "duration-100 ease-in-out [transition:opacity_500ms] [transition:opacity_1s] [transition:opacity_200ms_steps(2)] [transition:opacity_200ms_ease] [transition:opacity_200ms_ease-in-out] duration-200 ease-house data-open:duration-250 [transition:opacity_250ms_var(--ease-house)]";\n`,
   );
 
   it("reject motion off the scale or the house easing, and accept the scale", () => {
@@ -384,7 +384,10 @@ describe("UI lint rules", { timeout: 30_000 }, () => {
       "duration-100",
       "ease-in-out",
       "[transition:opacity_500ms]",
-      "[transition:opacity_1s_steps(2)]",
+      "[transition:opacity_1s]",
+      "[transition:opacity_200ms_steps(2)]",
+      "[transition:opacity_200ms_ease]",
+      "[transition:opacity_200ms_ease-in-out]",
     ]);
   });
 
