@@ -8,9 +8,9 @@ from it.
 - **Components live in `src/components/ui/`**, imported through the `#/components/ui`
   alias. Only the components a screen uses are in the tree: add one when a screen
   needs it, not in advance.
-- **Add with the CLI, then check the diff.** `pnpm exec shadcn add <name> --diff`
-  shows what would change. Read the output and apply it by hand when the local file
-  has changed; a blind `--overwrite` discards local edits.
+- **A new component is added with the CLI**, `pnpm exec shadcn add <name>`, never written by
+  hand. For one already in the tree, `--diff` shows what upstream changed, to read for a fix
+  worth applying by hand (below); `--overwrite` is never used, since it discards local edits.
 - **Class merging is the `cn` package**, shadcn's own replacement for `clsx` +
   `tailwind-merge`. Components import it as the CLI writes it, `import { cn } from "cn"`,
   so an `add` needs no fix-up; there is no `src/lib/utils.ts`. An item from another
@@ -27,7 +27,15 @@ from it.
   `onClick`, not `onSelect`. `DropdownMenuLabel` must sit inside a `DropdownMenuGroup`,
   or Base UI throws. Base UI's `Button` defaults to `type="button"`: a submit button says
   `type="submit"`.
-- **Local edits are kept.** A component file edited here (a variant, a prop, a
-  class) is the repo's version. Record a deliberate divergence in a comment at the
-  top of the file, with its reason, so the next sync does not undo it.
+- **`src/components/ui/` is the repo's fork, never re-synced.** A component file here is
+  the repo's version, on the repo's tokens: a component already in the tree is never
+  re-added or overwritten from the registry. An upstream fix that matters is applied by
+  hand. Record a deliberate divergence from shadcn in a comment at the top of the file,
+  with its reason.
+- **A new component gets a token pass before it lands.** The CLI writes shadcn's stock
+  classes, which `ui/motion-tokens`, `ui/edge-tokens` and `ui/no-cursor-class` reject:
+  `pnpm lint` names each one, and each is swapped for its token (Edges and Motion in
+  [style-guide.md](./style-guide.md)): `duration-100` for a step of the motion scale and
+  `ease-house`; `border-input`, `ring-1 ring-foreground/10` and `shadow-xs` to `shadow-lg`
+  for `shadow-edge`, `shadow-popover` or `shadow-primary`; `cursor-default` dropped.
 - **The style rules** for how components are used are in [style-guide.md](./style-guide.md).
