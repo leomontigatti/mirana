@@ -263,6 +263,10 @@ export default defineConfig({
       "quality/no-unsafe-dictionary-type": "error",
       "object/no-await-in-transaction": "error",
       "ui/alert-structure": "error",
+      "ui/edge-tokens": "error",
+      "ui/motion-tokens": "error",
+      "ui/no-cursor-class": "error",
+      "ui/no-icon-stroke": "error",
       "ui/create-names-thing": "error",
       "ui/no-bare-label": "error",
       "ui/no-menu-item-icon": "error",
@@ -414,6 +418,23 @@ export default defineConfig({
         files: ["src/organization/sending.ts"],
         rules: {
           "no-restricted-properties": ["error", ...fetchProperties],
+        },
+      },
+      {
+        // A rule's own source and tests name the classes it rejects; the probes
+        // they lint sit in a folder of their own, where the rules stay on.
+        files: ["scripts/**", "tests/lint/*.ts"],
+        rules: {
+          "ui/edge-tokens": "off",
+          "ui/motion-tokens": "off",
+          "ui/no-cursor-class": "off",
+        },
+      },
+      {
+        // A WhatsApp bubble keeps WhatsApp's own small shadow, so it looks like the patient's phone.
+        files: ["src/components/whatsapp-bubble.tsx"],
+        rules: {
+          "ui/edge-tokens": "off",
         },
       },
       {

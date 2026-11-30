@@ -18,39 +18,37 @@ async function openAgenda(page: Page) {
   await expect(page.getByRole("heading", { level: 1, name: "Agenda" })).toBeVisible();
 }
 
-const addFilter = (page: Page) => page.getByRole("button", { name: "Agregar filtro" });
+const filterButton = (page: Page, name: string | RegExp) => page.getByRole("button", { name });
 
-/** Applies the first value of the filter `label`, from the add-filter popover. */
+/** Applies the first value of the filter `label`, from its own button's popover. */
 async function applyFirst(page: Page, label: string) {
-  await addFilter(page).click();
-  await page.getByRole("dialog").getByRole("button", { name: label }).click();
-  const values = page.getByRole("dialog").getByRole("button");
-  // The first value, past the button back to the groups.
-  const first = values.nth(1);
+  await filterButton(page, label).click();
+  const first = page.getByRole("dialog").getByRole("button").first();
   await expect(first).toBeFocused();
   await first.click();
-  await expect(page.getByRole("group", { name: new RegExp(`^${label}: `) })).toBeVisible();
+  await expect(filterButton(page, new RegExp(`^${label}: `))).toBeFocused();
 }
 
 test.describe("the filter bar", () => {
-  test("focuses a short list's first value, and the add button once a filter is removed", async ({
+  test("focuses a short list's first value, and the filter's button once it is cleared", async ({
     page,
   }) => {
     await openAgenda(page);
     await applyFirst(page, "Profesional");
-    await page.getByRole("button", { name: "Quitar filtro Profesional" }).click();
-    await expect(page.getByRole("group", { name: /^Profesional: / })).toHaveCount(0);
-    await expect(addFilter(page)).toBeFocused();
+    await filterButton(page, /^Profesional: /).click();
+    await page.getByRole("dialog").getByRole("button", { name: "Limpiar filtro" }).click();
+    await expect(filterButton(page, /^Profesional: /)).toHaveCount(0);
+    await expect(filterButton(page, "Profesional")).toBeFocused();
   });
 
-  test("focuses the add button when the removed filter brings it back", async ({ page }) => {
+  test("clears one filter and keeps the others applied", async ({ page }) => {
     await openAgenda(page);
     await applyFirst(page, "Profesional");
     await applyFirst(page, "Prestación");
-    // Every filter is applied, so there is nothing left to add.
-    await expect(addFilter(page)).toHaveCount(0);
-    await page.getByRole("button", { name: "Quitar filtro Prestación" }).click();
-    await expect(addFilter(page)).toBeFocused();
+    await filterButton(page, /^Prestación: /).click();
+    await page.getByRole("dialog").getByRole("button", { name: "Limpiar filtro" }).click();
+    await expect(filterButton(page, "Prestación")).toBeFocused();
+    await expect(filterButton(page, /^Profesional: /)).toBeVisible();
   });
 });
 

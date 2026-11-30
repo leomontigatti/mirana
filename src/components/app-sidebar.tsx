@@ -61,7 +61,7 @@ function NavMenu(props: { roles: readonly Role[]; counts: NavCounts }) {
                   <span>{item.label}</span>
                 </SidebarMenuButton>
                 {item.count > 0 && (
-                  <SidebarMenuBadge>
+                  <SidebarMenuBadge key={item.count}>
                     <Badge variant="destructive">{item.count}</Badge>
                   </SidebarMenuBadge>
                 )}
@@ -140,7 +140,7 @@ export function AppSidebar(props: { viewer: Viewer; counts: NavCounts }) {
   const { setOpenMobile } = useSidebar();
 
   return (
-    <Sidebar collapsible="icon">
+    <Sidebar collapsible="icon" variant="inset">
       <SidebarHeader>
         <SidebarMenu>
           <SidebarMenuItem>

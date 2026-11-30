@@ -146,7 +146,7 @@ function RowButton(props: { onClick: () => void; children: ReactNode }) {
   return (
     <ButtonPrimitive
       onClick={props.onClick}
-      className="text-primary cursor-pointer text-left font-medium underline-offset-4 hover:underline"
+      className="text-primary text-left font-medium underline-offset-4 hover:underline"
     >
       {props.children}
     </ButtonPrimitive>
@@ -250,7 +250,7 @@ export function NoMatches(props: { icon: LucideIcon }) {
 function Rows<Row extends RowData>(props: { table: TanStackTable<typeof features, Row> }) {
   const { table } = props;
   return (
-    <div className="rounded-xl border">
+    <div className="rounded-xl shadow-edge">
       <Table>
         <TableHeader>
           {table.getHeaderGroups().map((group) => (

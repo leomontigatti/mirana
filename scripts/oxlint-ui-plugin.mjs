@@ -18,6 +18,10 @@
 // - `create-names-thing`: a create's submit button labelled with a bare verb.
 // - `use-option-select`: shadcn's `Select` where `OptionSelect` belongs.
 // - `no-menu-item-icon`: an icon in a menu item.
+// - `motion-tokens`: a duration off the motion scale, or an easing other than the house one.
+// - `edge-tokens`: an edge from a stock shadow or ring where an edge token belongs.
+// - `no-icon-stroke`: an icon that sets its own stroke.
+// - `no-cursor-class`: a pointer or default cursor set by hand.
 
 const REPLACEMENTS = new Map([
   ["button", "Button"],
@@ -628,11 +632,122 @@ const noMenuItemIcon = {
   },
 };
 
+// A class list's words, each with its variants (`hover:`, `data-open:`…) dropped:
+// the colon of a variant sits outside brackets, a colon inside them is the value's.
+function classBases(text) {
+  return text.split(/\s+/).flatMap((word) => {
+    let depth = 0;
+    let start = 0;
+    for (let index = 0; index < word.length; index++) {
+      const char = word[index];
+      if (char === "[" || char === "(") depth++;
+      else if (char === "]" || char === ")") depth--;
+      else if (char === ":" && depth === 0) start = index + 1;
+    }
+    const base = word.slice(start).replace(/^!|!$/g, "");
+    return base ? [base] : [];
+  });
+}
+
+// Reports each class word of the file's strings that `offends` names.
+function classRule({ description, message, offends }) {
+  return {
+    meta: {
+      type: "suggestion",
+      docs: { description },
+      messages: { offending: message },
+      schema: [],
+    },
+    create(context) {
+      function check(node, text) {
+        for (const base of classBases(text)) {
+          if (offends(base)) context.report({ node, messageId: "offending", data: { base } });
+        }
+      }
+      return {
+        Literal(node) {
+          if (typeof node.value === "string") check(node, node.value);
+        },
+        TemplateElement(node) {
+          check(node, node.value.cooked ?? node.value.raw);
+        },
+      };
+    },
+  };
+}
+
+const MOTION_DURATIONS = new Set(["150", "200", "250"]);
+
+const offMotionScale = (base) => {
+  const duration = /^duration-(.+)$/.exec(base);
+  if (duration) return !MOTION_DURATIONS.has(duration[1]);
+  if (base.startsWith("ease-")) return base !== "ease-house";
+  const arbitrary = /^\[(transition|animation):(.+)\]$/.exec(base);
+  if (!arbitrary) return false;
+  // Tailwind writes the value's spaces as underscores.
+  const value = arbitrary[2].replaceAll("_", " ").replaceAll("var(--ease-house)", "");
+  const times = [...value.matchAll(/(\d*\.?\d+)(ms|s)(?![a-z])/g)].map(([, amount, unit]) =>
+    String(Number(amount) * (unit === "s" ? 1000 : 1)),
+  );
+  return (
+    times.some((time) => !MOTION_DURATIONS.has(time)) ||
+    /cubic-bezier|linear|steps\(|\bease(-in|-out)?\b/.test(value)
+  );
+};
+
+const motionTokens = classRule({
+  description: "Motion comes from the motion scale and the house easing.",
+  message:
+    "`{{base}}` is off the motion scale: a duration is 150 (a hover), 200 (what opens from the pointer) or 250 (what crosses the page), and the easing is `ease-house` (style guide, Motion).",
+  offends: offMotionScale,
+});
+
+const edgeTokens = classRule({
+  description: "An edge comes from an edge token.",
+  message:
+    "`{{base}}` draws its own edge: what rests on the page takes `shadow-edge`, what floats `shadow-popover`, a filled button `shadow-primary` (style guide, Edges).",
+  offends: (base) =>
+    /^shadow-(2xs|xs|sm|md|lg|xl|2xl|\[.*)$/.test(base) || /^ring-foreground\/\d+$/.test(base),
+});
+
+const noCursorClass = classRule({
+  description: "The base style decides which elements show a pointer.",
+  message:
+    "`{{base}}` sets the cursor by hand: every clickable element shows a pointer from the base style in `src/styles.css`, so a class neither adds nor removes it (style guide).",
+  offends: (base) => base === "cursor-pointer" || base === "cursor-default",
+});
+
+const noIconStroke = {
+  meta: {
+    type: "suggestion",
+    docs: { description: "An icon takes the app's stroke." },
+    messages: {
+      stroke:
+        "An icon takes the app's stroke, set once by `LucideProvider` in `src/routes/__root.tsx`: drop `{{name}}` (style guide).",
+    },
+    schema: [],
+  },
+  create(context) {
+    return {
+      JSXAttribute(node) {
+        const name = node.name?.name;
+        if (name !== "strokeWidth" && name !== "absoluteStrokeWidth") return;
+        if (!isIconName(node.parent.name?.name)) return;
+        context.report({ node, messageId: "stroke", data: { name } });
+      },
+    };
+  },
+};
+
 export default {
   meta: { name: "ui" },
   rules: {
     "alert-structure": alertStructure,
     "create-names-thing": createNamesThing,
+    "edge-tokens": edgeTokens,
+    "motion-tokens": motionTokens,
+    "no-cursor-class": noCursorClass,
+    "no-icon-stroke": noIconStroke,
     "no-bare-label": noBareLabel,
     "no-menu-item-icon": noMenuItemIcon,
     "no-raw-date-format": noRawDateFormat,
