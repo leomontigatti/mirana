@@ -374,7 +374,7 @@ describe("UI lint rules", { timeout: 30_000 }, () => {
 
   const motionProbe = probe(
     "motion.tsx",
-    `export const panel = "duration-100 ease-in-out [transition:opacity_500ms] duration-200 ease-house data-open:duration-250";\n`,
+    `export const panel = "duration-100 ease-in-out [transition:opacity_500ms] [transition:opacity_1s_steps(2)] duration-200 ease-house data-open:duration-250 [transition:opacity_250ms_var(--ease-house)]";\n`,
   );
 
   it("reject motion off the scale or the house easing, and accept the scale", () => {
@@ -384,6 +384,7 @@ describe("UI lint rules", { timeout: 30_000 }, () => {
       "duration-100",
       "ease-in-out",
       "[transition:opacity_500ms]",
+      "[transition:opacity_1s_steps(2)]",
     ]);
   });
 
@@ -393,7 +394,13 @@ describe("UI lint rules", { timeout: 30_000 }, () => {
   );
 
   it("reject an edge drawn by hand, and accept the edge tokens", () => {
-    expect(rule("edge-tokens", codes(edgeProbe))).toHaveLength(3);
+    const found = lint(edgeProbe).filter((d) => d.code.includes("edge-tokens"));
+
+    expect(found.map(text).map((message) => message.split("`")[1])).toEqual([
+      "shadow-md",
+      "ring-foreground/10",
+      "shadow-[0_0_0_1px_red]",
+    ]);
   });
 
   const cursorProbe = probe(
@@ -402,7 +409,12 @@ describe("UI lint rules", { timeout: 30_000 }, () => {
   );
 
   it("reject a pointer or default cursor set by hand, and keep the others", () => {
-    expect(rule("no-cursor-class", codes(cursorProbe))).toHaveLength(2);
+    const found = lint(cursorProbe).filter((d) => d.code.includes("no-cursor-class"));
+
+    expect(found.map(text).map((message) => message.split("`")[1])).toEqual([
+      "cursor-pointer",
+      "cursor-default",
+    ]);
   });
 
   const strokeProbe = probe(

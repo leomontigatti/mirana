@@ -143,7 +143,7 @@ beside it, as a rounded panel inset on the sidebar's background (`Sidebar`'s `va
 
 - **What narrows a list or the calendar is `FilterBar`** (`src/components/filter-bar.tsx`), never
   a row of selects. A form that asks and answers, such as `/disponibilidad`, stays a form.
-- **Every filter is a button of its own, always shown**: a plus and its name while off; once
+- **Every filter with values is a button of its own, always shown**: a plus and its name while off; once
   applied, its icon, its name, a divider and the value as a `secondary` badge. Its popover lists
   the values, the picked one checked, and ends with `Limpiar filtro`. There is no button that
   clears every filter at once. A filter that always holds a value, the calendar's `Consultorio`,
@@ -521,12 +521,49 @@ draws that variant's one icon itself.
 
 Which channel carries a message, and where the user lands.
 
-| What happened                                       | Channel                                                                                                                            |
-| --------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
-| The form's own check failed                         | The error display above ([Forms](#forms)).                                                                                         |
-| The server refused the submit                       | The same display, with copy that says what to fix and names and links what blocks it: `DocumentTakenAlert`.                        |
-| A likely duplicate, which may be legitimate         | A confirmation that lists the matches and saves only when confirmed: `DuplicateWarning` (`src/components/patient-duplicates.tsx`). |
-| Saved, and the change shows on the screen           | No message: the page it goes back to, with the updated row or value, is the answer.                                                |
-| Saved, and nothing on the screen shows it           | An `Alert` that stays: the starting password's `Listo.` (`src/routes/_app/personal/$memberId_/contrasena.tsx`).                    |
-| A field locked by the record's state                | An `Alert` above the form listing every reason and what unlocks it, or saying nothing does; a lock icon alone explains nothing.    |
-| A condition to know before acting, found by the app | A `warning` `Alert` on the page.                                                                                                   |
+| What happened                                         | Channel                                                                                                                                                                                |
+| ----------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| The form's own check failed                           | The error display above ([Forms](#forms)).                                                                                                                                             |
+| The server refused the submit                         | The same display, with copy that says what to fix and names and links what blocks it: `DocumentTakenAlert`.                                                                            |
+| A likely duplicate, which may be legitimate           | A confirmation that lists the matches and saves only when confirmed: `DuplicateWarning` (`src/components/patient-duplicates.tsx`).                                                     |
+| Saved, and the change shows on the screen             | No message: the page it goes back to, with the updated row or value, is the answer.                                                                                                    |
+| Saved, and nothing on the screen shows it             | An `Alert` that stays: the starting password's `Listo.` (`src/routes/_app/personal/$memberId_/contrasena.tsx`).                                                                        |
+| A field locked by the record's state                  | An `Alert` above the form listing every reason and what unlocks it, or saying nothing does; a lock icon alone explains nothing.                                                        |
+| A condition to know before acting, found by the app   | A `warning` `Alert` on the page.                                                                                                                                                       |
+| An action with no form failed, or the network dropped | A toast (`toast.add` from `#/components/ui/toast.tsx`; a submit's thrown call goes through `serverAnswer`); it disappears on its own, so it never carries something the user must fix. |
+
+- **After a save, a form page goes back**, and the screen's data reloads (`useFormAction`). A
+  create whose next step is on the new record goes there: a registered patient opens their page.
+  Never navigate only to show a message.
+- **A message is about one submit or one state.** A refusal of what was just submitted goes
+  with the form; a state of the record (archived, incomplete) is a badge or an `Alert` on
+  the page, shown to everyone who sees the record, whatever their role.
+
+## An action that cannot run
+
+What decides the treatment is whether the user can do anything about it. A button is never
+disabled with no reason beside it: the user cannot tell why, and a disabled button is skipped by
+the keyboard and by screen readers.
+
+| Why it cannot run                                     | Treatment                                                                                                          |
+| ----------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
+| The user's role never allows it                       | Hidden.                                                                                                            |
+| A state of the record that never reverts (it started) | Hidden: a schedule's `Eliminar` shows only before its first date. Where people look for it, a short note says why. |
+| A state the user can clear                            | Enabled; on use, an `Alert` or dialog lists every reason and what unblocks it. The server refuses all the same.    |
+
+## Confirming an action
+
+A confirmation interrupts, so it is kept for what the user cannot undo or would not expect.
+It is a `ConfirmDialog` (`src/components/confirm-dialog.tsx`), never `AlertDialog` directly: a
+question that names the thing, what is lost in the description, and a destructive button
+repeating the action's name. It carries no `destructive` `Alert`: the dialog is already the
+warning, and `destructive` means something went wrong. A `warning` `Alert` joins it only when
+the loss goes beyond the record being deleted.
+
+| Action                                     | Treatment                                                                                                                                                                 |
+| ------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `Eliminar`                                 | Always confirmed: `¿Eliminar este horario?`. A record that must stay is deactivated, never deleted.                                                                       |
+| `Archivar` with consequences               | Confirmed, saying what happens: `useDeactivation` gives the count of future appointments; from a form dialog, in its place.                                               |
+| `Archivar` with none, `Restaurar`          | At once: it can be reversed the same way.                                                                                                                                 |
+| A save that sends appointments to the list | Asked with the count, two answers and no destructive button: a time off's or a closure's `Avisar por WhatsApp` or `Guardar sin avisar` (`ConfirmDialog`'s `alternative`). |
+| A hand-over that loses nothing             | Asked once, its button the default one, not destructive: a handoff's `Pasar al profesional`, which changes who answers it (`ConfirmDialog`'s `destructive={false}`).      |

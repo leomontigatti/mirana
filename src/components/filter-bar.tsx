@@ -1,7 +1,8 @@
 import { CheckIcon, CirclePlusIcon } from "lucide-react";
-import { useState } from "react";
+import { useRef, useState } from "react";
+import type { KeyboardEvent } from "react";
 
-import { matchingOptions } from "#/components/filter-groups.ts";
+import { matchingOptions, optionSections } from "#/components/filter-groups.ts";
 import type { FilterGroup } from "#/components/filter-groups.ts";
 import { Badge } from "#/components/ui/badge.tsx";
 import { Button } from "#/components/ui/button.tsx";
@@ -52,11 +53,13 @@ function FilterButton(props: {
         {selected && (
           <>
             <Separator orientation="vertical" />
-            <Badge variant="secondary">{selected.label}</Badge>
+            <Badge variant="secondary">
+              <span className="max-w-40 truncate">{selected.label}</span>
+            </Badge>
           </>
         )}
       </PopoverTrigger>
-      <PopoverContent align="start" className="w-56">
+      <PopoverContent align="start" className="w-64">
         <FilterOptionList
           group={group}
           onPick={(value) => {
@@ -93,9 +96,22 @@ function FilterOptionList(props: { group: FilterGroup; onPick: (value: string) =
   const hasSearch = group.options.length > searchableOptionCount;
   const options = matchingOptions(group.options, query);
   const searchLabel = `Buscar ${group.label.toLocaleLowerCase("es")}`;
+  const list = useRef<HTMLDivElement>(null);
+
+  // Up and down move between the values, as in a menu; Tab still leaves the list.
+  function moveFocus(event: KeyboardEvent<HTMLDivElement>) {
+    if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return;
+    const buttons = [...(list.current?.querySelectorAll("button") ?? [])];
+    if (buttons.length === 0) return;
+    event.preventDefault();
+    const at = buttons.findIndex((button) => button === document.activeElement);
+    const step = event.key === "ArrowDown" ? 1 : -1;
+    const next = at === -1 ? (step === 1 ? 0 : buttons.length - 1) : at + step;
+    buttons.at(next % buttons.length)?.focus();
+  }
 
   return (
-    <>
+    <div className="flex flex-col gap-1" onKeyDown={moveFocus}>
       {hasSearch && (
         <Input
           autoFocus
@@ -105,25 +121,33 @@ function FilterOptionList(props: { group: FilterGroup; onPick: (value: string) =
           onChange={(event) => setQuery(event.target.value)}
         />
       )}
-      <div className="flex max-h-72 flex-col overflow-y-auto">
-        {options.map((option, index) => (
-          <Button
-            key={option.value}
-            autoFocus={!hasSearch && index === 0}
-            variant="ghost"
-            size="sm"
-            className="justify-between"
-            aria-pressed={option.value === group.value}
-            onClick={() => props.onPick(option.value)}
-          >
-            {option.label}
-            {option.value === group.value && <CheckIcon data-icon="inline-end" />}
-          </Button>
+      <div ref={list} className="flex max-h-72 flex-col overflow-y-auto">
+        {optionSections(options).map((section) => (
+          <div key={section.name ?? ""} className="flex flex-col">
+            {section.name && (
+              <p className="text-muted-foreground px-2 py-1.5 text-xs">{section.name}</p>
+            )}
+            {section.options.map((option) => (
+              <Button
+                key={option.value}
+                autoFocus={!hasSearch && option.value === options[0]?.value}
+                variant="ghost"
+                size="sm"
+                className="justify-between"
+                title={option.label}
+                aria-pressed={option.value === group.value}
+                onClick={() => props.onPick(option.value)}
+              >
+                <span className="min-w-0 truncate">{option.label}</span>
+                {option.value === group.value && <CheckIcon data-icon="inline-end" />}
+              </Button>
+            ))}
+          </div>
         ))}
         {options.length === 0 && (
           <p className="text-muted-foreground px-2 py-1.5 text-sm">Sin resultados.</p>
         )}
       </div>
-    </>
+    </div>
   );
 }

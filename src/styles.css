@@ -36,8 +36,9 @@
   --muted-foreground: #696969;
   --accent: #f0f0f0;
   --accent-foreground: #171717;
-  --destructive: #e01921;
-  --destructive-foreground: #e01921;
+  /* Darker than the reference's #e01921, so its text keeps 4.5:1 on its own 20% tint. */
+  --destructive: #b8131a;
+  --destructive-foreground: #b8131a;
   --destructive-tint: color-mix(in oklab, var(--destructive) 6%, transparent);
   --destructive-tint-border: color-mix(in oklab, var(--destructive) 20%, transparent);
   --success: oklch(0.45 0.14 151);
@@ -270,6 +271,16 @@
   }
 }
 
+@keyframes navigation-wait {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+    transform: scaleX(0.6);
+  }
+}
+
 @keyframes row-in {
   from {
     opacity: 0;
@@ -300,7 +311,13 @@
   ::before,
   ::after {
     animation-duration: 0.01ms !important;
+    animation-delay: 0s !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
+  }
+
+  /* The bar still waits its 160ms, then shows without growing. */
+  .animate-navigation-progress {
+    animation: navigation-wait 160ms step-end both !important;
   }
 }

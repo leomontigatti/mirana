@@ -684,11 +684,13 @@ const offMotionScale = (base) => {
   if (base.startsWith("ease-")) return base !== "ease-house";
   const arbitrary = /^\[(transition|animation):(.+)\]$/.exec(base);
   if (!arbitrary) return false;
-  const value = arbitrary[2];
-  const times = [...value.matchAll(/(\d+)ms/g)].map((match) => match[1]);
+  const value = arbitrary[2].replaceAll("var(--ease-house)", "");
+  const times = [...value.matchAll(/(\d*\.?\d+)(ms|s)(?![a-z])/g)].map(([, amount, unit]) =>
+    String(Number(amount) * (unit === "s" ? 1000 : 1)),
+  );
   return (
     times.some((time) => !MOTION_DURATIONS.has(time)) ||
-    /cubic-bezier|linear|ease-in|ease-out/.test(value)
+    /cubic-bezier|linear|steps\(|\bease(-in|-out)?\b/.test(value)
   );
 };
 
