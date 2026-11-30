@@ -161,17 +161,6 @@ describe("a patient's coverage", () => {
     });
   });
 
-  it("removes the coverage, leaving the patient private", async () => {
-    const { organization, receptionist, add, coverages } = await patientWithInsurers();
-    const added = await add(receptionist);
-
-    expect(await organization.removeCoverage(receptionist, { coverageId: added.id })).toEqual({
-      ok: true,
-    });
-
-    expect(await coverages()).toEqual([]);
-  });
-
   it("offers no deactivated insurer, and keeps it on the coverage that has it", async () => {
     const { organization, receptionist, patientId, osde, apross, add, coverages } =
       await patientWithInsurers();
@@ -203,7 +192,9 @@ describe("a patient's coverage", () => {
     ).toEqual({ ok: false, reason: "insurerInactive" });
     expect(await coverages()).toMatchObject([{ insurerName: "Apross", memberNumber: "123" }]);
 
-    await organization.removeCoverage(receptionist, { coverageId: added.id });
+    expect(await organization.removeCoverage(receptionist, { coverageId: added.id })).toEqual({
+      ok: true,
+    });
     expect(
       await organization.addCoverage(receptionist, {
         patientId,

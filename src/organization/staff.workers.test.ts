@@ -838,7 +838,7 @@ describe("setting an organization up", () => {
     });
   });
 
-  it("changes nothing, and creates no user, when the organization is already set up", async () => {
+  it("refuses, changes nothing, and creates no user, when the organization is already set up", async () => {
     fakeAccounts.reset();
 
     expect(
@@ -850,5 +850,15 @@ describe("setting an organization up", () => {
       }),
     ).toEqual({ ok: false, reason: "alreadySetUp" });
     expect(fakeAccounts.calls).toEqual([]);
+    expect(await organization.viewer(adminCaller)).toMatchObject({
+      viewer: { organizationName: "Consultorios Prueba" },
+    });
+    expect(await organization.listOffices(adminCaller)).toMatchObject({
+      offices: [{ name: "Sede Centro", address: "Av. Colón 100" }],
+    });
+    const staff = await organization.listStaff(adminCaller);
+    expect(staff.ok && staff.staff).toMatchObject([
+      { name: "Ana Admin", email: "ana@example.com" },
+    ]);
   });
 });
