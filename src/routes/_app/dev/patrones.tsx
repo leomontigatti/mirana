@@ -1,5 +1,5 @@
 import { Link, createFileRoute, notFound } from "@tanstack/react-router";
-import { BuildingIcon, CalendarXIcon, UserRoundIcon, UsersIcon } from "lucide-react";
+import { BuildingIcon, CalendarXIcon, CircleDotIcon, UserRoundIcon, UsersIcon } from "lucide-react";
 import { useState } from "react";
 import type { ReactNode } from "react";
 
@@ -134,7 +134,8 @@ function PatternSettings() {
 }
 
 function PatternFilters() {
-  const [practitioner, setPractitioner] = useState<string | null>("laura");
+  const [practitioners, setPractitioners] = useState<string[]>(["laura"]);
+  const [statuses, setStatuses] = useState<string[]>(["booked", "confirmed", "checkedIn"]);
   return (
     <FilterBar
       groups={[
@@ -143,22 +144,37 @@ function PatternFilters() {
           label: "Consultorio",
           icon: BuildingIcon,
           required: true,
-          value: "room-1",
-          options: [{ value: "room-1", label: "Consultorio 1", section: "Sede Centro" }],
+          single: true,
+          values: ["room-1"],
+          options: [{ value: "room-1", label: "Consultorio 1", section: "Sede Centro", count: 12 }],
         },
         {
           id: "practitioner",
           label: "Profesional",
           icon: UserRoundIcon,
-          value: practitioner,
+          values: practitioners,
           options: [
-            { value: "laura", label: "Dra. Laura Díaz" },
-            { value: "pablo", label: "Dr. Pablo Ruiz" },
+            { value: "laura", label: "Dra. Laura Díaz", count: 8 },
+            { value: "pablo", label: "Dr. Pablo Ruiz", count: 4 },
+            { value: "ines", label: "Dra. Inés Sosa", count: 0 },
+          ],
+        },
+        {
+          id: "status",
+          label: "Estado",
+          icon: CircleDotIcon,
+          values: statuses,
+          options: [
+            { value: "booked", label: "Reservado", count: 5 },
+            { value: "confirmed", label: "Confirmado", count: 4 },
+            { value: "checkedIn", label: "En sala", count: 1 },
+            { value: "attended", label: "Atendido", count: 2 },
+            { value: "noShow", label: "Ausente", count: 0 },
+            { value: "cancelled", label: "Cancelado", count: 1 },
           ],
         },
       ]}
-      onPick={(_, value) => setPractitioner(value)}
-      onRemove={() => setPractitioner(null)}
+      onChange={(id, values) => (id === "status" ? setStatuses : setPractitioners)(values)}
     />
   );
 }
@@ -460,7 +476,7 @@ function Patterns() {
           <CreateButton link={<Link to="/obras-sociales/nueva" />}>Nueva obra social</CreateButton>
           <EmptyStateLink
             variant="outline"
-            link={<Link to="/obras-sociales" search={{ archivadas: true }} />}
+            link={<Link to="/obras-sociales" search={{ estado: ["archivados"] }} />}
           >
             Ver archivadas
           </EmptyStateLink>

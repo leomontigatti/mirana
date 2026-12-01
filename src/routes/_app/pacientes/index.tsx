@@ -6,7 +6,13 @@ import * as z from "zod";
 import { DataTable, RowName, useServerDataTable } from "#/components/data-table.tsx";
 import type { DataTableColumn } from "#/components/data-table.tsx";
 import { EmptyState, EmptyStateLink } from "#/components/empty-state.tsx";
-import { includesArchivedPick, archivedFilter } from "#/components/filter-groups.ts";
+import {
+  defaultRecordStates,
+  pickedOf,
+  recordStateFilter,
+  recordStates,
+  showsRecord,
+} from "#/components/filter-groups.ts";
 import { ArchivedBadge, ErrorAlert, RefusalMessage } from "#/components/admin-form.tsx";
 import { CreateButton } from "#/components/form-page.tsx";
 import { PageHeader } from "#/components/page-header.tsx";
@@ -26,14 +32,29 @@ export const Route = createFileRoute("/_app/pacientes/")({
   // The search text stays out of the address: a URL ends up in proxy logs and
   // the browser's history, and patient data must not.
   validateSearch: z.object({
-    archivados: z.boolean().optional().catch(undefined),
+    estado: z.array(z.enum(recordStates)).optional().catch(undefined),
     pagina: z.number().int().positive().optional().catch(undefined),
   }),
   loaderDeps: ({ search }) => ({
-    includeInactive: search.archivados ?? false,
+    states: search.estado ?? defaultRecordStates,
     page: search.pagina,
   }),
-  loader: ({ deps }) => getPatients({ data: deps }),
+  // PROTOTYPE LEO-37: the page, then the totals with and without the archived
+  // ones for the counts; an archived-only pick narrows the page in the browser.
+  loader: async ({ deps }) => {
+    const includeInactive = deps.states.length === 0 || deps.states.includes("archivados");
+    const [listed, activeOnly, everyone] = await Promise.all([
+      getPatients({ data: { includeInactive, page: deps.page } }),
+      getPatients({ data: { includeInactive: false } }),
+      getPatients({ data: { includeInactive: true } }),
+    ]);
+    if (!listed.ok) {
+      return listed;
+    }
+    const active = activeOnly.ok ? activeOnly.total : 0;
+    const counts = { active, archived: (everyone.ok ? everyone.total : 0) - active };
+    return { ...listed, counts };
+  },
   component: Patients,
 });
 
@@ -42,7 +63,7 @@ function Patients() {
   if (!result.ok) {
     return <RefusalMessage message={patientRefusalMessages[result.reason]} />;
   }
-  return <Registry listed={result} />;
+  return <Registry listed={result} counts={result.counts} />;
 }
 
 /** The registry's page with no search; with one, only what it found. */
@@ -53,13 +74,20 @@ function shownPatients(listed: PatientPage, { searching, found }: PatientSearch)
   return found?.ok ? found.patients : [];
 }
 
-function Registry({ listed }: { listed: PatientPage }) {
-  const { archivados } = Route.useSearch();
+function Registry({
+  listed,
+  counts,
+}: {
+  listed: PatientPage;
+  counts: { active: number; archived: number };
+}) {
+  const states = Route.useSearch().estado ?? defaultRecordStates;
+  const archivados = states.length === 0 || states.includes("archivados");
   const navigate = Route.useNavigate();
   const [query, setQuery] = useState("");
-  const search = usePatientSearch(query, archivados === true);
+  const search = usePatientSearch(query, archivados);
   const table = useServerDataTable({
-    rows: shownPatients(listed, search),
+    rows: shownPatients(listed, search).filter((patient) => showsRecord(states, patient.active)),
     columns,
     getRowId: (patient) => patient.id,
   });
@@ -70,8 +98,6 @@ function Registry({ listed }: { listed: PatientPage }) {
     onPageChange: (pagina: number) =>
       void navigate({ search: (previous) => ({ ...previous, pagina }) }),
   };
-  const changeStatus = (value: string | null) =>
-    void navigate({ search: { archivados: includesArchivedPick(value) } });
 
   return (
     <div className="flex flex-col gap-6">
@@ -95,9 +121,11 @@ function Registry({ listed }: { listed: PatientPage }) {
             loading: search.waiting,
           }}
           filters={{
-            groups: [archivedFilter(archivados, { group: "Archivados", included: "Incluidos" })],
-            onPick: (_id, value) => changeStatus(value),
-            onRemove: () => changeStatus(null),
+            groups: [
+              recordStateFilter(states, counts, { active: "Activos", archived: "Archivados" }),
+            ],
+            onChange: (_id, values) =>
+              void navigate({ search: { estado: pickedOf(recordStates, values) } }),
           }}
           pager={search.searching ? undefined : pager}
           noRecords={!search.searching && listed.total === 0}
@@ -126,7 +154,7 @@ function NoPatients(props: { search: PatientSearch; archivados?: boolean; onlyIn
     !archivados && (
       <EmptyStateLink
         variant={variant}
-        link={<Link to="/pacientes" search={{ archivados: true }} />}
+        link={<Link to="/pacientes" search={{ estado: ["archivados"] }} />}
       >
         Ver archivados
       </EmptyStateLink>

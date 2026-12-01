@@ -7,7 +7,13 @@ import { ActionsMenu, ArchivedBadge } from "#/components/admin-form.tsx";
 import { DataTable, NoMatches, RowName, useClientDataTable } from "#/components/data-table.tsx";
 import type { DataTableColumn } from "#/components/data-table.tsx";
 import { EmptyState, EmptyStateLink } from "#/components/empty-state.tsx";
-import { archivedFilter, includesArchivedPick } from "#/components/filter-groups.ts";
+import {
+  defaultRecordStates,
+  pickedOf,
+  recordStateFilter,
+  recordStates,
+  showsRecord,
+} from "#/components/filter-groups.ts";
 import { CreateButton } from "#/components/form-page.tsx";
 import { PageHeader } from "#/components/page-header.tsx";
 import { DropdownMenuItem } from "#/components/ui/dropdown-menu.tsx";
@@ -22,10 +28,10 @@ import { RefusedPage } from "#/routes/_app/consultorios/-shared.tsx";
 
 export const Route = createFileRoute("/_app/consultorios/")({
   validateSearch: z.object({
-    archivados: z.boolean().optional().catch(undefined),
+    estado: z.array(z.enum(recordStates)).optional().catch(undefined),
   }),
-  loaderDeps: ({ search }) => ({ includeInactive: search.archivados ?? false }),
-  loader: ({ deps }) => getOfficeWithRooms({ data: deps }),
+  // PROTOTYPE LEO-37: every room, narrowed and counted in the browser.
+  loader: () => getOfficeWithRooms({ data: { includeInactive: true } }),
   head: () => ({ meta: [{ title: "Consultorios · underthing" }] }),
   component: Rooms,
 });
@@ -117,16 +123,17 @@ function RoomTable(props: {
   onCreate?: () => void;
 }) {
   const { rooms, onOpen } = props;
-  const { archivados } = Route.useSearch();
+  const states = Route.useSearch().estado ?? defaultRecordStates;
   const navigate = Route.useNavigate();
+  const active = rooms.filter((room) => room.active).length;
   const { table, pager, query, setQuery } = useClientDataTable({
-    rows: rooms.map((room) => ({ ...room, open: onOpen && (() => onOpen(room)) })),
+    rows: rooms
+      .filter((room) => showsRecord(states, room.active))
+      .map((room) => ({ ...room, open: onOpen && (() => onOpen(room)) })),
     columns,
     getRowId: (room) => room.id,
     searchText: (room) => room.name,
   });
-  const changeStatus = (value: string | null) =>
-    void navigate({ search: (prev) => ({ ...prev, archivados: includesArchivedPick(value) }) });
 
   return (
     <DataTable
@@ -139,9 +146,17 @@ function RoomTable(props: {
         placeholder: "Buscar por nombre",
       }}
       filters={{
-        groups: [archivedFilter(archivados, { group: "Archivados", included: "Incluidos" })],
-        onPick: (_id, value) => changeStatus(value),
-        onRemove: () => changeStatus(null),
+        groups: [
+          recordStateFilter(
+            states,
+            { active, archived: rooms.length - active },
+            { active: "Activos", archived: "Archivados" },
+          ),
+        ],
+        onChange: (_id, values) =>
+          void navigate({
+            search: (prev) => ({ ...prev, estado: pickedOf(recordStates, values) }),
+          }),
       }}
       noRecords={rooms.length === 0}
       empty={
@@ -172,7 +187,7 @@ function NoRooms(props: { onlyInactive: boolean; onCreate?: () => void }) {
       {props.onlyInactive && (
         <EmptyStateLink
           variant={canAdd ? "outline" : "default"}
-          link={<Link to="/consultorios" search={{ archivados: true }} />}
+          link={<Link to="/consultorios" search={{ estado: ["archivados"] }} />}
         >
           Ver archivados
         </EmptyStateLink>

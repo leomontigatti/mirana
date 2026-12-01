@@ -1,14 +1,19 @@
 import { ArchiveIcon } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 
-// What `FilterBar` shows: which groups are applied, which can be added, and how
-// a group's options are listed.
+// PROTOTYPE LEO-37: multi-value filters with counts. Throwaway, on
+// prototype/LEO-37 only; the implementation rewrites it test-first.
+
+// What `FilterBar` shows: each group's values, which are picked, and how many
+// records each would match.
 
 export interface FilterOption {
   value: string;
   label: string;
   /** The heading it sits under in its group's menu. */
   section?: string;
+  /** How many records it matches, given the other groups' picks. */
+  count?: number;
 }
 
 export interface FilterGroup {
@@ -16,25 +21,11 @@ export interface FilterGroup {
   label: string;
   icon?: LucideIcon;
   options: FilterOption[];
-  value: string | null;
+  values: string[];
+  /** Holds one value at most: a pick replaces the last one and closes the list. */
+  single?: boolean;
   /** Always holds a value, so it has no way to be removed. */
   required?: boolean;
-}
-
-export type AppliedGroup = FilterGroup & { selected: FilterOption };
-
-const selectedOption = (group: FilterGroup) =>
-  group.options.find((option) => option.value === group.value);
-
-export function appliedGroups(groups: FilterGroup[]): AppliedGroup[] {
-  return groups.flatMap((group) => {
-    const selected = selectedOption(group);
-    return selected ? [{ ...group, selected }] : [];
-  });
-}
-
-export function addableGroups(groups: FilterGroup[]): FilterGroup[] {
-  return groups.filter((group) => !selectedOption(group) && group.options.length > 0);
 }
 
 export const folded = (text: string) =>
@@ -56,24 +47,37 @@ export function optionSections(options: FilterOption[]) {
   return [...sections].map(([name, listed]) => ({ name, options: listed }));
 }
 
+/** The picked values that are among `allowed`, in its order. */
+export const pickedOf = <T extends string>(allowed: readonly T[], values: string[]): T[] =>
+  allowed.filter((one) => values.includes(one));
+
+export const recordStates = ["activos", "archivados"] as const;
+
+export type RecordState = (typeof recordStates)[number];
+
+export const defaultRecordStates: RecordState[] = ["activos"];
+
 /**
- * The `Archivados` filter of a list that hides archived records until asked:
- * not applied, the list shows the active ones; applied, the archived ones too.
- * `labels` agree with the records' gender (`Archivadas`, `Incluidas`).
+ * The `Estado` filter of a list that keeps archived records: active and
+ * archived, each with its count. `labels` agree with the records' gender.
  */
-export function archivedFilter(
-  included: boolean | undefined,
-  labels: { group: string; included: string },
+export function recordStateFilter(
+  states: RecordState[],
+  counts: { active: number; archived: number },
+  labels: { active: string; archived: string },
 ): FilterGroup {
   return {
-    id: "archivados",
-    label: labels.group,
+    id: "estado",
+    label: "Estado",
     icon: ArchiveIcon,
-    value: included ? "incluidos" : null,
-    options: [{ value: "incluidos", label: labels.included }],
+    values: states,
+    options: [
+      { value: "activos", label: labels.active, count: counts.active },
+      { value: "archivados", label: labels.archived, count: counts.archived },
+    ],
   };
 }
 
-/** The search value an archived filter's pick puts in the address: set only to include them. */
-export const includesArchivedPick = (value: string | null) =>
-  value === "incluidos" ? true : undefined;
+/** Whether a record in `active` shows under the picked states; none picked shows every one. */
+export const showsRecord = (states: RecordState[], active: boolean) =>
+  states.length === 0 || states.includes(active ? "activos" : "archivados");

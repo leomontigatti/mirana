@@ -198,7 +198,7 @@ function NotificationLink({ notification }: { notification: Notification }) {
             search={{
               consultorio: roomId,
               fecha: date,
-              cancelados: notification.kind === "appointmentCancelled" ? true : undefined,
+              estado: notification.kind === "appointmentCancelled" ? [] : undefined,
             }}
           />
         }

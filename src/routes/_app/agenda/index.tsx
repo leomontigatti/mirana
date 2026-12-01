@@ -9,7 +9,7 @@ import { PageHeader } from "#/components/page-header.tsx";
 import { DateInput } from "#/components/date-time-input.tsx";
 import { isLocalDate } from "#/components/date-time-text.ts";
 import { Button } from "#/components/ui/button.tsx";
-import { mondayOf } from "#/lib/appointments.ts";
+import { appointmentStatuses, mondayOf } from "#/lib/appointments.ts";
 import { visibleWeekHours } from "#/lib/calendar-layout.ts";
 import { practiceTimeZone } from "#/lib/dates.ts";
 import { formatLocalDate } from "#/lib/dates.ts";
@@ -21,6 +21,7 @@ import { AppointmentDialog } from "#/routes/_app/agenda/-appointment.tsx";
 import type { PickedAppointment } from "#/routes/_app/agenda/-appointment.tsx";
 import { DayColumn, TimeAxis, WeekGridFrame } from "#/routes/_app/agenda/-calendar.tsx";
 import type { PickedCell } from "#/routes/_app/agenda/-calendar.tsx";
+import { narrowedWeek, picksOf } from "#/routes/_app/agenda/-filter-changes.ts";
 import type { CalendarSearch } from "#/routes/_app/agenda/-filter-changes.ts";
 import { CalendarFilters } from "#/routes/_app/agenda/-filters.tsx";
 
@@ -32,10 +33,10 @@ import { CalendarFilters } from "#/routes/_app/agenda/-filters.tsx";
 // rather than opening again.
 const searchSchema = z.object({
   consultorio: z.uuid().optional().catch(undefined),
-  profesional: z.uuid().optional().catch(undefined),
-  prestacion: z.uuid().optional().catch(undefined),
+  profesional: z.array(z.uuid()).optional().catch(undefined),
+  prestacion: z.array(z.uuid()).optional().catch(undefined),
+  estado: z.array(z.enum(appointmentStatuses)).optional().catch(undefined),
   fecha: z.iso.date().optional().catch(undefined),
-  cancelados: z.boolean().optional().catch(undefined),
 });
 
 type DatedSearch = CalendarSearch & { fecha: string };
@@ -48,31 +49,74 @@ function viewedSearch(search: DatedSearch, week: CalendarWeek | null): DatedSear
   return {
     ...search,
     consultorio: week.room.id,
-    profesional: week.filter.practitionerId ?? undefined,
+    profesional: week.filter.practitionerId ? [week.filter.practitionerId] : undefined,
   };
 }
 
+const lone = (list: string[] | undefined) => (list?.length === 1 ? list[0] : undefined);
+
+// PROTOTYPE LEO-37: the whole room and week, every status, so the picks narrow
+// it and count it in the browser; a lone practitioner or medical service asks
+// again for its schedules and free cells, sized to the service. The other
+// rooms' weeks come along for the room filter's counts.
 export const Route = createFileRoute("/_app/agenda/")({
   head: () => ({ meta: [{ title: "Agenda · underthing" }] }),
   validateSearch: searchSchema,
   loaderDeps: ({ search }) => search,
   loader: async ({ deps }) => {
     const date = deps.fecha ?? today(practiceTimeZone);
-    const calendar = await getCalendarWeekView({
-      data: {
-        roomId: deps.consultorio,
-        date,
-        practitionerId: deps.profesional,
-        medicalServiceId: deps.prestacion,
-        includeCancelledAndNoShow: deps.cancelados === true,
-      },
-    });
+    const whole = (roomId: string | undefined) =>
+      getCalendarWeekView({ data: { roomId, date, includeCancelledAndNoShow: true } });
+    const calendar = await whole(deps.consultorio);
     if (!calendar.ok) {
       return calendar;
     }
+    const search = viewedSearch({ ...deps, fecha: mondayOf(date) }, calendar.week);
+    if (!calendar.week) {
+      return { ...calendar, roomCards: {}, search };
+    }
+    const roomId = calendar.week.room.id;
+    const practitionerId = lone(deps.profesional);
+    const medicalServiceId = lone(deps.prestacion);
+    const [sized, ...others] = await Promise.all([
+      practitionerId || medicalServiceId
+        ? getCalendarWeekView({
+            data: {
+              roomId,
+              date,
+              practitionerId,
+              medicalServiceId,
+              includeCancelledAndNoShow: true,
+            },
+          })
+        : null,
+      ...calendar.roomChoices
+        .filter((room) => room.id !== roomId)
+        .map(async (room) => ({ room: room.id, viewed: await whole(room.id) })),
+    ]);
+    const sizedWeek = sized?.ok ? sized.week : null;
+    const week = {
+      ...calendar.week,
+      days: calendar.week.days.map((day, index) => {
+        const sizedDay = sizedWeek?.days[index];
+        return sizedDay
+          ? { ...day, schedules: sizedDay.schedules, freeStarts: sizedDay.freeStarts }
+          : day;
+      }),
+    };
+    const roomCards = Object.fromEntries(
+      others.map((other) => [
+        other.room,
+        other.viewed.ok && other.viewed.week
+          ? other.viewed.week.days.flatMap((day) => day.cards)
+          : [],
+      ]),
+    );
     return {
       ...calendar,
-      search: viewedSearch({ ...deps, fecha: mondayOf(date) }, calendar.week),
+      week,
+      roomCards,
+      search,
     };
   },
   component: Agenda,
@@ -115,15 +159,25 @@ function Agenda() {
       </div>
     );
   }
-  return <Calendar week={result.week} roomChoices={result.roomChoices} search={result.search} />;
+  return (
+    <Calendar
+      week={result.week}
+      roomChoices={result.roomChoices}
+      roomCards={result.roomCards}
+      search={result.search}
+    />
+  );
 }
 
 function Calendar(props: {
   week: CalendarWeek;
   roomChoices: Parameters<typeof CalendarFilters>[0]["roomChoices"];
+  roomCards: Parameters<typeof CalendarFilters>[0]["roomCards"];
   search: DatedSearch;
 }) {
-  const { week, search } = props;
+  const { search } = props;
+  const picks = picksOf(search);
+  const week = narrowedWeek(props.week, picks);
   const navigate = useNavigate();
   const [picked, setPicked] = useState<PickedAppointment | null>(null);
   // A booking's page opens on the room and week viewed.
@@ -154,7 +208,12 @@ function Calendar(props: {
           </>
         }
       />
-      <CalendarFilters week={week} roomChoices={props.roomChoices} search={search} />
+      <CalendarFilters
+        week={props.week}
+        roomChoices={props.roomChoices}
+        roomCards={props.roomCards}
+        search={search}
+      />
       <WeekNavigation search={search} />
       <WeekGrid
         week={week}
@@ -164,7 +223,7 @@ function Calendar(props: {
             search: {
               ...viewed,
               // The medical service filtered starts the form, with its duration.
-              prestacion: week.filter.medicalServiceId ?? undefined,
+              prestacion: lone(picks.services),
               inicio: cell.start.toISOString(),
               profesionales: [cell.practitionerId],
             },

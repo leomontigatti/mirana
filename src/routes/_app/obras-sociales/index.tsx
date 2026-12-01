@@ -6,7 +6,13 @@ import { ArchivedBadge, RefusalMessage } from "#/components/admin-form.tsx";
 import { DataTable, NoMatches, RowName, useClientDataTable } from "#/components/data-table.tsx";
 import type { DataTableColumn } from "#/components/data-table.tsx";
 import { EmptyState, EmptyStateLink } from "#/components/empty-state.tsx";
-import { includesArchivedPick, archivedFilter } from "#/components/filter-groups.ts";
+import {
+  defaultRecordStates,
+  pickedOf,
+  recordStateFilter,
+  recordStates,
+  showsRecord,
+} from "#/components/filter-groups.ts";
 import { CreateButton } from "#/components/form-page.tsx";
 import { PageHeader } from "#/components/page-header.tsx";
 import { insurerKindLabels } from "#/lib/coverages.ts";
@@ -17,9 +23,11 @@ import { refusalMessages } from "#/routes/_app/obras-sociales/-insurer-form.tsx"
 
 export const Route = createFileRoute("/_app/obras-sociales/")({
   head: () => ({ meta: [{ title: "Obras sociales y prepagas · underthing" }] }),
-  validateSearch: z.object({ archivadas: z.boolean().optional().catch(undefined) }),
-  loaderDeps: ({ search }) => ({ includeInactive: search.archivadas ?? false }),
-  loader: ({ deps }) => getInsurers({ data: deps }),
+  validateSearch: z.object({
+    estado: z.array(z.enum(recordStates)).optional().catch(undefined),
+  }),
+  // PROTOTYPE LEO-37: every insurer, narrowed and counted in the browser.
+  loader: () => getInsurers({ data: { includeInactive: true } }),
   component: Insurers,
 });
 
@@ -77,16 +85,17 @@ const columns: DataTableColumn<ListedInsurer>[] = [
 
 function InsurerTable(props: { insurers: Insurer[]; onlyInactive: boolean; isAdmin: boolean }) {
   const { insurers, onlyInactive, isAdmin } = props;
-  const { archivadas } = Route.useSearch();
+  const states = Route.useSearch().estado ?? defaultRecordStates;
   const navigate = Route.useNavigate();
+  const active = insurers.filter((insurer) => insurer.active).length;
   const { table, pager, query, setQuery } = useClientDataTable({
-    rows: insurers.map((insurer) => ({ ...insurer, canOpen: isAdmin })),
+    rows: insurers
+      .filter((insurer) => showsRecord(states, insurer.active))
+      .map((insurer) => ({ ...insurer, canOpen: isAdmin })),
     columns,
     getRowId: (insurer) => insurer.id,
     searchText: (insurer) => insurer.name,
   });
-  const changeStatus = (value: string | null) =>
-    void navigate({ search: { archivadas: includesArchivedPick(value) } });
 
   return (
     <DataTable
@@ -99,9 +108,15 @@ function InsurerTable(props: { insurers: Insurer[]; onlyInactive: boolean; isAdm
         placeholder: "Buscar por nombre",
       }}
       filters={{
-        groups: [archivedFilter(archivadas, { group: "Archivadas", included: "Incluidas" })],
-        onPick: (_id, value) => changeStatus(value),
-        onRemove: () => changeStatus(null),
+        groups: [
+          recordStateFilter(
+            states,
+            { active, archived: insurers.length - active },
+            { active: "Activas", archived: "Archivadas" },
+          ),
+        ],
+        onChange: (_id, values) =>
+          void navigate({ search: { estado: pickedOf(recordStates, values) } }),
       }}
       noRecords={insurers.length === 0}
       empty={
@@ -138,7 +153,7 @@ function NoInsurers(props: { onlyInactive: boolean; isAdmin: boolean }) {
       {onlyInactive && (
         <EmptyStateLink
           variant={isAdmin ? "outline" : "default"}
-          link={<Link to="/obras-sociales" search={{ archivadas: true }} />}
+          link={<Link to="/obras-sociales" search={{ estado: ["archivados"] }} />}
         >
           Ver archivadas
         </EmptyStateLink>

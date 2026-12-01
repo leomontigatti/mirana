@@ -8,6 +8,7 @@ import { ErrorAlert, RefusalMessage } from "#/components/admin-form.tsx";
 import { DataTable, NoMatches, RowName, useServerDataTable } from "#/components/data-table.tsx";
 import type { DataTableColumn } from "#/components/data-table.tsx";
 import { EmptyState } from "#/components/empty-state.tsx";
+import { pickedOf } from "#/components/filter-groups.ts";
 import type { FilterGroup } from "#/components/filter-groups.ts";
 import { PageHeader } from "#/components/page-header.tsx";
 import { useDebounced } from "#/hooks/use-debounced.ts";
@@ -26,19 +27,41 @@ import { MessageStatus, refusalMessages } from "#/routes/_app/conversaciones/-me
 // and which messages' words, the object decides by role
 // (docs/domain/assistant.md § Inbox).
 
+const handoffKinds = ["abierta", "cerrada", "ninguna"] as const;
+type HandoffKind = (typeof handoffKinds)[number];
+
+const onlyOpen = (kinds: HandoffKind[]) => kinds.length === 1 && kinds[0] === "abierta";
+
+// As the list's deps ask for them: the server function's type names only the page.
+const openOnly = { page: 1, withHandoff: true };
+const everyConversation = { page: 1, withHandoff: false };
+
 export const Route = createFileRoute("/_app/conversaciones/")({
   head: () => ({ meta: [{ title: "Conversaciones · underthing" }] }),
   // The search text stays out of the address: a URL ends up in proxy logs and
   // the browser's history, and patient data must not.
   validateSearch: z.object({
     pagina: z.number().int().positive().optional().catch(undefined),
-    derivacion: z.literal("abierta").optional().catch(undefined),
+    derivacion: z.array(z.enum(handoffKinds)).optional().catch(undefined),
   }),
   loaderDeps: ({ search }) => ({
     page: search.pagina,
-    withHandoff: search.derivacion === "abierta",
+    withHandoff: onlyOpen(search.derivacion ?? []),
   }),
-  loader: async ({ deps }) => ({ conversations: await getConversations({ data: deps }) }),
+  // PROTOTYPE LEO-37: the totals with and without an open handoff count the
+  // filter; `Cerrada` has no server support yet, so it neither counts nor narrows.
+  loader: async ({ deps }) => {
+    const [conversations, open, everyone] = await Promise.all([
+      getConversations({ data: deps }),
+      getConversations({ data: openOnly }),
+      getConversations({ data: everyConversation }),
+    ]);
+    const openTotal = open.ok ? open.total : 0;
+    return {
+      conversations,
+      counts: { open: openTotal, none: (everyone.ok ? everyone.total : 0) - openTotal },
+    };
+  },
   component: Conversations,
 });
 
@@ -95,16 +118,25 @@ const columns: DataTableColumn<ConversationSummary>[] = [
   { id: "at", header: "Fecha", cell: ({ lastMessage }) => messageTime(lastMessage.sentAt) },
 ];
 
-/** The `Derivación` filter: the conversations with an open handoff, or all of them. */
-function handoffFilter(withHandoff: boolean): FilterGroup {
+/** The `Derivación` filter: the conversations by their handoff, each kind counted. */
+function handoffFilter(kinds: HandoffKind[], counts: { open: number; none: number }): FilterGroup {
   return {
     id: "derivacion",
     label: "Derivación",
     icon: ArrowRightLeftIcon,
-    value: withHandoff ? "abierta" : null,
-    options: [{ value: "abierta", label: "Con derivación abierta" }],
+    values: kinds,
+    options: [
+      { value: "abierta", label: "Abierta", count: counts.open },
+      { value: "cerrada", label: "Cerrada" },
+      { value: "ninguna", label: "Sin derivación", count: counts.none },
+    ],
   };
 }
+
+/** Whether `conversation` shows under the picked kinds; none picked shows every one. */
+const showsConversation = (kinds: HandoffKind[], conversation: ConversationSummary) =>
+  kinds.length === 0 ||
+  (conversation.handoffs.length > 0 ? kinds.includes("abierta") : kinds.includes("ninguna"));
 
 /**
  * The conversations matching what is typed, asked for once typing pauses;
@@ -129,7 +161,7 @@ function useConversationSearch(typed: string, withHandoff: boolean) {
 }
 
 function Conversations() {
-  const { conversations: result } = Route.useLoaderData();
+  const { conversations: result, counts } = Route.useLoaderData();
 
   if (!result.ok) {
     return <RefusalMessage message={refusalMessages[result.reason]} />;
@@ -140,21 +172,24 @@ function Conversations() {
         title="Conversaciones"
         description="Los mensajes de WhatsApp con los pacientes."
       />
-      <ConversationTable listed={result} />
+      <ConversationTable listed={result} counts={counts} />
     </div>
   );
 }
 
 function ConversationTable(props: {
   listed: { conversations: ConversationSummary[]; total: number; page: number };
+  counts: { open: number; none: number };
 }) {
   const { listed } = props;
   const navigate = Route.useNavigate();
-  const { derivacion } = Route.useSearch();
-  const withHandoff = derivacion === "abierta";
+  const kinds = Route.useSearch().derivacion ?? [];
+  const withHandoff = onlyOpen(kinds);
   const [query, setQuery] = useState("");
   const search = useConversationSearch(query, withHandoff);
-  const shown = search.searching ? (search.found?.conversations ?? []) : listed.conversations;
+  const shown = (
+    search.searching ? (search.found?.conversations ?? []) : listed.conversations
+  ).filter((conversation) => showsConversation(kinds, conversation));
   const table = useServerDataTable({
     rows: shown,
     columns,
@@ -187,13 +222,15 @@ function ConversationTable(props: {
           loading: search.waiting,
         }}
         filters={{
-          groups: [handoffFilter(withHandoff)],
+          groups: [handoffFilter(kinds, props.counts)],
           // A new filter starts the list over, on its first page.
-          onPick: () => void navigate({ search: { derivacion: "abierta" } }),
-          onRemove: () => void navigate({ search: {} }),
+          onChange: (_id, values) =>
+            void navigate({
+              search: values.length === 0 ? {} : { derivacion: pickedOf(handoffKinds, values) },
+            }),
         }}
         pager={search.searching ? searchPager : pager}
-        noRecords={!search.searching && !withHandoff && listed.total === 0}
+        noRecords={!search.searching && kinds.length === 0 && listed.total === 0}
         empty={<NoConversations search={search} withHandoff={withHandoff} />}
       />
       {more && <p className="text-muted-foreground text-sm">{more}</p>}

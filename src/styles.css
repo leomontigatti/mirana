@@ -271,6 +271,31 @@
   }
 }
 
+/* PROTOTYPE LEO-37: a filter's picked value arrives in its button. */
+@utility animate-badge-in {
+  animation: badge-in 200ms var(--ease-house) both;
+}
+
+@keyframes badge-in {
+  from {
+    opacity: 0;
+    scale: 0.8;
+    filter: blur(2px);
+  }
+}
+
+/* PROTOTYPE LEO-37: a count rolls up to its new number. */
+@utility animate-count-roll {
+  animation: count-roll 150ms var(--ease-house) both;
+}
+
+@keyframes count-roll {
+  from {
+    opacity: 0;
+    translate: 0 60%;
+  }
+}
+
 @keyframes navigation-wait {
   from {
     opacity: 0;
