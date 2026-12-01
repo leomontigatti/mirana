@@ -7,7 +7,8 @@
   // `@shadcn/lint` is an Oxlint JS plugin `vite.config.ts` loads by name.
   "ignoreDependencies": ["shadcn", "skills", "@shadcn/lint"],
   // The Workers runtime types `pnpm types:generate` writes: Cloudflare's, not ours.
-  "ignorePatterns": ["worker-configuration.d.ts"],
+  // ReUI's components, vendored as they ship (docs/agents/shadcn.md).
+  "ignorePatterns": ["worker-configuration.d.ts", "src/components/reui/**"],
   // The repo's own Oxlint JS plugins, and the Worker the object tests run
   // against, all loaded by path from `vite.config.ts`.
   "entry": [

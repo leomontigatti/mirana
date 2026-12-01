@@ -208,12 +208,13 @@ const lintConfigSchema = z.object({
     .default([]),
 });
 
-// What the count skips: vendored skills and generated code, as lint's own
+// What the count skips: vendored skills, ReUI's components and generated code, as lint's own
 // ignorePatterns in vite.config.ts. Kept here rather than read from there, so a
 // path added to lint's ignores is still counted and must be listed.
 const notCounted = [
   ".agents/skills/**",
   ".claude/skills/**",
+  "src/components/reui/**",
   "src/routeTree.gen.ts",
   "src/organization/migrations/**",
   "worker-configuration.d.ts",

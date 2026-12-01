@@ -51,15 +51,24 @@ Its free items (`c-*` examples and the primitives they pull, such as `@reui/filt
   time picker, a stepper, a timeline, a tree. `pnpm exec shadcn search @reui -q <words>` lists
   its items and `pnpm exec shadcn view @reui/<name>` prints one; [reui.io/llms.txt](https://reui.io/llms.txt)
   indexes the docs.
-- **Install with ReUI's defaults.** `pnpm exec shadcn add @reui/<name> --diff`, then keep the
-  item's structure, classes and motion as it ships, the way a stock shadcn component lands. Its
-  own files go in `src/components/reui/`. Its `registryDependencies` name stock components the
-  CLI lists as `overwrite` when we already have them (`@reui/filters` lists eight, `button` and
-  `popover` among them): keep ours, never `--overwrite`, and check that the item renders on them.
-- **Its tokens are in `src/styles.css`** with ReUI's default values: `--info-foreground`,
-  `--success-foreground`, `--warning-foreground` and `--invert`. `--info`, `--success`,
-  `--warning` and `--destructive-foreground` keep ours: our components write text in them, and
-  ReUI's yellow and emerald 500 are 1.9:1 and 2.5:1 on white.
+- **ReUI's code is vendored as it ships.** Its own files go in `src/components/reui/`, which
+  lint (type errors included), formatting, `check:type-assertions`, `check:file-tokens` and
+  fallow skip: its type assertions, inline styles and raw colours are ReUI's to keep, and a sync
+  replaces the files whole. A screen that uses it is ours and stays under every rule. The npm
+  packages an item brings show in fallow's unused dependencies, a warning, since only the
+  skipped folder imports them.
+- **Install with the CLI.** `pnpm exec shadcn add @reui/<name>`, answering no to every
+  `overwrite` it asks about our `src/components/ui` (`@reui/filters` asks for eight, `button`
+  and `popover` among them): keep ours, never `--overwrite`, and check in the browser that the
+  item renders on them.
+- **Revert the CLI's token rewrite.** An install writes ReUI's `--info`, `--success` and
+  `--warning` into `src/styles.css`; take them back out. Those three and
+  `--destructive-foreground` keep our values, because our components write text in them and
+  ReUI's yellow and emerald 500 are 1.9:1 and 2.5:1 on white. The tokens ReUI adds,
+  `--info-foreground`, `--success-foreground`, `--warning-foreground` and `--invert`, carry its
+  default values.
 - **Not from ReUI**: its Sonner toasts (toasts are our `toast`, above) and its Phone Input,
   which brings `react-phone-number-input` and `libphonenumber-js` (LEO-44 removes that). Pro
-  blocks need a licence key and are not used.
+  blocks need a licence key and are not used. `@reui/badge`'s `invert-outline` (zinc-50 text on
+  the background) and `focus*` variants (on a `focus` colour nobody defines) don't render
+  readably here: use its other variants.

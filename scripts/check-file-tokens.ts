@@ -17,8 +17,9 @@ import { fileURLToPath } from "node:url";
 export const maxEstimatedTokens = 5_500;
 
 const sourceFilePattern = /\.(ts|tsx)$/;
-// Tests grow with the cases they cover, and generated files are not edited.
-const exemptFilePattern = /\.test\.tsx?$|\.d\.ts$|\.gen\.ts$/;
+// Tests grow with the cases they cover, generated files are not edited, and
+// ReUI's components are vendored as they ship (docs/agents/shadcn.md).
+const exemptFilePattern = /\.test\.tsx?$|\.d\.ts$|\.gen\.ts$|^src\/components\/reui\//;
 
 export type FileTokenViolation = {
   estimatedTokens: number;
