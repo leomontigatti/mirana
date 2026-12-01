@@ -36,7 +36,8 @@ import {
   transcribeVoiceNotes,
   unintelligibleTurn,
 } from "#/organization/voice-notes.ts";
-import { deliverReply, maySend, says } from "#/organization/turn-replies.ts";
+import { answerTurn, says } from "#/organization/turn-answer.ts";
+import { maySend, whatsappOutlet } from "#/organization/turn-replies.ts";
 import { settleTurn } from "#/organization/turn-settling.ts";
 import { claimTurn, releaseTurn, settleLostTurn } from "#/organization/turn-claims.ts";
 import { organizationName } from "#/organization/members.ts";
@@ -49,9 +50,10 @@ import type { Job, JobServices } from "#/organization/jobs.ts";
 // model interprets, underthing decides: the model's tools read only what the
 // conversation's number may know, nothing clinical; the model judges each
 // new patient message, whether it needs the practitioner; and the code here
-// settles the turn, whose reply `turn-replies.ts` sends when underthing
-// allows it. The assistant keeps answering while a handoff is open, told
-// what it is about so it leaves that topic to the person. A photo or a file
+// settles the turn, whose answer `turn-answer.ts` decides and
+// `turn-replies.ts` sends when underthing allows it. The assistant keeps
+// answering while a handoff is open, told what it is about so it leaves that
+// topic to the person. A photo or a file
 // never reaches the model, and goes to reception; a voice note reaches it as
 // its transcript (`voice-notes.ts`), and one nobody could understand does
 // not reach it. Nothing here logs a patient's words or data.
@@ -418,10 +420,15 @@ async function runTurn(
     return null;
   }
   const replying = { conversationId, read, appointments: view };
-  return () =>
-    deliverReply(database, cloud, model, {
+  const outlet = whatsappOutlet(database, cloud, {
+    conversationId,
+    phone: read.phone,
+    rulesVersion: turn.rules.version,
+    mayReply: () => mayReply(database, cloud, replying),
+  });
+  return async () => {
+    await answerTurn(database, model, outlet, {
       conversationId,
-      phone: read.phone,
       patients: read.patients.map((one) => one.firstName),
       answered,
       settled,
@@ -431,8 +438,8 @@ async function runTurn(
       reply: turn.reply,
       rules: turn.rules,
       proposed: turn.proposed,
-      mayReply: () => mayReply(database, cloud, replying),
     });
+  };
 }
 
 function mediaKindsOf(messages: { type: string }[]): MediaType[] {

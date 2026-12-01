@@ -12,7 +12,7 @@ import { notify } from "#/organization/notifications.ts";
 import { holdForOptOut } from "#/organization/opt-out-holds.ts";
 import { handoffWanted, unansweredReasons } from "#/organization/turn-handoffs.ts";
 import type { Judgement, TurnToSort } from "#/organization/turn-handoffs.ts";
-import type { SettledTurn } from "#/organization/turn-replies.ts";
+import type { SettledTurn } from "#/organization/turn-answer.ts";
 import { conversation, handoff, whatsappMessage } from "#/organization/whatsapp-schema.ts";
 import { isHeld, patientsReachedAt } from "#/organization/whatsapp-messages.ts";
 
