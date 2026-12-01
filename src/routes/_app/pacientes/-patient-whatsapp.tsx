@@ -1,5 +1,5 @@
 import { Link } from "@tanstack/react-router";
-import { MessagesSquareIcon } from "lucide-react";
+import { MessageCircleIcon, MessageCircleOffIcon, MessagesSquareIcon } from "lucide-react";
 
 import { useFormAction } from "#/components/admin-form.tsx";
 import { patientRefusalMessages } from "#/components/patient-save.ts";
@@ -40,6 +40,7 @@ export function WhatsappMenuItem(props: { patient: Patient; consent: WhatsappCon
       disabled={props.consent.pending}
       onClick={() => props.consent.set(!whatsappConsent)}
     >
+      {whatsappConsent ? <MessageCircleOffIcon /> : <MessageCircleIcon />}
       {whatsappConsent ? "Dejar de enviar por WhatsApp" : "Volver a enviar por WhatsApp"}
     </DropdownMenuItem>
   );

@@ -1,4 +1,4 @@
-import { DoorOpenIcon } from "lucide-react";
+import { BuildingIcon, DoorOpenIcon } from "lucide-react";
 import { Link, createFileRoute } from "@tanstack/react-router";
 import type { ReactNode } from "react";
 import * as z from "zod";
@@ -60,6 +60,7 @@ function EditRooms(props: { office: Office; rooms: Room[]; onlyInactive: boolean
           <>
             <ActionsMenu disabled={false}>
               <DropdownMenuItem render={<Link to="/consultorios/sede" />}>
+                <BuildingIcon />
                 Datos de la sede
               </DropdownMenuItem>
             </ActionsMenu>

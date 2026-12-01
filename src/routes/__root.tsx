@@ -5,7 +5,6 @@ import {
   createRootRouteWithContext,
   useLoaderData,
 } from "@tanstack/react-router";
-import { LucideProvider } from "lucide-react";
 import type { ReactNode } from "react";
 
 import { SignInProvider } from "#/components/sign-in-provider.tsx";
@@ -41,9 +40,7 @@ function RootDocument({ children }: { children: ReactNode }) {
       </head>
       <body>
         <SignInProvider config={useLoaderData({ from: "__root__" })}>
-          <LucideProvider strokeWidth={1.75}>
-            <Toaster>{children}</Toaster>
-          </LucideProvider>
+          <Toaster>{children}</Toaster>
         </SignInProvider>
         <Scripts />
       </body>

@@ -1,4 +1,4 @@
-import { UsersIcon } from "lucide-react";
+import { Trash2Icon, UsersIcon } from "lucide-react";
 import { useStore } from "@tanstack/react-form";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
@@ -132,6 +132,7 @@ export function useGuardianRecord(patientId: string, guardian: Guardian): Record
       <>
         <ActionsMenu disabled={action.pending || busy}>
           <DropdownMenuItem variant="destructive" onClick={() => setConfirming(true)}>
+            <Trash2Icon />
             Quitar
           </DropdownMenuItem>
         </ActionsMenu>

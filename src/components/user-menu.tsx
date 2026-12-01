@@ -1,5 +1,5 @@
 import { Link } from "@tanstack/react-router";
-import { ChevronDownIcon } from "lucide-react";
+import { ChevronDownIcon, KeyRoundIcon, LogOutIcon } from "lucide-react";
 
 import { passwordChangePath } from "#/components/app-nav.ts";
 import { Avatar, AvatarFallback } from "#/components/ui/avatar.tsx";
@@ -36,9 +36,13 @@ export function UserMenu(props: {
         </DropdownMenuGroup>
         <DropdownMenuSeparator />
         <DropdownMenuItem render={<Link to={passwordChangePath} />}>
+          <KeyRoundIcon />
           Cambiar contraseña
         </DropdownMenuItem>
-        <DropdownMenuItem onClick={props.onSignOut}>Cerrar sesión</DropdownMenuItem>
+        <DropdownMenuItem onClick={props.onSignOut}>
+          <LogOutIcon />
+          Cerrar sesión
+        </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>
   );

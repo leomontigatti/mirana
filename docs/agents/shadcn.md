@@ -32,9 +32,9 @@ from it.
   re-added or overwritten from the registry. An upstream fix that matters is applied by
   hand. Record a deliberate divergence from shadcn in a comment at the top of the file,
   with its reason.
-- **A new component keeps shadcn's edges and motion.** Its stock `border-input`,
+- **A new component keeps shadcn's edges, motion and cursors.** Its stock `border-input`,
   `ring-1 ring-foreground/10`, `shadow-xs` to `shadow-lg` and `duration-100` pass
-  `ui/edge-tokens` and `ui/motion-tokens` (Edges and Motion in [style-guide.md](./style-guide.md));
-  `pnpm lint` names what is off those scales, and `ui/no-cursor-class` its `cursor-default`,
-  which is dropped.
+  `ui/edge-tokens` and `ui/motion-tokens` (Edges and Motion in [style-guide.md](./style-guide.md)),
+  and `pnpm lint` names what is off those scales. Its `cursor-default` stays: `ui/no-cursor-class`
+  is off in `src/components/ui`.
 - **The style rules** for how components are used are in [style-guide.md](./style-guide.md).

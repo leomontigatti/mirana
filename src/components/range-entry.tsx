@@ -1,4 +1,5 @@
 import type { NavigateOptions } from "@tanstack/react-router";
+import { Trash2Icon } from "lucide-react";
 import { useState } from "react";
 import type * as z from "zod";
 
@@ -216,6 +217,7 @@ function useDeletion<R extends string>(
       <>
         <ActionsMenu disabled={remove.pending || busy}>
           <DropdownMenuItem variant="destructive" onClick={() => setConfirming(true)}>
+            <Trash2Icon />
             Eliminar
           </DropdownMenuItem>
         </ActionsMenu>

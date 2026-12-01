@@ -17,11 +17,10 @@
 // - `use-archived-badge`: a `Badge` hand-written as a record's state (`Archivado`, `Activo`…).
 // - `create-names-thing`: a create's submit button labelled with a bare verb.
 // - `use-option-select`: shadcn's `Select` where `OptionSelect` belongs.
-// - `no-menu-item-icon`: an icon in a menu item.
 // - `motion-tokens`: a duration off the motion scale, or an easing of its own.
 // - `edge-tokens`: an edge off the edge scale: a shadow past `shadow-lg`, a ring of its own.
 // - `no-icon-stroke`: an icon that sets its own stroke.
-// - `no-cursor-class`: a pointer or default cursor set by hand.
+// - `no-cursor-class`: a pointer or default cursor set by a screen.
 
 const REPLACEMENTS = new Map([
   ["button", "Button"],
@@ -605,33 +604,6 @@ const useOptionSelect = {
 // `ArchiveIcon`, `Lucide…`: what lucide-react names its icons.
 const isIconName = (name) => typeof name === "string" && /^[A-Z]\w*Icon$/.test(name);
 
-// An element's children that are icons.
-const iconsIn = (node) =>
-  node.children.filter(
-    (child) => child.type === "JSXElement" && isIconName(child.openingElement.name.name),
-  );
-
-const noMenuItemIcon = {
-  meta: {
-    type: "suggestion",
-    docs: { description: "A menu item is text only." },
-    messages: {
-      icon: "A menu item is text only, with no icon: `Archivar` in red says enough (style guide, Form pages).",
-    },
-    schema: [],
-  },
-  create(context) {
-    return {
-      JSXElement(node) {
-        if (node.openingElement.name.name !== "DropdownMenuItem") return;
-        for (const icon of iconsIn(node)) {
-          context.report({ node: icon.openingElement, messageId: "icon" });
-        }
-      },
-    };
-  },
-};
-
 // A class list's words, each with its variants (`hover:`, `data-open:`…) dropped:
 // the colon of a variant sits outside brackets, a colon inside them is the value's.
 function classBases(text) {
@@ -713,19 +685,18 @@ const edgeTokens = classRule({
 });
 
 const noCursorClass = classRule({
-  description: "The base style decides which elements show a pointer.",
+  description: "A screen keeps the cursor its components set.",
   message:
-    "`{{base}}` sets the cursor by hand: every clickable element shows a pointer from the base style in `src/styles.css`, so a class neither adds nor removes it (style guide).",
+    "`{{base}}` sets the cursor from a screen: the components in `src/components/ui` keep shadcn's own, `cursor-default` on a menu item or an option and the browser's arrow on a button (style guide).",
   offends: (base) => base === "cursor-pointer" || base === "cursor-default",
 });
 
 const noIconStroke = {
   meta: {
     type: "suggestion",
-    docs: { description: "An icon takes the app's stroke." },
+    docs: { description: "An icon takes lucide's stroke." },
     messages: {
-      stroke:
-        "An icon takes the app's stroke, set once by `LucideProvider` in `src/routes/__root.tsx`: drop `{{name}}` (style guide).",
+      stroke: "An icon takes lucide's own stroke of 2: drop `{{name}}` (style guide).",
     },
     schema: [],
   },
@@ -751,7 +722,6 @@ export default {
     "no-cursor-class": noCursorClass,
     "no-icon-stroke": noIconStroke,
     "no-bare-label": noBareLabel,
-    "no-menu-item-icon": noMenuItemIcon,
     "no-raw-date-format": noRawDateFormat,
     "no-raw-form": noRawForm,
     "no-raw-empty": noRawEmpty,
