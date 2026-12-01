@@ -62,7 +62,6 @@ const columns: DataTableColumn<ListedInsurer>[] = [
     cell: (insurer) => (
       <RowName
         name={insurer.name}
-        transitionId={insurer.id}
         link={
           insurer.canOpen
             ? { to: "/obras-sociales/$insurerId", params: { insurerId: insurer.id } }

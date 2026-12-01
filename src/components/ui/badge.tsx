@@ -15,12 +15,12 @@ const badgeVariants = cva(
         default: "bg-primary text-primary-foreground [a]:hover:bg-primary/80",
         secondary: "bg-secondary text-secondary-foreground [a]:hover:bg-secondary/80",
         destructive:
-          "border-destructive-tint-border bg-destructive-tint text-destructive focus-visible:ring-destructive/20 [a]:hover:bg-destructive/20",
-        info: "border-info-tint-border bg-info-tint text-info focus-visible:ring-info/20 [a]:hover:bg-info/20",
+          "border-destructive-tint-border bg-destructive-tint text-destructive-foreground focus-visible:ring-destructive/20 [a]:hover:bg-destructive/20",
+        info: "border-info-tint-border bg-info-tint text-info-foreground focus-visible:ring-info/20 [a]:hover:bg-info/20",
         success:
-          "border-success-tint-border bg-success-tint text-success focus-visible:ring-success/20 [a]:hover:bg-success/20",
+          "border-success-tint-border bg-success-tint text-success-foreground focus-visible:ring-success/20 [a]:hover:bg-success/20",
         warning:
-          "border-warning-tint-border bg-warning-tint text-warning focus-visible:ring-warning/20 [a]:hover:bg-warning/20",
+          "border-warning-tint-border bg-warning-tint text-warning-foreground focus-visible:ring-warning/20 [a]:hover:bg-warning/20",
         outline: "border-border text-foreground [a]:hover:bg-muted [a]:hover:text-muted-foreground",
         ghost: "hover:bg-muted hover:text-muted-foreground dark:hover:bg-muted/50",
         link: "text-primary underline-offset-4 hover:underline",

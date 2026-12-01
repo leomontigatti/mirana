@@ -71,7 +71,7 @@ export function SidebarCurrentPill() {
       ref={ref}
       aria-hidden
       data-hidden=""
-      className="sidebar-current-pill pointer-events-none absolute top-0 left-0 rounded-md data-hidden:opacity-0 data-placed:transition-[translate,width,height,opacity] data-placed:duration-250 data-placed:ease-house"
+      className="sidebar-current-pill pointer-events-none absolute top-0 left-0 rounded-md data-hidden:opacity-0 data-placed:transition-[translate,width,height,opacity] data-placed:duration-200 data-placed:ease-linear"
     />
   );
 }

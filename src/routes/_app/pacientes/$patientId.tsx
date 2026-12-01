@@ -364,7 +364,6 @@ function usePatientRecord(
     active: patient.active,
     ending: "o",
     archived: archivedPatient,
-    transitionId: patientId,
     toggle,
     onChange: (active) => void changeActive(active),
     deactivation: {
@@ -385,7 +384,6 @@ function usePatientRecord(
   }
   return {
     status,
-    transitionId: patientId,
     actions: (busy) => (
       <ActionsMenu disabled={busy}>
         <DropdownMenuGroup>{items}</DropdownMenuGroup>

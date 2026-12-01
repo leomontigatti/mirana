@@ -48,7 +48,6 @@ const columns: DataTableColumn<StaffMember>[] = [
     cell: (member) => (
       <RowName
         name={member.name}
-        transitionId={member.memberId}
         link={{ to: "/personal/$memberId", params: { memberId: member.memberId } }}
         status={<ArchivedBadge active={member.active} ending="o" />}
       />

@@ -16,7 +16,6 @@ import type { ComponentProps, ReactNode } from "react";
 import { matchingRows } from "#/components/data-table-rows.ts";
 import { EmptyState } from "#/components/empty-state.tsx";
 import { FilterBar } from "#/components/filter-bar.tsx";
-import { RecordName } from "#/components/record-transition.tsx";
 import { SearchInput } from "#/components/search-input.tsx";
 import { Avatar, AvatarFallback } from "#/components/ui/avatar.tsx";
 import { Button } from "#/components/ui/button.tsx";
@@ -175,19 +174,16 @@ export function RowName(props: {
   detail?: ReactNode;
   /** Opens the row's dialog (`FormDialog`), for a row with no page of its own. */
   onOpen?: () => void;
-  /** The row's id, when its page's title takes the name over (`RecordName`). */
-  transitionId?: string;
   avatar?: boolean;
 }) {
-  const { name, link, onOpen, status, detail, transitionId, avatar = false } = props;
-  const label = transitionId ? <RecordName id={transitionId}>{name}</RecordName> : name;
+  const { name, link, onOpen, status, detail, avatar = false } = props;
   return (
     <span className="flex items-center gap-2">
       {avatar && <RowAvatar name={name} />}
       <span className="flex flex-col">
         <span className="flex flex-wrap items-center gap-2">
           <RowLabel link={link} onOpen={onOpen}>
-            {label}
+            {name}
           </RowLabel>
           {status}
         </span>
@@ -250,7 +246,7 @@ export function NoMatches(props: { icon: LucideIcon }) {
 function Rows<Row extends RowData>(props: { table: TanStackTable<typeof features, Row> }) {
   const { table } = props;
   return (
-    <div className="rounded-xl shadow-edge">
+    <div className="rounded-xl ring-1 ring-foreground/10">
       <Table>
         <TableHeader>
           {table.getHeaderGroups().map((group) => (

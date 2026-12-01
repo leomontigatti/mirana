@@ -40,7 +40,6 @@ function EditClosure() {
       back={{ to: "/cierres" }}
       title={rangeEntryLabel(closure.entry)}
       description="Los días u horas en que no se atiende."
-      transitionId={closureId}
       subject="closure"
       initial={closure.entry}
       submitLabel="Guardar"

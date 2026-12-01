@@ -16,11 +16,13 @@ What is settled already:
 
 - The base is shadcn/ui on Tailwind 4, in the `base-nova` style, on Base UI (see [shadcn.md](./shadcn.md)).
 - **The palette is neutral greys with a near-black `primary`** (`src/styles.css`). Colour carries a
-  meaning and nothing else: blue is focus (`ring`), and the semantic tokens (`destructive`,
-  `warning`, `info`, `success`) are states. A brand colour, if one comes, is never one of them.
-- **The type is Geist, and the interface reads at 13px**: `text-sm` is 13px on a 20px line, so
-  labels, buttons and cells leave more room for what a screen holds. Rows stay 40px. Numbers are
-  tabular everywhere (`tabular-nums` on the body), so times and counts line up in a column.
+  meaning and nothing else: focus is a grey ring (`ring`), and the semantic tokens (`destructive`,
+  `warning`, `info`, `success`) are states. A state's token fills (a badge, a dot) and its
+  `-foreground` token writes text on the state's tint (`text-warning-foreground` in a badge or an
+  alert). shadcn's own components keep their `text-destructive`: a menu's `Archivar`, a field's
+  error, a `destructive` button, and an error line of ours beside a form. A brand colour, if one comes, is never one of them.
+- **The type is Inter on Tailwind's scale**: `text-sm` is 14px on a 20px line. Rows stay 40px. Numbers are
+  proportional, the font's own.
 - **Icons are `lucide` at a 1.75 stroke**, set once by `LucideProvider` in `__root.tsx`: an icon
   never sets its own `strokeWidth` (`ui/no-icon-stroke`).
 - **Every clickable element shows a pointer**, and a disabled one the arrow, from the base style in
@@ -153,38 +155,37 @@ beside it, as a rounded panel inset on the sidebar's background (`Sidebar`'s `va
 
 ## Edges
 
-What rests on the page and what floats over it each have one edge, a token in `src/styles.css`,
-never a border and a shadow together (`ui/edge-tokens` rejects the stock `shadow-*` scale and
-hand-drawn rings):
+The edges are shadcn's own, as its components write them (`ui/edge-tokens` rejects `shadow-2xs`, a
+shadow past `shadow-lg`, an arbitrary shadow and a `ring-foreground` other than `/10`):
 
-| Edge             | For                                                                                                 |
-| ---------------- | --------------------------------------------------------------------------------------------------- |
-| `shadow-edge`    | What rests on the page: a field, an outline button, a card, a list's frame, the current page's pill |
-| `shadow-popover` | What floats over it: a menu, a popover, a dialog, a sheet, a toast                                  |
-| `shadow-primary` | The filled `primary` button: a faint highlight on its top edge                                      |
+| Edge                                    | For                                                           |
+| --------------------------------------- | ------------------------------------------------------------- |
+| `border-input`                          | A field: an input, a select, a textarea                       |
+| `border-border`                         | An `outline` button                                           |
+| `ring-1 ring-foreground/10`             | A card, a list's frame, a dialog, the current page's pill     |
+| `shadow-md` or `shadow-lg` and the ring | What floats over the page: a menu, a popover, a select's list |
 
-- **A group of controls has one edge around it** (`ButtonGroup`), with a hairline between its
-  parts: the phone field's country and number read as one field.
-- **The page itself is flat**: the inset panel the shell draws and the sidebar's grey behind it.
+- **A group of controls shares its parts' borders** (`ButtonGroup`), with no gap between them:
+  the phone field's country and number read as one field.
+- **A toast** keeps its `border` and `shadow-lg`.
+- **The page itself rests on the sidebar's grey**: the inset panel the shell draws takes stock
+  `shadow-sm` and no border.
 
 ## Motion
 
 Motion says where something came from and that something changed; it never decorates. Every
-duration and easing is a step of one scale (`ui/motion-tokens`):
+duration is a step of shadcn's scale, on Tailwind's easings and `tw-animate-css`'s enter and exit
+(`ui/motion-tokens`), except a toast's, which keeps the swipe and stack motion shadcn ships with it:
 
-| Duration | For                                                             |
-| -------- | --------------------------------------------------------------- |
-| 150ms    | A hover, a press, a focus: what follows the pointer as it moves |
-| 200ms    | What opens from the pointer: a menu, a select, a popover        |
-| 250ms    | What crosses the page: a dialog, a sheet, the sidebar, a folder |
+| Duration | For                                                               |
+| -------- | ----------------------------------------------------------------- |
+| 100ms    | What opens: a menu, a select, a popover, a dialog                 |
+| 150ms    | A hover, a press, a focus, a sheet's overlay (Tailwind's default) |
+| 200ms    | What slides: a sheet, the sidebar                                 |
 
-- **One easing, `ease-house`** (`cubic-bezier(.22, 1, .36, 1)`): fast out, gentle into place.
-  No springs, no bounce.
-- **What opens grows from what opened it**, with a slight blur as it enters; a dialog also rises
-  8px. What closes fades.
-- **A list's rows rise in one after another as they arrive** (`stagger-rows` on `TableBody`), 20ms
-  apart and the first 15 only, so a long list is done in half a second.
-- **A count that changes pops** (`animate-badge-pop`): the sidebar's `A reprogramar`.
+- **What opens zooms in from what opened it and fades**; what closes fades. A folder opens at once.
+  Nothing else moves: rows, counts
+  and a record's name between pages stay still.
 - **Under the system's reduced-motion setting, nothing moves**: every animation and transition
   ends at once.
 
@@ -274,8 +275,7 @@ duration and easing is a step of one scale (`ui/motion-tokens`):
   `src/components/admin-form.tsx`): a create for each of its lists first, such as `Agregar
   cobertura`, then, past a separator, `Archivar` in red or `Restaurar`, or `Eliminar`. Its
   items are text only, with no icons (`ui/no-menu-item-icon`). One
-  that asks first keeps asking: its dialog sits outside the menu (`useDeactivation`). The name
-  moves from the list row into the title and back (`RecordName`, through the router's view transitions); nothing else on the page animates. The
+  that asks first keeps asking: its dialog sits outside the menu (`useDeactivation`). The
   subtitle says what the page holds, the same for every record, never one of its fields; a
   create's says what the new record is (`Una sala de la sede donde se atiende.`). The browser tab
   names the page as its title does: the record's name on its page (`pageHead`, `src/lib/page-title.ts`).

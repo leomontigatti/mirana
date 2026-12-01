@@ -1,6 +1,6 @@
 @import "tailwindcss";
 @import "tw-animate-css";
-@import "@fontsource-variable/geist";
+@import "@fontsource-variable/inter";
 
 @custom-variant dark (&:is(.dark *));
 
@@ -22,121 +22,104 @@
 }
 
 :root {
-  --background: #ffffff;
-  --foreground: #0e0e0e;
-  --card: #ffffff;
-  --card-foreground: #0e0e0e;
-  --popover: #ffffff;
-  --popover-foreground: #0e0e0e;
-  --primary: #171717;
-  --primary-foreground: #fafafa;
-  --secondary: #f3f3f3;
-  --secondary-foreground: #171717;
-  --muted: #f2f2f2;
-  --muted-foreground: #696969;
-  --accent: #f0f0f0;
-  --accent-foreground: #171717;
-  /* Darker than the reference's #e01921, so its text keeps 4.5:1 on its own 20% tint. */
-  --destructive: #b8131a;
-  --destructive-foreground: #b8131a;
+  --background: oklch(1 0 0);
+  --foreground: oklch(0.145 0 0);
+  --card: oklch(1 0 0);
+  --card-foreground: oklch(0.145 0 0);
+  --popover: oklch(1 0 0);
+  --popover-foreground: oklch(0.145 0 0);
+  --primary: oklch(0.205 0 0);
+  --primary-foreground: oklch(0.985 0 0);
+  --secondary: oklch(0.97 0 0);
+  --secondary-foreground: oklch(0.205 0 0);
+  --muted: oklch(0.97 0 0);
+  --muted-foreground: oklch(0.556 0 0);
+  --accent: oklch(0.97 0 0);
+  --accent-foreground: oklch(0.205 0 0);
+  /* A state's colour fills; its text takes the darker `-foreground`. */
+  --destructive: oklch(0.577 0.245 27.325);
+  --destructive-foreground: var(--color-red-800);
   --destructive-tint: color-mix(in oklab, var(--destructive) 6%, transparent);
   --destructive-tint-border: color-mix(in oklab, var(--destructive) 20%, transparent);
-  --success: oklch(0.45 0.14 151);
+  --success: var(--color-emerald-500);
+  --success-foreground: var(--color-emerald-900);
   --success-tint: color-mix(in oklab, var(--success) 6%, transparent);
   --success-tint-border: color-mix(in oklab, var(--success) 20%, transparent);
-  --info: oklch(0.5 0.15 245);
+  --info: var(--color-violet-500);
+  --info-foreground: var(--color-violet-900);
   --info-tint: color-mix(in oklab, var(--info) 6%, transparent);
   --info-tint-border: color-mix(in oklab, var(--info) 20%, transparent);
-  --warning: oklch(0.52 0.14 65);
+  --warning: var(--color-yellow-500);
+  --warning-foreground: var(--color-yellow-900);
   --warning-tint: color-mix(in oklab, var(--warning) 6%, transparent);
   --warning-tint-border: color-mix(in oklab, var(--warning) 20%, transparent);
-  /* WhatsApp's own: its outgoing bubble, and read ticks dark enough for 3:1 on it. */
+  /* WhatsApp's own: its outgoing bubble, its blue for read ticks (3:1 on the bubble), and a
+     darker blue for a quick reply's label, so its text keeps 4.5:1 on the bubble. */
   --whatsapp-outgoing: #d9fdd3;
   --whatsapp-read: #027eb5;
-  --border: #e3e3e3;
-  --input: #d9d9d9;
-  --ring: #3186e9;
+  --whatsapp-link: #0270a1;
+  --border: oklch(0.922 0 0);
+  --input: oklch(0.922 0 0);
+  --ring: oklch(0.708 0 0);
   --chart-1: #346be2;
   --chart-2: #5fb7dc;
   --chart-3: #2f4773;
   --chart-4: #da924f;
   --chart-5: #bdd0e4;
   --radius: 0.625rem;
-  --sidebar: #f7f7f7;
-  --sidebar-foreground: #0e0e0e;
-  --sidebar-primary: #171717;
-  --sidebar-primary-foreground: #fafafa;
-  --sidebar-accent: #f0f0f0;
-  --sidebar-accent-foreground: #171717;
-  --sidebar-border: #e3e3e3;
-  --sidebar-ring: #3186e9;
-  /* What rests on the page (a field, a button, a card) has one edge: a hairline ring and a soft drop. */
-  --edge-shadow: 0 0 0 1px rgb(0 0 0 / 8%), 0 1px 2px rgb(0 0 0 / 5%);
-  --primary-shadow: inset 0 1px 0 rgb(255 255 255 / 12%), 0 1px 2px rgb(0 0 0 / 25%);
-  --popover-shadow:
-    0 0 0 1px rgb(0 0 0 / 6%), 0 2px 6px -2px rgb(0 0 0 / 8%), 0 12px 32px -8px rgb(0 0 0 / 18%);
+  --sidebar: oklch(0.985 0 0);
+  --sidebar-foreground: oklch(0.145 0 0);
+  --sidebar-primary: oklch(0.205 0 0);
+  --sidebar-primary-foreground: oklch(0.985 0 0);
+  --sidebar-accent: oklch(0.97 0 0);
+  --sidebar-accent-foreground: oklch(0.205 0 0);
+  --sidebar-border: oklch(0.922 0 0);
+  --sidebar-ring: oklch(0.708 0 0);
 }
 
 .dark {
-  --background: #0f1012;
-  --foreground: #f3f3f3;
-  --card: #16171a;
-  --card-foreground: #f3f3f3;
-  --popover: #17181b;
-  --popover-foreground: #f3f3f3;
-  --primary: #e8e8e8;
-  --primary-foreground: #121212;
-  --secondary: #232323;
-  --secondary-foreground: #f3f3f3;
-  --muted: #1e1e1e;
-  --muted-foreground: #9b9b9b;
-  --accent: #282828;
-  --accent-foreground: #f3f3f3;
-  --destructive: #ff6367;
-  --destructive-foreground: #ff6367;
+  --background: oklch(0.145 0 0);
+  --foreground: oklch(0.985 0 0);
+  --card: oklch(0.205 0 0);
+  --card-foreground: oklch(0.985 0 0);
+  --popover: oklch(0.205 0 0);
+  --popover-foreground: oklch(0.985 0 0);
+  --primary: oklch(0.922 0 0);
+  --primary-foreground: oklch(0.205 0 0);
+  --secondary: oklch(0.269 0 0);
+  --secondary-foreground: oklch(0.985 0 0);
+  --muted: oklch(0.269 0 0);
+  --muted-foreground: oklch(0.708 0 0);
+  --accent: oklch(0.269 0 0);
+  --accent-foreground: oklch(0.985 0 0);
+  --destructive: oklch(0.704 0.191 22.216);
+  --destructive-foreground: var(--color-red-600);
+  --success-foreground: var(--color-emerald-600);
+  --info-foreground: var(--color-violet-600);
+  --warning-foreground: var(--color-yellow-600);
   --whatsapp-outgoing: #005c4b;
   --whatsapp-read: #53bdeb;
-  --border: #ffffff1a;
-  --input: #ffffff29;
-  --ring: #59a0f9;
+  --whatsapp-link: #7fd0f2;
+  --border: oklch(1 0 0 / 10%);
+  --input: oklch(1 0 0 / 15%);
+  --ring: oklch(0.556 0 0);
   --chart-1: #598df9;
   --chart-2: #7dcaeb;
   --chart-3: #5c759e;
   --chart-4: #e2a263;
   --chart-5: #d2e0ee;
-  --sidebar: #16171a;
-  --sidebar-foreground: #f3f3f3;
-  --sidebar-primary: #e8e8e8;
-  --sidebar-primary-foreground: #121212;
-  --sidebar-accent: #282828;
-  --sidebar-accent-foreground: #f3f3f3;
-  --sidebar-border: #ffffff1a;
-  --sidebar-ring: #59a0f9;
-  --edge-shadow: 0 0 0 1px rgb(255 255 255 / 10%), 0 1px 2px rgb(0 0 0 / 30%);
-  --primary-shadow: inset 0 1px 0 rgb(255 255 255 / 30%), 0 1px 2px rgb(0 0 0 / 40%);
-  --popover-shadow: 0 0 0 1px rgb(255 255 255 / 8%), 0 12px 32px -8px rgb(0 0 0 / 60%);
+  --sidebar: oklch(0.205 0 0);
+  --sidebar-foreground: oklch(0.985 0 0);
+  --sidebar-primary: oklch(0.488 0.243 264.376);
+  --sidebar-primary-foreground: oklch(0.985 0 0);
+  --sidebar-accent: oklch(0.269 0 0);
+  --sidebar-accent-foreground: oklch(0.985 0 0);
+  --sidebar-border: oklch(1 0 0 / 10%);
+  --sidebar-ring: oklch(0.556 0 0);
 }
 
-/*
- * The house motion: one easing; 150ms for a hover, 200ms for what opens from
- * the pointer (a menu, a popover), 250ms for what moves across the page (a
- * dialog, a sheet, the sidebar).
- */
 @theme {
-  --text-sm: 0.8125rem;
-  --text-sm--line-height: calc(1.25 / 0.8125);
-  --ease-house: cubic-bezier(0.22, 1, 0.36, 1);
-  --default-transition-duration: 150ms;
-  --default-transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
-  --animate-badge-pop: badge-pop 240ms cubic-bezier(0.22, 1, 0.36, 1);
   --animate-navigation-progress: navigation-progress 8s cubic-bezier(0.1, 0.6, 0.2, 1) both;
-
-  @keyframes badge-pop {
-    from {
-      opacity: 0;
-      transform: scale(0.6);
-    }
-  }
 
   /* Hidden for the first 160ms, so a quick navigation shows no bar at all. */
   @keyframes navigation-progress {
@@ -157,7 +140,7 @@
 }
 
 @theme inline {
-  --font-sans: "Geist Variable", sans-serif;
+  --font-sans: "Inter Variable", sans-serif;
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --color-card: var(--card);
@@ -177,14 +160,18 @@
   --color-destructive-tint: var(--destructive-tint);
   --color-destructive-tint-border: var(--destructive-tint-border);
   --color-success: var(--success);
+  --color-success-foreground: var(--success-foreground);
   --color-success-tint: var(--success-tint);
   --color-success-tint-border: var(--success-tint-border);
   --color-info: var(--info);
+  --color-info-foreground: var(--info-foreground);
   --color-info-tint: var(--info-tint);
   --color-info-tint-border: var(--info-tint-border);
   --color-whatsapp-outgoing: var(--whatsapp-outgoing);
   --color-whatsapp-read: var(--whatsapp-read);
+  --color-whatsapp-link: var(--whatsapp-link);
   --color-warning: var(--warning);
+  --color-warning-foreground: var(--warning-foreground);
   --color-warning-tint: var(--warning-tint);
   --color-warning-tint-border: var(--warning-tint-border);
   --color-border: var(--border);
@@ -210,9 +197,6 @@
   --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
   --color-sidebar-border: var(--sidebar-border);
   --color-sidebar-ring: var(--sidebar-ring);
-  --shadow-edge: var(--edge-shadow);
-  --shadow-primary: var(--primary-shadow);
-  --shadow-popover: var(--popover-shadow);
 }
 
 @layer base {
@@ -220,7 +204,7 @@
     @apply border-border outline-ring/50;
   }
   body {
-    @apply bg-background text-foreground antialiased tabular-nums;
+    @apply bg-background text-foreground antialiased;
   }
   html {
     @apply font-sans;
@@ -256,18 +240,10 @@
   width: var(--pill-width);
   height: var(--pill-height);
   background: var(--background);
-  box-shadow: var(--edge-shadow);
+  @apply shadow-xs ring-1 ring-foreground/10;
 
   &:where(.dark *) {
     background: var(--sidebar-accent);
-  }
-}
-
-/* A list's rows rise in one after another as they arrive, 20ms apart, the first 15 only. */
-@utility stagger-rows {
-  & > tr {
-    animation: row-in 250ms var(--ease-house) both;
-    animation-delay: calc((min(sibling-index(), 15) - 1) * 20ms);
   }
 }
 
@@ -281,32 +257,7 @@
   }
 }
 
-@keyframes row-in {
-  from {
-    opacity: 0;
-    translate: 0 6px;
-    filter: blur(2px);
-  }
-}
-
-/* A record's name, carried from its list row into its page's title (`RecordName`). */
-@utility record-transition {
-  view-transition-name: var(--record-transition);
-}
-
-/* Only a record's name moves between pages: the page swaps with no crossfade. */
-::view-transition-old(root),
-::view-transition-new(root) {
-  animation: none;
-}
-
 @media (prefers-reduced-motion: reduce) {
-  ::view-transition-group(*),
-  ::view-transition-old(*),
-  ::view-transition-new(*) {
-    animation: none;
-  }
-
   *,
   ::before,
   ::after {

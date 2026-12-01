@@ -160,7 +160,6 @@ function useMemberRecord(member: StaffMember): RecordHeader {
       title: "Persona archivada",
       consequence: "No puede ingresar a underthing y, si atiende, no se le dan turnos.",
     },
-    transitionId: memberId,
     toggle,
     onChange: (next) =>
       void toggle.run(() => changeMemberActive({ data: { memberId, active: next } })),

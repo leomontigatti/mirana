@@ -218,7 +218,7 @@ function FreeTimes({ starts }: { starts: AvailableStart[] }) {
             <ul className="flex flex-col gap-1">
               {day.starts.map((free) => (
                 <li key={+free.start} className="flex gap-3">
-                  <span className="font-medium tabular-nums">{free.time}</span>
+                  <span className="font-medium">{free.time}</span>
                   <span className="text-muted-foreground">{free.roomName}</span>
                 </li>
               ))}

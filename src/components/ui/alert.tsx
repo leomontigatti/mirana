@@ -14,10 +14,10 @@ import { CircleAlertIcon, CircleCheckIcon, InfoIcon, TriangleAlertIcon } from "l
 
 /** Each kind of message's colors, shared by alerts and toasts. */
 const alertTones = {
-  destructive: "border-destructive-tint-border bg-destructive-tint text-destructive",
-  info: "border-info-tint-border bg-info-tint text-info",
-  success: "border-success-tint-border bg-success-tint text-success",
-  warning: "border-warning-tint-border bg-warning-tint text-warning",
+  destructive: "border-destructive-tint-border bg-destructive-tint text-destructive-foreground",
+  info: "border-info-tint-border bg-info-tint text-info-foreground",
+  success: "border-success-tint-border bg-success-tint text-success-foreground",
+  warning: "border-warning-tint-border bg-warning-tint text-warning-foreground",
 };
 
 const alertVariants = cva(

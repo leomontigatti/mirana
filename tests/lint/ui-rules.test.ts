@@ -374,35 +374,44 @@ describe("UI lint rules", { timeout: 30_000 }, () => {
 
   const motionProbe = probe(
     "motion.tsx",
-    `export const panel = "duration-100 ease-in-out [transition:opacity_500ms] [transition:opacity_1s] [transition:opacity_200ms_steps(2)] [transition:opacity_200ms_ease] [transition:opacity_200ms_ease-in-out] duration-200 ease-house data-open:duration-250 [transition:opacity_250ms_var(--ease-house)]";\n`,
+    `export const panel = "duration-250 ease-house ease-[cubic-bezier(0.22,1,0.36,1)] [transition:opacity_500ms] [transition:opacity_1s] [transition:opacity_200ms_steps(2)] [transition:opacity_200ms_cubic-bezier(0.22,1,0.36,1)] [transition:opacity_200ms_var(--ease-house)] duration-100 ease-in-out data-open:duration-200 ease-linear [transition:transform_200ms,opacity_150ms] [transition:opacity_100ms_ease-out] duration-150 ease-in ease-out [transition:opacity_200ms_linear(0,0.2,1)] [transition:opacity_200ms_LINEAR(0,0.2,1)]";\n`,
   );
 
-  it("reject motion off the scale or the house easing, and accept the scale", () => {
+  it("reject motion off the scale or an easing of its own, and accept the scale", () => {
     const found = lint(motionProbe).filter((d) => d.code.includes("motion-tokens"));
 
     expect(found.map(text).map((message) => message.split("`")[1])).toEqual([
-      "duration-100",
-      "ease-in-out",
+      "duration-250",
+      "ease-house",
+      "ease-[cubic-bezier(0.22,1,0.36,1)]",
       "[transition:opacity_500ms]",
       "[transition:opacity_1s]",
       "[transition:opacity_200ms_steps(2)]",
-      "[transition:opacity_200ms_ease]",
-      "[transition:opacity_200ms_ease-in-out]",
+      "[transition:opacity_200ms_cubic-bezier(0.22,1,0.36,1)]",
+      "[transition:opacity_200ms_var(--ease-house)]",
+      "[transition:opacity_200ms_linear(0,0.2,1)]",
+      "[transition:opacity_200ms_LINEAR(0,0.2,1)]",
     ]);
   });
 
   const edgeProbe = probe(
     "edge.tsx",
-    `export const card = "shadow-md ring-1 ring-foreground/10 hover:shadow-[0_0_0_1px_red] shadow-edge shadow-popover shadow-primary";\n`,
+    `export const card = "shadow-2xl ring-foreground/20 hover:shadow-[0_0_0_1px_red] shadow-xl border-input border-border ring-1 ring-foreground/10 shadow-xs shadow-sm shadow-md data-open:shadow-lg shadow-2xs shadow-(--custom) ring-foreground/[0.75] shadow-xl/20 ring-foreground";\n`,
   );
 
-  it("reject an edge drawn by hand, and accept the edge tokens", () => {
+  it("reject an edge off the scale, and accept the stock edges", () => {
     const found = lint(edgeProbe).filter((d) => d.code.includes("edge-tokens"));
 
     expect(found.map(text).map((message) => message.split("`")[1])).toEqual([
-      "shadow-md",
-      "ring-foreground/10",
+      "shadow-2xl",
+      "ring-foreground/20",
       "shadow-[0_0_0_1px_red]",
+      "shadow-xl",
+      "shadow-2xs",
+      "shadow-(--custom)",
+      "ring-foreground/[0.75]",
+      "shadow-xl/20",
+      "ring-foreground",
     ]);
   });
 

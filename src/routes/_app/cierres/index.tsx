@@ -52,7 +52,6 @@ const columns: DataTableColumn<ListedClosure>[] = [
     cell: (closure) => (
       <RowName
         name={closure.when}
-        transitionId={closure.id}
         link={
           closure.canOpen
             ? { to: "/cierres/$closureId", params: { closureId: closure.id } }

@@ -108,7 +108,7 @@ function Bubble(props: BubbleProps & { className: string }) {
  */
 export function WhatsappReplyButton(props: { children: ReactNode }) {
   return (
-    <p className="bg-whatsapp-outgoing text-info w-full max-w-md self-end rounded-lg px-3 py-2 text-center text-sm font-medium shadow-xs">
+    <p className="bg-whatsapp-outgoing text-whatsapp-link w-full max-w-md self-end rounded-lg px-3 py-2 text-center text-sm font-medium shadow-xs">
       {props.children}
     </p>
   );
