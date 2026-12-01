@@ -15,6 +15,9 @@ entry there in the same PR.
 What is settled already:
 
 - The base is shadcn/ui on Tailwind 4, in the `base-nova` style, on Base UI (see [shadcn.md](./shadcn.md)).
+- **ReUI is the visual reference.** Where this page doesn't settle how a component looks, it
+  looks like ReUI's free examples, rebuilt on our components
+  ([shadcn.md](./shadcn.md#reui-as-the-reference)).
 - **The palette is neutral greys with a near-black `primary`** (`src/styles.css`). Colour carries a
   meaning and nothing else: blue is focus (`ring`), and the semantic tokens (`destructive`,
   `warning`, `info`, `success`) are states. A brand colour, if one comes, is never one of them.
@@ -64,8 +67,8 @@ What is settled already:
 
 - **An existing component before new markup.** Look in `src/components/ui` and the shared
   components in `src/components/` ([codebase-map.md](./codebase-map.md#layout)) before writing
-  one; extend one with a variant rather than copy its markup. A shadcn or ReUI component the
-  screen needs is added with the CLI ([shadcn.md](./shadcn.md)), never written by hand.
+  one; extend one with a variant rather than copy its markup. A shadcn component the screen
+  needs is added with the CLI ([shadcn.md](./shadcn.md)), never written by hand.
 - **Stop and ask when the guide has no answer.** A screen that needs a component, a pattern or
   a layout this page and the shared components do not cover is a design decision, not an
   implementation detail: stop and ask the user before building it, with what you would do and

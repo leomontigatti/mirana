@@ -26,7 +26,6 @@ src/
 │   │                  `patient-guardians.tsx` (the patient page's guardians and message contact),
 │   │                  `app-nav.ts` and `app-sidebar.tsx` (the shell's menu), `page-header.tsx`
 │   │                  (every page's title)
-│   ├── reui/          ReUI's own components (see shadcn.md); add with the CLI, vendored as they ship
 │   └── ui/            shadcn/ui components (see shadcn.md); add with the CLI, edit by hand
 ├── hooks/             every effect outside `ui/`, each in a named hook (coding-standards.md § React); shadcn's `use-mobile.ts`
 ├── organization/      the organization's Durable Object (ADR-0008): `organization.ts` (the class, one

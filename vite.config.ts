@@ -171,8 +171,6 @@ const generated = [
 // Agent skills copied from dependencies (`skills-lock.json`), and Claude Code's links
 // to them: theirs, kept as published.
 const vendoredSkills = [".agents/skills/**", ".claude/skills/**"];
-// ReUI's components, vendored as they ship (docs/agents/shadcn.md).
-const vendoredComponents = ["src/components/reui/**"];
 
 // Where a network call belongs, for the ban on the global `fetch` below.
 const fetchBan =
@@ -219,14 +217,7 @@ export default defineConfig({
       ],
 
   lint: {
-    ignorePatterns: [
-      "dist/**",
-      ".wrangler/**",
-      ".tanstack/**",
-      ...vendoredSkills,
-      ...vendoredComponents,
-      ...generated,
-    ],
+    ignorePatterns: ["dist/**", ".wrangler/**", ".tanstack/**", ...vendoredSkills, ...generated],
     plugins: ["react", "import", "typescript", "unicorn", "oxc", "promise"],
     categories: { correctness: "off" },
     // The style guide's mechanical rules: `@shadcn/lint`, and `ui` for what it
@@ -555,13 +546,7 @@ export default defineConfig({
   },
 
   fmt: {
-    ignorePatterns: [
-      "pnpm-lock.yaml",
-      ".claude/worktrees/**",
-      ...vendoredSkills,
-      ...vendoredComponents,
-      ...generated,
-    ],
+    ignorePatterns: ["pnpm-lock.yaml", ".claude/worktrees/**", ...vendoredSkills, ...generated],
     semi: true,
     trailingComma: "all",
     sortPackageJson: false,

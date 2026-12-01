@@ -40,36 +40,11 @@ from it.
   for `shadow-edge`, `shadow-popover` or `shadow-primary`; `cursor-default` dropped.
 - **The style rules** for how components are used are in [style-guide.md](./style-guide.md).
 
-## ReUI
+## ReUI as the reference
 
-[ReUI](https://reui.io) is a second registry, `@reui` in `components.json`, served in our
-`base-nova` style on Base UI, so its items land on the same primitives and `cn` as the rest.
-Its free items (`c-*` examples and the primitives they pull, such as `@reui/filters` or
-`@reui/data-grid`) are MIT and need no key.
-
-- **Look in ReUI before building a component shadcn lacks**: a data grid, filters, a date or
-  time picker, a stepper, a timeline, a tree. `pnpm exec shadcn search @reui -q <words>` lists
-  its items and `pnpm exec shadcn view @reui/<name>` prints one; [reui.io/llms.txt](https://reui.io/llms.txt)
-  indexes the docs.
-- **ReUI's code is vendored as it ships.** Its own files go in `src/components/reui/`, which
-  lint (type errors included), formatting, `check:type-assertions` and `check:file-tokens`
-  skip: its type assertions, inline styles and raw colours are ReUI's to keep, and a sync
-  replaces the files whole. Fallow keeps the folder in its graph, so what it imports from
-  `src/components/ui` counts as used, and turns off only its unused files, duplication and
-  suppressions. A screen that uses it is ours and stays under every rule. Install an item when a
-  screen imports it: before that, a stock component it adds is an unused file.
-- **Install with the CLI.** `pnpm exec shadcn add @reui/<name>`, answering no to every
-  `overwrite` it asks about our `src/components/ui` (`@reui/filters` asks for eight, `button`
-  and `popover` among them): keep ours, never `--overwrite`, and check in the browser that the
-  item renders on them.
-- **Revert the CLI's token rewrite.** An install writes ReUI's `--info`, `--success` and
-  `--warning` into `src/styles.css`; take them back out. Those three and
-  `--destructive-foreground` keep our values, because our components write text in them and
-  ReUI's yellow and emerald 500 are 1.9:1 and 2.5:1 on white. The tokens ReUI adds,
-  `--info-foreground`, `--success-foreground`, `--warning-foreground` and `--invert`, carry its
-  default values.
-- **Not from ReUI**: its Sonner toasts (toasts are our `toast`, above) and its Phone Input,
-  which brings `react-phone-number-input` and `libphonenumber-js` (LEO-44 removes that). Pro
-  blocks need a licence key and are not used. `@reui/badge`'s `invert-outline` (zinc-50 text on
-  the background) and `focus*` variants (on a `focus` colour nobody defines) don't render
-  readably here: use its other variants.
+[ReUI](https://reui.io)'s free examples are how the app should look. They're built from the
+same shadcn components on Base UI, so they're a spec, not code we install: `@reui` in
+`components.json` is there to read them. `pnpm exec shadcn search @reui -q <words>` lists
+items and `pnpm exec shadcn view @reui/<name>` prints one's source. Copy its look into our
+component or composite (a variant, a class, a token) under our lint and type check. Never
+`shadcn add @reui/…`.

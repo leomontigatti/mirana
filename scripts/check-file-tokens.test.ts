@@ -32,14 +32,6 @@ describe("file-token ceiling", () => {
     ).toEqual([]);
   });
 
-  test("exempts ReUI's components, which are vendored as they ship", () => {
-    expect(
-      findOversizedFiles([
-        { byteLength: overCeiling, filePath: "src/components/reui/data-grid/data-grid-table.tsx" },
-      ]),
-    ).toEqual([]);
-  });
-
   test("lists the largest first", () => {
     expect(
       findOversizedFiles([

@@ -26,15 +26,12 @@
     { "extends": "OrganizationWhatsapp", "members": ["*"] },
     { "implements": "ApiProvider", "members": ["id", "callApi"] }
   ],
-  // shadcn and ReUI components are vendored whole (docs/agents/shadcn.md): a screen uses
+  // shadcn components are vendored whole (docs/agents/shadcn.md): a screen uses
   // some of a component's parts, and trimming the rest would fight every re-sync.
-  "ignoreExports": [
-    { "file": "src/components/ui/**", "exports": ["*"] },
-    { "file": "src/components/reui/**", "exports": ["*"] }
-  ],
+  "ignoreExports": [{ "file": "src/components/ui/**", "exports": ["*"] }],
   "health": {
     // Likewise for their complexity: vendored code keeps shadcn's shape.
-    "ignore": ["src/components/ui/**", "src/components/reui/**"]
+    "ignore": ["src/components/ui/**"]
   },
   "duplicates": {
     // Pair-only clones are hidden; widespread copy-paste is what is worth a refactor.
@@ -43,23 +40,8 @@
     // lines across the whole codebase; `fallow audit` ignores it. 1.2% on
     // 2026-11-09: 3 leaves room for ordinary growth and stops copy-paste from
     // accumulating one warning at a time.
-    "threshold": 3,
-    // ReUI's own repetition is ReUI's to keep (docs/agents/shadcn.md).
-    "ignore": ["src/components/reui/**"]
+    "threshold": 3
   },
-  // ReUI's components stay in the graph, so what they import from src/components/ui
-  // counts as used, but a vendored file nothing imports yet is not a finding.
-  "overrides": [
-    {
-      "files": ["src/components/reui/**"],
-      "rules": {
-        "unused-files": "off",
-        "unused-types": "off",
-        "added-suppression": "off",
-        "introduced-clone-group": "off"
-      }
-    }
-  ],
   "rules": {
     // ADR-0001 dependencies land before the features that import them (zod,
     // date-fns, TanStack Form...). Reported, not failed; the list empties as
