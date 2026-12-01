@@ -363,15 +363,6 @@ describe("UI lint rules", { timeout: 30_000 }, () => {
     expect(codes(...kit)).not.toContain("ui(use-option-select)");
   });
 
-  const menuIconProbe = probe(
-    "menu-icon.tsx",
-    `import { ArchiveIcon } from "lucide-react";\n\nimport { DropdownMenuItem } from "#/components/ui/dropdown-menu.tsx";\n\nexport const Items = () => (\n  <>\n    <DropdownMenuItem>\n      <ArchiveIcon />\n      Archivar\n    </DropdownMenuItem>\n    <DropdownMenuItem>Restaurar</DropdownMenuItem>\n  </>\n);\n`,
-  );
-
-  it("reject an icon in a menu item: its items are text only", () => {
-    expect(rule("no-menu-item-icon", codes(menuIconProbe))).toHaveLength(1);
-  });
-
   const motionProbe = probe(
     "motion.tsx",
     `export const panel = "duration-250 ease-house ease-[cubic-bezier(0.22,1,0.36,1)] [transition:opacity_500ms] [transition:opacity_1s] [transition:opacity_200ms_steps(2)] [transition:opacity_200ms_cubic-bezier(0.22,1,0.36,1)] [transition:opacity_200ms_var(--ease-house)] duration-100 ease-in-out data-open:duration-200 ease-linear [transition:transform_200ms,opacity_150ms] [transition:opacity_100ms_ease-out] duration-150 ease-in ease-out [transition:opacity_200ms_linear(0,0.2,1)] [transition:opacity_200ms_LINEAR(0,0.2,1)]";\n`,
@@ -441,6 +432,7 @@ describe("UI lint rules", { timeout: 30_000 }, () => {
   const uiComponents = [
     existing("src/components/ui/input.tsx"),
     existing("src/components/ui/select.tsx"),
+    existing("src/components/ui/trace.tsx"),
   ];
 
   it("leave src/components/ui alone: its components own the raw elements", () => {

@@ -269,7 +269,6 @@ export default defineConfig({
       "ui/no-icon-stroke": "error",
       "ui/create-names-thing": "error",
       "ui/no-bare-label": "error",
-      "ui/no-menu-item-icon": "error",
       "ui/no-raw-date-format": "error",
       "ui/no-raw-empty": "error",
       "ui/no-raw-form": "error",
@@ -438,17 +437,11 @@ export default defineConfig({
         },
       },
       {
-        // A WhatsApp bubble keeps WhatsApp's own small shadow, so it looks like the patient's phone.
-        files: ["src/components/whatsapp-bubble.tsx"],
-        rules: {
-          "ui/edge-tokens": "off",
-        },
-      },
-      {
         // The components own their look, so they style themselves (base-nova
-        // writes arbitrary values) and wrap the raw elements.
+        // writes arbitrary values and sets its own cursors) and wrap the raw elements.
         files: ["src/components/ui/**"],
         rules: {
+          "ui/no-cursor-class": "off",
           "shadcn/no-restyle": "off",
           "shadcn/no-arbitrary-values": "off",
           "shadcn/require-static-classes": "off",

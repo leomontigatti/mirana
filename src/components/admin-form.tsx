@@ -1,5 +1,5 @@
 import { useRouter } from "@tanstack/react-router";
-import { EllipsisIcon } from "lucide-react";
+import { ArchiveIcon, ArchiveRestoreIcon, EllipsisIcon } from "lucide-react";
 import { useState } from "react";
 import type { ReactNode } from "react";
 
@@ -189,6 +189,7 @@ function ArchiveItem(props: { active: boolean; disabled: boolean; onClick: () =>
       disabled={props.disabled}
       onClick={props.onClick}
     >
+      {props.active ? <ArchiveIcon /> : <ArchiveRestoreIcon />}
       {props.active ? "Archivar" : "Restaurar"}
     </DropdownMenuItem>
   );

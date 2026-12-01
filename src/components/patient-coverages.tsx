@@ -1,4 +1,4 @@
-import { ShieldIcon } from "lucide-react";
+import { ShieldIcon, Trash2Icon } from "lucide-react";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
 
@@ -137,6 +137,7 @@ export function useCoverageRecord(patientId: string, coverage: Coverage): Record
       <>
         <ActionsMenu disabled={action.pending || busy}>
           <DropdownMenuItem variant="destructive" onClick={() => setConfirming(true)}>
+            <Trash2Icon />
             Quitar
           </DropdownMenuItem>
         </ActionsMenu>

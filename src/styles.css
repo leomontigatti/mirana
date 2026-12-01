@@ -209,20 +209,6 @@
   html {
     @apply font-sans;
   }
-  button:not(:disabled),
-  [role="button"]:not([aria-disabled="true"]),
-  [role="menuitem"],
-  [role="menuitemradio"],
-  [role="menuitemcheckbox"],
-  [role="option"],
-  [role="tab"],
-  [role="checkbox"],
-  [role="radio"],
-  [role="switch"],
-  label:has(input:not(:disabled)),
-  summary {
-    cursor: pointer;
-  }
 }
 
 /* The sidebar's list scrolls without a bar beside its links. */

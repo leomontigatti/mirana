@@ -1,3 +1,4 @@
+import { PlusIcon } from "lucide-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { Link, createFileRoute } from "@tanstack/react-router";
 import { useState } from "react";
@@ -339,12 +340,14 @@ function usePatientRecord(
         <DropdownMenuItem
           render={<Link to="/pacientes/$patientId/coberturas/nueva" params={{ patientId }} />}
         >
+          <PlusIcon />
           Agregar cobertura
         </DropdownMenuItem>
       )}
       <DropdownMenuItem
         render={<Link to="/pacientes/$patientId/responsables/nuevo" params={{ patientId }} />}
       >
+        <PlusIcon />
         Agregar responsable
       </DropdownMenuItem>
     </>

@@ -1,4 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { KeyRoundIcon } from "lucide-react";
 import { pageHead } from "#/lib/page-title.ts";
 
 import { activeRecord } from "#/components/admin-form.tsx";
@@ -167,7 +168,12 @@ function useMemberRecord(member: StaffMember): RecordHeader {
       question: `¿Archivar a ${member.name}?`,
       countUpcoming: () => getMemberUpcomingCount({ data: { memberId } }),
     },
-    items: <DropdownMenuItem onClick={password.open}>Asignar contraseña inicial</DropdownMenuItem>,
+    items: (
+      <DropdownMenuItem onClick={password.open}>
+        <KeyRoundIcon />
+        Asignar contraseña inicial
+      </DropdownMenuItem>
+    ),
   });
   // The dialog sits beside the menu, which closes on the pick.
   return {

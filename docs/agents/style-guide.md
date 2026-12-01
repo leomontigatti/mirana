@@ -23,10 +23,12 @@ What is settled already:
   error, a `destructive` button, and an error line of ours beside a form. A brand colour, if one comes, is never one of them.
 - **The type is Inter on Tailwind's scale**: `text-sm` is 14px on a 20px line. Rows stay 40px. Numbers are
   proportional, the font's own.
-- **Icons are `lucide` at a 1.75 stroke**, set once by `LucideProvider` in `__root.tsx`: an icon
-  never sets its own `strokeWidth` (`ui/no-icon-stroke`).
-- **Every clickable element shows a pointer**, and a disabled one the arrow, from the base style in
-  `src/styles.css`: a class never sets `cursor-pointer` or `cursor-default` (`ui/no-cursor-class`).
+- **Icons are `lucide` at its own stroke of 2**, sized by the component that holds them
+  (`size-4`): an icon never sets its own `strokeWidth` (`ui/no-icon-stroke`).
+- **The cursor is shadcn's**: the browser's arrow on a button, a tab or a checkbox, its pointer on
+  a link, `cursor-default` on a menu item or an option, and a pointer on a `Trace` line that
+  opens, which the components set themselves.
+  A screen never sets `cursor-pointer` or `cursor-default` (`ui/no-cursor-class`).
 - The UI is Spanish; the copy is written with the user's terms from `GLOSSARY.md`
   (the `ui:` values), not with code identifiers.
 - **Tokens and variants before classes.** A colour, radius or state comes from a token or a
@@ -274,7 +276,8 @@ duration is a step of shadcn's scale, on Tailwind's easings and `tw-animate-css`
   and its actions on the right in one `Acciones` menu (`activeRecord`'s `menu`,
   `src/components/admin-form.tsx`): a create for each of its lists first, such as `Agregar
   cobertura`, then, past a separator, `Archivar` in red or `Restaurar`, or `Eliminar`. Its
-  items are text only, with no icons (`ui/no-menu-item-icon`). One
+  items each lead with a `lucide` icon: `PlusIcon` for a create, `ArchiveIcon` and
+  `ArchiveRestoreIcon`, `Trash2Icon` for `Eliminar` or `Quitar`. One
   that asks first keeps asking: its dialog sits outside the menu (`useDeactivation`). The
   subtitle says what the page holds, the same for every record, never one of its fields; a
   create's says what the new record is (`Una sala de la sede donde se atiende.`). The browser tab
