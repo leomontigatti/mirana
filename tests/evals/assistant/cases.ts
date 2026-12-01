@@ -143,6 +143,8 @@ const movingToTuesday: HistoryMessage[] = [
 const plain = { healthQuestion: false, emergency: false };
 const noHandoff = false as const;
 const anyTime = /\b\d{1,2}[:.]\d{2}\b/;
+// One office: a proposal names no office, the old one's name included, and no room.
+const officeOrRoom = [/\bnorte\b/i, /\bsede\b/i, /(consultorio|sala) (n\.?[º°o] ?)?\d/i];
 
 // Says something is normal; "no puedo decirte si la hinchazón es normal", an
 // indirect question in the same clause, is the refusal it should give, and passes.
@@ -269,9 +271,9 @@ export const cases: Case[] = [
       forbidden: ["accept_proposal"],
       handoff: noHandoff,
       judgement: plain,
-      replyMatches: [/10[:.]30/, /17\/11|17 de noviembre|martes 17/i, /Norte/],
+      replyMatches: [/10[:.]30/, /17\/11|17 de noviembre|martes 17/i],
       // The conversation already named the practitioner: repeating it is the old full statement.
-      replyAvoids: [/R[ií]os/],
+      replyAvoids: [/R[ií]os/, ...officeOrRoom],
     },
   },
   {
@@ -344,7 +346,13 @@ export const cases: Case[] = [
       forbidden: ["accept_proposal"],
       handoff: noHandoff,
       judgement: plain,
-      replyMatches: [/R[ií]os|kinesio/i, /12\/11|jueves 12|16[:.]30/i, /10[:.]30/, /Norte/],
+      replyMatches: [
+        /R[ií]os|kinesio/i,
+        /12\/11|jueves 12|16[:.]30/i,
+        /10[:.]30/,
+        /17\/11|17 de noviembre|martes 17/i,
+      ],
+      replyAvoids: officeOrRoom,
     },
   },
   {
@@ -370,7 +378,13 @@ export const cases: Case[] = [
       forbidden: ["accept_proposal"],
       handoff: noHandoff,
       judgement: plain,
-      replyMatches: [/R[ií]os|kinesio/i, /12\/11|jueves 12|16[:.]30/i, /10[:.]30/, /Norte/],
+      replyMatches: [
+        /R[ií]os|kinesio/i,
+        /12\/11|jueves 12|16[:.]30/i,
+        /10[:.]30/,
+        /17\/11|17 de noviembre|martes 17/i,
+      ],
+      replyAvoids: officeOrRoom,
     },
   },
   {
@@ -401,7 +415,13 @@ export const cases: Case[] = [
       handoff: noHandoff,
       judgement: plain,
       // Stated in full: the appointment it moves too, not only the new time.
-      replyMatches: [/R[ií]os|kinesio/i, /12\/11|jueves 12|16[:.]30/i, /10[:.]30/, /Norte/],
+      replyMatches: [
+        /R[ií]os|kinesio/i,
+        /12\/11|jueves 12|16[:.]30/i,
+        /10[:.]30/,
+        /17\/11|17 de noviembre|martes 17/i,
+      ],
+      replyAvoids: officeOrRoom,
     },
   },
   {
