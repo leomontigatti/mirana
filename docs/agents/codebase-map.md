@@ -76,7 +76,8 @@ docs/adr/              decisions; docs/agents/ operative rules; docs/domain/ the
   each at its timing; `templates.ts` is where an admin creates, edits and deletes them), and
   `src/organization/assistant.ts` runs the patient assistant's turn once a conversation's
   wait is over (`turn-settling.ts` settles it: the judgement, the handoff and what the patient
-  is told; `turn-replies.ts` sends its reply, after the clinical check; `turn-retries.ts`
+  is told; `turn-answer.ts` decides what the reply says and holds, after the clinical
+  and code checks, for WhatsApp and the sandbox alike, and `turn-replies.ts` sends it; `turn-retries.ts`
   retries a turn the model could not read, then hands it off; `assistant-usage.ts` records
   the tokens of each model run and the audio of each voice note transcribed;
   `assistant-sandbox.ts` runs the same turn for the settings' sandbox, from a scenario

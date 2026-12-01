@@ -12,7 +12,7 @@ import { reactionMark } from "#/lib/reactions.ts";
 // reply that names one of the assistant's tools or holds one of the prompt's
 // marks or notes, and, in a turn whose handoff the patient is told nothing
 // about, one that says it passed the conversation on. Either is held
-// (`turn-replies.ts`).
+// (`turn-answer.ts`).
 
 const toolNames = new RegExp(
   `(?<!\\w)(?:${Object.keys(assistantToolSchemas).join("|")})(?!\\w)`,

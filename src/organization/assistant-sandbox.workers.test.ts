@@ -5,6 +5,7 @@ import type { AssistantToolArgs } from "#/organization/assistant-model.ts";
 import { sandboxModelCallsPerHour } from "#/lib/assistant-sandbox.ts";
 import type { SandboxState } from "#/lib/assistant-sandbox.ts";
 import { present } from "#/lib/present.ts";
+import { maxReplyLength } from "#/lib/reply-checks.ts";
 
 import {
   addRefusedAdmin,
@@ -854,6 +855,107 @@ describe("a sandbox conversation", () => {
       "Ya se lo pasé, te va a responder por acá.",
     ]);
     expect(played.sandbox.handoffs).toHaveLength(1);
+  });
+
+  it("does the easy part of a burst, says it after the clinical check, then hands the rest to the practitioner", async () => {
+    scriptedModel.script((turn) => {
+      turn.call("judge_messages", {
+        healthQuestion: true,
+        emergency: false,
+        treatedBy: appointmentId,
+      });
+      turn.call("propose_change", { appointmentId, kind: "confirm" });
+      turn.call("accept_proposal");
+      return "Listo, confirmado el lunes.";
+    });
+
+    const played = await playPatient(
+      await startSandbox(),
+      "quería confirmar el turno del lunes. me sigue doliendo la muela, es normal?",
+    );
+
+    expect(played.turn.outcome).toBe("toPractitioner");
+    expect(scriptedModel.checks.map((check) => check.reply)).toEqual([
+      "Listo, confirmado el lunes.",
+    ]);
+    expect(played.turn.replies).toEqual([
+      "Listo, confirmado el lunes.",
+      "Le paso tu consulta a Juan Gómez.",
+    ]);
+    expect(played.turn.held).toBeNull();
+    expect(played.sandbox.handoffs).toMatchObject([{ forPractitioner: true, heldReply: null }]);
+  });
+
+  it("holds a reply that names a tool on the one open handoff when the model hands off again, and the fixed reply still goes", async () => {
+    scriptedModel.script((turn) => {
+      turn.call("judge_messages", notClinical);
+      turn.call("propose_change", { appointmentId, kind: "confirm" });
+      turn.call("accept_proposal");
+      turn.call("hand_off", { reason: "patient_asked" });
+      return "Listo, confirmado el lunes.";
+    });
+    const handedOff = await playPatient(
+      await startSandbox(),
+      "el lunes voy, confirmado. y quiero hablar con alguien",
+    );
+    const reply = "Listo, ya hice accept_proposal.";
+    scriptedModel.script((turn) => {
+      turn.call("judge_messages", notClinical);
+      turn.call("hand_off", { reason: "patient_asked" });
+      return reply;
+    });
+
+    const played = await playPatient(handedOff.sandbox, "y quiero hablar con alguien");
+
+    expect(handedOff.turn.replies).toEqual(["Listo, confirmado el lunes."]);
+    expect(played.turn.held).toEqual({ text: reply, because: "internals" });
+    expect(played.turn.replies).toEqual(["Ya se lo pasé, te va a responder por acá."]);
+    expect(played.sandbox.handoffs).toMatchObject([
+      {
+        reason: "patientAsked",
+        forPractitioner: false,
+        heldReply: reply,
+        heldBecause: "internals",
+      },
+    ]);
+  });
+
+  it("tells and holds nothing when the model's reply fails the fixed checks", async () => {
+    scriptedModel.script((turn) => {
+      turn.call("judge_messages", notClinical);
+      return "Hola. ".repeat(maxReplyLength);
+    });
+
+    const played = await playPatient(await startSandbox(), "hola");
+
+    expect(played.turn.outcome).toBe("answered");
+    expect(played.turn.replies).toEqual([]);
+    expect(played.turn.held).toBeNull();
+    expect(scriptedModel.checks).toEqual([]);
+    expect(played.sandbox.handoffs).toEqual([]);
+  });
+
+  it("answers an emergency with its fixed reply, unchecked, and a handoff to the practitioner", async () => {
+    expectOk(
+      await world.organization.saveCommunicationRules(adminCaller, {
+        formOfAddress: "vos",
+        tone: "",
+        phone: { country: "AR", number: "3515551234" },
+      }),
+    );
+    scriptedModel.script((turn) => {
+      turn.call("judge_messages", { healthQuestion: true, emergency: true });
+      return "Respirá hondo, seguro no es nada.";
+    });
+
+    const played = await playPatient(await startSandbox(), "me desmayé y me duele mucho el pecho");
+
+    expect(played.turn.outcome).toBe("emergency");
+    expect(played.turn.replies).toEqual([
+      "Si es una urgencia, llamá ahora al 107 (emergencias). También podés llamarnos al 351 555-1234. Ya le pasamos tu mensaje a una persona del equipo.",
+    ]);
+    expect(scriptedModel.checks).toEqual([]);
+    expect(played.sandbox.handoffs).toMatchObject([{ reason: "emergency", forPractitioner: true }]);
   });
 
   it("hands off a medical service find_booking_times refuses, though the model does not", async () => {
