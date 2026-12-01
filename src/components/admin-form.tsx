@@ -236,8 +236,7 @@ export function ArchivedAlert(props: {
  * `ArchivedBadge` (`ending` gives `Archivada` or `Archivado`), its `Acciones`
  * (`RecordActionsMenu`), which run through `toggle`, the page's
  * `useFormAction`, and, while it is archived, its `ArchivedAlert` with
- * `Restaurar` (`archived` says what it means). `transitionId` carries the
- * record's name from its list row into the title.
+ * `Restaurar` (`archived` says what it means).
  */
 export function activeRecord(props: {
   active: boolean;
@@ -250,7 +249,6 @@ export function activeRecord(props: {
   items?: ReactNode;
   /** The record's other states, beside `Archivar`: a patient's WhatsApp. */
   states?: ReactNode;
-  transitionId?: string;
 }): RecordHeader {
   const { active, toggle } = props;
   return {
@@ -263,7 +261,6 @@ export function activeRecord(props: {
         onRestore={() => props.onChange(true)}
       />
     ),
-    transitionId: props.transitionId,
     actions: (busy) => (
       <RecordActionsMenu
         active={active}

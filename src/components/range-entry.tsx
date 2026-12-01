@@ -75,8 +75,6 @@ export function EntryForm<R extends string>(props: {
   messages: Record<R, string>;
   /** On an edit: the entry's delete, its only page being this one. */
   deletion?: Deletion<R>;
-  /** The entry's id, so its name moves from the list row into the title (`RecordName`). */
-  transitionId?: string;
   onSubmit: (
     values: EntryValues,
     notice: Notice,
@@ -142,7 +140,7 @@ export function EntryForm<R extends string>(props: {
       description={props.description}
       submitLabel={props.submitLabel}
       creates={props.creates}
-      record={record && { ...record, transitionId: props.transitionId }}
+      record={record}
       action={action}
     >
       {owner && (

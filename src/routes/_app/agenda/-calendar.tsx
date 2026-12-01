@@ -55,7 +55,7 @@ export function TimeAxis(props: { view: TimeRange }) {
         {layoutCells(view, []).map((row) => (
           <span
             key={row.top}
-            className="text-muted-foreground bg-background absolute top-(--top) right-2 -translate-y-1/2 px-0.5 text-xs tabular-nums"
+            className="text-muted-foreground bg-background absolute top-(--top) right-2 -translate-y-1/2 px-0.5 text-xs"
             style={{ "--top": px(row.top) }}
           >
             {formatTime(row.start, practiceTimeZone)}

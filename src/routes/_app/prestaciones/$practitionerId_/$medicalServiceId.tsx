@@ -55,7 +55,6 @@ function EditMedicalService() {
           title: "Prestación archivada",
           consequence: "No se pueden dar turnos con ella.",
         },
-        transitionId: medicalServiceId,
         toggle,
         onChange: (active) =>
           void toggle.run(() =>

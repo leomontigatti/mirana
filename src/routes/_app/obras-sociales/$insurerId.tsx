@@ -53,7 +53,6 @@ function EditInsurer() {
           consequence:
             "No se puede cargar en coberturas nuevas. Las coberturas que ya la tienen la conservan.",
         },
-        transitionId: insurerId,
         toggle,
         onChange: (active) =>
           void toggle.run(() => changeInsurerActive({ data: { id: insurerId, active } })),

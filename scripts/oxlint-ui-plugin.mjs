@@ -18,8 +18,8 @@
 // - `create-names-thing`: a create's submit button labelled with a bare verb.
 // - `use-option-select`: shadcn's `Select` where `OptionSelect` belongs.
 // - `no-menu-item-icon`: an icon in a menu item.
-// - `motion-tokens`: a duration off the motion scale, or an easing other than the house one.
-// - `edge-tokens`: an edge from a stock shadow or ring where an edge token belongs.
+// - `motion-tokens`: a duration off the motion scale, or an easing of its own.
+// - `edge-tokens`: an edge off the edge scale: a shadow past `shadow-lg`, a ring of its own.
 // - `no-icon-stroke`: an icon that sets its own stroke.
 // - `no-cursor-class`: a pointer or default cursor set by hand.
 
@@ -676,38 +676,40 @@ function classRule({ description, message, offends }) {
   };
 }
 
-const MOTION_DURATIONS = new Set(["150", "200", "250"]);
+const MOTION_DURATIONS = new Set(["100", "150", "200"]);
+const MOTION_EASINGS = new Set(["ease-linear", "ease-in", "ease-out", "ease-in-out"]);
 
 const offMotionScale = (base) => {
   const duration = /^duration-(.+)$/.exec(base);
   if (duration) return !MOTION_DURATIONS.has(duration[1]);
-  if (base.startsWith("ease-")) return base !== "ease-house";
+  if (base.startsWith("ease-")) return !MOTION_EASINGS.has(base);
   const arbitrary = /^\[(transition|animation):(.+)\]$/.exec(base);
   if (!arbitrary) return false;
   // Tailwind writes the value's spaces as underscores.
-  const value = arbitrary[2].replaceAll("_", " ").replaceAll("var(--ease-house)", "");
+  const value = arbitrary[2].replaceAll("_", " ");
   const times = [...value.matchAll(/(\d*\.?\d+)(ms|s)(?![a-z])/g)].map(([, amount, unit]) =>
     String(Number(amount) * (unit === "s" ? 1000 : 1)),
   );
   return (
     times.some((time) => !MOTION_DURATIONS.has(time)) ||
-    /cubic-bezier|linear|steps\(|\bease(-in|-out)?\b/.test(value)
+    /cubic-bezier|steps\(|linear\(|var\(/i.test(value)
   );
 };
 
 const motionTokens = classRule({
-  description: "Motion comes from the motion scale and the house easing.",
+  description: "Motion comes from the motion scale and Tailwind's easings.",
   message:
-    "`{{base}}` is off the motion scale: a duration is 150 (a hover), 200 (what opens from the pointer) or 250 (what crosses the page), and the easing is `ease-house` (style guide, Motion).",
+    "`{{base}}` is off the motion scale: a duration is 100 (what opens: a menu, a popover, a dialog), 150 (a hover, an overlay) or 200 (what slides: a sheet, the sidebar, a panel), and an easing is one of Tailwind's (style guide, Motion).",
   offends: offMotionScale,
 });
 
 const edgeTokens = classRule({
-  description: "An edge comes from an edge token.",
+  description: "An edge comes from the edge scale.",
   message:
-    "`{{base}}` draws its own edge: what rests on the page takes `shadow-edge`, what floats `shadow-popover`, a filled button `shadow-primary` (style guide, Edges).",
+    "`{{base}}` draws its own edge: a field takes `border-input`, a card or what floats `ring-1 ring-foreground/10`, and a shadow is one of `shadow-xs` to `shadow-lg` (style guide, Edges).",
   offends: (base) =>
-    /^shadow-(2xs|xs|sm|md|lg|xl|2xl|\[.*)$/.test(base) || /^ring-foreground\/\d+$/.test(base),
+    /^shadow-((2xs|xl|2xl)(\/.*)?|\[.*|\(.*)$/.test(base) ||
+    (/^ring-foreground(\/|$)/.test(base) && base !== "ring-foreground/10"),
 });
 
 const noCursorClass = classRule({

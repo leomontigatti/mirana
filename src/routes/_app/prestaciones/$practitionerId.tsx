@@ -77,7 +77,6 @@ const columns: DataTableColumn<ListedMedicalService>[] = [
     cell: (medicalService) => (
       <RowName
         name={medicalService.name}
-        transitionId={medicalService.id}
         link={
           medicalService.canOpen
             ? {

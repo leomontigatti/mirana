@@ -431,6 +431,13 @@ export default defineConfig({
         },
       },
       {
+        // A toast keeps the swipe and stack motion shadcn ships for Base UI's toast.
+        files: ["src/components/ui/toast.tsx"],
+        rules: {
+          "ui/motion-tokens": "off",
+        },
+      },
+      {
         // A WhatsApp bubble keeps WhatsApp's own small shadow, so it looks like the patient's phone.
         files: ["src/components/whatsapp-bubble.tsx"],
         rules: {

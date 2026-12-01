@@ -21,7 +21,6 @@ import { isStillOn } from "#/components/form-page-location.ts";
 import type { FieldProblem } from "#/components/form-problems.ts";
 import { AlertStack } from "#/components/alert-stack.tsx";
 import { PageHeader } from "#/components/page-header.tsx";
-import { RecordName } from "#/components/record-transition.tsx";
 import { Button } from "#/components/ui/button.tsx";
 import { Card, CardContent, CardFooter } from "#/components/ui/card.tsx";
 import { Spinner } from "#/components/ui/spinner.tsx";
@@ -139,8 +138,6 @@ type FormPageControl = ReturnType<typeof useFormPage>;
  */
 export interface RecordHeader {
   status?: ReactNode;
-  /** The record's id, so its name moves from the list row into the title (`RecordName`). */
-  transitionId?: string;
   /** The actions, disabled while `busy`: the form saves, or the page leaves. */
   actions: (busy: boolean) => ReactNode;
   error: string | null;
@@ -333,13 +330,7 @@ function FormPageHeader(props: {
   return (
     <>
       <PageHeader
-        title={
-          record.transitionId ? (
-            <RecordName id={record.transitionId}>{props.title}</RecordName>
-          ) : (
-            props.title
-          )
-        }
+        title={props.title}
         status={record.status}
         description={
           props.description && <p className="text-muted-foreground text-sm">{props.description}</p>
