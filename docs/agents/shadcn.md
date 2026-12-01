@@ -39,3 +39,27 @@ from it.
   `ease-house`; `border-input`, `ring-1 ring-foreground/10` and `shadow-xs` to `shadow-lg`
   for `shadow-edge`, `shadow-popover` or `shadow-primary`; `cursor-default` dropped.
 - **The style rules** for how components are used are in [style-guide.md](./style-guide.md).
+
+## ReUI
+
+[ReUI](https://reui.io) is a second registry, `@reui` in `components.json`, served in our
+`base-nova` style on Base UI, so its items land on the same primitives and `cn` as the rest.
+Its free items (`c-*` examples and the primitives they pull, such as `@reui/filters` or
+`@reui/data-grid`) are MIT and need no key.
+
+- **Look in ReUI before building a component shadcn lacks**: a data grid, filters, a date or
+  time picker, a stepper, a timeline, a tree. `pnpm exec shadcn search @reui -q <words>` lists
+  its items and `pnpm exec shadcn view @reui/<name>` prints one; [reui.io/llms.txt](https://reui.io/llms.txt)
+  indexes the docs.
+- **Install with ReUI's defaults.** `pnpm exec shadcn add @reui/<name> --diff`, then keep the
+  item's structure, classes and motion as it ships, the way a stock shadcn component lands. Its
+  own files go in `src/components/reui/`. Its `registryDependencies` name stock components the
+  CLI lists as `overwrite` when we already have them (`@reui/filters` lists eight, `button` and
+  `popover` among them): keep ours, never `--overwrite`, and check that the item renders on them.
+- **Its tokens are in `src/styles.css`** with ReUI's default values: `--info-foreground`,
+  `--success-foreground`, `--warning-foreground` and `--invert`. `--info`, `--success`,
+  `--warning` and `--destructive-foreground` keep ours: our components write text in them, and
+  ReUI's yellow and emerald 500 are 1.9:1 and 2.5:1 on white.
+- **Not from ReUI**: its Sonner toasts (toasts are our `toast`, above) and its Phone Input,
+  which brings `react-phone-number-input` and `libphonenumber-js` (LEO-44 removes that). Pro
+  blocks need a licence key and are not used.

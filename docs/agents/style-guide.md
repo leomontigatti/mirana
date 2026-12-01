@@ -64,8 +64,8 @@ What is settled already:
 
 - **An existing component before new markup.** Look in `src/components/ui` and the shared
   components in `src/components/` ([codebase-map.md](./codebase-map.md#layout)) before writing
-  one; extend one with a variant rather than copy its markup. A shadcn component the screen
-  needs is added with the CLI ([shadcn.md](./shadcn.md)), never written by hand.
+  one; extend one with a variant rather than copy its markup. A shadcn or ReUI component the
+  screen needs is added with the CLI ([shadcn.md](./shadcn.md)), never written by hand.
 - **Stop and ask when the guide has no answer.** A screen that needs a component, a pattern or
   a layout this page and the shared components do not cover is a design decision, not an
   implementation detail: stop and ask the user before building it, with what you would do and

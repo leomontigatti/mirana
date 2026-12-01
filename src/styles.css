@@ -50,6 +50,12 @@
   --warning: oklch(0.52 0.14 65);
   --warning-tint: color-mix(in oklab, var(--warning) 6%, transparent);
   --warning-tint-border: color-mix(in oklab, var(--warning) 20%, transparent);
+  /* ReUI's defaults (reui.io/docs/styling), for its items' text on their tints and inverted surfaces. */
+  --info-foreground: var(--color-violet-900);
+  --success-foreground: var(--color-emerald-900);
+  --warning-foreground: var(--color-yellow-900);
+  --invert: var(--color-zinc-900);
+  --invert-foreground: var(--color-zinc-50);
   /* WhatsApp's own: its outgoing bubble, and read ticks dark enough for 3:1 on it. */
   --whatsapp-outgoing: #d9fdd3;
   --whatsapp-read: #027eb5;
@@ -94,6 +100,11 @@
   --accent-foreground: #f3f3f3;
   --destructive: #ff6367;
   --destructive-foreground: #ff6367;
+  --info-foreground: var(--color-violet-600);
+  --success-foreground: var(--color-emerald-600);
+  --warning-foreground: var(--color-yellow-600);
+  --invert: var(--color-zinc-700);
+  --invert-foreground: var(--color-zinc-50);
   --whatsapp-outgoing: #005c4b;
   --whatsapp-read: #53bdeb;
   --border: #ffffff1a;
@@ -179,14 +190,19 @@
   --color-success: var(--success);
   --color-success-tint: var(--success-tint);
   --color-success-tint-border: var(--success-tint-border);
+  --color-success-foreground: var(--success-foreground);
   --color-info: var(--info);
   --color-info-tint: var(--info-tint);
   --color-info-tint-border: var(--info-tint-border);
+  --color-info-foreground: var(--info-foreground);
   --color-whatsapp-outgoing: var(--whatsapp-outgoing);
   --color-whatsapp-read: var(--whatsapp-read);
   --color-warning: var(--warning);
   --color-warning-tint: var(--warning-tint);
   --color-warning-tint-border: var(--warning-tint-border);
+  --color-warning-foreground: var(--warning-foreground);
+  --color-invert: var(--invert);
+  --color-invert-foreground: var(--invert-foreground);
   --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);
