@@ -7,8 +7,7 @@
   // `@shadcn/lint` is an Oxlint JS plugin `vite.config.ts` loads by name.
   "ignoreDependencies": ["shadcn", "skills", "@shadcn/lint"],
   // The Workers runtime types `pnpm types:generate` writes: Cloudflare's, not ours.
-  // ReUI's components, vendored as they ship (docs/agents/shadcn.md).
-  "ignorePatterns": ["worker-configuration.d.ts", "src/components/reui/**"],
+  "ignorePatterns": ["worker-configuration.d.ts"],
   // The repo's own Oxlint JS plugins, and the Worker the object tests run
   // against, all loaded by path from `vite.config.ts`.
   "entry": [
@@ -27,12 +26,15 @@
     { "extends": "OrganizationWhatsapp", "members": ["*"] },
     { "implements": "ApiProvider", "members": ["id", "callApi"] }
   ],
-  // shadcn components are vendored whole (docs/agents/shadcn.md): a screen uses
+  // shadcn and ReUI components are vendored whole (docs/agents/shadcn.md): a screen uses
   // some of a component's parts, and trimming the rest would fight every re-sync.
-  "ignoreExports": [{ "file": "src/components/ui/**", "exports": ["*"] }],
+  "ignoreExports": [
+    { "file": "src/components/ui/**", "exports": ["*"] },
+    { "file": "src/components/reui/**", "exports": ["*"] }
+  ],
   "health": {
     // Likewise for their complexity: vendored code keeps shadcn's shape.
-    "ignore": ["src/components/ui/**"]
+    "ignore": ["src/components/ui/**", "src/components/reui/**"]
   },
   "duplicates": {
     // Pair-only clones are hidden; widespread copy-paste is what is worth a refactor.
@@ -41,8 +43,23 @@
     // lines across the whole codebase; `fallow audit` ignores it. 1.2% on
     // 2026-11-09: 3 leaves room for ordinary growth and stops copy-paste from
     // accumulating one warning at a time.
-    "threshold": 3
+    "threshold": 3,
+    // ReUI's own repetition is ReUI's to keep (docs/agents/shadcn.md).
+    "ignore": ["src/components/reui/**"]
   },
+  // ReUI's components stay in the graph, so what they import from src/components/ui
+  // counts as used, but a vendored file nothing imports yet is not a finding.
+  "overrides": [
+    {
+      "files": ["src/components/reui/**"],
+      "rules": {
+        "unused-files": "off",
+        "unused-types": "off",
+        "added-suppression": "off",
+        "introduced-clone-group": "off"
+      }
+    }
+  ],
   "rules": {
     // ADR-0001 dependencies land before the features that import them (zod,
     // date-fns, TanStack Form...). Reported, not failed; the list empties as

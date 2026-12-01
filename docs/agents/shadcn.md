@@ -52,11 +52,12 @@ Its free items (`c-*` examples and the primitives they pull, such as `@reui/filt
   its items and `pnpm exec shadcn view @reui/<name>` prints one; [reui.io/llms.txt](https://reui.io/llms.txt)
   indexes the docs.
 - **ReUI's code is vendored as it ships.** Its own files go in `src/components/reui/`, which
-  lint (type errors included), formatting, `check:type-assertions`, `check:file-tokens` and
-  fallow skip: its type assertions, inline styles and raw colours are ReUI's to keep, and a sync
-  replaces the files whole. A screen that uses it is ours and stays under every rule. The npm
-  packages an item brings show in fallow's unused dependencies, a warning, since only the
-  skipped folder imports them.
+  lint (type errors included), formatting, `check:type-assertions` and `check:file-tokens`
+  skip: its type assertions, inline styles and raw colours are ReUI's to keep, and a sync
+  replaces the files whole. Fallow keeps the folder in its graph, so what it imports from
+  `src/components/ui` counts as used, and turns off only its unused files, duplication and
+  suppressions. A screen that uses it is ours and stays under every rule. Install an item when a
+  screen imports it: before that, a stock component it adds is an unused file.
 - **Install with the CLI.** `pnpm exec shadcn add @reui/<name>`, answering no to every
   `overwrite` it asks about our `src/components/ui` (`@reui/filters` asks for eight, `button`
   and `popover` among them): keep ours, never `--overwrite`, and check in the browser that the
