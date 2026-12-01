@@ -289,6 +289,90 @@
   animation: count-roll 150ms var(--ease-house) both;
 }
 
+/* PROTOTYPE LEO-37, after Keyframery's Filter (MIT, (c) Keyframery): the chip
+   presses in; the sheet unfolds out of it; one highlight glides between the
+   rows; a picked row's box fills and its check draws itself. */
+@utility filter-chip {
+  transition:
+    background-color 150ms var(--ease-house),
+    border-color 150ms var(--ease-house),
+    scale 200ms var(--ease-house);
+  &:active {
+    scale: 0.98;
+  }
+}
+
+@utility filter-sheet {
+  transition:
+    opacity 200ms var(--ease-house),
+    scale 200ms var(--ease-house),
+    translate 200ms var(--ease-house),
+    filter 200ms var(--ease-house);
+  &[data-starting-style],
+  &[data-ending-style] {
+    opacity: 0;
+    scale: 0.95;
+    translate: 0 -4px;
+    filter: blur(4px);
+  }
+}
+
+@utility filter-glide {
+  &::before {
+    content: "";
+    position: absolute;
+    z-index: -1;
+    pointer-events: none;
+    border-radius: var(--radius-md);
+    background: var(--accent);
+    opacity: 0;
+    position-anchor: --filter-highlight;
+    top: anchor(top);
+    right: anchor(right);
+    bottom: anchor(bottom);
+    left: anchor(left);
+    transition:
+      top 150ms var(--ease-house),
+      bottom 150ms var(--ease-house),
+      opacity 150ms var(--ease-house);
+  }
+  &:has([data-highlighted])::before {
+    opacity: 1;
+  }
+}
+
+@utility filter-row {
+  &[data-highlighted] {
+    anchor-name: --filter-highlight;
+  }
+}
+
+@utility filter-box {
+  border-color: color-mix(in oklab, var(--foreground) 22%, transparent);
+  transition:
+    background-color 200ms var(--ease-house),
+    border-color 200ms var(--ease-house),
+    scale 150ms var(--ease-house);
+  :active > & {
+    scale: 0.88;
+  }
+}
+
+@utility filter-check {
+  stroke-dasharray: 1 2;
+  stroke-dashoffset: 1.2;
+  transition: stroke-dashoffset 250ms var(--ease-house) 50ms;
+  [data-selected] & {
+    stroke-dashoffset: 0;
+  }
+}
+
+/* PROTOTYPE LEO-37: a filter list's rows rise in one after another as it opens, 20ms apart. */
+@utility animate-filter-row {
+  animation: row-in 200ms var(--ease-house) both;
+  animation-delay: calc((min(sibling-index(), 10) - 1) * 20ms);
+}
+
 @keyframes count-roll {
   from {
     opacity: 0;
