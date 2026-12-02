@@ -457,10 +457,14 @@ async function mirrorActive(
   }
 }
 
-/** Gives the member a new starting password, which they must replace again. */
+/**
+ * Gives the member a new starting password, which they must replace again. An
+ * admin's own password goes through `changeOwnPassword` instead.
+ */
 export async function setStartingPassword(
   database: Database,
   accounts: Accounts,
+  acting: Acting,
   input: StartingPasswordChange,
 ) {
   const parsed = startingPasswordSchema.safeParse(input);
@@ -468,6 +472,9 @@ export async function setStartingPassword(
     return invalidInput;
   }
   const { memberId, password } = parsed.data;
+  if (memberId === acting.userId) {
+    return { ok: false as const, reason: "forbidden" as const };
+  }
   if (!findStaffMember(database, memberId)) {
     return notFound;
   }
