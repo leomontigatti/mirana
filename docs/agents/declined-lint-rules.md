@@ -38,18 +38,11 @@ These had no findings: `object-shorthand`, `prefer-arrow-callback`, `prefer-rest
 - `unicorn/no-useless-spread` (10): it flags spreads that group values on purpose (see the comment above the correctness list in `vite.config.ts`).
 - `unicorn/text-encoding-identifier-case` (1): it asks for `utf8` in the HTML `charSet` meta, where the standard name is `utf-8`.
 - `no-warning-comments` on `@nocommit` only: we run the rule with Oxlint's default terms (`todo`, `fixme`, `xxx`) instead, and nobody here marks code `@nocommit`.
+- `react/require-render-return`: it checks class components, and we write none.
+- `unicorn/no-magic-array-flat-depth`: it asks for a comment or a named constant on a `.flat(2)`, which is taste.
 - `typescript/no-empty-object-type` (1): `src/worker-env.d.ts` needs its empty interface to merge the app's env into Cloudflare's.
 
 ## Low value here
 
 - `eqeqeq` (1): a `== 1` on a number in shadcn's vendored `field.tsx`.
 - `unicorn/no-array-fill-with-reference-type` (1): an expected value in a test, which is never changed.
-- `react/button-has-type` (1): shadcn's sidebar rail, which sits outside any form.
-
-## Not decided: no findings, and each catches a real bug
-
-`no-prototype-builtins`, `prefer-object-has-own`, `no-array-constructor`, `no-regex-spaces`,
-`unicorn/no-magic-array-flat-depth`, `typescript/no-import-type-side-effects`, `typescript/no-require-imports`,
-`import/export`, `react/require-render-return`, `react/unsupported-syntax`, `jsx-a11y/alt-text` and
-`vitest/require-awaited-expect-poll`. The last two would also need their Oxlint plugins enabled. Each one
-waits for its own decision.

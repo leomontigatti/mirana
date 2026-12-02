@@ -218,7 +218,7 @@ export default defineConfig({
 
   lint: {
     ignorePatterns: ["dist/**", ".wrangler/**", ".tanstack/**", ...vendoredSkills, ...generated],
-    plugins: ["react", "import", "typescript", "unicorn", "oxc", "promise"],
+    plugins: ["react", "import", "typescript", "unicorn", "oxc", "promise", "jsx-a11y", "vitest"],
     categories: { correctness: "off" },
     // The style guide's mechanical rules: `@shadcn/lint`, and `ui` for what it
     // does not cover. It reads the components and the theme from components.json.
@@ -363,6 +363,16 @@ export default defineConfig({
       "typescript/no-unsafe-function-type": "error",
       "typescript/use-unknown-in-catch-callback-variable": "error",
       "unicorn/no-useless-promise-resolve-reject": "error",
+      "no-prototype-builtins": "error",
+      "prefer-object-has-own": "error",
+      "no-array-constructor": "error",
+      "no-regex-spaces": "error",
+      "typescript/no-import-type-side-effects": "error",
+      "typescript/no-require-imports": "error",
+      "import/export": "error",
+      "react/button-has-type": "error",
+      "react/unsupported-syntax": "error",
+      "jsx-a11y/alt-text": "error",
       "typescript/return-await": ["error", "error-handling-correctness-only"],
       "no-restricted-globals": ["error", { name: "fetch", message: fetchBan }],
       "no-restricted-properties": ["error", ...fetchProperties, ...sendProperties],
@@ -533,6 +543,7 @@ export default defineConfig({
         files: ["**/*.test.{ts,tsx}", "**/*.test-support.ts", "tests/e2e/**"],
         rules: {
           "tests/no-sleep-poll": "error",
+          "vitest/require-awaited-expect-poll": "error",
           // Matchers such as `expect.any` are typed `any`.
           "typescript/no-unsafe-argument": "off",
           "typescript/no-unsafe-assignment": "off",
