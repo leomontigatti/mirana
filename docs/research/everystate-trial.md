@@ -57,7 +57,7 @@ and the same state counts on every configuration.
 
 ## What the model leaves out
 
-A second reviewer found these gaps:
+A second reviewer found these gaps; the first two are closed by the two models below:
 
 - **No requeue.** `Drop` covers only `dropQueuedForPatient`. `requeueBefore` and
   `requeueOnStatus` (`template-messages.ts`) are missing, so the model passes while rubens#283
@@ -99,3 +99,27 @@ legitimately queue a new message for the new time; the hours of each timing, so 
 after is due at any time and the send's recheck of `dueAt` is not modelled; a retime that moves a
 template between before and after, which `queueAttended` does not count as sent (a gap older than
 this fix); and a row's attempts (a refusal either leaves the row or fails it).
+
+## The lost-outcome model (LEO-58)
+
+[`OutboxRequeue.tla`](everystate/OutboxRequeue.tla) was written for LEO-58, which accepted the
+duplicate a lost outcome causes: a send whose answer never came back (a throw after Meta accepted
+it, or an eviction) goes again. It has the same writers as `OutboxAttendedAgain.tla` and adds what
+that model leaves to `OutboxSend.tla`: throws and evictions inside the passing configuration,
+`recordFailure` with attempts and retry times, holds and Meta's refusals, and two alarm slots, with
+an alarm holding the object between its awaits. Its promise, `DuplicateOnlyWhenLost`, is that a
+timed message goes twice per appointment and template only when Meta accepted a send whose outcome
+the object never recorded.
+
+| Configuration                 | Exit | What it shows                                                             |
+| ----------------------------- | ---- | ------------------------------------------------------------------------- |
+| `OutboxRequeue.cfg`           | 0    | main since rubens#283's fix: only lost outcomes duplicate                 |
+| `OutboxRequeueMain.cfg`       | 12   | main before that fix (`Reuse = FALSE`): rubens#283, with no lost outcome  |
+| `OutboxRequeueTimeout.cfg`    | 12   | `AtMostOnce` broken by a throw after Meta accepted: LEO-58, accepted      |
+| `OutboxRequeueEviction.cfg`   | 12   | `AtMostOnce` broken by eviction, accepted                                 |
+| `MutantSettleWhereQueued.cfg` | 12   | the settle marking its row sent only while queued: the reused row repeats |
+
+Bounds: 3 rows, 2 alarm slots, 3 attempts, at most one eviction and one throw. `OutboxRequeue.cfg`
+checks 820,522 distinct states in 3 s with `-workers auto`. It leaves out event notices
+(`change-messages.ts`), moves and retimed templates, which make a new message by design, message
+content, and liveness.

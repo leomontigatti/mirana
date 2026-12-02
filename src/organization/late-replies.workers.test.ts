@@ -534,6 +534,32 @@ describe("a person's reply after the window closed", () => {
     ]);
   });
 
+  it("tells its writer it may not have reached the patient when Meta's answer to its send is lost, and does not send it at the next alarm", async () => {
+    await handedOffThenClosed();
+    expectOk(await replyAs(world.receptionist));
+    await runDurableObjectAlarm(world.organization);
+    fakeMeta.requests = [];
+
+    fakeMeta.loseNextTextAnswer();
+    await writes("sí, decime");
+    await runDurableObjectAlarm(world.organization);
+
+    expect(fakeMeta.textsSent()).toEqual([{ to: martinaTo, text: `*Rita Paz*\n${reply}` }]);
+    expect((await read()).lateReplies).toEqual([
+      expect.objectContaining({ state: "unconfirmed", writer: "Rita Paz" }),
+    ]);
+    expect(await notificationsOf(world.receptionist)).toEqual([
+      expect.objectContaining({
+        kind: "replyUnconfirmed",
+        conversationId,
+        patient: expect.objectContaining({ id: patientId, phone: martinaPhone }),
+      }),
+    ]);
+
+    await runDurableObjectAlarm(world.organization);
+    expect(fakeMeta.textsSent()).toHaveLength(1);
+  });
+
   it("drops its template not sent yet as answered when the patient wrote but the reply cannot go", async () => {
     await handedOffThenClosed();
     // Meta refuses the template for now: the row waits for a retry.

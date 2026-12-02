@@ -374,7 +374,11 @@ patient has not answered about 7 days after the reply, or after the template
 when it went later, or the template could not go, or Meta reports it failed
 (the patient blocked the number, say), the person is told it was not delivered
 (`Tu respuesta a {paciente} no le llegó`); a reply written after a template
-that failed gets a new one. Until the patient answers, the person who wrote a
+that failed gets a new one. When the reply's own send gets no answer from
+Meta, which may have delivered it, it is not sent again: it shows as `Sin
+confirmar`, and the person is told it may not have reached the patient (`Tu
+respuesta a {paciente} puede no haberle llegado`), to check before sending it
+again. Until the patient answers, the person who wrote a
 reply may withdraw it: it never goes, and the template is dropped if it has not
 gone and no other reply waits behind it. The conversation keeps a trace of who
 withdrew a reply and when, without its words; when the template had gone, the

@@ -1,9 +1,10 @@
 import { and, asc, eq, gte, inArray, isNull, ne, or, sql } from "drizzle-orm";
 
 import { lateReplyChanceMs, lateReplyReferenceSchema } from "#/lib/conversation-holds.ts";
-import type { LateReplyReference, LateReplyState } from "#/lib/conversation-holds.ts";
+import type { LateReplyReference } from "#/lib/conversation-holds.ts";
 import { isWindowOpen } from "#/lib/conversation-window.ts";
 import { eventKindTemplates } from "#/lib/outbox.ts";
+import { isOneOf } from "#/lib/is-one-of.ts";
 import { fillTemplate } from "#/lib/template-filling.ts";
 import type { OutboxDropReason } from "#/lib/outbox.ts";
 
@@ -273,26 +274,28 @@ function nextLateReplyAlarm(database: Database, cloud: WhatsappCloud): number | 
 }
 
 /**
- * Marks `waiting` not delivered and tells its writer, once; a template it
- * alone waited behind is dropped, for `reason`: `answered` when the patient
- * wrote, so the template had nothing left to reopen.
+ * Marks `waiting` not delivered, or `unconfirmed` when Meta may have taken
+ * it, and tells its writer, once; a template it alone waited behind is
+ * dropped, for `reason`: `answered` when the patient wrote, so the template
+ * had nothing left to reopen.
  */
 function notDelivered(
   database: Database,
   waiting: Waiting,
   reason: "answered" | "replyNotDelivered",
+  state: "notDelivered" | "unconfirmed" = "notDelivered",
 ) {
   database.transaction((tx) => {
     dropUnneededReopen(tx, waiting, reason);
     const marked = tx
       .update(lateReply)
-      .set({ state: "notDelivered" })
+      .set({ state })
       .where(and(eq(lateReply.id, waiting.id), eq(lateReply.state, "waiting")))
       .returning({ id: lateReply.id })
       .get();
     if (marked) {
       notify(tx, [waiting.writtenBy], {
-        kind: "replyNotDelivered",
+        kind: state === "unconfirmed" ? "replyUnconfirmed" : "replyNotDelivered",
         conversationId: waiting.conversationId,
         patientId: notifiedPatientOf(tx, waiting.conversationId),
       });
@@ -388,8 +391,11 @@ function stillWaiting(database: Writer, id: string) {
 
 /**
  * Sends `waiting` as its writer wrote it. A limit on the number, or anything
- * else that keeps it from going now, leaves it waiting; Meta not reached or
- * refusing it makes it not delivered, for its writer to try again.
+ * else that keeps it from going now, leaves it waiting; Meta refusing it
+ * makes it not delivered, for its writer to try again. A send that threw is
+ * unconfirmed, not sent again: Meta may have taken it before the answer was
+ * lost, and its send takes no idempotency key. An eviction before that is
+ * recorded leaves it waiting, so the next alarm sends it again.
  */
 async function deliver(database: Database, cloud: WhatsappCloud, waiting: Waiting) {
   if (!stillWaiting(database, waiting.id)) {
@@ -423,7 +429,10 @@ async function deliver(database: Database, cloud: WhatsappCloud, waiting: Waitin
       .run();
     dropUnneededReopen(tx, waiting, "answered");
   });
-  if (!sent.ok && (sent.reason === "notReached" || sent.reason === "refused")) {
+  if (!sent.ok && sent.reason === "notReached") {
+    notDelivered(database, waiting, "answered", "unconfirmed");
+  }
+  if (!sent.ok && sent.reason === "refused") {
     notDelivered(database, waiting, "answered");
   }
 }
@@ -490,13 +499,16 @@ async function settleLateReply(database: Database, cloud: WhatsappCloud, one: Wa
   }
 }
 
-/** A late reply as the inbox shows it, while it waits or once it was not delivered. */
+/** The states a late reply is shown in: a delivered one is a message, a withdrawn one is gone. */
+const shownLateReplyStates = ["waiting", "notDelivered", "unconfirmed"] as const;
+
+/** A late reply as the inbox shows it, while it waits or once it was not delivered or is unconfirmed. */
 export interface ShownLateReply {
   id: string;
   /** Its writer, by name. */
   writer: string;
   writtenAt: number;
-  state: Exclude<LateReplyState, "delivered" | "withdrawn">;
+  state: (typeof shownLateReplyStates)[number];
   /** Whether the reader wrote it, so may withdraw it while it waits. */
   mine: boolean;
   /** Its words, under its writer's name. */
@@ -529,7 +541,7 @@ export function withdrawnRepliesShown(
 }
 
 /**
- * The late replies of `conversationId` not delivered, oldest first, as
+ * The late replies of `conversationId` not delivered yet, oldest first, as
  * the member `readerId` reads them: a delivered one is a message, a
  * withdrawn one is gone.
  */
@@ -552,14 +564,14 @@ export function lateRepliesShown(
     .where(
       and(
         eq(lateReply.conversationId, conversationId),
-        inArray(lateReply.state, ["waiting", "notDelivered"]),
+        inArray(lateReply.state, [...shownLateReplyStates]),
       ),
     )
     .orderBy(asc(lateReply.createdAt), asc(sql`${lateReply}.rowid`))
     .all()
     .map(({ state, writtenBy, ...one }) => ({
       ...one,
-      state: state === "waiting" ? "waiting" : "notDelivered",
+      state: isOneOf(shownLateReplyStates, state) ? state : "notDelivered",
       mine: writtenBy === readerId,
     }));
 }

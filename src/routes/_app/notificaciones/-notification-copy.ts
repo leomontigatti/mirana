@@ -33,8 +33,8 @@ export interface NotificationFacts {
     detail: HandoffDetail | null;
   } | null;
   /**
-   * The patient an `optOut`, `optOutReminder`, `replyFailed`, `replyNotDelivered`
-   * or `emergency` notification is about, with their phone in E.164.
+   * The patient an `optOut`, `optOutReminder`, `replyFailed`, `replyNotDelivered`,
+   * `replyUnconfirmed` or `emergency` notification is about, with their phone in E.164.
    */
   patient: { id: string; name: string; phone: string } | null;
   /** The patient's message an opt-out's notification links to; `null` for one from before they did. */
@@ -110,6 +110,10 @@ const titles: Partial<Record<NotificationKind, Title>> = {
     patient
       ? `Tu respuesta a ${patient.name} no le llegó`
       : "Tu respuesta de WhatsApp no le llegó al paciente",
+  replyUnconfirmed: ({ patient }) =>
+    patient
+      ? `Tu respuesta a ${patient.name} puede no haberle llegado`
+      : "Tu respuesta de WhatsApp puede no haberle llegado al paciente",
   replyFailed: ({ patient }) =>
     patient
       ? `Tu respuesta a ${patient.name} no se entregó`
@@ -160,6 +164,8 @@ export function notificationText(facts: NotificationFacts): string {
       return reminderText(facts);
     case "replyNotDelivered":
       return notDeliveredText(facts.patient);
+    case "replyUnconfirmed":
+      return unconfirmedText(facts.patient);
     case "optOut":
     case "optOutReminder":
       return optOutText(facts);
@@ -268,6 +274,14 @@ function notDeliveredText(patient: NotificationFacts["patient"]) {
     ? `contactalo por otro medio, al ${formatPhone(patient.phone)}`
     : "contactalo por otro medio";
   return `La escribiste con la ventana de conversación cerrada, y no pudimos reabrirla: el paciente no respondió a tiempo la plantilla, o no se le pudo enviar. Si sigue haciendo falta, respondele cuando vuelva a escribir o ${other}.`;
+}
+
+/** Why a late reply may have reached the patient, and how to check before sending it again. */
+function unconfirmedText(patient: NotificationFacts["patient"]) {
+  const ask = patient
+    ? `preguntale al paciente, o contactalo al ${formatPhone(patient.phone)}`
+    : "preguntale al paciente";
+  return `El paciente respondió y la enviamos, pero WhatsApp no confirmó el envío, así que no sabemos si la recibió. Antes de enviarla de nuevo, ${ask}.`;
 }
 
 /** How many messages waited when it happened, and that they go once it lifts; nothing when none did. */

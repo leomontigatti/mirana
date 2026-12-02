@@ -118,6 +118,7 @@ class FakeMeta {
   #answersSends = true;
   #sends = 0;
   #nextAnswers: MetaAnswer[] = [];
+  #losesNextTextAnswer = false;
   #hold: Promise<void> | null = null;
   #heldStep: { step: SignupStep; until: Promise<void> } | null = null;
   /** The template names Meta already has on the account, which it lists page by page. */
@@ -156,6 +157,7 @@ class FakeMeta {
     this.#heldPause = null;
     this.#waits = new Waits();
     this.#nextAnswers = [];
+    this.#losesNextTextAnswer = false;
     this.#hold = null;
     this.#heldStep = null;
     this.templatesAtMeta = [];
@@ -182,7 +184,11 @@ class FakeMeta {
     this.#sends = 0;
   }
 
-  #sendAnswer() {
+  #sendAnswer(body: unknown) {
+    if (this.#losesNextTextAnswer && messageBody.safeParse(body).data?.type === "text") {
+      this.#losesNextTextAnswer = false;
+      throw new TypeError("Network connection lost.");
+    }
     this.#sends += 1;
     const id = this.#sends === 1 ? "wamid.test-message" : `wamid.test-message-${this.#sends}`;
     return {
@@ -289,6 +295,16 @@ class FakeMeta {
     );
   }
 
+  /**
+   * Meta takes the next free-form text, so the patient gets it, but its
+   * answer never comes back: the connection drops, or the object's fetcher
+   * gives up waiting (`graph-api.ts`). Only a send Meta's own answer settles
+   * loses it: an answer `answerNextWith` queued is given first, and the loss waits.
+   */
+  loseNextTextAnswer() {
+    this.#losesNextTextAnswer = true;
+  }
+
   /** Meta's answer to the next request only, before those `answerWith` set; queued in order. */
   answerNextWith(status: number, body: unknown) {
     this.#nextAnswers.push({ status, body });
@@ -339,7 +355,7 @@ class FakeMeta {
     }
     const answer = this.#nextAnswers.shift() ?? this.#answer;
     if (answer === this.#answer && this.#answersSends && request.url.endsWith("/messages")) {
-      return Response.json(this.#sendAnswer(), { status: 200 });
+      return Response.json(this.#sendAnswer(body), { status: 200 });
     }
     return Response.json(answer.body, { status: answer.status });
   };
