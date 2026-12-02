@@ -87,7 +87,8 @@ checks only the orders someone thought of. A TLA+ model checks every order: the
 - **The outbox's send and rebuild**: `sendDueMessages` and `sendQueued` (`outbox.ts`), `send`
   (`sending.ts`), and what drops or requeues rows around a send: `requeueBefore` and
   `requeueOnStatus` (`template-messages.ts`), `dropQueuedForPatient` and `requeueForPatient`.
-  Known breaks: rubens#283 and LEO-58.
+  Known break: LEO-58. The model with requeue and rebuild is
+  [OutboxAttendedAgain.tla](../research/everystate/OutboxAttendedAgain.tla) (rubens#283).
 - **Turn claims**: `claimTurn`, `releaseTurn` and `settleLostTurn` (`turn-claims.ts`), and
   `runDueTurns` (`assistant.ts`).
 - **Late replies**: `deliver`, `withdrawOwnLateReply`, `reopenAgain` and `settleLateReply`
