@@ -90,7 +90,9 @@ its messages are queued as their appointments come to their timing:
 - **after the appointment**: when it is marked attended, for its time after the
   appointment's end. An appointment never marked attended gets none.
 
-Undoing "attended" drops the last two kinds of message still queued.
+Undoing "attended" drops the last two kinds of message still queued. Marking it
+attended again queues each of them only if it has not gone yet, one still going
+out when attended was undone included.
 
 **Rebuilding.** When an admin changes a template's timing, Meta approves a
 template, or a medical service changes the templates it picks, the messages

@@ -62,6 +62,7 @@ A second reviewer found these gaps:
 - **No requeue.** `Drop` covers only `dropQueuedForPatient`. `requeueBefore` and
   `requeueOnStatus` (`template-messages.ts`) are missing, so the model passes while rubens#283
   (aftercare sent twice when attended is undone and re-marked mid-send) is open.
+  [The attended-again model](#the-attended-again-model-rubens283) adds them.
 - **The wrong unit.** It counts accepted sends per row id. A patient sees them per appointment and
   template.
 - **`SettleSent` cannot fail.** A throw in `send`'s store transaction would leave the row queued
@@ -69,3 +70,32 @@ A second reviewer found these gaps:
 - **`TimedOut` stands for any throw after Meta accepted**, not only the 15 s abort.
 - **Not modelled at all:** message content, template approval, and the assistant's turns. Holds end
   as a free `LiftHold` step, not in real time.
+
+## The attended-again model (rubens#283)
+
+[OutboxAttendedAgain.tla](everystate/OutboxAttendedAgain.tla) puts the send beside what drops and requeues
+rows around it: marking attended and undoing it (`requeueOnStatus`, with `requeueBefore`),
+consent turned off and on (`dropQueuedForPatient`, `requeueForPatient`), `rebuildTemplate`, and
+`rebuildPicks` unpicking and picking a template again. It counts what Meta accepted per appointment
+and template, the unit a patient sees (`AtMostOncePerTemplate`), for one appointment with a
+template timed before it and one after its attendance. The alarm is one, since alarms never
+overlap; holds and the number's reach stay in `OutboxSend.tla`.
+
+```sh
+pnpm model-check -config docs/research/everystate/OutboxAttendedAgain.cfg docs/research/everystate/OutboxAttendedAgain.tla  # exit 0
+```
+
+| Configuration                              | Exit | What it shows                                                               |
+| ------------------------------------------ | ---- | --------------------------------------------------------------------------- |
+| `OutboxAttendedAgain.cfg`                  | 0    | the fix: marking attended again requeues the template's earlier dropped row |
+| `OutboxAttendedAgainNoReuse.cfg`           | 12   | the code before the fix: rubens#283's order, a second row queued mid-send   |
+| `OutboxAttendedAgainSettleWhereQueued.cfg` | 12   | the send marking its row sent only while queued: the reused row goes again  |
+| `OutboxAttendedAgainEviction.cfg`          | 12   | eviction between Meta accepting and the settle, as in `OutboxSend.tla`      |
+| `OutboxAttendedAgainTimeout.cfg`           | 12   | a throw after Meta accepted: LEO-58                                         |
+
+Bounds: 4 rows; a dropped or failed row nothing reads again is reused as a free slot, so the
+number of drops and requeues is not bounded. What it leaves out: moves and cancellations, which
+legitimately queue a new message for the new time; the hours of each timing, so a message timed
+after is due at any time and the send's recheck of `dueAt` is not modelled; a retime that moves a
+template between before and after, which `queueAttended` does not count as sent (a gap older than
+this fix); and a row's attempts (a refusal either leaves the row or fails it).
