@@ -176,7 +176,7 @@ describe("UI lint rules", { timeout: 30_000 }, () => {
 
   const rawAllowedProbe = probe(
     "raw-allowed.tsx",
-    `${button}export const Form = () => (\n  <form method="post" noValidate>\n    <input type="hidden" name="id" value="1" />\n    <input type="file" className="sr-only" />\n    <Button render={<button type="submit" />}>Guardar</Button>\n    <Button render={(props) => <button {...props} />}>Enviar</Button>\n    <Button\n      render={(props) => {\n        return <button {...props} />;\n      }}\n    >\n      Volver\n    </Button>\n    <Button\n      render={(props) => {\n        if (props.className) return <button {...props} />;\n        return <a {...props} />;\n      }}\n    >\n      Ir\n    </Button>\n  </form>\n);\n`,
+    `${button}export const Form = () => (\n  <form method="post" noValidate>\n    <input type="hidden" name="id" value="1" />\n    <input type="file" className="sr-only" />\n    <Button render={<button type="submit" />}>Guardar</Button>\n    <Button render={(props) => <button type="button" {...props} />}>Enviar</Button>\n    <Button\n      render={(props) => {\n        return <button type="button" {...props} />;\n      }}\n    >\n      Volver\n    </Button>\n    <Button\n      render={(props) => {\n        if (props.className) return <button type="button" {...props} />;\n        return <a {...props} />;\n      }}\n    >\n      Ir\n    </Button>\n  </form>\n);\n`,
   );
 
   it("allow a raw element that has no look: hidden, visually hidden, or rendered by a ui component", () => {
