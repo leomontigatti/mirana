@@ -660,6 +660,20 @@ describe("passwords", () => {
     });
   });
 
+  it("refuses an admin's starting password for their own account, and asks for no password change", async () => {
+    const result = await organization.setStartingPassword(adminCaller, {
+      memberId: adminCaller.userId,
+      password: "another-start",
+    });
+
+    expect(result).toEqual({ ok: false, reason: "ownPassword" });
+    expect(fakeAccounts.calls).toEqual([]);
+    expect(await organization.viewer(adminCaller)).toMatchObject({
+      ok: true,
+      viewer: { mustChangePassword: false },
+    });
+  });
+
   it("refuses a starting password that is too short", async () => {
     const created = await newMember(["receptionist"]);
 

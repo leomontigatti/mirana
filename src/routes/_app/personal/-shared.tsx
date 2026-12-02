@@ -11,6 +11,7 @@ const refusalMessages = {
   invalidInput: "Revisá los datos ingresados.",
   notFound: "No encontramos a esa persona.",
   lastAdmin: "Tiene que quedar al menos un administrador activo.",
+  ownPassword: "Tu propia contraseña la cambiás desde Cambiar contraseña.",
   lastClinicalContact:
     "Es el último contacto de derivación que lleva historias clínicas. Antes, elegí otro en la configuración de WhatsApp.",
   emailTaken: "Ya hay una cuenta con ese correo.",

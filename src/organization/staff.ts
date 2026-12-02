@@ -69,6 +69,7 @@ export interface StaffMember {
 const invalidInput = { ok: false, reason: "invalidInput" } as const;
 const notFound = { ok: false, reason: "notFound" } as const;
 const lastAdmin = { ok: false, reason: "lastAdmin" } as const;
+const ownPassword = { ok: false, reason: "ownPassword" } as const;
 const lastClinicalContact = { ok: false, reason: "lastClinicalContact" } as const;
 
 function passwordLengthRefusal(password: string): PasswordRefusal | undefined {
@@ -457,10 +458,14 @@ async function mirrorActive(
   }
 }
 
-/** Gives the member a new starting password, which they must replace again. */
+/**
+ * Gives the member a new starting password, which they must replace again. An
+ * admin's own password goes through `changeOwnPassword` instead.
+ */
 export async function setStartingPassword(
   database: Database,
   accounts: Accounts,
+  acting: Acting,
   input: StartingPasswordChange,
 ) {
   const parsed = startingPasswordSchema.safeParse(input);
@@ -468,6 +473,9 @@ export async function setStartingPassword(
     return invalidInput;
   }
   const { memberId, password } = parsed.data;
+  if (memberId === acting.userId) {
+    return ownPassword;
+  }
   if (!findStaffMember(database, memberId)) {
     return notFound;
   }
