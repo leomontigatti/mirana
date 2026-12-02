@@ -68,7 +68,8 @@ let world: Awaited<ReturnType<typeof setUpBookingWorld>>;
 let medicalServiceId: string;
 
 /** The drafts the medical service sends: the booking confirmation, and the reminders 48 and 2 hours before. */
-let templates: { confirmation: string; at48: string; at2: string };
+type Templates = { confirmation: string; at48: string; at2: string };
+let templates: Templates;
 
 /** Has Meta approve the booking confirmation at once. */
 function approveConfirmation() {

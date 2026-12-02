@@ -38,7 +38,7 @@ export const Route = createFileRoute("/_app/personal/$memberId")({
   component: EditMember,
 });
 
-const fieldMessages: Record<string, string> = {
+const fieldMessages = {
   roles: "Elegí al menos un rol.",
   displayName: "Ingresá el nombre a mostrar.",
   specialty: "La especialidad es demasiado larga.",

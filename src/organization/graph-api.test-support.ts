@@ -102,6 +102,8 @@ interface MetaRequest {
   body: unknown;
 }
 
+type MetaAnswer = { status: number; body: unknown };
+
 /**
  * Meta's Graph API at its HTTP boundary: the object's real Graph API client
  * (`src/organization/graph-api.ts`) sends to `fetch` here, so a test reads the
@@ -110,12 +112,12 @@ interface MetaRequest {
 class FakeMeta {
   settings: GraphApiSettings = {};
   requests: MetaRequest[] = [];
-  #answer = { status: 200, body: {} as unknown };
+  #answer: MetaAnswer = { status: 200, body: {} };
   // Meta's own answer to a send, until a test sets another: each message gets
   // an id of its own, the first `wamid.test-message`.
   #answersSends = true;
   #sends = 0;
-  #nextAnswers: { status: number; body: unknown }[] = [];
+  #nextAnswers: MetaAnswer[] = [];
   #hold: Promise<void> | null = null;
   #heldStep: { step: SignupStep; until: Promise<void> } | null = null;
   /** The template names Meta already has on the account, which it lists page by page. */

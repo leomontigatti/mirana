@@ -27,7 +27,7 @@ const bindings: WorkerEnv = env;
 export type OrganizationStub = DurableObjectStub<Organization>;
 
 /** A new organization's object, never used by another test. */
-export function freshOrganization(): { organizationId: string; organization: OrganizationStub } {
+export function freshOrganization() {
   const organizationId = `test-${crypto.randomUUID()}`;
   return {
     organizationId,

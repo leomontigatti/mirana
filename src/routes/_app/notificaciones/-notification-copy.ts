@@ -50,10 +50,12 @@ export interface NotificationFacts {
   } | null;
 }
 
-const categoryLabels: Record<string, string> = {
-  MARKETING: "marketing",
-  AUTHENTICATION: "autenticación",
-};
+const categoryLabels = new Map(
+  Object.entries({
+    MARKETING: "marketing",
+    AUTHENTICATION: "autenticación",
+  }),
+);
 
 const resubmit = "Enviá una versión nueva desde su página en Plantillas.";
 
@@ -103,7 +105,7 @@ const titles: Partial<Record<NotificationKind, Title>> = {
   templatePaused: (facts) => `Meta pausó la plantilla ${template(facts)}`,
   templateDisabled: (facts) => `Meta deshabilitó la plantilla ${template(facts)}`,
   templateRecategorized: (facts) =>
-    `Meta pasó la plantilla ${template(facts)} a ${categoryLabels[facts.detail ?? ""] ?? facts.detail}`,
+    `Meta pasó la plantilla ${template(facts)} a ${categoryLabels.get(facts.detail ?? "") ?? facts.detail}`,
   replyNotDelivered: ({ patient }) =>
     patient
       ? `Tu respuesta a ${patient.name} no le llegó`
@@ -151,7 +153,7 @@ export function notificationText(facts: NotificationFacts): string {
     case "numberRateLimited":
       return `Meta rechazó envíos por exceso de mensajes. underthing vuelve a intentar el ${day(facts.until ?? Date.now())}.`;
     case "messagingLimitLowered":
-      return `Ahora puede iniciar conversaciones con hasta ${messagingLimitLabels[facts.detail ?? ""] ?? facts.detail}.`;
+      return `Ahora puede iniciar conversaciones con hasta ${messagingLimitLabels.get(facts.detail ?? "") ?? facts.detail}.`;
     case "handoff":
       return handoffText(facts.handoff);
     case "handoffReminder":

@@ -33,12 +33,18 @@ const minute = 60_000;
  */
 export function layoutColumn(blocks: readonly LayoutBlock[], day: TimeRange): PlacedBlock[] {
   const inside = blocks
-    .filter((block) => block.start < day.end && block.end > day.start)
-    .map((block) => ({
-      id: block.id,
-      start: Math.max(+block.start, +day.start),
-      end: Math.min(+block.end, +day.end),
-    }))
+    .flatMap((block) => {
+      if (!(block.start < day.end && block.end > day.start)) {
+        return [];
+      }
+      return [
+        {
+          id: block.id,
+          start: Math.max(+block.start, +day.start),
+          end: Math.min(+block.end, +day.end),
+        },
+      ];
+    })
     .sort((a, b) => a.start - b.start || a.end - b.end);
   return layoutLanes(inside, day);
 }
@@ -127,6 +133,8 @@ export interface DayCell<T> extends CalendarCell<T> {
   lanes: number;
 }
 
+type DayLayout<T> = { cells: DayCell<T>[]; cards: PlacedBlock[] };
+
 /**
  * One day's cells and cards. A free cell takes a lane like a card, so a card
  * at the same time, faded or not, sits beside its booking click and never
@@ -136,7 +144,7 @@ export function layoutDay<T extends { start: Date }>(
   view: TimeRange,
   freeStarts: readonly T[],
   cards: readonly LayoutBlock[],
-): { cells: DayCell<T>[]; cards: PlacedBlock[] } {
+): DayLayout<T> {
   const cells = layoutCells(view, freeStarts);
   // Card ids are uuids, which never hold a space.
   const cellId = (cell: CalendarCell<T>) => `cell ${cell.top}`;

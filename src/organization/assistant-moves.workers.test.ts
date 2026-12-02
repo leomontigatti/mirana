@@ -67,6 +67,8 @@ function slot(day: number, time: string) {
   };
 }
 
+type OtherTimes = { slots?: { slotId: string }[] };
+
 /** What find_free_times returns: the free times, or why it found none. */
 const freeTimes = z.looseObject({
   ok: z.boolean(),
@@ -333,7 +335,7 @@ describe("moving on the patient's yes", () => {
 
     await writes("sí");
     let accepted: unknown;
-    let others: { slots?: { slotId: string }[] } = {};
+    let others: OtherTimes = {};
     scriptedModel.script((one) => {
       one.call("judge_messages", notClinical);
       accepted = one.call("accept_proposal");

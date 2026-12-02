@@ -29,5 +29,5 @@ interface Option {
 
 /** The picks in the options' order: the same picks always compare as the same value. */
 export function pickedIn(options: Option[], picked: readonly string[]): string[] {
-  return options.map((option) => option.value).filter((value) => picked.includes(value));
+  return options.flatMap((option) => (picked.includes(option.value) ? [option.value] : []));
 }

@@ -36,15 +36,13 @@ export interface Closure {
 type Refusal = "invalidInput" | "notFound";
 
 type Result<T> = ({ ok: true } & T) | { ok: false; reason: Refusal };
+type ClosureList = { ok: true; closures: Closure[]; canEdit: boolean };
 
 const invalidInput = { ok: false, reason: "invalidInput" } as const;
 const notFound = { ok: false, reason: "notFound" } as const;
 
 /** Every closure, latest first, and whether `acting` may change them. */
-export function listClosures(
-  database: Database,
-  acting: Acting,
-): { ok: true; closures: Closure[]; canEdit: boolean } {
+export function listClosures(database: Database, acting: Acting): ClosureList {
   const rows = database
     .select({ id: closure.id, startsAt: closure.startsAt, endsAt: closure.endsAt })
     .from(closure)

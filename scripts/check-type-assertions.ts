@@ -33,7 +33,7 @@ export type Allowlist = {
   files: Record<string, number>;
 };
 
-const entriesOf = (list: Allowlist): Record<string, number> => ({
+const entriesOf = (list: Allowlist) => ({
   ...list.sharedUtilities,
   ...list.files,
 });
@@ -254,7 +254,7 @@ function trackedSourceFiles(): string[] {
 // Oxlint's own binary, the one `vp lint` runs, with only this rule, no overrides,
 // no nested configs and no ignore files: the count is what the rule reports with
 // the allowlist empty.
-export function countAssertions(files: string[]): Record<string, number> {
+export function countAssertions(files: string[]) {
   const require = createRequire(import.meta.url);
   const fromVitePlus = createRequire(require.resolve("vite-plus/package.json"));
   const oxlint = path.join(path.dirname(fromVitePlus.resolve("oxlint/package.json")), "bin/oxlint");

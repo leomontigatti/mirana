@@ -24,9 +24,7 @@ const sends = (...files: string[]) =>
 
 // Each finding's line is the line its marker comment ends.
 const markedLines = (source: string) =>
-  [...source.split("\n").entries()]
-    .filter(([, source]) => source.endsWith("// found"))
-    .map(([index]) => index + 1);
+  source.split("\n").flatMap((line, index) => (line.endsWith("// found") ? [index + 1] : []));
 
 const awaitedTransactions = `declare const database: {
   transaction<T>(work: (tx: { run(): number }) => T): T;

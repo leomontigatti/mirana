@@ -104,6 +104,8 @@ const settingsKept: string[] = [
   "missingBusinessAccountId",
 ];
 
+type RefusalSaid = { reason: string | null; metaMessage: string | null };
+
 /** The body's problems, as the one problem under its field. */
 function bodyProblem(problems: TemplateProblem[]): FieldProblem[] {
   return [{ field: "body", message: problems.map(problemText).join(" ") }];
@@ -161,7 +163,7 @@ export function TemplateForm(props: {
         return;
       }
       // What a refusal said beyond its reason, read inside the action.
-      const refused: { reason: string | null; metaMessage: string | null } = {
+      const refused: RefusalSaid = {
         reason: null,
         metaMessage: null,
       };

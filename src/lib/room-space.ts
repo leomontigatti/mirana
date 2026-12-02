@@ -22,14 +22,14 @@ export function findCrowding<T extends Presence>(
   presences: readonly T[],
 ): T[] | null {
   const inside = presences.filter((presence) => intersects(presence, span));
-  const points = [
-    ...new Set(
-      [span.start, span.end, ...inside.flatMap((presence) => [presence.start, presence.end])]
-        .map(Number)
-        .filter((point) => point >= +span.start && point <= +span.end),
-    ),
-  ].sort((a, b) => a - b);
-  const [first, ...rest] = points;
+  const points = new Set<number>();
+  for (const date of [span.start, span.end, ...inside.flatMap((one) => [one.start, one.end])]) {
+    const point = +date;
+    if (point >= +span.start && point <= +span.end) {
+      points.add(point);
+    }
+  }
+  const [first, ...rest] = [...points].sort((a, b) => a - b);
   if (first === undefined) {
     return null;
   }

@@ -54,14 +54,16 @@ export function accountsFor(env: { CLERK_SECRET_KEY?: string }): Accounts {
   return env.CLERK_SECRET_KEY ? clerkAccounts(env.CLERK_SECRET_KEY) : localAccounts;
 }
 
-const passwordErrors: Record<string, PasswordRefusal> = {
-  form_password_length_too_short: "passwordTooShort",
-  form_password_size_in_bytes_exceeded: "passwordTooLong",
-  form_password_length_too_long: "passwordTooLong",
-  form_password_pwned: "passwordRejected",
-  form_password_not_strong_enough: "passwordRejected",
-  form_password_validation_failed: "passwordRejected",
-};
+const passwordErrors = new Map<string, PasswordRefusal>(
+  Object.entries({
+    form_password_length_too_short: "passwordTooShort",
+    form_password_size_in_bytes_exceeded: "passwordTooLong",
+    form_password_length_too_long: "passwordTooLong",
+    form_password_pwned: "passwordRejected",
+    form_password_not_strong_enough: "passwordRejected",
+    form_password_validation_failed: "passwordRejected",
+  }),
+);
 
 /** The refusal a Clerk API error stands for, or `undefined` for one that is a failure. */
 function refusalOf(error: unknown): "emailTaken" | PasswordRefusal | undefined {
@@ -72,8 +74,9 @@ function refusalOf(error: unknown): "emailTaken" | PasswordRefusal | undefined {
     if (code === "form_identifier_exists") {
       return "emailTaken";
     }
-    if (code in passwordErrors) {
-      return passwordErrors[code];
+    const refusal = passwordErrors.get(code);
+    if (refusal) {
+      return refusal;
     }
   }
   return undefined;

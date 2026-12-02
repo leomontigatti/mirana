@@ -16,11 +16,13 @@ import type { ConversationSummary, InboxMessage } from "#/organization/inbox.ts"
 // How the inbox writes a message, in the list and in the conversation.
 
 /** What a photo, a video or a file is called, in place of words. */
-const mediaLabels: Record<string, string> = {
-  image: "Foto",
-  video: "Video",
-  document: "Archivo",
-};
+const mediaLabels = new Map(
+  Object.entries({
+    image: "Foto",
+    video: "Video",
+    document: "Archivo",
+  }),
+);
 
 const inOffices = { in: tz(practiceTimeZone) };
 
@@ -89,9 +91,9 @@ export function messageText(message: InboxMessage) {
       : "Quitó una reacción a un mensaje anterior";
   }
   if (message.media?.filename) {
-    return `${mediaLabels[message.type] ?? "Archivo"}: ${message.media.filename}`;
+    return `${mediaLabels.get(message.type) ?? "Archivo"}: ${message.media.filename}`;
   }
-  return message.text ?? mediaLabels[message.type] ?? `Mensaje sin texto (${message.type})`;
+  return message.text ?? mediaLabels.get(message.type) ?? `Mensaje sin texto (${message.type})`;
 }
 
 /** The button that opens each kind of media from Meta. */

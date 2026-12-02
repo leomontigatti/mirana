@@ -375,10 +375,7 @@ function blankDataSpans(text: string): string {
  * would otherwise open a string that runs to the end of the file and hide every
  * comment after it.
  */
-function scanSource(contents: string): {
-  comments: SourceSpan[];
-  strings: SourceSpan[];
-} {
+function scanSource(contents: string) {
   const comments: SourceSpan[] = [];
   const strings: SourceSpan[] = [];
   let index = 0;
@@ -1138,9 +1135,10 @@ function collectScannedYaml(rootDirectory: string): string[] {
 
   return [
     ...rootYaml,
-    ...hashCommentRootFiles
-      .map((fileName) => path.join(rootDirectory, fileName))
-      .filter((filePath) => existsSync(filePath)),
+    ...hashCommentRootFiles.flatMap((fileName) => {
+      const filePath = path.join(rootDirectory, fileName);
+      return existsSync(filePath) ? [filePath] : [];
+    }),
     ...scannedYamlDirectories.flatMap((directory) =>
       collectSourceFiles({
         directoryPath: path.join(rootDirectory, directory),

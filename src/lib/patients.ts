@@ -197,40 +197,42 @@ export function documentLabel(patient: {
 }
 
 // A guardian's name and relationship come first: its other fields are a patient's.
-const fieldLabelsInFormOrder: Record<string, string> = {
-  name: "Nombre",
-  relationship: "Relación",
-  firstName: "Nombre",
-  lastName: "Apellido",
-  phone: "Teléfono",
-  chosenName: "Apodo",
-  documentType: "Tipo de documento",
-  documentNumber: "Número de documento",
-  birthDate: "Fecha de nacimiento",
-  email: "Correo electrónico",
-  address: "Domicilio",
-  whatsappConsent: "Acepta WhatsApp",
-  optOutPending: "Pedido de baja sin decidir",
-  // A coverage's, in its form's order.
-  insurer: "Obra social / prepaga",
-  plan: "Plan",
-  memberNumber: "Número de afiliado",
-  // Only in entries from before a patient had at most one coverage.
-  primary: "Principal",
-  messageContact: "Recibe los mensajes",
-  start: "Inicio",
-  end: "Fin",
-  practitionerId: "Profesional",
-  medicalServiceId: "Prestación",
-  roomId: "Consultorio",
-  overbooking: "Sobreturno",
-  status: "Estado",
-  cancelledBy: "Canceló",
-  cancellationReason: "Motivo de cancelación",
-  receptionNote: "Nota de recepción",
-};
+const fieldLabelsInFormOrder = new Map(
+  Object.entries({
+    name: "Nombre",
+    relationship: "Relación",
+    firstName: "Nombre",
+    lastName: "Apellido",
+    phone: "Teléfono",
+    chosenName: "Apodo",
+    documentType: "Tipo de documento",
+    documentNumber: "Número de documento",
+    birthDate: "Fecha de nacimiento",
+    email: "Correo electrónico",
+    address: "Domicilio",
+    whatsappConsent: "Acepta WhatsApp",
+    optOutPending: "Pedido de baja sin decidir",
+    // A coverage's, in its form's order.
+    insurer: "Obra social / prepaga",
+    plan: "Plan",
+    memberNumber: "Número de afiliado",
+    // Only in entries from before a patient had at most one coverage.
+    primary: "Principal",
+    messageContact: "Recibe los mensajes",
+    start: "Inicio",
+    end: "Fin",
+    practitionerId: "Profesional",
+    medicalServiceId: "Prestación",
+    roomId: "Consultorio",
+    overbooking: "Sobreturno",
+    status: "Estado",
+    cancelledBy: "Canceló",
+    cancellationReason: "Motivo de cancelación",
+    receptionNote: "Nota de recepción",
+  }),
+);
 
-const fieldOrder = Object.keys(fieldLabelsInFormOrder);
+const fieldOrder = [...fieldLabelsInFormOrder.keys()];
 
 function fieldRank(field: string): number {
   const rank = fieldOrder.indexOf(field);
@@ -249,18 +251,20 @@ const byName = (id: string, context: HistoryContext) => context.names[id] ?? "De
 const localDateTime = (instant: string, context: HistoryContext) =>
   formatDateTime(new Date(instant), context.timeZone);
 
-const formatters: Record<string, (text: string, context: HistoryContext) => string> = {
-  phone: formatPhone,
-  birthDate: formatLocalDate,
-  documentType: (text) => documentTypeLabels[text as DocumentType] ?? text,
-  start: localDateTime,
-  end: localDateTime,
-  practitionerId: byName,
-  medicalServiceId: byName,
-  roomId: byName,
-  status: (text) => appointmentStatusLabels[text as keyof typeof appointmentStatusLabels] ?? text,
-  cancelledBy: (text) => cancellerLabels[text as keyof typeof cancellerLabels] ?? text,
-};
+const formatters = new Map<string, (text: string, context: HistoryContext) => string>(
+  Object.entries({
+    phone: formatPhone,
+    birthDate: formatLocalDate,
+    documentType: (text) => documentTypeLabels[text as DocumentType] ?? text,
+    start: localDateTime,
+    end: localDateTime,
+    practitionerId: byName,
+    medicalServiceId: byName,
+    roomId: byName,
+    status: (text) => appointmentStatusLabels[text as keyof typeof appointmentStatusLabels] ?? text,
+    cancelledBy: (text) => cancellerLabels[text as keyof typeof cancellerLabels] ?? text,
+  }),
+);
 
 function formatValue(field: string, value: HistoryValue, context: HistoryContext): string {
   if (field === "messageContact") {
@@ -272,7 +276,7 @@ function formatValue(field: string, value: HistoryValue, context: HistoryContext
   if (typeof value === "boolean") {
     return value ? "Sí" : "No";
   }
-  const formatter = formatters[field];
+  const formatter = formatters.get(field);
   return formatter ? formatter(String(value), context) : String(value);
 }
 
@@ -303,7 +307,7 @@ export function historyChanges(
     .filter((field) => !hiddenFields.has(field))
     .sort((a, b) => fieldRank(a) - fieldRank(b));
   return fields.map((field) => ({
-    field: fieldLabelsInFormOrder[field] ?? field,
+    field: fieldLabelsInFormOrder.get(field) ?? field,
     before: formatValue(field, entry.before?.[field], context),
     after: formatValue(field, entry.after?.[field], context),
   }));
@@ -317,11 +321,13 @@ const actionLabels = {
   reactivate: "Restauración",
 } as const;
 
-const entityLabels: Record<string, string> = {
-  appointment: " de turno",
-  coverage: " de cobertura",
-  guardian: " de responsable",
-};
+const entityLabels = new Map(
+  Object.entries({
+    appointment: " de turno",
+    coverage: " de cobertura",
+    guardian: " de responsable",
+  }),
+);
 
 /**
  * A change history entry's title: its action and what it is about, an
@@ -338,5 +344,5 @@ export function historyTitle(entry: {
     const when = formatDateTime(appointment.startsAt, practiceTimeZone);
     return `${action} del turno del ${when} con ${appointment.practitioner}`;
   }
-  return `${action}${entityLabels[entry.entityType] ?? ""}`;
+  return `${action}${entityLabels.get(entry.entityType) ?? ""}`;
 }

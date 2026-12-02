@@ -70,9 +70,9 @@ describe("Test lint rules", { timeout: 30_000 }, () => {
     const found = sleeps(pollProbe);
 
     // Each looped form's line in the probe.
-    const lines = [...loopedSleeps.split("\n").entries()]
-      .filter(([, line]) => line.trimStart().startsWith("await "))
-      .map(([index]) => index + 1);
+    const lines = loopedSleeps
+      .split("\n")
+      .flatMap((line, index) => (line.trimStart().startsWith("await ") ? [index + 1] : []));
     expect(found.map(line)).toEqual(lines);
     expect(lines).toHaveLength(9);
     expect(found.map(text).join()).toContain("promise");

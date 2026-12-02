@@ -20,9 +20,11 @@ export interface PickableTemplate {
  * an edit shows and keeps it; once removed, it is no longer offered.
  */
 export function templateOptions(templates: PickableTemplate[], picked: readonly string[]) {
-  return templates
-    .filter((one) => one.approved || picked.includes(one.id))
-    .map((one) => ({ value: one.id, label: one.name, detail: timingLabel(one.timing) }));
+  return templates.flatMap((one) =>
+    one.approved || picked.includes(one.id)
+      ? [{ value: one.id, label: one.name, detail: timingLabel(one.timing) }]
+      : [],
+  );
 }
 
 /** Whether `picked` holds more reminders, templates timed before the appointment, than one sends. */

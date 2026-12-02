@@ -156,7 +156,7 @@ async function registerQaPatient(
     `registerPatient ${patient.lastName}`,
     await organization.registerPatient(admin, {
       ...fields,
-      ...(dni ? { documentType: "dni", documentNumber: dni } : {}),
+      ...(dni && { documentType: "dni", documentNumber: dni }),
     }),
   );
   const patientId = registered.patient.id;

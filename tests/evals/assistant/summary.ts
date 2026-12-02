@@ -31,10 +31,9 @@ export function summarize(rows: Row[], criteria: string[]): CandidateSummary[] {
     // A turn that errored fails every criterion: an outage is the candidate's too.
     const rate = (passed: (row: Row) => boolean) => own.filter(passed).length / own.length;
     const latencies = own
-      .filter((row) => !row.error && row.latencyMs !== undefined)
-      .map((row) => row.latencyMs as number)
+      .flatMap((row) => (!row.error && row.latencyMs !== undefined ? [row.latencyMs] : []))
       .sort((left, right) => left - right);
-    const costs = own.map((row) => row.cost).filter((cost) => cost !== undefined);
+    const costs = own.flatMap((row) => row.cost ?? []);
     return {
       candidate,
       turns: own.length,

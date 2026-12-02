@@ -45,11 +45,10 @@ export function findPractitioner(writer: Writer, acting: Acting, practitionerId:
   };
 }
 
+type SchedulePractitionerList = { ok: true; practitioners: SchedulePractitioner[] };
+
 /** The practising practitioners, by name: whom the schedules and medical services screens list. */
-export function listSchedulePractitioners(writer: Writer): {
-  ok: true;
-  practitioners: SchedulePractitioner[];
-} {
+export function listSchedulePractitioners(writer: Writer): SchedulePractitionerList {
   const rows = writer
     .select({ id: practitioner.id, displayName: practitioner.displayName, roles: member.roles })
     .from(practitioner)

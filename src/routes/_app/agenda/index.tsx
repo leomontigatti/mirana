@@ -270,7 +270,7 @@ function WeekGrid(props: {
             ? [
                 <DayColumn
                   key={day.date}
-                  title={`${weekdayLabels[weekdayOf(day.date)]} ${formatLocalDate(day.date).slice(0, 5)}`}
+                  title={`${weekdayLabels.get(weekdayOf(day.date))} ${formatLocalDate(day.date).slice(0, 5)}`}
                   day={day}
                   view={view}
                   onPick={props.onPick}

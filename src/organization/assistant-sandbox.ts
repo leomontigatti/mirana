@@ -68,6 +68,9 @@ function overHourlyLimit(database: Database, running: SandboxTurnsRunning) {
 
 class Rollback extends Error {}
 
+/** What a sandbox step's work returned, and the conversation it left. */
+type StepOutcome<T> = { result?: T; state: SandboxState };
+
 /** A tool call of a sandbox turn, as JSON: what the model asked, and what the object returned. */
 interface ToolCall {
   name: AssistantTool["name"];
@@ -123,7 +126,7 @@ class SandboxRun {
    * keeps what `work` left of that conversation, and discards every write.
    */
   step<T>(work: () => T): T {
-    const kept: { result?: T; state: SandboxState } = { state: this.state };
+    const kept: StepOutcome<T> = { state: this.state };
     try {
       this.database.transaction(() => {
         this.#replay();

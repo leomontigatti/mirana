@@ -81,16 +81,18 @@ export const templateStatusVariants = {
   disabled: "destructive",
 } as const satisfies Record<TemplateStatus, string>;
 
-const rejectionLabels: Record<string, string> = {
-  ABUSIVE_CONTENT: "Meta lo consideró contenido abusivo.",
-  INCORRECT_CATEGORY: "Meta considera que no es de la categoría de utilidad.",
-  INVALID_FORMAT: "El formato no cumple las reglas de Meta.",
-  SCAM: "Meta lo consideró una posible estafa.",
-  TAG_CONTENT_MISMATCH: "El texto no coincide con la categoría de utilidad.",
-};
+const rejectionLabels = new Map(
+  Object.entries({
+    ABUSIVE_CONTENT: "Meta lo consideró contenido abusivo.",
+    INCORRECT_CATEGORY: "Meta considera que no es de la categoría de utilidad.",
+    INVALID_FORMAT: "El formato no cumple las reglas de Meta.",
+    SCAM: "Meta lo consideró una posible estafa.",
+    TAG_CONTENT_MISMATCH: "El texto no coincide con la categoría de utilidad.",
+  }),
+);
 
 export function rejectionText(reason: string) {
-  return rejectionLabels[reason] ?? reason;
+  return rejectionLabels.get(reason) ?? reason;
 }
 
 const connectNumber = "Conectá el número de la organización.";

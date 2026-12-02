@@ -20,10 +20,7 @@ const POLL_MS = 100;
 
 type Listener = { pid: number; cwd: string | null };
 
-export function planStop(input: { root: string; listeners: Listener[] }): {
-  stop: number[];
-  foreign: Listener[];
-} {
+export function planStop(input: { root: string; listeners: Listener[] }) {
   const inside = (cwd: string | null) =>
     cwd !== null && (cwd === input.root || cwd.startsWith(`${input.root}${path.sep}`));
 

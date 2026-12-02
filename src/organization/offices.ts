@@ -60,7 +60,9 @@ export interface ListOptions {
   includeInactive: boolean;
 }
 
-export function listOffices(database: Database): { ok: true; offices: Office[] } {
+type OfficeList = { ok: true; offices: Office[] };
+
+export function listOffices(database: Database): OfficeList {
   const offices = database.select(officeColumns).from(office).orderBy(asc(office.name)).all();
   return { ok: true, offices };
 }

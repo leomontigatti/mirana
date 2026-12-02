@@ -176,7 +176,7 @@ export abstract class OrganizationRuntime extends DurableObject {
    */
   async #armAlarm() {
     const services = this.#jobServices();
-    const due = jobs.map((job) => job.nextDue(this.database, services)).filter((at) => at !== null);
+    const due = jobs.flatMap((job) => job.nextDue(this.database, services) ?? []);
     const next = due.length > 0 ? Math.max(Math.min(...due), this.#failedUntil) : null;
     if (next === null) {
       await this.ctx.storage.deleteAlarm();
