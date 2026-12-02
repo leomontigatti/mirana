@@ -298,7 +298,8 @@ class FakeMeta {
   /**
    * Meta takes the next free-form text, so the patient gets it, but its
    * answer never comes back: the connection drops, or the object's fetcher
-   * gives up waiting (`graph-api.ts`).
+   * gives up waiting (`graph-api.ts`). Only a send Meta's own answer settles
+   * loses it: an answer `answerNextWith` queued is given first, and the loss waits.
    */
   loseNextTextAnswer() {
     this.#losesNextTextAnswer = true;
