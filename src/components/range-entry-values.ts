@@ -31,12 +31,18 @@ export function readRangeEntry(values: EntryValues) {
 
 /**
  * The fields a problem points at: who or where the entry is for is one field,
- * and a start or an end is a date and a time, the date's unless only the time
- * is wrong.
+ * and a start or an end is a date and a time: the empty one when one is
+ * missing, else the date's unless only the time is wrong.
  */
 export function entryFieldNames(values: EntryValues) {
-  const part = (end: "start" | "end") =>
-    isLocalDate(values[`${end}Date`]) ? `${end}Time` : `${end}Date`;
+  const part = (end: "start" | "end") => {
+    const date = values[`${end}Date`];
+    const time = values[`${end}Time`];
+    if (date !== "" && (time === "" || isLocalDate(date))) {
+      return `${end}Time`;
+    }
+    return `${end}Date`;
+  };
   return { practitionerId: "owner", officeId: "owner", start: part("start"), end: part("end") };
 }
 
