@@ -6,6 +6,11 @@
       "sourceType": "local",
       "computedHash": "1a23f7b1c4d829d63c5393175bb3677134715169cfae9496a3da1403dd5d2e19"
     },
+    "formal-verification": {
+      "source": "./node_modules/everystate",
+      "sourceType": "local",
+      "computedHash": "4ac7cf74f82aa01ff106a0ddbaf4e26d63a64e47dc98f455be1fb80e8b2d045b"
+    },
     "react-router": {
       "source": "./node_modules/@tanstack/react-router",
       "sourceType": "local",

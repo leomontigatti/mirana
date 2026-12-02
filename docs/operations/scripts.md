@@ -49,6 +49,10 @@ Scripts that call `scripts/*.ts` run under `tsx`.
 - `check:dupes`: `fallow dupes --quiet`, failing when duplicated lines pass
   `duplicates.threshold` (3%) of the whole codebase ([fallow.md](../agents/fallow.md)).
   The agent `Stop` hook, the pre-commit hook and CI run it.
+- `model-check`: `everystate`, a TLA+ model checker with TLC's flags and exit codes, run on
+  demand on one spec: `pnpm model-check -config <Other>.cfg <path>/<Spec>.tla` (the `.cfg`
+  beside the spec by default). Nothing runs it on its own; when a change needs it:
+  [review.md](../agents/review.md#formal-verification).
 - `check:pr-title`: the conventional-commit prefix and English subject rule, over the
   `PR_TITLE` environment variable. CI runs it on PR events.
 - `check:labels`: fails when a workflow, a script or a doc under `docs/agents/` names
