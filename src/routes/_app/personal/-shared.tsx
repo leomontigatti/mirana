@@ -1,7 +1,17 @@
 import { RefusalMessage, useFormAction } from "#/components/admin-form.tsx";
+import * as z from "zod";
+
+import { hasPlainCharacters } from "#/lib/password-change.ts";
 import { roleLabels } from "#/lib/staff.ts";
 
 // The pieces the staff screens share: refusal copy and the role checkboxes.
+
+/** What a starting password with a space, an accent, an `ñ` or an emoji is refused with. */
+export const passwordCharactersMessage =
+  "Usá solo letras sin tilde ni eñe, números y signos, sin espacios.";
+
+/** A starting password as the form checks it before the server: given, and plain characters only. */
+export const startingPasswordField = z.string().min(1).refine(hasPlainCharacters);
 
 /** The copy for every refusal the staff server functions return. */
 const refusalMessages = {
@@ -15,10 +25,9 @@ const refusalMessages = {
   lastClinicalContact:
     "Es el último contacto de derivación que lleva historias clínicas. Antes, elegí otro en la configuración de WhatsApp.",
   emailTaken: "Ya hay una cuenta con ese correo.",
-  passwordTooShort:
-    "La contraseña inicial debe tener entre 8 y 72 caracteres (una letra con tilde ocupa dos y un emoji, cuatro).",
-  passwordTooLong:
-    "La contraseña inicial debe tener entre 8 y 72 caracteres (una letra con tilde ocupa dos y un emoji, cuatro).",
+  passwordTooShort: "La contraseña inicial debe tener entre 8 y 72 caracteres.",
+  passwordTooLong: "La contraseña inicial debe tener entre 8 y 72 caracteres.",
+  passwordCharacters: passwordCharactersMessage,
   passwordRejected: "Esa contraseña es demasiado común o débil. Elegí otra.",
 };
 
@@ -29,6 +38,7 @@ export function useAction() {
     emailTaken: "email",
     passwordTooShort: "password",
     passwordTooLong: "password",
+    passwordCharacters: "password",
     passwordRejected: "password",
   });
 }

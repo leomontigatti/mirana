@@ -1,6 +1,7 @@
 "use client";
 // Local edits: `ComboboxInput` takes `clearLabel`, the clear button's accessible name, and
-// `ComboboxChip` takes `removeLabel`, its remove button's, both of which upstream leaves unnamed.
+// `ComboboxChip` takes `removeLabel`, its remove button's, both of which upstream leaves unnamed;
+// a read-only combobox's trigger shows a lock in place of its chevron, as a read-only select.
 
 import * as React from "react";
 import { Combobox as ComboboxPrimitive } from "@base-ui/react";
@@ -13,7 +14,7 @@ import {
   InputGroupButton,
   InputGroupInput,
 } from "#/components/ui/input-group.tsx";
-import { ChevronDownIcon, XIcon, CheckIcon } from "lucide-react";
+import { ChevronDownIcon, XIcon, CheckIcon, LockIcon } from "lucide-react";
 
 const Combobox = ComboboxPrimitive.Root;
 
@@ -29,7 +30,8 @@ function ComboboxTrigger({ className, children, ...props }: ComboboxPrimitive.Tr
       {...props}
     >
       {children}
-      <ChevronDownIcon className="pointer-events-none size-4 text-muted-foreground" />
+      <ChevronDownIcon className="pointer-events-none size-4 text-muted-foreground in-data-readonly:hidden" />
+      <LockIcon aria-hidden className="pointer-events-none hidden size-3 in-data-readonly:block" />
     </ComboboxPrimitive.Trigger>
   );
 }

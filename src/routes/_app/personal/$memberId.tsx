@@ -206,7 +206,7 @@ function MemberForm({ member }: { member: StaffMember }) {
     onSubmit: async ({ value, formApi }) => {
       const edited = (field: keyof MemberValues) => formApi.getFieldMeta(field)?.isDirty === true;
       const update = { memberId, ...changesIn(value, member, edited) };
-      const parsed = memberUpdateSchema.safeParse(update);
+      const parsed = memberUpdateSchema.safeParse(update, { reportInput: true });
       if (!parsed.success) {
         page.showProblems(fieldProblems(parsed.error.issues, messageIn(fieldMessages)));
         return;
@@ -258,7 +258,7 @@ function MemberForm({ member }: { member: StaffMember }) {
             {(field) => <field.TextField label="Nombre a mostrar" required />}
           </form.AppField>
           <form.AppField name="specialty">
-            {(field) => <field.TextField label="Especialidad" size="half" />}
+            {(field) => <field.TextField label="Especialidad" size="half" optional />}
           </form.AppField>
           <form.AppField name="gridMinutes">
             {(field) => (

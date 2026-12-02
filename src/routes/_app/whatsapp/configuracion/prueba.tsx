@@ -117,7 +117,10 @@ function Sandbox({ scenarios, first }: { scenarios: Scenario[]; first: Scenario 
       if (!shown) {
         return;
       }
-      const input = sandboxTurnSchema.safeParse({ state: shown.sandbox, text: value.text });
+      const input = sandboxTurnSchema.safeParse(
+        { state: shown.sandbox, text: value.text },
+        { reportInput: true },
+      );
       if (!input.success) {
         refuse({ problems: [{ field: "text", message: sandboxRefusalMessages.invalidInput }] });
         return;

@@ -78,12 +78,15 @@ function AppointmentForm({ loaded }: { loaded: LoadedAppointment }) {
   const form = useAppForm({
     defaultValues: { roomId: appointment.roomId, receptionNote: appointment.receptionNote ?? "" },
     onSubmit: async ({ value }) => {
-      const input = appointmentUpdateSchema.safeParse({
-        appointmentId: appointment.id,
-        // A room the user did not change is not sent: someone may have moved it since.
-        roomId: value.roomId === appointment.roomId ? undefined : value.roomId,
-        receptionNote: value.receptionNote,
-      });
+      const input = appointmentUpdateSchema.safeParse(
+        {
+          appointmentId: appointment.id,
+          // A room the user did not change is not sent: someone may have moved it since.
+          roomId: value.roomId === appointment.roomId ? undefined : value.roomId,
+          receptionNote: value.receptionNote,
+        },
+        { reportInput: true },
+      );
       if (!input.success) {
         page.showProblems(fieldProblems(input.error.issues, messageIn(fieldMessages)));
         return;
@@ -130,7 +133,8 @@ function AppointmentForm({ loaded }: { loaded: LoadedAppointment }) {
       <form.AppField name="receptionNote">
         {(field) => (
           <field.TextField
-            label="Nota de recepción (opcional)"
+            label="Nota de recepción"
+            optional
             hint="La información clínica va en la historia clínica, no acá."
             placeholder="Por ejemplo: trae radiografías"
             maxLength={receptionNoteMaxLength}

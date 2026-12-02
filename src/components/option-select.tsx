@@ -32,6 +32,8 @@ export function OptionSelect(props: {
   placeholder?: string;
   required?: boolean;
   disabled?: boolean;
+  /** Shows the choice the form cannot change, with a lock in place of the chevron. */
+  readOnly?: boolean;
   onBlur?: () => void;
   "aria-invalid"?: true;
   "aria-describedby"?: string;
@@ -46,6 +48,7 @@ export function OptionSelect(props: {
       name={props.name}
       required={props.required}
       disabled={props.disabled}
+      readOnly={props.readOnly}
       value={props.value === undefined ? undefined : toSelect(props.value)}
       defaultValue={props.defaultValue === undefined ? undefined : toSelect(props.defaultValue)}
       onValueChange={(value) => props.onValueChange?.(fromSelect(value))}

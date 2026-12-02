@@ -29,7 +29,6 @@
     "src/organization/transcription.ts": 2,
     "src/organization/whatsapp-templates.workers.test.ts": 1,
     "src/routes/_app/agenda/-filters.tsx": 1,
-    "src/routes/_app/dev/patrones.tsx": 1,
     "src/routes/_app/personal/nueva.tsx": 1,
     "src/routes/_app/whatsapp/configuracion/-number.tsx": 1,
     "src/routes/_app/whatsapp/plantillas/-template-form.tsx": 1,

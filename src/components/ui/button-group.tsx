@@ -1,3 +1,6 @@
+// Local edit: a group with a refused control draws one ring around the whole
+// group, in place of a ring on each control that stacks at their seam, and
+// every control's border turns red with it.
 import { mergeProps } from "@base-ui/react/merge-props";
 import { useRender } from "@base-ui/react/use-render";
 import { cva, type VariantProps } from "class-variance-authority";
@@ -6,7 +9,7 @@ import { cn } from "cn";
 import { Separator } from "#/components/ui/separator.tsx";
 
 const buttonGroupVariants = cva(
-  "flex w-fit items-stretch *:focus-visible:relative *:focus-visible:z-10 has-[>[data-slot=button-group]]:gap-2 has-[select[aria-hidden=true]:last-child]:[&>[data-slot=select-trigger]:last-of-type]:rounded-r-lg [&>[data-slot=select-trigger]:not([class*='w-'])]:w-fit [&>input]:flex-1",
+  "flex w-fit items-stretch rounded-lg has-aria-invalid:ring-3 has-aria-invalid:ring-destructive/20 has-aria-invalid:*:data-slot:border-destructive *:aria-invalid:ring-0 dark:has-aria-invalid:ring-destructive/40 *:focus-visible:relative *:focus-visible:z-10 has-[>[data-slot=button-group]]:gap-2 has-[select[aria-hidden=true]:last-child]:[&>[data-slot=select-trigger]:last-of-type]:rounded-r-lg [&>[data-slot=select-trigger]:not([class*='w-'])]:w-fit [&>input]:flex-1",
   {
     variants: {
       orientation: {

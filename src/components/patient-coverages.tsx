@@ -196,7 +196,7 @@ export function CoverageForm(props: {
       memberNumber: initial.memberNumber,
     },
     onSubmit: async ({ value }) => {
-      const checked = coverageFieldsSchema.safeParse(value);
+      const checked = coverageFieldsSchema.safeParse(value, { reportInput: true });
       if (!checked.success) {
         page.showProblems(fieldProblems(checked.error.issues, messageIn(fieldMessages)));
         return;
@@ -228,7 +228,9 @@ export function CoverageForm(props: {
           />
         )}
       </form.AppField>
-      <form.AppField name="plan">{(field) => <field.TextField label="Plan" />}</form.AppField>
+      <form.AppField name="plan">
+        {(field) => <field.TextField label="Plan" optional />}
+      </form.AppField>
       <form.AppField name="memberNumber">
         {(field) => <field.TextField label="Número de afiliado" required />}
       </form.AppField>

@@ -5,7 +5,13 @@ import { comboboxTextChange } from "#/components/combobox-text.ts";
 import { placeAttributes } from "#/components/field-size.ts";
 import type { FieldPlace } from "#/components/field-size.ts";
 import { FieldProblemText, useFieldId, useFieldProblem } from "#/components/field-problem.tsx";
-import { joinIds, pickedIn, useFieldContext, useSubmitting } from "#/components/form-fields.tsx";
+import {
+  FormFieldLabel,
+  joinIds,
+  pickedIn,
+  useFieldContext,
+  useSubmitting,
+} from "#/components/form-fields.tsx";
 import {
   Combobox,
   ComboboxChip,
@@ -19,7 +25,7 @@ import {
   ComboboxValue,
   useComboboxAnchor,
 } from "#/components/ui/combobox.tsx";
-import { Field, FieldError, FieldLabel } from "#/components/ui/field.tsx";
+import { Field } from "#/components/ui/field.tsx";
 import { InputGroupAddon } from "#/components/ui/input-group.tsx";
 import { Spinner } from "#/components/ui/spinner.tsx";
 
@@ -40,6 +46,8 @@ export interface ComboboxSearch<Item> {
 
 export interface ComboboxFieldProps<Item> extends FieldPlace {
   label: string;
+  /** Marks the label `Opcional`. */
+  optional?: boolean;
   placeholder: string;
   /** The clear button's accessible name. */
   clearLabel: string;
@@ -70,7 +78,9 @@ export function ComboboxField<Item>(props: ComboboxFieldProps<Item>) {
 
   return (
     <Field {...placeAttributes(props, "full")} data-invalid={marked}>
-      <FieldLabel htmlFor={id}>{props.label}</FieldLabel>
+      <FormFieldLabel htmlFor={id} optional={props.optional}>
+        {props.label}
+      </FormFieldLabel>
       <Combobox
         items={search.items ?? []}
         filter={null}
@@ -103,7 +113,7 @@ export function ComboboxField<Item>(props: ComboboxFieldProps<Item>) {
         </ComboboxContent>
       </Combobox>
       <FieldProblemText id={errorId}>{problem}</FieldProblemText>
-      {search.problem && <FieldError id={searchErrorId}>{search.problem}</FieldError>}
+      <FieldProblemText id={searchErrorId}>{search.problem}</FieldProblemText>
     </Field>
   );
 }
@@ -157,6 +167,8 @@ interface DetailedOption {
 export function MultiComboboxField(
   props: FieldPlace & {
     label: string;
+    /** Marks the label `Opcional`. */
+    optional?: boolean;
     options: DetailedOption[];
     placeholder?: string;
     /** The line the list shows when there is nothing to pick. */
@@ -178,7 +190,9 @@ export function MultiComboboxField(
 
   return (
     <Field {...placeAttributes(props, "full")} data-invalid={invalid}>
-      <FieldLabel htmlFor={id}>{props.label}</FieldLabel>
+      <FormFieldLabel htmlFor={id} optional={props.optional}>
+        {props.label}
+      </FormFieldLabel>
       <Combobox
         multiple
         items={props.options}

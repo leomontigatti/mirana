@@ -241,7 +241,7 @@ export function GuardianForm(props: GuardianFormProps) {
         ...value,
         documentType: (value.documentType || null) as DocumentType | null,
       };
-      const checked = props.schema.safeParse({ ...fields, ...props.ids });
+      const checked = props.schema.safeParse({ ...fields, ...props.ids }, { reportInput: true });
       if (!checked.success) {
         page.showProblems(fieldProblems(checked.error.issues, patientMessage));
         return;
@@ -278,13 +278,19 @@ export function GuardianForm(props: GuardianFormProps) {
       </form.AppField>
       <form.AppField name="documentType">
         {(field) => (
-          <field.SelectField label="Tipo de documento" startsRow options={documentTypeOptions} />
+          <field.SelectField
+            label="Tipo de documento"
+            startsRow
+            optional
+            options={documentTypeOptions}
+          />
         )}
       </form.AppField>
       <form.AppField name="documentNumber">
         {(field) => (
           <field.TextField
             label="Número de documento"
+            optional
             placeholder={documentNumberPlaceholder(documentType)}
           />
         )}
@@ -293,6 +299,7 @@ export function GuardianForm(props: GuardianFormProps) {
         {(field) => (
           <field.TextField
             label="Correo electrónico"
+            optional
             type="email"
             size="half"
             startsRow

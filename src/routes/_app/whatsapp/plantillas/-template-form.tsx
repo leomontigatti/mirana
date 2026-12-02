@@ -149,10 +149,13 @@ export function TemplateForm(props: {
   const form = useAppForm({
     defaultValues: { ...stored, body: props.body },
     onSubmit: async ({ value }) => {
-      const checked = settingsSchema.safeParse({
-        name: value.name,
-        timing: timingFromEntry(value.timing),
-      });
+      const checked = settingsSchema.safeParse(
+        {
+          name: value.name,
+          timing: timingFromEntry(value.timing),
+        },
+        { reportInput: true },
+      );
       if (settings && !checked.success) {
         page.showProblems(
           fieldProblems(checked.error.issues, messageIn(settingsMessages), {

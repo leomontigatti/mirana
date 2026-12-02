@@ -19,10 +19,11 @@ export interface EntryValues {
 /** The entry the fields hold, unchecked: the schema decides whether it is one. */
 export function readRangeEntry(values: EntryValues) {
   if (values.kind === "hours") {
+    const at = (date: string, time: string) => (date && time ? `${date}T${time}` : "");
     return {
       kind: "hours",
-      start: `${values.startDate}T${values.startTime}`,
-      end: `${values.endDate}T${values.endTime}`,
+      start: at(values.startDate, values.startTime),
+      end: at(values.endDate, values.endTime),
     };
   }
   return { kind: "days", firstDate: values.firstDate, lastDate: values.lastDate };
@@ -30,12 +31,18 @@ export function readRangeEntry(values: EntryValues) {
 
 /**
  * The fields a problem points at: who or where the entry is for is one field,
- * and a start or an end is a date and a time, the date's unless only the time
- * is wrong.
+ * and a start or an end is a date and a time: the empty one when one is
+ * missing, else the date's unless only the time is wrong.
  */
 export function entryFieldNames(values: EntryValues) {
-  const part = (end: "start" | "end") =>
-    isLocalDate(values[`${end}Date`]) ? `${end}Time` : `${end}Date`;
+  const part = (end: "start" | "end") => {
+    const date = values[`${end}Date`];
+    const time = values[`${end}Time`];
+    if (date !== "" && (time === "" || isLocalDate(date))) {
+      return `${end}Time`;
+    }
+    return `${end}Date`;
+  };
   return { practitionerId: "owner", officeId: "owner", start: part("start"), end: part("end") };
 }
 

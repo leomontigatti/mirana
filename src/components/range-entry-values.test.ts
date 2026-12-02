@@ -28,6 +28,17 @@ describe("a range of hours in the form", () => {
     expect(entryFieldNames({ ...values, startDate: "31/02/2026" }).start).toBe("startDate");
     expect(entryFieldNames({ ...values, endDate: "" }).end).toBe("endDate");
   });
+
+  it("points a start missing a part at the empty part, so the required message lands there", () => {
+    const values = entryValues(hours, "practitioner");
+    const halfTyped = { ...values, startDate: "31/02/2026", startTime: "" };
+
+    expect(readRangeEntry(halfTyped).start).toBe("");
+    expect(entryFieldNames(halfTyped).start).toBe("startTime");
+    expect(entryFieldNames({ ...values, startDate: "", startTime: "09:00" }).start).toBe(
+      "startDate",
+    );
+  });
 });
 
 describe("whole days in the form", () => {

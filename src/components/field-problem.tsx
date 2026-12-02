@@ -1,3 +1,4 @@
+import { CircleAlertIcon } from "lucide-react";
 import { createContext, useContext } from "react";
 
 import type { FieldProblem } from "#/components/form-problems.ts";
@@ -29,11 +30,14 @@ export function useFieldProblem(name: string) {
     : { problem, errorId: undefined, invalid: undefined };
 }
 
-/** Under the field. No live region: focus moves to the first one, which reads it out. */
-export function FieldProblemText(props: { id?: string; children?: string }) {
+/** Under the field, after an alert mark. No live region: focus moves to the first one, which reads it out. */
+export function FieldProblemText(props: { id?: string; children?: string | null }) {
   return props.id ? (
     <FieldError id={props.id} role={undefined}>
-      {props.children}
+      <div className="flex items-start gap-1.5">
+        <CircleAlertIcon aria-hidden className="mt-0.75 size-3.5 shrink-0" />
+        <span>{props.children}</span>
+      </div>
     </FieldError>
   ) : null;
 }

@@ -55,11 +55,14 @@ export function MedicalServiceForm(props: {
       whatsappBooking: initial.whatsappBooking ?? true,
     },
     onSubmit: async ({ value }) => {
-      const fields = fieldsSchema.safeParse({
-        ...value,
-        durationMinutes: Number(value.durationMinutes),
-        rescheduleCutoffHours: Number(value.rescheduleCutoffHours),
-      });
+      const fields = fieldsSchema.safeParse(
+        {
+          ...value,
+          durationMinutes: Number(value.durationMinutes),
+          rescheduleCutoffHours: Number(value.rescheduleCutoffHours),
+        },
+        { reportInput: true },
+      );
       if (!fields.success) {
         page.showProblems(fieldProblems(fields.error.issues, messageIn(fieldMessages)));
         return;
@@ -93,6 +96,7 @@ export function MedicalServiceForm(props: {
         {(field) => (
           <field.MultiComboboxField
             label="Mensajes por WhatsApp"
+            optional
             options={templateOptions(templates, field.state.value)}
             emptyText="No hay plantillas listas para enviar."
             noMatchText={(query) => `Ninguna plantilla lista para enviar coincide con “${query}”.`}
