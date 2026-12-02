@@ -91,7 +91,7 @@
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.3.0",
     "drizzle-kit": "^0.31.11",
-    "everystate": "0.4.2",
+    "everystate": "^0.4.2",
     "fallow": "^3.51.0",
     "fast-check": "^4.11.0",
     "oxc-parser": "0.148.0",

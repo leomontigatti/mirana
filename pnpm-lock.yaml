@@ -295,7 +295,7 @@ importers:
         specifier: ^0.31.11
         version: 0.31.11
       everystate:
-        specifier: 0.4.2
+        specifier: ^0.4.2
         version: 0.4.2
       fallow:
         specifier: ^3.51.0

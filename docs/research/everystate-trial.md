@@ -37,10 +37,10 @@ pnpm model-check -config docs/research/everystate/OutboxSendTimeout.cfg docs/res
 | `OutboxSend.cfg`         | 0    | both promises hold                                         |
 | `OutboxSendEviction.cfg` | 12   | `AtMostOnce` broken by eviction, documented in `outbox.ts` |
 | `OutboxSendTimeout.cfg`  | 12   | `AtMostOnce` broken by a timeout: LEO-58                   |
-| `MutantNoReach.cfg`      | 12   | the `reach` guard removed                                  |
+| `MutantNoReach.cfg`      | 12   | both `reach` checks removed: the loop's and `send`'s       |
 | `MutantOverlap.cfg`      | 12   | overlapping alarms                                         |
 
-Bounds: 2 rows, 2 alarm invocations, 3 attempts, at most 1 eviction or timeout. `Big.cfg` (4 rows,
+Bounds: 2 rows, 2 alarm slots, 3 attempts, at most 1 eviction or timeout. A slot can start again once its alarm stops, so the number of invocations is not bounded, only how many run at once. `Big.cfg` (4 rows,
 3 alarms) checks 21,912 distinct states in about half a second. Java TLC 2.19 gave the same verdicts
 and the same state counts on every configuration.
 
@@ -52,8 +52,8 @@ and the same state counts on every configuration.
   found this; the model's `TimedOut` step was written to include it, and the checker confirmed the
   order. A late reply gets the same throw and is marked not delivered (LEO-28, finding 6).
 - `NoCallWhileHeld` holds, but by construction: `Pick` requires no hold. The evidence is that
-  `send` has no `await` between `reach` and the call. The mutation only shows the guard is what
-  keeps it.
+  `send` has no `await` between `reach` and the call. The mutation removes both checks, the loop's and `send`'s, so it only
+  shows that together they keep it, not what removing `send`'s alone would do.
 
 ## What the model leaves out
 

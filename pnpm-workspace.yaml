@@ -48,5 +48,7 @@ permissions:
     skills: false
   "@tanstack/react-table":
     skills: false
+  everystate:
+    skills: false
   fallow:
     skills: false
