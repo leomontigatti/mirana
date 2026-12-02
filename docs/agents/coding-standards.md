@@ -134,9 +134,15 @@ the next line. Lint and formatting are the tools' job, not a review comment.
 
 Screen readers are out of scope: underthing is used at a front desk and in a practice, by people
 who see the screen. Don't add work that only a screen reader uses (`sr-only` text, an
-`aria-label` or `aria-live` region of our own, a role or announcement fix), and don't test for it.
-What Base UI and the existing code already carry stays as it is: don't strip it either. Keyboard
-use, visible focus and contrast are still in scope, since people who see the screen rely on them.
+`aria-live` region of our own, an announcement fix), and don't test for it. What Base UI and the
+existing code already carry stays as it is: don't strip it either. Keyboard use, visible focus and
+contrast are still in scope, since people who see the screen rely on them.
+
+Roles, labels and accessible names stay in scope for another reason: they're how the browser
+suite (`tests/e2e/README.md`, "Locate by role and accessible name or label") and an agent's
+`playwright-cli` snapshot find a control. A field has a label, and a control with no visible text
+(an icon button) gets an `aria-label` naming it, so a spec can reach it without a class or a
+position that a restyle would break.
 
 ## Code language
 
