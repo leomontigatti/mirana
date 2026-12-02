@@ -32,11 +32,10 @@ large (2.3 GB), where RUBE-11 also committed. Never commit with `--no-verify` to
 When the change calls for one of the assistant's paid runs (§ The assistant's evaluation), it
 runs once the § Before committing list is clean and before the first reviewer starts, not after
 the review rounds. A regression the run finds is then fixed before anyone reviews it; in RUBE-26
-the run found a move-appointment regression only after several fix rounds. Who runs it and on
-which key are § The assistant's evaluation's. Before review there is no PR or ready issue to
-carry it yet, so ask for the run in the thread, naming the command and what changed in what the
-model reads, and start the first reviewer once its result is back. The PR body, the issue and
-the final report still carry it as that section says.
+the run found a move-appointment regression only after several fix rounds. Ask for Leo's
+approval in the thread as § The assistant's evaluation says, and start the first reviewer once
+the run's result is back; when Leo declines or the key is missing, start it once the run is
+handed over.
 
 ## Heavy
 
@@ -53,9 +52,11 @@ says.
 ## The assistant's evaluation
 
 `pnpm eval:assistant`, `pnpm eval:voice` and `pnpm eval:template-review` are paid runs on
-provider keys a session's machine does not hold
-([tests/evals/assistant/README.md](../../tests/evals/assistant/README.md)): the maintainer
-runs them. A session's part is to say which run its change calls for and hand it over.
+the providers' keys ([tests/evals/assistant/README.md](../../tests/evals/assistant/README.md)).
+A session runs one only after Leo approves it in the thread: ask first, naming the command,
+what changed in what the model reads and about what it costs, and wait for the answer. A run
+he approves earlier in the thread, such as one an issue asks for that he says to go ahead on,
+counts. Never run one unasked; a rerun after a fix is asked for again.
 
 A change calls for a run when it changes what one of them measures:
 
@@ -68,8 +69,10 @@ A change calls for a run when it changes what one of them measures:
 
 The session still makes the set match the change: a tool that returns something new answers
 the same way in `fake-object.ts` and `world.ts`, and a new behaviour gets its case in
-`cases.ts`. Then it hands the run over in three places, each naming the command and what
-changed in what the model reads:
+`cases.ts`. A run the session made goes into a report under `tests/evals/assistant/reports/`
+when it decides something, and the PR body names it. When Leo declines, or the machine lacks
+the key the run needs, the session hands the run over in three places instead, each naming the
+command and what changed in what the model reads:
 
 - **The PR body** opens with it, as the thing the maintainer must do.
 - **The issue** the PR closes is marked as work for a human
