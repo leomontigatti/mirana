@@ -37,13 +37,13 @@ import type { Job } from "#/organization/jobs.ts";
 // from the appointment as it is then, and one no longer true or no longer
 // allowed is dropped. Nothing here logs a patient's data or Meta's token.
 //
-// A message may go more than once: if Meta accepts it but the object never
-// learns so, the attempt counts as failed and, unless it was the last one, a
-// later alarm sends it again. That happens when
-// the object is evicted mid-send, and when the call throws after Meta took the
-// request: Meta's fetcher gives up after 15 s, or the connection drops
-// (`graph-api.ts`). Meta's send takes no idempotency key, so neither case can
-// tell whether Meta took it. A `sending` state written before the call would
+// A message may go more than once, when Meta accepts it but the object never
+// learns so. If the object is evicted mid-send, the row stays queued as it was
+// and the next alarm sends it again. If the call throws after Meta took the
+// request (Meta's fetcher gives up after 15 s, or the connection drops,
+// `graph-api.ts`), the attempt counts as failed and, unless it was the last
+// one, a later alarm sends it again. Meta's send takes no idempotency key, so
+// neither case can tell whether Meta took it. A `sending` state written before the call would
 // only move the window: a message left `sending` would have to go again (the
 // same duplicate) or be dropped (a reminder silently lost). The window is one
 // Graph API round trip, and each lost outcome can cost one repeated message

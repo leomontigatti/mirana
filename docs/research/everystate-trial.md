@@ -99,5 +99,5 @@ eviction and one throw; `OutboxRequeue.cfg` checks 4,660,200 distinct states in 
 An alarm holds the object between its awaits, so no writer runs between reading the batch, or a
 settle, and the next call. It still leaves out event notices (`change-messages.ts`), and changes
 that make a new message by design: a move, and a retimed template that queues a reminder for its new
-time after the old one went (`rebuildTemplate`). It also leaves out message content and liveness,
+time (`rebuildTemplate`), whether the old one went or is still going. It also leaves out message content and liveness,
 that is, whether a queued row eventually goes or drops.

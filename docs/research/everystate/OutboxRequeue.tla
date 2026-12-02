@@ -6,7 +6,7 @@
 (* Scope: the timed messages (template-messages.ts). Event notices            *)
 (* (change-messages.ts) are left out, and so is a change that makes a new     *)
 (* message by design: a move, or a retimed template queueing one for its new  *)
-(* time after the old one went (rebuildTemplate).                             *)
+(* time (rebuildTemplate), whether the old one went or is still going.        *)
 (* Promise: a patient gets a message twice only when the outcome of a send    *)
 (* Meta accepted was lost (the object was evicted, or the call threw after    *)
 (* Meta took it): the window outbox.ts accepts.                               *)
