@@ -36,23 +36,15 @@
   --muted-foreground: oklch(0.556 0 0);
   --accent: oklch(0.97 0 0);
   --accent-foreground: oklch(0.205 0 0);
-  /* A state's colour fills; its text takes the darker `-foreground`. */
+  /* A state's colour fills; text on its tint takes its `-foreground`, darker in light mode and lighter in dark. */
   --destructive: oklch(0.577 0.245 27.325);
   --destructive-foreground: var(--color-red-800);
-  --destructive-tint: color-mix(in oklab, var(--destructive) 6%, transparent);
-  --destructive-tint-border: color-mix(in oklab, var(--destructive) 20%, transparent);
   --success: var(--color-emerald-500);
   --success-foreground: var(--color-emerald-900);
-  --success-tint: color-mix(in oklab, var(--success) 6%, transparent);
-  --success-tint-border: color-mix(in oklab, var(--success) 20%, transparent);
   --info: var(--color-violet-500);
   --info-foreground: var(--color-violet-900);
-  --info-tint: color-mix(in oklab, var(--info) 6%, transparent);
-  --info-tint-border: color-mix(in oklab, var(--info) 20%, transparent);
   --warning: var(--color-yellow-500);
   --warning-foreground: var(--color-yellow-900);
-  --warning-tint: color-mix(in oklab, var(--warning) 6%, transparent);
-  --warning-tint-border: color-mix(in oklab, var(--warning) 20%, transparent);
   /* WhatsApp's own: its outgoing bubble, its blue for read ticks (3:1 on the bubble), and a
      darker blue for a quick reply's label, so its text keeps 4.5:1 on the bubble. */
   --whatsapp-outgoing: #d9fdd3;
@@ -93,10 +85,10 @@
   --accent: oklch(0.269 0 0);
   --accent-foreground: oklch(0.985 0 0);
   --destructive: oklch(0.704 0.191 22.216);
-  --destructive-foreground: var(--color-red-600);
-  --success-foreground: var(--color-emerald-600);
-  --info-foreground: var(--color-violet-600);
-  --warning-foreground: var(--color-yellow-600);
+  --destructive-foreground: var(--color-red-300);
+  --success-foreground: var(--color-emerald-300);
+  --info-foreground: var(--color-violet-300);
+  --warning-foreground: var(--color-yellow-300);
   --whatsapp-outgoing: #005c4b;
   --whatsapp-read: #53bdeb;
   --whatsapp-link: #7fd0f2;
@@ -157,23 +149,15 @@
   --color-accent-foreground: var(--accent-foreground);
   --color-destructive: var(--destructive);
   --color-destructive-foreground: var(--destructive-foreground);
-  --color-destructive-tint: var(--destructive-tint);
-  --color-destructive-tint-border: var(--destructive-tint-border);
   --color-success: var(--success);
   --color-success-foreground: var(--success-foreground);
-  --color-success-tint: var(--success-tint);
-  --color-success-tint-border: var(--success-tint-border);
   --color-info: var(--info);
   --color-info-foreground: var(--info-foreground);
-  --color-info-tint: var(--info-tint);
-  --color-info-tint-border: var(--info-tint-border);
   --color-whatsapp-outgoing: var(--whatsapp-outgoing);
   --color-whatsapp-read: var(--whatsapp-read);
   --color-whatsapp-link: var(--whatsapp-link);
   --color-warning: var(--warning);
   --color-warning-foreground: var(--warning-foreground);
-  --color-warning-tint: var(--warning-tint);
-  --color-warning-tint-border: var(--warning-tint-border);
   --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);

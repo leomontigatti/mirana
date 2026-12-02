@@ -17,9 +17,9 @@ What is settled already:
 - The base is shadcn/ui on Tailwind 4, in the `base-nova` style, on Base UI (see [shadcn.md](./shadcn.md)).
 - **The palette is neutral greys with a near-black `primary`** (`src/styles.css`). Colour carries a
   meaning and nothing else: focus is a grey ring (`ring`), and the semantic tokens (`destructive`,
-  `warning`, `info`, `success`) are states. A state's token fills (a badge, a dot) and its
-  `-foreground` token writes text on the state's tint (`text-warning-foreground` in a badge or an
-  alert). shadcn's own components keep their `text-destructive`: a menu's `Archivar`, a field's
+  `warning`, `info`, `success`) are states. A state's token fills a dot, and its look on a tint
+  is one per state, shared by `Badge`, `Alert` and the toast (`alertTones`, Alerts): a screen
+  never draws a state's tint or its `-foreground` text itself (`ui/state-colours`). shadcn's own components keep their `text-destructive`: a menu's `Archivar`, a field's
   error, a `destructive` button, and an error line of ours beside a form. A brand colour, if one comes, is never one of them.
 - **The type is Inter on Tailwind's scale**: `text-sm` is 14px on a 20px line. Rows stay 40px. Numbers are
   proportional, the font's own.
@@ -43,7 +43,8 @@ What is settled already:
   `RowName` (`data-table.tsx`), the only way a list links a row: its name or link and its states
   beside the name. An avatar with up to two initials (`avatar`) and a `detail` line under the name
   (a template's timing) are each a deliberate choice, off by default. A badge's colour means what an
-  alert's and a toast's does: `warning` and `destructive` for what changes what someone does
+  alert's and a toast's does, and looks the same: the `warning` badge is the `warning` alert's
+  border, tint and text: `warning` and `destructive` for what changes what someone does
   next, and neutral for the rest. On the calendar, colour says
   which practitioner, so a status there is an icon.
 
@@ -62,7 +63,7 @@ What is settled already:
   `Archivadas`) filter, off by default, adds the archived ones (`archivedFilter`,
   `src/components/filter-groups.ts`). An archived record's page says so in an `info` alert
   above the form (`Paciente archivado`, `ArchivedAlert`), with `Restaurar` as its action for whoever may restore
-  it, a `link` button in the alert's colour, centred on its right edge, and what someone else can do instead
+  it, its action (Alerts), and what someone else can do instead
   for the rest. Every record page has it, through `activeRecord`'s `archived` (its title and what
   archiving it changes); a form dialog's record shows `Restaurar` in its footer instead.
 
@@ -511,9 +512,20 @@ draws that variant's one icon itself.
   (`ErrorAlert`), then the record's own state (`ArchivedAlert`, `RecordHeader`'s `alert`), then
   the page's own (`FormPage`'s `alerts`: why a field is locked, `IncompleteAlert`). An alert is
   never inside the form or between its fields, and a page with none shows no gap.
+- **One look per state**, in `alertTones` (`src/components/ui/alert.tsx`): a border at 15% of
+  the state's colour, a tint at 10%, the title in its `-foreground`, the description at 80% of
+  that, and the icon in the state's own colour; in dark mode the border is 25%, the tint 15%,
+  and the `-foreground` a light shade (300). Every title and description keeps 4.5:1 on its tint,
+  on the light page and on the dark page and card. The `Badge` of a state and the toast of its
+  `type` take the same look (`/dev/patrones`, `Estados: insignias, alertas y avisos`).
+- **An alert's actions sit in `AlertAction`**: one, or the two answers to the alert's question
+  (`Dejar de enviar` and `Seguir enviando`), each a `link` `Button` in the title's colour, on
+  the alert's right, under the text on a narrow screen (`Restaurar`, `Ver paciente`,
+  `Dar turno igual`). It is a `<button>` when it does something and a `Link` through `render`
+  when it goes somewhere, so a new tab still works. Nothing in the description is clickable, and
+  an alert holds no other button.
 - **The semantic colours are not the brand's.** `success`, `info` and `warning` are tokens of
-  their own, apart from the neutral palette. Their text keeps 4.5:1 on
-  their tint, which is why tints are 6%.
+  their own, apart from the neutral palette.
 - **A toast is an alert's kind of message too.** `toast.add` takes the alert variant as its
   `type` (`type: "destructive"` for an error), and the toast draws in that variant's colours
   and icon, from the same `alertTones` and `alertIcons` the `Alert` uses

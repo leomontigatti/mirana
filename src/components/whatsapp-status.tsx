@@ -44,7 +44,7 @@ export function WhatsappStatus({ status }: { status: ShownStatus }) {
           className={cn(
             "size-4",
             status === "read" && "text-whatsapp-read",
-            status === "failed" && "text-destructive-foreground",
+            status === "failed" && "text-destructive",
           )}
         />
       </TooltipTrigger>

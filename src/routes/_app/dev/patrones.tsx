@@ -9,7 +9,7 @@ import type { DataTableColumn } from "#/components/data-table.tsx";
 import { EmptyState, EmptyStateLink } from "#/components/empty-state.tsx";
 import { FilterBar } from "#/components/filter-bar.tsx";
 import { FormGrid, useAppForm } from "#/components/app-form.tsx";
-import { activeRecord } from "#/components/admin-form.tsx";
+import { ArchivedAlert, ArchivedBadge, activeRecord } from "#/components/admin-form.tsx";
 import { CreateButton, FormPage, useFormPage } from "#/components/form-page.tsx";
 import type { RecordHeader } from "#/components/form-page.tsx";
 import { PageHeader } from "#/components/page-header.tsx";
@@ -17,6 +17,9 @@ import { MorePatientMatches } from "#/components/patient-search-more.tsx";
 import { EntryForm } from "#/components/range-entry.tsx";
 import { Detail, RecordSection } from "#/components/record-section.tsx";
 import { showSaveFailed } from "#/components/save-failure.ts";
+import { Alert, AlertDescription, AlertTitle } from "#/components/ui/alert.tsx";
+import type { AlertVariant } from "#/components/ui/alert.tsx";
+import { Badge } from "#/components/ui/badge.tsx";
 import { Button } from "#/components/ui/button.tsx";
 import { Checkbox } from "#/components/ui/checkbox.tsx";
 import {
@@ -34,6 +37,7 @@ import {
   WhatsappChat,
   WhatsappDay,
 } from "#/components/whatsapp-bubble.tsx";
+import { toast } from "#/components/ui/toast.tsx";
 import { WhatsappStatus } from "#/components/whatsapp-status.tsx";
 import { emptyPhoneEntry } from "#/lib/phones.ts";
 import { practitionerColorLabels, practitionerColors } from "#/lib/practitioner-colors.ts";
@@ -68,6 +72,95 @@ const patternRows = [
   { id: "1", name: "Ana Gómez", insurer: "Particular" },
   { id: "2", name: "Juan Pérez", insurer: "OSDE" },
 ];
+
+const stateNames: Record<AlertVariant, string> = {
+  destructive: "de error",
+  warning: "de advertencia",
+  info: "informativo",
+  success: "de éxito",
+};
+
+const statePatterns: {
+  variant: AlertVariant;
+  badge: string;
+  title: string;
+  description: string;
+}[] = [
+  {
+    variant: "destructive",
+    badge: "Ausente",
+    title: "Hay un problema",
+    description: "No pudimos guardar los cambios.",
+  },
+  {
+    variant: "warning",
+    badge: "Incompleto",
+    title: "Paciente incompleto",
+    description: "Falta la fecha de nacimiento.",
+  },
+  {
+    variant: "info",
+    badge: "Sin WhatsApp",
+    title: "No recibe mensajes por WhatsApp",
+    description: "No se le envían recordatorios ni avisos de sus turnos.",
+  },
+  {
+    variant: "success",
+    badge: "Aceptada",
+    title: "Listo",
+    description: "La contraseña inicial quedó asignada.",
+  },
+];
+
+function PatternStates() {
+  const [archived, setArchived] = useState(true);
+  return (
+    <div className="flex flex-col gap-3">
+      <div className="flex flex-wrap gap-2">
+        <Badge variant="secondary">Atendido</Badge>
+        <Badge variant="outline">Menor de edad</Badge>
+        <ArchivedBadge active={!archived} ending="o" />
+        {statePatterns.map((state) => (
+          <Badge key={state.variant} variant={state.variant}>
+            {state.badge}
+          </Badge>
+        ))}
+      </div>
+      {archived && (
+        <ArchivedAlert
+          notice={{
+            title: "Paciente archivado",
+            consequence: "No aparece en las listas ni se le pueden dar turnos.",
+          }}
+          ending="o"
+          onRestore={() => {
+            setArchived(false);
+            toast.add({ title: "Paciente restaurado", type: "success" });
+          }}
+        />
+      )}
+      {statePatterns.map((state) => (
+        <Alert key={state.variant} variant={state.variant}>
+          <AlertTitle>{state.title}</AlertTitle>
+          <AlertDescription>{state.description}</AlertDescription>
+        </Alert>
+      ))}
+      <div className="flex flex-wrap gap-2">
+        {statePatterns.map((state) => (
+          <Button
+            key={state.variant}
+            variant="outline"
+            onClick={() =>
+              toast.add({ title: state.title, description: state.description, type: state.variant })
+            }
+          >
+            Aviso {stateNames[state.variant]}
+          </Button>
+        ))}
+      </div>
+    </div>
+  );
+}
 
 function PatternTable() {
   const { table, pager, query, setQuery } = useClientDataTable({
@@ -393,6 +486,9 @@ function Patterns() {
       </Pattern>
       <Pattern title="Página de configuración">
         <PatternSettings />
+      </Pattern>
+      <Pattern title="Estados: insignias, alertas y avisos">
+        <PatternStates />
       </Pattern>
       <Pattern title="Campo">
         <Field>

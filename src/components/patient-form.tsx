@@ -434,12 +434,10 @@ export function PatientRegistrationPage() {
   const showPatient = (patient: Patient) =>
     page.leave({ to: "/pacientes/$patientId", params: { patientId: patient.id } });
   const { save, form } = usePatientRegistration(showPatient, page.showProblems);
-  const birthDateMissing = useBirthDateMissing(form);
   return (
     <FormPage
       page={page}
       form={form}
-      alerts={birthDateMissing && <IncompleteAlert />}
       title="Nuevo paciente"
       description="Alguien que se atiende en la organización: con nombre y teléfono alcanza para darle un turno."
       submitLabel="Registrar paciente"
