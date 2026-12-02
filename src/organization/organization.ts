@@ -340,8 +340,8 @@ export class Organization extends OrganizationWhatsapp {
   }
 
   async setStartingPassword(caller: Caller, input: StartingPasswordChange) {
-    return this.as(caller, ["admin"], () =>
-      setStartingPassword(this.database, this.accounts, input),
+    return this.as(caller, ["admin"], (acting) =>
+      setStartingPassword(this.database, this.accounts, acting, input),
     );
   }
 

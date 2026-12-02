@@ -143,15 +143,17 @@ function EditMember() {
   if (!result.ok) {
     return <RefusalAlert reason={result.reason} />;
   }
-  return <MemberForm member={result.member} />;
+  return <MemberForm key={result.member.memberId} member={result.member} />;
 }
 
 /**
  * The member's page, as the list opens it: their state beside the name, and
- * `Acciones` with the starting password before the deactivation.
+ * `Acciones` with the starting password before the deactivation, except on
+ * your own page: yours goes through `Cambiar contraseña`.
  */
 function useMemberRecord(member: StaffMember): RecordHeader {
   const { memberId } = member;
+  const { viewer } = Route.useRouteContext();
   const toggle = useAction();
   const password = useStartingPasswordDialog(member);
   const record = activeRecord({
@@ -168,7 +170,7 @@ function useMemberRecord(member: StaffMember): RecordHeader {
       question: `¿Archivar a ${member.name}?`,
       countUpcoming: () => getMemberUpcomingCount({ data: { memberId } }),
     },
-    items: (
+    items: memberId !== viewer.userId && (
       <DropdownMenuItem onClick={password.open}>
         <KeyRoundIcon />
         Asignar contraseña inicial

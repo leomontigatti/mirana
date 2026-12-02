@@ -132,13 +132,14 @@ non-zero when one failed. After a force-push, check the run id it reports agains
 ## Pins
 
 Every external tool is pinned to an exact version, and every action to a commit SHA
-with its tag in a comment. The npm packages are bumped by a weekly Capy automation,
-minor and patch within each package's major, with the `vite` and `vitest` overrides
-moved beside `vite-plus` and the dependency skills copied again
-([dependency-updates.md](../agents/dependency-updates.md)). Dependabot opens weekly
-PRs for minor and patch updates of the action pins only (`.github/dependabot.yml`).
-A major, of either, stays a hand-written issue. The other pins below are bumped by
-hand; the weekly task reports the ones behind.
+with its tag in a comment. A weekly Capy automation bumps the npm packages, minor and
+patch within each package's major, with the `vite` and `vitest` overrides moved beside
+`vite-plus` and the dependency skills copied again, and gitleaks, actionlint, zizmor,
+Node and pnpm within their major, by § How to bump. It opens a PR for each npm package's
+major too, which Leo merges ([dependency-updates.md](../agents/dependency-updates.md)).
+Dependabot opens weekly PRs for minor and patch updates of the action pins only
+(`.github/dependabot.yml`). A major of an action or of a pin above stays a hand-written
+issue, bumped by hand.
 
 | Pin                                        | Where                                                          | Source of the value                                 |
 | ------------------------------------------ | -------------------------------------------------------------- | --------------------------------------------------- |
@@ -164,7 +165,8 @@ hand; the weekly task reports the ones behind.
    the job before anything is scanned.
 3. zizmor: change `zizmor==<version>` in `ci.yml`.
 4. Node: change `.nvmrc` and `engines.node` in `package.json`. Both must name the same
-   version.
+   version. CI and the Capy Setup read `.nvmrc`.
+   pnpm: change `packageManager` in `package.json`, then run `pnpm install`.
 5. Push, and read the `actions-gate` result: its online audits (`impostor-commit`,
    `ref-version-mismatch`, `known-vulnerable-actions`) are the only check that a
    rewritten pin points at the tag its comment names.
