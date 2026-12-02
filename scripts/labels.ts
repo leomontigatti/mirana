@@ -26,11 +26,11 @@ const colourPattern = /^[0-9a-f]{6}$/i;
 // anything: the check would pass while the label went unguarded.
 const namePattern = /^[A-Za-z0-9][\w:-]*$/;
 
+type LabelFile = { labels: Label[]; problems: string[] };
+
 /**
  * Validate the file's shape. Groups only organise the file; the result is flat.
  */
-type LabelFile = { labels: Label[]; problems: string[] };
-
 export function parseLabelFile(json: unknown): LabelFile {
   const groups = (json as { groups?: unknown } | null)?.groups;
 

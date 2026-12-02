@@ -67,9 +67,9 @@ function slot(day: number, time: string) {
   };
 }
 
-/** What find_free_times returns: the free times, or why it found none. */
 type OtherTimes = { slots?: { slotId: string }[] };
 
+/** What find_free_times returns: the free times, or why it found none. */
 const freeTimes = z.looseObject({
   ok: z.boolean(),
   reason: z.string().optional(),

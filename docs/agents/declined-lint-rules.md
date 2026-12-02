@@ -13,9 +13,8 @@ the config. The counts are the findings each rule had on this repo in December 2
 
 - `no-implied-eval`: we use `typescript/no-implied-eval`, its type-aware form.
 - `no-throw-literal`: covered by `typescript/only-throw-error`.
-- `no-undef`, `no-redeclare`: TypeScript reports both. The base turns them off for TypeScript too.
+- `no-undef`, `no-redeclare`: TypeScript reports both in `.ts` files, and the base turns them off there too. The few `.mjs` lint plugins are not type-checked; their tests in `tests/lint/` run them.
 - `no-only-tests/no-only-tests`: `pnpm check:test-edits` fails a branch that adds `.only`.
-- `no-warning-comments` on `@nocommit` only: ours bans every warning comment, `TODO` included.
 - The `server/src/...` overrides: these are paths in nkzw's own apps.
 
 ## Style taste: nkzw's preference, catches no bug
@@ -38,6 +37,7 @@ These had no findings: `object-shorthand`, `prefer-arrow-callback`, `prefer-rest
 - `@nkzw/require-use-effect-arguments` (1): effects live only in `src/hooks`, and `useFocusProblem` runs after every render on purpose.
 - `unicorn/no-useless-spread` (10): it flags spreads that group values on purpose (see the comment above the correctness list in `vite.config.ts`).
 - `unicorn/text-encoding-identifier-case` (1): it asks for `utf8` in the HTML `charSet` meta, where the standard name is `utf-8`.
+- `no-warning-comments` on `@nocommit` only: we run the rule with Oxlint's default terms (`todo`, `fixme`, `xxx`) instead, and nobody here marks code `@nocommit`.
 - `typescript/no-empty-object-type` (1): `src/worker-env.d.ts` needs its empty interface to merge the app's env into Cloudflare's.
 
 ## Low value here

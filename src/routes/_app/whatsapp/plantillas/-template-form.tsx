@@ -104,10 +104,9 @@ const settingsKept: string[] = [
   "missingBusinessAccountId",
 ];
 
-/** The body's problems, as the one problem under its field. */
-/** What a refusal said beyond its reason. */
 type RefusalSaid = { reason: string | null; metaMessage: string | null };
 
+/** The body's problems, as the one problem under its field. */
 function bodyProblem(problems: TemplateProblem[]): FieldProblem[] {
   return [{ field: "body", message: problems.map(problemText).join(" ") }];
 }

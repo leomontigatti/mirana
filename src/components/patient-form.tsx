@@ -128,7 +128,7 @@ const fieldMessages = {
   relationship: "Ingresá la relación con el paciente.",
 };
 
-// The phone and the document carry their own refusal as the issue's message.
+// The refusals a schema reports as the issue's message rather than by field.
 const refusalMessages = new Map(
   Object.entries({
     ...phoneMessages,
