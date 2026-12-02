@@ -4,6 +4,7 @@ import type { Role } from "#/lib/access.ts";
 import { changedFields } from "#/lib/audit-fields.ts";
 import {
   fitsMaxPasswordBytes,
+  hasPlainCharacters,
   minPasswordLength,
   passwordChangeSchema,
 } from "#/lib/password-change.ts";
@@ -78,6 +79,9 @@ function passwordLengthRefusal(password: string): PasswordRefusal | undefined {
   }
   if (!fitsMaxPasswordBytes(password)) {
     return "passwordTooLong";
+  }
+  if (!hasPlainCharacters(password)) {
+    return "passwordCharacters";
   }
   return undefined;
 }

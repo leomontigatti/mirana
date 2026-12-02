@@ -19,10 +19,11 @@ export interface EntryValues {
 /** The entry the fields hold, unchecked: the schema decides whether it is one. */
 export function readRangeEntry(values: EntryValues) {
   if (values.kind === "hours") {
+    const at = (date: string, time: string) => (date && time ? `${date}T${time}` : "");
     return {
       kind: "hours",
-      start: `${values.startDate}T${values.startTime}`,
-      end: `${values.endDate}T${values.endTime}`,
+      start: at(values.startDate, values.startTime),
+      end: at(values.endDate, values.endTime),
     };
   }
   return { kind: "days", firstDate: values.firstDate, lastDate: values.lastDate };

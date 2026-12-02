@@ -43,7 +43,7 @@ export function InsurerForm(props: {
   const form = useAppForm({
     defaultValues: { name: initial.name, kind: initial.kind },
     onSubmit: async ({ value }) => {
-      const input = insurerInputSchema.safeParse(value);
+      const input = insurerInputSchema.safeParse(value, { reportInput: true });
       if (!input.success) {
         page.showProblems(fieldProblems(input.error.issues, messageIn(fieldMessages)));
         return;

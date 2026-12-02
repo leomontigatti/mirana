@@ -192,7 +192,7 @@ function usePatientEdit(patient: Patient, page: ReturnType<typeof useFormPage>) 
   );
   const form = usePatientForm(patient, async (input) => {
     const update = { ...input, patientId: patient.id };
-    const parsed = patientUpdateSchema.safeParse(update);
+    const parsed = patientUpdateSchema.safeParse(update, { reportInput: true });
     if (!parsed.success) {
       page.showProblems(fieldProblems(parsed.error.issues, patientMessage));
       return;

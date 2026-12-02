@@ -685,6 +685,30 @@ describe("passwords", () => {
     ).toEqual({ ok: false, reason: "passwordTooShort" });
   });
 
+  it("refuses a starting password with a space, an accent, an `ñ` or an emoji", async () => {
+    const created = await newMember(["receptionist"]);
+    fakeAccounts.reset();
+    const set = (password: string) =>
+      organization.setStartingPassword(adminCaller, { memberId: created.memberId, password });
+
+    const results = [
+      await set("canción-123"),
+      await set("contraseña1"),
+      await set("clave-😀-123"),
+      await set("Clave segura 1!"),
+      await set("Clave-segura-1!"),
+    ];
+
+    expect(results).toEqual([
+      { ok: false, reason: "passwordCharacters" },
+      { ok: false, reason: "passwordCharacters" },
+      { ok: false, reason: "passwordCharacters" },
+      { ok: false, reason: "passwordCharacters" },
+      { ok: true },
+    ]);
+    expect(fakeAccounts.calls).toEqual([["setPassword", created.userId, "Clave-segura-1!"]]);
+  });
+
   it("refuses a starting password longer than Clerk's 72 bytes", async () => {
     const created = await newMember(["receptionist"]);
 

@@ -1,3 +1,4 @@
+import { requiredMessage } from "#/components/form-problems.ts";
 import { createFileRoute } from "@tanstack/react-router";
 
 import { useAppForm } from "#/components/app-form.tsx";
@@ -35,9 +36,17 @@ function EndForm(props: { schedule: Schedule; initial: string }) {
   const form = useAppForm({
     defaultValues: { lastDate: props.initial },
     onSubmit: async ({ value }) => {
-      const input = scheduleEndSchema.safeParse({ scheduleId: props.schedule.id, ...value });
+      const input = scheduleEndSchema.safeParse(
+        { scheduleId: props.schedule.id, ...value },
+        { reportInput: true },
+      );
       if (!input.success) {
-        page.showProblems([{ field: "lastDate", message: "Ingresá el último día del horario." }]);
+        page.showProblems([
+          {
+            field: "lastDate",
+            message: value.lastDate === "" ? requiredMessage : "Ingresá el último día del horario.",
+          },
+        ]);
         return;
       }
       if (await action.save(() => finishSchedule({ data: input.data }))) {

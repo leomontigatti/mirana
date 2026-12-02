@@ -9,15 +9,32 @@ export interface FieldProblem {
 
 type Issue = z.core.$ZodIssue;
 
+/** What an empty required field says, whatever the field. */
+export const requiredMessage = "Este campo es obligatorio.";
+
+/** Whether the schema read the field as empty: parsed with `reportInput`, as every form's check is. */
+function refusedEmpty(issue: Issue) {
+  if (!("input" in issue)) {
+    return false;
+  }
+  const input = issue.input;
+  return (
+    input === undefined ||
+    input === null ||
+    input === "" ||
+    (Array.isArray(input) && input.length === 0)
+  );
+}
+
 /** The copy for a field's problem from `messages`, by the schema's key. */
 export function messageIn(messages: Record<string, string>) {
   return (issue: Issue) => messages[String(issue.path.at(-1))] ?? "Revisá los datos ingresados.";
 }
 
 /**
- * What a schema refused, one problem per field, in the schema's order: each
- * message comes from `messageOf`, never from Zod. `names` gives a schema's key
- * the name the form holds it under.
+ * What a schema refused, one problem per field, in the schema's order: an
+ * empty field says `requiredMessage`, any other comes from `messageOf`, never
+ * from Zod. `names` gives a schema's key the name the form holds it under.
  */
 export function fieldProblems(
   issues: readonly Issue[],
@@ -29,7 +46,7 @@ export function fieldProblems(
     const key = String(issue.path.at(-1) ?? "");
     const field = names[key] ?? key;
     if (!problems.has(field)) {
-      problems.set(field, messageOf(issue));
+      problems.set(field, refusedEmpty(issue) ? requiredMessage : messageOf(issue));
     }
   }
   return [...problems].map(([field, message]) => ({ field, message }));

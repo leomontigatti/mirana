@@ -356,8 +356,10 @@ carried over from en-escena.
   label.
 - **A value the form shows but cannot change is a read-only field**, `TextField`'s `readOnly`,
   never a disabled input or plain text: it keeps the field's place and label, on the sidebar's
-  background (`bg-sidebar`), its label and value muted, with a small lock (`size-3`) at its end
-  (local edits in `src/components/ui/field.tsx` and `input-group.tsx`). The lock says only that
+  background (`bg-sidebar`), its label and value muted, with a small lock (`size-3`) at its end;
+  a read-only select (`SelectField`'s `readOnly`) or combobox shows the lock in place of its
+  chevron (local edits in `src/components/ui/field.tsx`, `input-group.tsx`, `select.tsx` and
+  `combobox.tsx`; `/dev/patrones`, `Campos de solo lectura`). The lock says only that
   it is locked; why, and what unlocks it, is an `Alert` above the form (Alerts), never the
   field's hint.
 - **A rule the user needs while typing is a hint under the field**: a `FieldDescription`, with
@@ -369,7 +371,7 @@ carried over from en-escena.
   `3515551234` and the hint `Código de área sin 0 y número sin 15.`; another country's is checked
   for that country. Only the hint and the refusal of a wrong Argentine number name the `0` and the
   `15`; everywhere else, `formatPhone` (`src/lib/phones.ts`) shows the 10 digits (`351 555-1234`). Picking a country
-  moves the focus to the number. The form holds the country and the number apart, and `phoneSchema`
+  moves the focus to the number, and a refused number marks the country's button too. The form holds the country and the number apart, and `phoneSchema`
   (`src/lib/patients.ts`) reads them into E.164. Every phone a person is reached at takes it: a
   patient's, a guardian's and the organization's `Teléfono para urgencias`; only a search box
   reads a phone typed as text. In a patient's `Contacto` it is a `half` on a row of its own, with
@@ -416,7 +418,15 @@ carried over from en-escena.
   24-hour clock, with Spanish names, in the zone the caller passes, never the process's
   or the browser's. `pnpm lint` keeps
   hand-written formats out (`ui/no-raw-date-format`).
-- **A required field is said in words when the context needs it**, never by an asterisk alone.
+- **An optional field says so; a required one is unmarked.** Every form-kit field a user may leave
+  empty takes `optional`, which puts an `info` `Opcional` badge at the end of its label (`FormFieldLabel`,
+  `src/components/form-fields.tsx`), never `(opcional)` typed into the label and never an
+  asterisk on a required one. A required field keeps `required` on its input.
+- **A password is a `PasswordField`** (`PasswordInput` on a page that reads its `FormData`,
+  `src/components/password-input.tsx`): hidden as typed, with an eye at its end that shows it,
+  and no strength meter. A password takes only what a keyboard types without accents
+  (`hasPlainCharacters`, `src/lib/password-change.ts`): no space, accented letter, `ñ` or emoji,
+  refused with `Usá solo letras sin tilde ni eñe, números y signos, sin espacios.`
 - **Every `<form>` takes `method="post"`.** Submitted before the page hydrates, the browser sends
   the form on its own, and a GET puts every field, a password included, in the URL, the history and
   any access log. `pnpm lint` enforces it (`ui/require-post-method`).
@@ -428,9 +438,12 @@ carried over from en-escena.
   interrupts someone still filling the form in, and catches people who type slowly the most. The
   form's Zod schema is the check, with `safeParse` on submit and never a thrown `parse`; the
   message is the form's own Spanish copy, never Zod's. The server parses the same schema again.
-- **An empty required field and a wrong one get different messages**: `Ingresá el nombre.` for
-  the first, what is wrong and an example for the second
+- **An empty required field and a wrong one get different messages**: `Este campo es
+  obligatorio.` for the first, whatever the field, what is wrong and an example for the second
   (`Ingresá 10 números: el código de área sin 0 y el número sin 15, por ejemplo 3515551234.`).
+  `fieldProblems` (`src/components/form-problems.ts`) gives the first to every field the schema
+  read as empty, so a form parses with `{ reportInput: true }` and its own messages are for wrong
+  values.
 - **A refusal keeps everything the user typed**, the fields that passed included.
 - **One record picked from a server search is the form kit's `ComboboxField`**
   (`src/components/app-form.tsx`), as booking's patient picker: it searches as [Tables](#tables)
@@ -452,7 +465,8 @@ carried over from en-escena.
   setting that takes effect on its own and reads as on or off.
 - **A long form splits into titled sections**, never cards nested in cards.
 
-**Where the error shows.** Each error sits under its field, the input marked `aria-invalid` and
+**Where the error shows.** Each error sits under its field, after a `CircleAlert` mark
+(`FieldProblemText`, `src/components/field-problem.tsx`), the input marked `aria-invalid` and
 pointing at it with `aria-describedby`, and focus moves to the first refused field, which brings it
 into view. `FormPage` does all of this: a form passes what its schema refused through `fieldProblems`
 (`src/components/form-problems.ts`), and `page.showProblems` shows it. An error stays until the next

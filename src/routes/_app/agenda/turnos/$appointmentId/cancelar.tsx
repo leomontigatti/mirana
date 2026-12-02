@@ -56,10 +56,13 @@ function CancelForm({ loaded }: { loaded: LoadedAppointment }) {
   const form = useAppForm({
     defaultValues: { cancelledBy: "patient", reason: "" },
     onSubmit: async ({ value }) => {
-      const input = cancellationSchema.safeParse({
-        ...value,
-        appointmentId: loaded.appointment.id,
-      });
+      const input = cancellationSchema.safeParse(
+        {
+          ...value,
+          appointmentId: loaded.appointment.id,
+        },
+        { reportInput: true },
+      );
       if (!input.success) {
         page.showProblems(fieldProblems(input.error.issues, messageIn(fieldMessages)));
         return;
@@ -93,7 +96,7 @@ function CancelForm({ loaded }: { loaded: LoadedAppointment }) {
       </form.AppField>
       <form.AppField name="reason">
         {(field) => (
-          <field.TextField label="Motivo (opcional)" maxLength={cancellationReasonMaxLength} />
+          <field.TextField label="Motivo" optional maxLength={cancellationReasonMaxLength} />
         )}
       </form.AppField>
     </ActionFormPage>

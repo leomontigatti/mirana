@@ -35,10 +35,13 @@ function NewClosure() {
       creates
       messages={refusalMessages}
       onSubmit={(values, notice) => {
-        const input = closureInputSchema.safeParse({
-          entry: readRangeEntry(values),
-          ...notice,
-        });
+        const input = closureInputSchema.safeParse(
+          {
+            entry: readRangeEntry(values),
+            ...notice,
+          },
+          { reportInput: true },
+        );
         return input.success ? addClosure({ data: input.data }) : input.error;
       }}
     />

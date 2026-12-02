@@ -91,7 +91,10 @@ function partialInputOf(values: BookingValues) {
 }
 
 export function bookingRequestOf(values: BookingValues) {
-  return bookingInputSchema.safeParse({ ...partialInputOf(values), start: values.start?.start });
+  return bookingInputSchema.safeParse(
+    { ...partialInputOf(values), start: values.start?.start },
+    { reportInput: true },
+  );
 }
 
 export function overbookingRequestOf(values: BookingValues) {
@@ -156,11 +159,14 @@ export interface RescheduleValues {
 }
 
 export function rescheduleRequestOf(values: RescheduleValues, appointmentId: string) {
-  return rescheduleSchema.safeParse({
-    appointmentId,
-    start: values.start?.start,
-    durationMinutes: Number(values.durationMinutes),
-  });
+  return rescheduleSchema.safeParse(
+    {
+      appointmentId,
+      start: values.start?.start,
+      durationMinutes: Number(values.durationMinutes),
+    },
+    { reportInput: true },
+  );
 }
 
 const offeredStartsReadFor = new Set<keyof BookingValues>([

@@ -50,11 +50,14 @@ function EditClosure() {
         onDelete: () => removeClosure({ data: { closureId } }),
       }}
       onSubmit={(values, notice) => {
-        const input = closureUpdateSchema.safeParse({
-          closureId,
-          entry: readRangeEntry(values),
-          ...notice,
-        });
+        const input = closureUpdateSchema.safeParse(
+          {
+            closureId,
+            entry: readRangeEntry(values),
+            ...notice,
+          },
+          { reportInput: true },
+        );
         return input.success ? editClosure({ data: input.data }) : input.error;
       }}
     />

@@ -3,12 +3,12 @@ import { BuildingIcon, CalendarXIcon, UserRoundIcon, UsersIcon } from "lucide-re
 import { useState } from "react";
 import type { ReactNode } from "react";
 
-import { ColorSwatch } from "#/components/color-swatch.tsx";
 import { DataTable, NoMatches, RowName, useClientDataTable } from "#/components/data-table.tsx";
 import type { DataTableColumn } from "#/components/data-table.tsx";
 import { EmptyState, EmptyStateLink } from "#/components/empty-state.tsx";
 import { FilterBar } from "#/components/filter-bar.tsx";
-import { FormGrid, useAppForm } from "#/components/app-form.tsx";
+import { useAppForm } from "#/components/app-form.tsx";
+import { requiredMessage } from "#/components/form-problems.ts";
 import { ArchivedAlert, ArchivedBadge, activeRecord } from "#/components/admin-form.tsx";
 import { CreateButton, FormPage, useFormPage } from "#/components/form-page.tsx";
 import type { RecordHeader } from "#/components/form-page.tsx";
@@ -39,8 +39,14 @@ import {
 } from "#/components/whatsapp-bubble.tsx";
 import { toast } from "#/components/ui/toast.tsx";
 import { WhatsappStatus } from "#/components/whatsapp-status.tsx";
-import { emptyPhoneEntry } from "#/lib/phones.ts";
-import { practitionerColorLabels, practitionerColors } from "#/lib/practitioner-colors.ts";
+import {
+  PatternOptionalAndPassword,
+  PatternReadOnlyFields,
+  PatternMarkedSelect,
+  PatternMultiCombobox,
+  PatternTextInserts,
+  PatternFieldSizes,
+} from "#/routes/_app/dev/-field-patterns.tsx";
 
 // Each pattern of docs/agents/style-guide.md, drawn once, so an agent or a
 // reviewer can compare a screen with it. Only `pnpm dev` serves this page.
@@ -260,7 +266,7 @@ function PatternFormPage(props: { title: string; record?: RecordHeader }) {
   const page = useFormPage({ to: "/dev/patrones" });
   const form = useAppForm({
     defaultValues: { service: "" },
-    onSubmit: () => page.showProblems([{ field: "service", message: "Ingresá el nombre." }]),
+    onSubmit: () => page.showProblems([{ field: "service", message: requiredMessage }]),
   });
   return (
     <FormPage
@@ -275,121 +281,6 @@ function PatternFormPage(props: { title: string; record?: RecordHeader }) {
     >
       <form.AppField name="service">{(field) => <field.TextField label="Nombre" />}</form.AppField>
     </FormPage>
-  );
-}
-
-function PatternMarkedSelect() {
-  const form = useAppForm({ defaultValues: { color: practitionerColors[0] } });
-  const options = practitionerColors.map((color) => ({
-    value: color,
-    label: practitionerColorLabels[color],
-    mark: <ColorSwatch color={color} />,
-  }));
-  return (
-    <FormGrid>
-      <form.AppField name="color">
-        {(field) => <field.MarkedSelectField label="Color en la agenda" options={options} />}
-      </form.AppField>
-    </FormGrid>
-  );
-}
-
-const patternTemplates = [
-  { value: "confirmation", label: "Confirmación del turno", detail: "Al dar el turno" },
-  { value: "reminder", label: "Recordatorio", detail: "1 día antes del turno" },
-  { value: "followUp", label: "Seguimiento", detail: "1 día después del turno" },
-];
-
-/** Several records picked from a list: with picks, and with nothing to pick. */
-function PatternMultiCombobox() {
-  const form = useAppForm({ defaultValues: { picked: ["reminder"], none: [] as string[] } });
-  const shared = {
-    emptyText: "No hay plantillas listas para enviar.",
-    noMatchText: (query: string) => `Ninguna plantilla lista para enviar coincide con “${query}”.`,
-    removeLabel: (name: string) => `Quitar ${name}`,
-  };
-  return (
-    <FormGrid>
-      <form.AppField name="picked">
-        {(field) => (
-          <field.MultiComboboxField
-            label="Mensajes por WhatsApp"
-            options={patternTemplates}
-            {...shared}
-          />
-        )}
-      </form.AppField>
-      <form.AppField name="none">
-        {(field) => <field.MultiComboboxField label="Sin opciones" options={[]} {...shared} />}
-      </form.AppField>
-    </FormGrid>
-  );
-}
-
-/** A text with chips above it, each writing its piece of text in at the cursor. */
-function PatternTextInserts() {
-  const form = useAppForm({ defaultValues: { body: "Hola , te esperamos." } });
-  const inserts = {
-    label: "Insertar variable",
-    options: [
-      { label: "Paciente", text: "{{paciente}}" },
-      { label: "Fecha", text: "{{fecha}}" },
-    ],
-  };
-  return (
-    <FormGrid>
-      <form.AppField name="body">
-        {(field) => <field.TextareaField label="Texto" inserts={inserts} />}
-      </form.AppField>
-    </FormGrid>
-  );
-}
-
-function PatternFieldSizes() {
-  const form = useAppForm({
-    defaultValues: {
-      firstName: "",
-      lastName: "",
-      phone: emptyPhoneEntry,
-      email: "",
-      address: "",
-      documentType: "",
-      documentNumber: "",
-      note: "",
-    },
-  });
-  return (
-    <FormGrid>
-      <form.AppField name="firstName">
-        {(field) => <field.TextField label="Nombre (un cuarto)" />}
-      </form.AppField>
-      <form.AppField name="lastName">
-        {(field) => <field.TextField label="Apellido (un cuarto)" />}
-      </form.AppField>
-      <form.AppField name="phone">
-        {(field) => <field.PhoneField label="Teléfono (un cuarto)" />}
-      </form.AppField>
-      <form.AppField name="email">
-        {(field) => <field.TextField label="Correo electrónico (la mitad)" size="half" startsRow />}
-      </form.AppField>
-      <form.AppField name="address">
-        {(field) => <field.TextField label="Domicilio (la mitad)" size="half" />}
-      </form.AppField>
-      <form.AppField name="documentType">
-        {(field) => (
-          <field.SelectField
-            label="Tipo de documento (un cuarto)"
-            options={[{ value: "", label: "Sin documento" }]}
-          />
-        )}
-      </form.AppField>
-      <form.AppField name="documentNumber">
-        {(field) => <field.TextField label="Número de documento (un cuarto)" />}
-      </form.AppField>
-      <form.AppField name="note">
-        {(field) => <field.TextareaField label="Nota (todo el ancho)" />}
-      </form.AppField>
-    </FormGrid>
   );
 }
 
@@ -504,6 +395,12 @@ function Patterns() {
             Por ejemplo: madre, padre, tutora.
           </FieldDescription>
         </Field>
+      </Pattern>
+      <Pattern title="Campo opcional y contraseña" wide>
+        <PatternOptionalAndPassword />
+      </Pattern>
+      <Pattern title="Campos de solo lectura" wide>
+        <PatternReadOnlyFields />
       </Pattern>
       <Pattern title="Campos por tamaño" wide>
         <PatternFieldSizes />

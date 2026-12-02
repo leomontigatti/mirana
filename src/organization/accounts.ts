@@ -20,7 +20,11 @@ export interface FoundUser {
   metadata: Partial<AccountMetadata>;
 }
 
-export type PasswordRefusal = "passwordTooShort" | "passwordTooLong" | "passwordRejected";
+export type PasswordRefusal =
+  | "passwordTooShort"
+  | "passwordTooLong"
+  | "passwordCharacters"
+  | "passwordRejected";
 
 export type CreateUserResult =
   | { ok: true; userId: string }

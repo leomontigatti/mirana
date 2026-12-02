@@ -43,6 +43,19 @@ describe("fieldProblems", () => {
     ]);
   });
 
+  it("says an empty field is required, and keeps the form's copy for a wrong one", () => {
+    const issues = schema.safeParse(
+      { name: "", entry: { lastDate: "" }, officeId: "x", notes: "abcd" },
+      { reportInput: true },
+    ).error!.issues;
+
+    expect(fieldProblems(issues, copy)).toEqual([
+      { field: "name", message: "Este campo es obligatorio." },
+      { field: "lastDate", message: "Este campo es obligatorio." },
+      { field: "notes", message: "Revisá notes." },
+    ]);
+  });
+
   it("gives a problem about no field an empty name, for the summary alone", () => {
     const issues = [{ code: "custom", path: [], message: "whole" }] as z.core.$ZodIssue[];
 

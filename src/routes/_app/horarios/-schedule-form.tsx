@@ -155,7 +155,7 @@ export function ScheduleForm(props: {
         {(field) => <field.DateField label={props.dateLabel} startsRow required />}
       </form.AppField>
       <form.AppField name="lastDate">
-        {(field) => <field.DateField label="Hasta (opcional)" />}
+        {(field) => <field.DateField label="Hasta" optional />}
       </form.AppField>
     </ActionFormPage>
   );

@@ -7,7 +7,13 @@ import { staffInputSchema } from "#/lib/staff.ts";
 import type { StaffInput } from "#/lib/staff.ts";
 import { addStaffMember, getStaff } from "#/server/staff.functions.ts";
 
-import { RefusalAlert, roleOptions, useAction } from "#/routes/_app/personal/-shared.tsx";
+import {
+  RefusalAlert,
+  passwordCharactersMessage,
+  roleOptions,
+  startingPasswordField,
+  useAction,
+} from "#/routes/_app/personal/-shared.tsx";
 import { fixedCrumbs } from "#/components/app-breadcrumbs.tsx";
 
 export const Route = createFileRoute("/_app/personal/nueva")({
@@ -20,7 +26,7 @@ export const Route = createFileRoute("/_app/personal/nueva")({
 const fieldMessages: Record<keyof StaffInput, string> = {
   name: "Ingresá el nombre.",
   email: "Ingresá un correo válido.",
-  password: "Ingresá una contraseña inicial.",
+  password: passwordCharactersMessage,
   roles: "Elegí al menos un rol.",
 };
 
@@ -38,7 +44,9 @@ function StaffForm() {
   const form = useAppForm({
     defaultValues: { name: "", email: "", password: "", roles: [] as string[] },
     onSubmit: async ({ value }) => {
-      const input = staffInputSchema.safeParse(value);
+      const input = staffInputSchema
+        .extend({ password: startingPasswordField })
+        .safeParse(value, { reportInput: true });
       if (!input.success) {
         page.showProblems(fieldProblems(input.error.issues, messageIn(fieldMessages)));
         return;
@@ -67,9 +75,9 @@ function StaffForm() {
       </form.AppField>
       <form.AppField name="password">
         {(field) => (
-          <field.TextField
+          <field.PasswordField
             label="Contraseña inicial"
-            autoComplete="off"
+            autoComplete="new-password"
             required
             hint="La persona la usa para ingresar la primera vez y la cambia al entrar."
           />

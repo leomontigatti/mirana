@@ -62,7 +62,7 @@ function RoomDialog(props: { dialog: FormDialogControl; officeId: string; room: 
   const form = useAppForm({
     defaultValues: roomValues(room),
     onSubmit: async ({ value }) => {
-      const fields = roomFieldsSchema.safeParse(value);
+      const fields = roomFieldsSchema.safeParse(value, { reportInput: true });
       if (!fields.success) {
         dialog.showProblems(fieldProblems(fields.error.issues, messageIn(fieldMessages)));
         return;

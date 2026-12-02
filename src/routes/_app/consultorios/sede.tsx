@@ -45,7 +45,7 @@ function OfficeForm({ office }: { office: Office }) {
   const form = useAppForm({
     defaultValues: { name: office.name, address: office.address },
     onSubmit: async ({ value }) => {
-      const input = officeInputSchema.safeParse(value);
+      const input = officeInputSchema.safeParse(value, { reportInput: true });
       if (!input.success) {
         page.showProblems(fieldProblems(input.error.issues, messageIn(fieldMessages)));
         return;

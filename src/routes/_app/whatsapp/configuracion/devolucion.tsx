@@ -1,3 +1,4 @@
+import { requiredMessage } from "#/components/form-problems.ts";
 import { createFileRoute } from "@tanstack/react-router";
 
 import { RefusalMessage, useFormAction } from "#/components/admin-form.tsx";
@@ -45,11 +46,16 @@ function ReturnTimeForm(props: { hours: number }) {
   const form = useAppForm({
     defaultValues: { hours: String(props.hours) },
     onSubmit: async ({ value }) => {
-      const parsed = returnTimeSchema.safeParse({
-        hours: Number(value.hours),
-      });
+      const parsed = returnTimeSchema.safeParse(
+        {
+          hours: Number(value.hours),
+        },
+        { reportInput: true },
+      );
       if (!parsed.success) {
-        page.showProblems([{ field: "hours", message: wrongHours }]);
+        page.showProblems([
+          { field: "hours", message: value.hours === "" ? requiredMessage : wrongHours },
+        ]);
         return;
       }
       if (await action.save(() => saveReturnTime({ data: parsed.data }))) {

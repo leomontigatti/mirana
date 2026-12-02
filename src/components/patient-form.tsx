@@ -261,15 +261,16 @@ function GeneralFields({ form }: { form: PatientForm }) {
     <>
       <NameFields form={form} size="half" />
       <form.AppField name="chosenName">
-        {(field) => <field.TextField label="Apodo" size="half" startsRow />}
+        {(field) => <field.TextField label="Apodo" size="half" startsRow optional />}
       </form.AppField>
       <form.AppField name="birthDate">
-        {(field) => <field.DateField label="Fecha de nacimiento" size="half" />}
+        {(field) => <field.DateField label="Fecha de nacimiento" size="half" optional />}
       </form.AppField>
       <form.AppField name="documentType">
         {(field) => (
           <field.SelectField
             label="Tipo de documento"
+            optional
             size="half"
             startsRow
             options={documentTypeOptions}
@@ -280,6 +281,7 @@ function GeneralFields({ form }: { form: PatientForm }) {
         {(field) => (
           <field.TextField
             label="Número de documento"
+            optional
             size="half"
             placeholder={documentNumberPlaceholder(documentType)}
           />
@@ -298,6 +300,7 @@ function ContactFields(props: { form: PatientForm; phoneAction?: ReactNode }) {
         {(field) => (
           <field.TextField
             label="Correo electrónico"
+            optional
             type="email"
             size="half"
             startsRow
@@ -307,7 +310,12 @@ function ContactFields(props: { form: PatientForm; phoneAction?: ReactNode }) {
       </form.AppField>
       <form.AppField name="address">
         {(field) => (
-          <field.TextField label="Domicilio" size="half" placeholder="Av. Colón 1234, Córdoba" />
+          <field.TextField
+            label="Domicilio"
+            size="half"
+            optional
+            placeholder="Av. Colón 1234, Córdoba"
+          />
         )}
       </form.AppField>
       <PhoneRow form={form} full action={props.phoneAction} />
@@ -359,7 +367,7 @@ function usePatientRegistration(
     onRegistered,
   );
   const form = usePatientForm(undefined, async (raw) => {
-    const parsed = patientInputSchema.safeParse(raw);
+    const parsed = patientInputSchema.safeParse(raw, { reportInput: true });
     if (!parsed.success) {
       showProblems(fieldProblems(parsed.error.issues, patientMessage));
       return;

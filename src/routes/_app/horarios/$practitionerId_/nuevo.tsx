@@ -44,11 +44,14 @@ function NewSchedule() {
       submitLabel="Crear horario"
       creates
       onSubmit={(fields) => {
-        const input = scheduleInputSchema.safeParse({
-          practitionerId: practitioner.id,
-          firstDate: fields.date,
-          ...fields.rest,
-        });
+        const input = scheduleInputSchema.safeParse(
+          {
+            practitionerId: practitioner.id,
+            firstDate: fields.date,
+            ...fields.rest,
+          },
+          { reportInput: true },
+        );
         return input.success ? addSchedule({ data: input.data }) : input.error;
       }}
     />

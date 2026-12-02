@@ -5,7 +5,7 @@ import { useStore } from "@tanstack/react-form";
 import { useState } from "react";
 
 import { useAppForm } from "#/components/app-form.tsx";
-import { fieldProblems, messageIn } from "#/components/form-problems.ts";
+import { fieldProblems, messageIn, requiredMessage } from "#/components/form-problems.ts";
 import type { FieldProblem } from "#/components/form-problems.ts";
 import { FormPage, useFormPage } from "#/components/form-page.tsx";
 import { serverAnswer, shownPath } from "#/components/save-failure.ts";
@@ -159,7 +159,7 @@ function refusalField(reason: RefusalReason, office: OverbookingOffice | null): 
 /** What a duration's check says: none typed, or not a valid one. */
 export function durationMessage(typed: string): string {
   return typed.trim() === ""
-    ? "Ingresá la duración."
+    ? requiredMessage
     : "La duración tiene que ser un número entero de minutos, entre 1 y 720.";
 }
 
@@ -293,7 +293,8 @@ export function BookingPage(props: BookingPageProps) {
       <form.AppField name="receptionNote">
         {(field) => (
           <field.TextField
-            label="Nota de recepción (opcional)"
+            label="Nota de recepción"
+            optional
             hint="La información clínica va en la historia clínica, no acá."
             placeholder="Por ejemplo: trae radiografías"
             maxLength={receptionNoteMaxLength}

@@ -32,11 +32,14 @@ function ChangeSchedule() {
           dateLabel="El cambio rige desde"
           submitLabel="Guardar cambio"
           onSubmit={(fields) => {
-            const input = scheduleChangeSchema.safeParse({
-              scheduleId,
-              from: fields.date,
-              ...fields.rest,
-            });
+            const input = scheduleChangeSchema.safeParse(
+              {
+                scheduleId,
+                from: fields.date,
+                ...fields.rest,
+              },
+              { reportInput: true },
+            );
             return input.success ? editSchedule({ data: input.data }) : input.error;
           }}
         />

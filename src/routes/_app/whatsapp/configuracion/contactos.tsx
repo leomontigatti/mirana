@@ -59,7 +59,7 @@ function ContactsForm({ members }: { members: HandoffContactCandidate[] }) {
       memberIds: members.filter((one) => one.handoffContact).map((one) => one.memberId),
     },
     onSubmit: async ({ value }) => {
-      const parsed = handoffContactsSchema.safeParse(value);
+      const parsed = handoffContactsSchema.safeParse(value, { reportInput: true });
       if (!parsed.success) {
         page.showProblems([{ field: "memberIds", message: refusalMessages.invalidInput }]);
         return;

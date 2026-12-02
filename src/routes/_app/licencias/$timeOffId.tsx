@@ -51,11 +51,14 @@ function EditTimeOff() {
         onDelete: () => removeTimeOff({ data: { timeOffId } }),
       }}
       onSubmit={(values, notice) => {
-        const input = timeOffUpdateSchema.safeParse({
-          timeOffId,
-          entry: readRangeEntry(values),
-          ...notice,
-        });
+        const input = timeOffUpdateSchema.safeParse(
+          {
+            timeOffId,
+            entry: readRangeEntry(values),
+            ...notice,
+          },
+          { reportInput: true },
+        );
         return input.success ? editTimeOff({ data: input.data }) : input.error;
       }}
     />

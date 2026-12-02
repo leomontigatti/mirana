@@ -1,7 +1,8 @@
+import { requiredMessage } from "#/components/form-problems.ts";
 import { useRef } from "react";
 import type { ReactNode, RefObject } from "react";
 
-import { FieldHint, joinIds, useFieldContext } from "#/components/form-fields.tsx";
+import { FieldHint, FormFieldLabel, joinIds, useFieldContext } from "#/components/form-fields.tsx";
 import { placeAttributes } from "#/components/field-size.ts";
 import type { FieldPlace } from "#/components/field-size.ts";
 import { FieldProblemText, useFieldId, useFieldProblem } from "#/components/field-problem.tsx";
@@ -17,7 +18,7 @@ import {
   ComboboxTrigger,
   ComboboxValue,
 } from "#/components/ui/combobox.tsx";
-import { Field, FieldLabel } from "#/components/ui/field.tsx";
+import { Field } from "#/components/ui/field.tsx";
 import { Input } from "#/components/ui/input.tsx";
 import { countryMatches, phoneCountries } from "#/lib/phone-countries.ts";
 import type { PhoneCountry } from "#/lib/phone-countries.ts";
@@ -29,7 +30,7 @@ import type { PhoneEntry, PhoneEntryRefusal } from "#/lib/phones.ts";
 
 /** What each refusal of a phone field's entry tells the user to type. */
 export const phoneMessages: Record<PhoneEntryRefusal, string> = {
-  missingPhone: "Ingresá el teléfono.",
+  missingPhone: requiredMessage,
   notDigits: "Escribí solo los números, sin espacios, guiones ni el código del país.",
   wrongArgentineNumber:
     "Ingresá 10 números: el código de área sin 0 y el número sin 15, por ejemplo 3515551234.",
@@ -43,6 +44,8 @@ export function PhoneField(
     label: string;
     required?: boolean;
     hint?: string;
+    /** Marks the label `Opcional`. */
+    optional?: boolean;
     /** A button after the number, such as a patient's `Ver conversación`. */
     action?: ReactNode;
   },
@@ -56,7 +59,9 @@ export function PhoneField(
   const argentine = entry.country === argentina;
   return (
     <Field {...placeAttributes(props, "quarter")} data-invalid={invalid}>
-      <FieldLabel htmlFor={id}>{props.label}</FieldLabel>
+      <FormFieldLabel htmlFor={id} optional={props.optional}>
+        {props.label}
+      </FormFieldLabel>
       <ButtonGroup className="w-full">
         <CountryPicker
           code={entry.country}

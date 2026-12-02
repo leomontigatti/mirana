@@ -7,6 +7,7 @@ import { ComboboxField, MultiComboboxField } from "#/components/combobox-fields.
 import { DateInput, TimeInput } from "#/components/date-time-input.tsx";
 import {
   FieldHint,
+  FormFieldLabel,
   fieldContext,
   formContext,
   joinIds,
@@ -21,6 +22,7 @@ import { InsertChips } from "#/components/insert-chips.tsx";
 import { OptionSelect } from "#/components/option-select.tsx";
 import type { SelectOption } from "#/components/option-select.tsx";
 import type { TextInserts } from "#/components/insert-chips.tsx";
+import { PasswordInput } from "#/components/password-input.tsx";
 import { PhoneField } from "#/components/phone-field.tsx";
 
 import { Checkbox } from "#/components/ui/checkbox.tsx";
@@ -41,6 +43,14 @@ import { Textarea } from "#/components/ui/textarea.tsx";
 // typed: the form's schema decides what it is worth when it submits. Each
 // field takes a `size` in its form's `FormGrid` (`field-size.ts`): a quarter
 // of the row, or the whole row for what holds a list or a long text.
+
+/** What every field's label says: its name, an optional hint, and whether the form can go without it. */
+interface Labelled {
+  label: string;
+  hint?: string;
+  /** Marks the label `Opcional`. */
+  optional?: boolean;
+}
 
 type InputProps = Pick<
   ComponentProps<typeof Input>,
@@ -70,15 +80,18 @@ export function FormGrid(props: Omit<ComponentProps<typeof FieldSet>, "className
   );
 }
 
-function TextField(props: InputProps & FieldPlace & { label: string; hint?: string }) {
-  const { label, hint, size, startsRow, ...input } = props;
+function TextField(props: InputProps & FieldPlace & Labelled) {
+  const { label, hint, optional, size, startsRow, ...input } = props;
   const field = useFieldContext<string>();
   const { problem, errorId, invalid } = useFieldProblem(field.name);
   const id = useFieldId(field.name);
   const hintId = hint ? `${id}-hint` : undefined;
+  const Box = input.type === "password" ? PasswordInput : Input;
   return (
     <Field {...placeAttributes({ size, startsRow }, "quarter")} data-invalid={invalid}>
-      <FieldLabel htmlFor={id}>{label}</FieldLabel>
+      <FormFieldLabel htmlFor={id} optional={optional}>
+        {label}
+      </FormFieldLabel>
       {input.readOnly ? (
         // A value the form shows but cannot change: muted, with a lock.
         <InputGroup>
@@ -94,7 +107,7 @@ function TextField(props: InputProps & FieldPlace & { label: string; hint?: stri
           </InputGroupAddon>
         </InputGroup>
       ) : (
-        <Input
+        <Box
           {...input}
           id={id}
           name={field.name}
@@ -111,18 +124,23 @@ function TextField(props: InputProps & FieldPlace & { label: string; hint?: stri
   );
 }
 
+/** A password, hidden until the eye at its end shows it. */
+function PasswordField(props: Omit<ComponentProps<typeof TextField>, "type">) {
+  return <TextField {...props} type="password" />;
+}
+
 /** A date or a time, typed or picked: `DateInput` and `TimeInput` say how. */
 function typedField(Box: typeof DateInput | typeof TimeInput) {
-  return function TypedField(
-    props: FieldPlace & { label: string; hint?: string; required?: boolean },
-  ) {
+  return function TypedField(props: FieldPlace & Labelled & { required?: boolean }) {
     const field = useFieldContext<string>();
     const { problem, errorId, invalid } = useFieldProblem(field.name);
     const id = useFieldId(field.name);
     const hintId = props.hint ? `${id}-hint` : undefined;
     return (
       <Field {...placeAttributes(props, "quarter")} data-invalid={invalid}>
-        <FieldLabel htmlFor={id}>{props.label}</FieldLabel>
+        <FormFieldLabel htmlFor={id} optional={props.optional}>
+          {props.label}
+        </FormFieldLabel>
         <Box
           id={id}
           value={field.state.value}
@@ -147,17 +165,16 @@ const TimeField = typedField(TimeInput);
 
 /** A long text, such as a message body, whose box grows with what it holds. */
 function TextareaField(
-  props: FieldPlace & {
-    label: string;
-    hint?: string;
-    required?: boolean;
-    /** What sits under the hint, such as the text as it will be sent. */
-    preview?: ReactNode;
-    /** The chips above the box, each writing its text in at the cursor, and what the row is called. */
-    inserts?: TextInserts;
-  },
+  props: FieldPlace &
+    Labelled & {
+      required?: boolean;
+      /** What sits under the hint, such as the text as it will be sent. */
+      preview?: ReactNode;
+      /** The chips above the box, each writing its text in at the cursor, and what the row is called. */
+      inserts?: TextInserts;
+    },
 ) {
-  const { label, hint, required, preview, inserts } = props;
+  const { label, hint, optional, required, preview, inserts } = props;
   const field = useFieldContext<string>();
   const { problem, errorId, invalid } = useFieldProblem(field.name);
   const id = useFieldId(field.name);
@@ -166,7 +183,9 @@ function TextareaField(
 
   return (
     <Field {...placeAttributes(props, "full")} data-invalid={invalid}>
-      <FieldLabel htmlFor={id}>{label}</FieldLabel>
+      <FormFieldLabel htmlFor={id} optional={optional}>
+        {label}
+      </FormFieldLabel>
       {inserts && (
         <InsertChips
           {...inserts}
@@ -198,13 +217,13 @@ function TextareaField(
  * no choice: an option may name it, or `placeholder` shows in the box.
  */
 function SelectField(
-  props: FieldPlace & {
-    label: string;
-    hint?: string;
-    required?: boolean;
-    options: SelectOption[];
-    placeholder?: string;
-  },
+  props: FieldPlace &
+    Labelled & {
+      required?: boolean;
+      options: SelectOption[];
+      placeholder?: string;
+      readOnly?: boolean;
+    },
 ) {
   const field = useFieldContext<string>();
   const submitting = useSubmitting(field.form);
@@ -213,13 +232,16 @@ function SelectField(
   const hintId = props.hint ? `${id}-hint` : undefined;
   return (
     <Field {...placeAttributes(props, "quarter")} data-invalid={invalid}>
-      <FieldLabel htmlFor={id}>{props.label}</FieldLabel>
+      <FormFieldLabel htmlFor={id} optional={props.optional}>
+        {props.label}
+      </FormFieldLabel>
       <OptionSelect
         id={id}
         options={props.options}
         placeholder={props.placeholder}
         required={props.required}
         disabled={submitting}
+        readOnly={props.readOnly}
         value={field.state.value}
         onValueChange={(value) => field.handleChange(value)}
         onBlur={field.handleBlur}
@@ -358,6 +380,7 @@ export const { useAppForm } = createFormHook({
   formContext,
   fieldComponents: {
     TextField,
+    PasswordField,
     PhoneField,
     DateField,
     TimeField,

@@ -102,11 +102,13 @@ export function timingEntry(timing: Timing): TimingEntry {
     : { when: timing.when, amount: String(timing.hours), unit: "hours" };
 }
 
-/** The timing `entry` asks for, in hours, for `timingSchema` to check; an amount not typed is no number. */
+/** The timing `entry` asks for, in hours, for `timingSchema` to check; an amount not typed is none. */
 export function timingFromEntry(entry: TimingEntry) {
   if (entry.when !== "before" && entry.when !== "after") {
     return { when: entry.when };
   }
-  const amount = entry.amount.trim() === "" ? Number.NaN : Number(entry.amount);
-  return { when: entry.when, hours: amount * (entry.unit === "days" ? 24 : 1) };
+  if (entry.amount.trim() === "") {
+    return { when: entry.when, hours: undefined };
+  }
+  return { when: entry.when, hours: Number(entry.amount) * (entry.unit === "days" ? 24 : 1) };
 }

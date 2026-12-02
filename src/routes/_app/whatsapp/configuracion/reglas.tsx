@@ -98,6 +98,7 @@ function RulesForm(props: { initial: Omit<CommunicationRulesInput, "phone"> & { 
         {(field) => (
           <field.TextareaField
             label="Tono"
+            optional
             hint={`Cómo querés que suene, en pocas palabras. Hasta ${maxToneLength} caracteres. No cambia lo que el asistente puede hacer.`}
           />
         )}
@@ -106,6 +107,7 @@ function RulesForm(props: { initial: Omit<CommunicationRulesInput, "phone"> & { 
         {(field) => (
           <field.PhoneField
             label="Teléfono para urgencias"
+            optional
             hint="El teléfono de la organización que el asistente da, junto al 107, cuando un mensaje parece una urgencia. Sin teléfono, da solo el 107."
           />
         )}

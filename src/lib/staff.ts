@@ -26,13 +26,13 @@ const memberId = z.string().min(1);
 
 /**
  * A new staff member's fields, shared by the form and the organization's
- * object. The password's length is checked where the account is created
- * (`src/organization/staff.ts`), and Clerk checks the rest.
+ * object. The form refuses an empty password; its length is checked where the
+ * account is created (`src/organization/staff.ts`), and Clerk checks the rest.
  */
 export const staffInputSchema = z.object({
   name: z.string().trim().min(1).max(200),
   email: z.email().trim(),
-  password: z.string(),
+  password: z.string().min(1),
   roles: rolesSchema,
 });
 
@@ -60,7 +60,7 @@ export const memberActiveChangeSchema = z.object({ memberId, active: z.boolean()
 
 export const memberReferenceSchema = memberActiveChangeSchema.pick({ memberId: true });
 
-export const startingPasswordSchema = z.object({ memberId, password: z.string() });
+export const startingPasswordSchema = z.object({ memberId, password: z.string().min(1) });
 
 export type StaffInput = z.input<typeof staffInputSchema>;
 export type MemberUpdate = z.input<typeof memberUpdateSchema>;

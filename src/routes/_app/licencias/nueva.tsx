@@ -37,11 +37,14 @@ function NewTimeOff() {
       owner={practitionerField(result.practitioners)}
       messages={refusalMessages}
       onSubmit={(values, notice) => {
-        const input = timeOffInputSchema.safeParse({
-          practitionerId: values.owner,
-          entry: readRangeEntry(values),
-          ...notice,
-        });
+        const input = timeOffInputSchema.safeParse(
+          {
+            practitionerId: values.owner,
+            entry: readRangeEntry(values),
+            ...notice,
+          },
+          { reportInput: true },
+        );
         return input.success ? addTimeOff({ data: input.data }) : input.error;
       }}
     />
