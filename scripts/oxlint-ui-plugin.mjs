@@ -676,12 +676,15 @@ const motionTokens = classRule({
   offends: offMotionScale,
 });
 
+// The sidebar's `outline` button draws its 1px edge as a shadow, as shadcn ships it.
+const SIDEBAR_OUTLINE_EDGE = /^shadow-\[0_0_0_1px_var\(--sidebar-(border|accent)\)\]$/;
+
 const edgeTokens = classRule({
   description: "An edge comes from the edge scale.",
   message:
     "`{{base}}` draws its own edge: a field takes `border-input`, a card or what floats `ring-1 ring-foreground/10`, and a shadow is one of `shadow-xs` to `shadow-lg` (style guide, Edges).",
   offends: (base) =>
-    /^shadow-((2xs|xl|2xl)(\/.*)?|\[.*|\(.*)$/.test(base) ||
+    (/^shadow-((2xs|xl|2xl)(\/.*)?|\[.*|\(.*)$/.test(base) && !SIDEBAR_OUTLINE_EDGE.test(base)) ||
     (/^ring-foreground(\/|$)/.test(base) && base !== "ring-foreground/10"),
 });
 

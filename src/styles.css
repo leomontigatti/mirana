@@ -204,19 +204,6 @@
   }
 }
 
-/* The current page's pill in the sidebar (`SidebarCurrentPill`), placed by its script. */
-@utility sidebar-current-pill {
-  translate: var(--pill-x) var(--pill-y);
-  width: var(--pill-width);
-  height: var(--pill-height);
-  background: var(--background);
-  @apply shadow-xs ring-1 ring-foreground/10;
-
-  &:where(.dark *) {
-    background: var(--sidebar-accent);
-  }
-}
-
 @keyframes navigation-wait {
   from {
     opacity: 0;
