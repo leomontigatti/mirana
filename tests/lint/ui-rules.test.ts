@@ -387,7 +387,7 @@ describe("UI lint rules", { timeout: 30_000 }, () => {
 
   const edgeProbe = probe(
     "edge.tsx",
-    `export const card = "shadow-2xl ring-foreground/20 hover:shadow-[0_0_0_1px_red] shadow-xl border-input border-border ring-1 ring-foreground/10 shadow-xs shadow-sm shadow-md data-open:shadow-lg shadow-2xs shadow-(--custom) ring-foreground/[0.75] shadow-xl/20 ring-foreground";\n`,
+    `export const card = "shadow-2xl ring-foreground/20 hover:shadow-[0_0_0_1px_red] shadow-xl border-input border-border ring-1 ring-foreground/10 shadow-xs shadow-sm shadow-md data-open:shadow-lg shadow-2xs shadow-(--custom) ring-foreground/[0.75] shadow-xl/20 ring-foreground shadow-[0_0_0_1px_var(--sidebar-border)] hover:shadow-[0_0_0_1px_var(--sidebar-accent)] shadow-[0_0_0_1px_var(--border)]";\n`,
   );
 
   it("reject an edge off the scale, and accept the stock edges", () => {
@@ -403,6 +403,7 @@ describe("UI lint rules", { timeout: 30_000 }, () => {
       "ring-foreground/[0.75]",
       "shadow-xl/20",
       "ring-foreground",
+      "shadow-[0_0_0_1px_var(--border)]",
     ]);
   });
 

@@ -124,10 +124,10 @@ beside it, as a rounded panel inset on the sidebar's background (`Sidebar`'s `va
 - **A link is hidden only when the screen has nothing for that role.** The menu spares a click and
   guards nothing: the screen's server functions decide what a member may do.
 - **Every link has a `lucide` icon**, the only thing left when the sidebar is collapsed.
-- **The links are muted and fill grey on hover; the current page is one white pill** with the
-  resting edge (Edges) and the foreground's text. It is a single element, `SidebarCurrentPill`
-  (`src/components/ui/sidebar.tsx`), that slides to the next link when the page changes, rather
-  than one link's background fading into another's.
+- **The sidebar is shadcn's stock one**: links in the sidebar's foreground at regular weight,
+  filled grey on hover; the current page keeps that grey fill (`sidebar-accent`), in medium
+  weight for a link and regular for a folder's entry, and moves at once when the page changes. A count beside a
+  link, `A reprogramar`'s, is a `destructive` `Badge` in `SidebarMenuBadge`.
 - **A navigation that waits shows a thin bar across the top** (`NavigationProgress`), only once it
   has waited 160ms, so a quick one shows nothing. A page has no skeleton and no spinner of its own.
 - **Every page opens with `PageHeader`**, never its own `<h1>` (`pnpm lint` enforces it): `title`,
@@ -159,13 +159,14 @@ beside it, as a rounded panel inset on the sidebar's background (`Sidebar`'s `va
 ## Edges
 
 The edges are shadcn's own, as its components write them (`ui/edge-tokens` rejects `shadow-2xs`, a
-shadow past `shadow-lg`, an arbitrary shadow and a `ring-foreground` other than `/10`):
+shadow past `shadow-lg`, an arbitrary shadow other than the sidebar `outline` button's stock edge,
+`shadow-[0_0_0_1px_var(--sidebar-border)]` and its hover's `--sidebar-accent`, and a `ring-foreground` other than `/10`):
 
 | Edge                                    | For                                                           |
 | --------------------------------------- | ------------------------------------------------------------- |
 | `border-input`                          | A field: an input, a select, a textarea                       |
 | `border-border`                         | An `outline` button                                           |
-| `ring-1 ring-foreground/10`             | A card, a list's frame, a dialog, the current page's pill     |
+| `ring-1 ring-foreground/10`             | A card, a list's frame, a dialog                              |
 | `shadow-md` or `shadow-lg` and the ring | What floats over the page: a menu, a popover, a select's list |
 
 - **A group of controls shares its parts' borders** (`ButtonGroup`), with no gap between them:
