@@ -48,7 +48,7 @@ assert props, classes or attributes, and do not test that a callback fired unles
 something observable follows. Keep reducers, state machines, validation, formatting
 and label logic in pure modules, tested without React, and render-test only a user
 flow whose outcome matters (what is submitted, what the user is told, what becomes
-disabled) or an accessibility contract (focus, labels, roles). What a component
+disabled) or a keyboard contract (where focus goes). What a component
 looks like is checked in the browser ([verification.md](./verification.md)).
 
 A regression test for a real bug stays even when its assertion looks like markup:
@@ -129,6 +129,14 @@ the same change: it rewrites the counts from the tree and drops a file at zero.
 Clarity over cleverness: explicit control flow over dense conditionals and nested
 ternaries. Comments explain non-obvious intent or a constraint; they do not narrate
 the next line. Lint and formatting are the tools' job, not a review comment.
+
+## Screen readers
+
+Screen readers are out of scope: underthing is used at a front desk and in a practice, by people
+who see the screen. Don't add work that only a screen reader uses (`sr-only` text, an
+`aria-label` or `aria-live` region of our own, a role or announcement fix), and don't test for it.
+What Base UI and the existing code already carry stays as it is: don't strip it either. Keyboard
+use, visible focus and contrast are still in scope, since people who see the screen rely on them.
 
 ## Code language
 

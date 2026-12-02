@@ -12,5 +12,5 @@ derived state or a multi-step UI flow.
   repo-wide convention.
 - **Wire last.** The component stays thin: it dispatches and renders. Check the wired component
   in the browser ([verification.md](./verification.md)), not with a jsdom render that restates
-  its markup. A component test is only for a user flow whose outcome matters or an
-  accessibility contract ([coding-standards.md](./coding-standards.md#component-tests)).
+  its markup. A component test is only for a user flow whose outcome matters or a
+  keyboard contract ([coding-standards.md](./coding-standards.md#component-tests)).
