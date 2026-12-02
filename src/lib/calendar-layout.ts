@@ -34,7 +34,7 @@ const minute = 60_000;
 export function layoutColumn(blocks: readonly LayoutBlock[], day: TimeRange): PlacedBlock[] {
   const inside = blocks
     .flatMap((block) => {
-      if (block.start >= day.end || block.end <= day.start) {
+      if (!(block.start < day.end && block.end > day.start)) {
         return [];
       }
       return [

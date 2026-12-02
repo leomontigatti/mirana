@@ -13,7 +13,7 @@ the config. The counts are the findings each rule had on this repo in December 2
 
 - `no-implied-eval`: we use `typescript/no-implied-eval`, its type-aware form.
 - `no-throw-literal`: covered by `typescript/only-throw-error`.
-- `no-undef`, `no-redeclare`: TypeScript reports both in `.ts` files, and the base turns them off there too. The few `.mjs` lint plugins are not type-checked; their tests in `tests/lint/` run them.
+- `no-undef`, `no-redeclare`: TypeScript reports both in `.ts` files, and the base turns them off there too. The `.mjs` files are not type-checked: the three lint plugins run in their `tests/lint/` tests, `scripts/dependencies/audit.mjs` in its own test, and `scripts/check-dependency-audit.mjs` has no test.
 - `no-only-tests/no-only-tests`: `pnpm check:test-edits` fails a branch that adds `.only`.
 - The `server/src/...` overrides: these are paths in nkzw's own apps.
 
