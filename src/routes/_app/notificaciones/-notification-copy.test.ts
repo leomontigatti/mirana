@@ -217,6 +217,23 @@ describe("a not-delivered late reply's text", () => {
   });
 });
 
+describe("an unconfirmed late reply's notification", () => {
+  const unconfirmed: NotificationFacts = { ...facts, kind: "replyUnconfirmed", handoff: null };
+  const patient = { id: "patient-1", name: "Marta Quiroga", phone: "+5493514000001" };
+
+  it("says it may have reached the patient, by name", () => {
+    expect(notificationTitle({ ...unconfirmed, patient })).toBe(
+      "Tu respuesta a Marta Quiroga puede no haberle llegado",
+    );
+  });
+
+  it("asks to check with the patient, at their phone, before sending it again", () => {
+    expect(notificationText({ ...unconfirmed, patient })).toBe(
+      "El paciente respondió y la enviamos, pero WhatsApp no confirmó el envío, así que no sabemos si la recibió. Antes de enviarla de nuevo, preguntale al paciente, o contactalo al 351 400-0001.",
+    );
+  });
+});
+
 describe("a handoff reminder's notification", () => {
   const reminder: NotificationFacts = {
     ...withHandoff({ reason: "patientAsked", detail: null }),

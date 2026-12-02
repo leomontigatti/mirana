@@ -25,12 +25,17 @@ export type PersonalReply = z.input<typeof personalReplySchema>;
 /**
  * Where a person's reply written after the window closed stands (docs/domain/
  * assistant.md § Handoff): waiting for the patient to answer the reopen
- * template, delivered once they did, not delivered because they never did, or
+ * template, delivered once they did, not delivered because they never did,
+ * unconfirmed when Meta may have taken its send but its answer was lost, or
  * withdrawn by its writer while it waited.
  */
-export const lateReplyStates = ["waiting", "delivered", "notDelivered", "withdrawn"] as const;
-
-export type LateReplyState = (typeof lateReplyStates)[number];
+export const lateReplyStates = [
+  "waiting",
+  "delivered",
+  "notDelivered",
+  "unconfirmed",
+  "withdrawn",
+] as const;
 
 export const lateReplyReferenceSchema = z.object({ lateReplyId: z.uuid() });
 

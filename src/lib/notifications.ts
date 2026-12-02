@@ -15,6 +15,8 @@ export const notificationKinds = [
   "handoff",
   "handoffReminder",
   "replyNotDelivered",
+  /** A late reply's send to Meta got no answer: it may have reached the patient. */
+  "replyUnconfirmed",
   /** A message judged an emergency in a conversation the member holds: the patient got the emergency reply. */
   "emergency",
   /** Meta reported a person's reply failed: the handoff it closed is open again. */

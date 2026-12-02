@@ -39,10 +39,10 @@ import type { Job } from "#/organization/jobs.ts";
 //
 // A message may go more than once, when Meta accepts it but the object never
 // learns so. If the object is evicted mid-send, the row stays queued as it was
-// and the next alarm sends it again. If the call throws after Meta took the
+// and the next alarm may send it again. If the call throws after Meta took the
 // request (Meta's fetcher gives up after 15 s, or the connection drops,
 // `graph-api.ts`), the attempt counts as failed and, unless it was the last
-// one, a later alarm sends it again. Meta's send takes no idempotency key, so
+// one, a later alarm may send it again. Meta's send takes no idempotency key, so
 // neither case can tell whether Meta took it. A `sending` state written before the call would
 // only move the window: a message left `sending` would have to go again (the
 // same duplicate) or be dropped (a reminder silently lost). The window is one

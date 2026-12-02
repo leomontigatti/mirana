@@ -6,6 +6,7 @@ import { Button } from "#/components/ui/button.tsx";
 import { Spinner } from "#/components/ui/spinner.tsx";
 import { WhatsappBubble } from "#/components/whatsapp-bubble.tsx";
 import { WhatsappStatus } from "#/components/whatsapp-status.tsx";
+import type { ShownStatus } from "#/components/whatsapp-status.tsx";
 import type { ShownLateReply } from "#/organization/late-replies.ts";
 import { withdrawLateReply } from "#/server/inbox.functions.ts";
 
@@ -14,14 +15,22 @@ import { useInboxAction } from "#/routes/_app/conversaciones/-messages.tsx";
 
 // A reply written after the window closed (ui: "Respuesta en espera"), in
 // the chat where it was written: waiting for the patient to answer the
-// reopen template, which its writer may withdraw until they do, or not
-// delivered because they never did.
+// reopen template, which its writer may withdraw until they do, not
+// delivered because they never did, or unconfirmed when its send got no answer.
 
 const lateReplyHints = {
   waiting: "Se envía cuando el paciente responda.",
   notDelivered:
     "No le llegó: el paciente no respondió a tiempo la plantilla para reabrir la conversación, o no se le pudo enviar.",
+  unconfirmed:
+    "Puede que no le haya llegado: la enviamos, pero WhatsApp no confirmó el envío. Antes de enviarla de nuevo, fijate si el paciente la recibió.",
 } as const;
+
+const lateReplyStatuses = {
+  waiting: "waiting",
+  notDelivered: "failed",
+  unconfirmed: "unconfirmed",
+} as const satisfies Record<ShownLateReply["state"], ShownStatus>;
 
 const withdrawRefusals = {
   unauthenticated: "Tu sesión terminó. Ingresá de nuevo.",
@@ -48,7 +57,7 @@ export function LateReplyBubble({ reply }: { reply: ShownLateReply }) {
         footer={
           <>
             {messageClock(reply.writtenAt)}
-            <WhatsappStatus status={waiting ? "waiting" : "failed"} />
+            <WhatsappStatus status={lateReplyStatuses[reply.state]} />
           </>
         }
       >

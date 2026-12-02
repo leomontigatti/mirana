@@ -1,12 +1,22 @@
-import { CheckCheckIcon, CheckIcon, CircleAlertIcon, ClockIcon } from "lucide-react";
+import {
+  CheckCheckIcon,
+  CheckIcon,
+  CircleAlertIcon,
+  CircleHelpIcon,
+  ClockIcon,
+} from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { cn } from "cn";
 
 import { Tooltip, TooltipContent, TooltipTrigger } from "#/components/ui/tooltip.tsx";
 import type { WhatsappMessageStatus } from "#/lib/whatsapp-messages.ts";
 
-/** An outgoing message's status as a chat shows it: Meta's, or one not sent yet (queued, or a late reply waiting for the patient). */
-export type ShownStatus = WhatsappMessageStatus | "queued" | "waiting";
+/**
+ * An outgoing message's status as a chat shows it: Meta's, or one not sent yet
+ * (queued, or a late reply waiting for the patient), or a late reply whose
+ * send Meta may have taken but never answered.
+ */
+export type ShownStatus = WhatsappMessageStatus | "queued" | "waiting" | "unconfirmed";
 
 const statusLabels: Record<ShownStatus, string> = {
   queued: "Pendiente",
@@ -15,6 +25,7 @@ const statusLabels: Record<ShownStatus, string> = {
   delivered: "Entregado",
   read: "Leído",
   failed: "No entregado",
+  unconfirmed: "Sin confirmar",
 };
 
 const statusIcons: Record<ShownStatus, LucideIcon> = {
@@ -24,6 +35,7 @@ const statusIcons: Record<ShownStatus, LucideIcon> = {
   delivered: CheckCheckIcon,
   read: CheckCheckIcon,
   failed: CircleAlertIcon,
+  unconfirmed: CircleHelpIcon,
 };
 
 /**
