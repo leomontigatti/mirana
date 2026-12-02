@@ -6,7 +6,7 @@ and no account: Miniflare runs the Worker and the organization objects locally
 
 ## Prerequisites
 
-- **Node 26.13.1**, from `.nvmrc` (`fnm use` or `nvm use` reads it).
+- **Node**, the version in `.nvmrc` (`fnm use` or `nvm use` reads it).
 - **pnpm**, the version in `packageManager`. Node 25 and later ship without Corepack, so
   install it once with `npm install -g corepack`, then run `corepack enable`, and pnpm picks
   the right version from the repo.
