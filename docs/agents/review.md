@@ -89,7 +89,8 @@ measure appointments created per minute per `office`.
   job of an existing one ([style-guide.md](./style-guide.md)).
 - **Docs.** The documentation rules are [workflows.md](./workflows.md#documentation).
 
-A finding about what a screen reader announces is declined as out of scope
+A finding about screen-reader-only work (a missing label, role, `sr-only` text or announcement
+that nothing on screen shows) is declined as out of scope
 ([coding-standards.md](./coding-standards.md#screen-readers)).
 
 ## One-way doors
