@@ -37,6 +37,9 @@ and under `docs/agents/`:
   check passed, the review left no open finding or **ask**, and the branch merges clean
   (`gh pr merge <n> --squash --match-head-commit <head sha>`). This grant is the ask the
   `babysit-pr` skill and `THREADS.md` wait for. Every other PR's merge stays Leo's.
+- **Concurrency protocols** (a change to the outbox's send, turn claims, late replies, or holds
+  and handoffs against the assistant's reply): say in the plan whether it needs a formal
+  verification, as [review.md](docs/agents/review.md#formal-verification) says.
 - **Validation**: [validation.md](docs/agents/validation.md) is the whole surface. Run
   only commands it or [scripts.md](docs/operations/scripts.md) lists.
 - **Subagents**: reviewers spawn as "Spawning a reviewer" in the `code-review` skill

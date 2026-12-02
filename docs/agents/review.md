@@ -75,6 +75,51 @@ event at a time and checks and writes a booking in one synchronous transaction
 ([ADR-0008](../adr/0008-cloudflare-workers-one-object-per-organization.md), ADR-0003). The expected peaks are the start of the clinic day and an agenda opening. Once deployed,
 measure appointments created per minute per `office`.
 
+## Formal verification
+
+A few protocols in the object have several actors writing the same rows across an `await`. A test
+checks only the orders someone thought of. A TLA+ model checks every order: the
+`formal-verification` skill writes one, and `pnpm model-check` runs it where the skill says
+`npx everystate` (Java TLC runs the same spec). It checks the model, not the code.
+
+**The protocols**, by the functions each covers:
+
+- **The outbox's send and rebuild**: `sendDueMessages` and `sendQueued` (`outbox.ts`), `send`
+  (`sending.ts`), and what drops or requeues rows around a send: `requeueBefore` and
+  `requeueOnStatus` (`template-messages.ts`), `dropQueuedForPatient` and `requeueForPatient`.
+  Known breaks: rubens#283 and LEO-58.
+- **Turn claims**: `claimTurn`, `releaseTurn` and `settleLostTurn` (`turn-claims.ts`), and
+  `runDueTurns` (`assistant.ts`).
+- **Late replies**: `deliver`, `withdrawOwnLateReply`, `reopenAgain` and `settleLateReply`
+  (`late-replies.ts`).
+- **Holds and handoffs against the assistant's reply**: `reach` (`sending.ts`), `sendReply`
+  (`turn-replies.ts`), and the holds in `conversation-holds.ts`.
+
+**Say whether a change needs one.** A change that touches a function named above says so in its
+plan, before editing (the `implement` skill, step 2): `Formal verification: needed` or
+`not needed`, with the reason in one line. It is needed when the change:
+
+- designs a fix for a race in one of these protocols;
+- adds an `await` between a check and the write it guards, adds an actor writing the same rows, or
+  changes a retry, a timeout, a claim or its lapse;
+- answers a race a reviewer reported there that reading the code cannot settle.
+
+It is not needed when the change leaves who writes which rows, and when, as it was: what a message
+says, how a screen shows it, a refactor. Leo may overrule the call either way.
+
+**When it is needed:**
+
+- Model the protocol as the change leaves it, with every actor the list above names for it, not
+  only the one the change touches. The outbox model in
+  [everystate-trial.md](../research/everystate-trial.md) passed while rubens#283 was open, because
+  it had no requeue step.
+- Name the function each step stands for; a line number goes stale at the next change.
+- Make it fail once on purpose.
+- Weigh each counterexample as a race (§ Hotspots, **Who acts concurrently**): how likely, and
+  what it costs. Back one worth fixing with a red workers test before the fix.
+- Put the run in the PR body. The model is a design check, not a kept file: commit it under
+  `docs/research/` only when it is worth reading again. No check runs it.
+
 ## Breadth
 
 - **Entry points.** A behaviour reachable from the admin is usually reachable from the portal

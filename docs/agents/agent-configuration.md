@@ -28,7 +28,7 @@ repo's `agents/models.md`. This repo keeps only its own facts, in the files the 
   shows in `pnpm permissions list`. The ones worth having are copied one by one from the installed
   package with the `skills` CLI, which writes both places and records each in `skills-lock.json`:
   `react-router` and `router-query` (`@tanstack/react-router`), `react-start`
-  (`@tanstack/react-start`) and `fallow`. The CLI is a devDependency, run with `pnpm exec`, so its
+  (`@tanstack/react-start`), `fallow`, and `formal-verification` (`everystate`). The CLI is a devDependency, run with `pnpm exec`, so its
   version passes `minimumReleaseAge` like any other. A copy does not follow the package: the
   weekly dependency task copies every entry again after its bump
   ([dependency-updates.md](./dependency-updates.md#the-run)). To add one, with telemetry off,
