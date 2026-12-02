@@ -110,8 +110,8 @@ there are no seams to test first, only the steps below.
     step 12's.
 12. **Bump each major in its own PR**, once step 11's PR has merged or when there is none, so
     each branches from the week's `main`. One PR per package, so a bad major reverts alone and never holds the week's
-    bump. Skip a package whose issue already links an open PR. For each other major step 10
-    found:
+    bump. Skip a package whose issue already links an open PR. For each other npm package's
+    major step 10 found:
     - Branch from `origin/main`, and `pnpm add` the newest version of the new major old enough
       for `minimumReleaseAge`, with `-D` for a dev dependency and `-E` for an exact pin. When no
       version of it is old enough yet, skip it until next week.
