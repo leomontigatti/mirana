@@ -143,13 +143,13 @@ function EditMember() {
   if (!result.ok) {
     return <RefusalAlert reason={result.reason} />;
   }
-  return <MemberForm member={result.member} />;
+  return <MemberForm key={result.member.memberId} member={result.member} />;
 }
 
 /**
  * The member's page, as the list opens it: their state beside the name, and
- * `Acciones` with the starting password before the deactivation. Your own
- * page leaves the starting password out: yours goes through `Cambiar contraseña`.
+ * `Acciones` with the starting password before the deactivation, except on
+ * your own page: yours goes through `Cambiar contraseña`.
  */
 function useMemberRecord(member: StaffMember): RecordHeader {
   const { memberId } = member;

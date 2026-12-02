@@ -69,6 +69,7 @@ export interface StaffMember {
 const invalidInput = { ok: false, reason: "invalidInput" } as const;
 const notFound = { ok: false, reason: "notFound" } as const;
 const lastAdmin = { ok: false, reason: "lastAdmin" } as const;
+const ownPassword = { ok: false, reason: "ownPassword" } as const;
 const lastClinicalContact = { ok: false, reason: "lastClinicalContact" } as const;
 
 function passwordLengthRefusal(password: string): PasswordRefusal | undefined {
@@ -473,7 +474,7 @@ export async function setStartingPassword(
   }
   const { memberId, password } = parsed.data;
   if (memberId === acting.userId) {
-    return { ok: false as const, reason: "forbidden" as const };
+    return ownPassword;
   }
   if (!findStaffMember(database, memberId)) {
     return notFound;

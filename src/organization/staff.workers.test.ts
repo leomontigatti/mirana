@@ -660,15 +660,13 @@ describe("passwords", () => {
     });
   });
 
-  it("refuses an admin's starting password for their own account, and keeps their sign-in", async () => {
-    fakeAccounts.reset();
-
+  it("refuses an admin's starting password for their own account, and asks for no password change", async () => {
     const result = await organization.setStartingPassword(adminCaller, {
       memberId: adminCaller.userId,
       password: "another-start",
     });
 
-    expect(result).toEqual({ ok: false, reason: "forbidden" });
+    expect(result).toEqual({ ok: false, reason: "ownPassword" });
     expect(fakeAccounts.calls).toEqual([]);
     expect(await organization.viewer(adminCaller)).toMatchObject({
       ok: true,
