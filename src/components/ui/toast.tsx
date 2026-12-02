@@ -1,6 +1,6 @@
 // Local edits, kept on a shadcn sync: the screen-reader labels (the viewport's
 // and the close button's) are in Spanish, the UI's language; and a toast's
-// `type` is an alert variant, drawn in that variant's colors and icon, so a
+// `type` is an alert variant, drawn in that variant's colours and icon, so a
 // message reads the same as an alert or a toast (style guide, Alerts).
 
 import { Toast as ToastPrimitive } from "@base-ui/react/toast";
@@ -134,7 +134,7 @@ function ToastClose({
 
 /** The alert variant a toast's `type` names, if it names one. */
 function toastTone(type: string | undefined): AlertVariant | null {
-  return type && Object.hasOwn(alertTones, type) ? (type as AlertVariant) : null;
+  return type && Object.hasOwn(alertIcons, type) ? (type as AlertVariant) : null;
 }
 
 function ToastIcon({ type }: { type: string | undefined }) {
@@ -149,7 +149,10 @@ function ToastIcon({ type }: { type: string | undefined }) {
       data-slot="toast-icon"
       className="shrink-0 [&_svg]:pointer-events-none [&_svg:not([class*='size-'])]:size-4"
     >
-      <Icon className={type === "loading" ? "animate-spin" : undefined} aria-hidden="true" />
+      <Icon
+        className={tone ? alertTones[tone].icon : type === "loading" ? "animate-spin" : undefined}
+        aria-hidden="true"
+      />
     </span>
   );
 }
@@ -163,12 +166,12 @@ function ToastList() {
       // The tint is translucent: it goes on the content, over the toast's opaque background.
       <Toast key={toastItem.id} toast={toastItem} className={tone ? "border-0" : undefined}>
         <ToastContent
-          className={tone ? cn(alertTones[tone], "rounded-[inherit] border") : undefined}
+          className={tone ? cn(alertTones[tone].surface, "rounded-[inherit] border") : undefined}
         >
           <ToastIcon type={toastItem.type} />
           <div className="flex min-w-0 flex-1 flex-col gap-1">
             <ToastTitle />
-            <ToastDescription className={tone ? "text-current" : undefined} />
+            <ToastDescription className={tone ? "text-current/80" : undefined} />
           </div>
           <ToastAction />
           <ToastClose className={tone ? "text-current hover:text-current" : undefined} />

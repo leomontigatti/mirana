@@ -21,6 +21,7 @@
 // - `edge-tokens`: an edge off the edge scale: a shadow past `shadow-lg`, a ring of its own.
 // - `no-icon-stroke`: an icon that sets its own stroke.
 // - `no-cursor-class`: a pointer or default cursor set by a screen.
+// - `state-colours`: a state's tint or its text on the tint drawn by a screen.
 
 const REPLACEMENTS = new Map([
   ["button", "Button"],
@@ -691,6 +692,14 @@ const noCursorClass = classRule({
   offends: (base) => base === "cursor-pointer" || base === "cursor-default",
 });
 
+const stateColours = classRule({
+  description: "A state's tint and its text on it come from Badge, Alert and the toast.",
+  message:
+    "`{{base}}` draws a state's tint or its text on it from a screen: a state shows as a `Badge`, an `Alert` or a toast's `type`, which share one look per state (`alertTones`), and text in a state's colour is shadcn's `text-destructive` (style guide).",
+  offends: (base) =>
+    /^[a-z]+(-[a-z]+)*?-(destructive|info|success|warning)(-foreground(\/.*)?|\/.*)$/.test(base),
+});
+
 const noIconStroke = {
   meta: {
     type: "suggestion",
@@ -729,6 +738,7 @@ export default {
     "no-raw-page-title": noRawPageTitle,
     "no-raw-table": noRawTable,
     "no-status-column": noStatusColumn,
+    "state-colours": stateColours,
     "no-uncontrolled-input": noUncontrolledInput,
     "require-no-validate": requireNoValidate,
     "require-post-method": requirePostMethod,

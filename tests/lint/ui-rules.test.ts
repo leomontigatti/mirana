@@ -420,6 +420,23 @@ describe("UI lint rules", { timeout: 30_000 }, () => {
     ]);
   });
 
+  const stateColourProbe = probe(
+    "state-colour.tsx",
+    `export const notice = "text-warning-foreground bg-info/10 dark:border-success/25 border-l-warning/20 text-destructive-foreground/80 text-destructive bg-destructive bg-warning text-success-foreground-ish";\n`,
+  );
+
+  it("reject a state's tint or its text drawn by a screen, and keep its fill and text-destructive", () => {
+    const found = lint(stateColourProbe).filter((d) => d.code.includes("state-colours"));
+
+    expect(found.map(text).map((message) => message.split("`")[1])).toEqual([
+      "text-warning-foreground",
+      "bg-info/10",
+      "border-success/25",
+      "border-l-warning/20",
+      "text-destructive-foreground/80",
+    ]);
+  });
+
   const strokeProbe = probe(
     "stroke.tsx",
     `import { ArchiveIcon } from "lucide-react";\n\nexport const Icon = () => <ArchiveIcon strokeWidth={2} />;\n`,

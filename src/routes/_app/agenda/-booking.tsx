@@ -9,7 +9,7 @@ import { fieldProblems, messageIn } from "#/components/form-problems.ts";
 import type { FieldProblem } from "#/components/form-problems.ts";
 import { FormPage, useFormPage } from "#/components/form-page.tsx";
 import { serverAnswer, shownPath } from "#/components/save-failure.ts";
-import { Alert, AlertDescription, AlertTitle } from "#/components/ui/alert.tsx";
+import { Alert, AlertAction, AlertDescription, AlertTitle } from "#/components/ui/alert.tsx";
 import { Button } from "#/components/ui/button.tsx";
 import { receptionNoteMaxLength } from "#/lib/appointments.ts";
 import { practiceTimeZone } from "#/lib/dates.ts";
@@ -537,28 +537,27 @@ export function PatientWarnings(props: {
     <Alert variant="warning">
       <AlertTitle>El paciente ya tiene turno ese día</AlertTitle>
       <AlertDescription>
-        <div className="flex flex-col gap-2">
-          <ul className="list-disc pl-5">
-            {props.warnings.map((warning) => (
-              <li key={+warning.start}>
-                {formatTime(warning.start, practiceTimeZone)} a{" "}
-                {formatTime(warning.end, practiceTimeZone)} con {warning.practitionerName}
-                {warning.kind === "overlap" && ", a la misma hora"}
-              </li>
-            ))}
-          </ul>
-          <div>
-            <Button
-              type="button"
-              variant="outline"
-              disabled={props.pending}
-              onClick={props.onConfirm}
-            >
-              {props.confirmLabel}
-            </Button>
-          </div>
-        </div>
+        <ul className="list-disc pl-5">
+          {props.warnings.map((warning) => (
+            <li key={+warning.start}>
+              {formatTime(warning.start, practiceTimeZone)} a{" "}
+              {formatTime(warning.end, practiceTimeZone)} con {warning.practitionerName}
+              {warning.kind === "overlap" && ", a la misma hora"}
+            </li>
+          ))}
+        </ul>
       </AlertDescription>
+      <AlertAction>
+        <Button
+          type="button"
+          size="sm"
+          variant="link"
+          disabled={props.pending}
+          onClick={props.onConfirm}
+        >
+          {props.confirmLabel}
+        </Button>
+      </AlertAction>
     </Alert>
   );
 }

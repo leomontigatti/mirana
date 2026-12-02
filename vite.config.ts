@@ -281,6 +281,7 @@ export default defineConfig({
       "ui/require-post-method": "error",
       "ui/use-archived-badge": "error",
       "ui/use-option-select": "error",
+      "ui/state-colours": "error",
       "no-restricted-imports": [
         "error",
         {
@@ -427,6 +428,7 @@ export default defineConfig({
           "ui/edge-tokens": "off",
           "ui/motion-tokens": "off",
           "ui/no-cursor-class": "off",
+          "ui/state-colours": "off",
         },
       },
       {
@@ -442,6 +444,7 @@ export default defineConfig({
         files: ["src/components/ui/**"],
         rules: {
           "ui/no-cursor-class": "off",
+          "ui/state-colours": "off",
           "shadcn/no-restyle": "off",
           "shadcn/no-arbitrary-values": "off",
           "shadcn/require-static-classes": "off",

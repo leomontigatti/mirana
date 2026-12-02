@@ -1,6 +1,6 @@
 import { Link } from "@tanstack/react-router";
 
-import { Alert, AlertDescription, AlertTitle } from "#/components/ui/alert.tsx";
+import { Alert, AlertAction, AlertDescription, AlertTitle } from "#/components/ui/alert.tsx";
 import { ArchivedBadge } from "#/components/admin-form.tsx";
 import { Button } from "#/components/ui/button.tsx";
 import {
@@ -20,25 +20,27 @@ import type { DuplicateCandidate, DuplicateMatch, Patient } from "#/organization
 // another patient has is an error naming them; a likely duplicate opens a
 // warning that offers that patient, or saves anyway.
 
-/** The refusal of a document another patient has, with a link to them. */
+/** The refusal of a document another patient has, with a link to them as its action. */
 export function DocumentTakenAlert({ holder }: { holder: Patient | null }) {
   if (!holder) {
     return null;
   }
   return (
     <Alert variant="destructive">
-      <AlertTitle>Ese documento ya está registrado</AlertTitle>
+      <AlertTitle>Ya existe un paciente con este documento</AlertTitle>
       <AlertDescription>
-        Lo tiene{" "}
-        <Link
-          to="/pacientes/$patientId"
-          params={{ patientId: holder.id }}
-          className="underline underline-offset-4"
-        >
-          {patientName(holder)}
-        </Link>
-        .
+        {patientName(holder)} tiene el mismo tipo y número de documento.
       </AlertDescription>
+      <AlertAction>
+        <Button
+          size="sm"
+          variant="link"
+          nativeButton={false}
+          render={<Link to="/pacientes/$patientId" params={{ patientId: holder.id }} />}
+        >
+          Ver paciente
+        </Button>
+      </AlertAction>
     </Alert>
   );
 }
