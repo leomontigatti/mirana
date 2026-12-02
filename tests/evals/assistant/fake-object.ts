@@ -28,6 +28,8 @@ export type ToolCall<N extends ToolName = ToolName> = {
 // not know, and a time find_booking_times offered.
 type Booking = { kind: "book"; patientId: string | null; newPatient?: string; slotId: string };
 
+type Handlers = { [N in ToolName]: (args: AssistantToolArgs<N>) => object };
+
 export type FakeObject = {
   run<N extends ToolName>(name: N, args: AssistantToolArgs<N>): object;
   calls: ToolCall[];
@@ -60,7 +62,7 @@ export function fakeObject(evaluationCase: Case): FakeObject {
   };
 
   const bookingSlot = (slotId: unknown) =>
-    Object.entries(bookingSlots)
+    [...bookingSlots]
       .flatMap(([service, slots]) => slots.map((slot) => ({ service, ...slot })))
       .find((slot) => slot.slotId === slotId);
 
@@ -90,7 +92,7 @@ export function fakeObject(evaluationCase: Case): FakeObject {
     return patient ? { ok: true, patientId: patient.patientId } : { ok: false, reason: "notFound" };
   };
 
-  const handlers: { [N in ToolName]: (args: AssistantToolArgs<N>) => object } = {
+  const handlers: Handlers = {
     list_patients: () => {
       for (const each of appointments) knownTimes.add(each.time);
       return {
@@ -119,7 +121,7 @@ export function fakeObject(evaluationCase: Case): FakeObject {
     find_booking_times: ({ medicalService, practitioner, from }) => {
       if (whatsappBookingOff.includes(String(medicalService)))
         return { ok: false, reason: "whatsappBookingOff" };
-      const slots = bookingSlots[String(medicalService)];
+      const slots = bookingSlots.get(String(medicalService));
       if (!slots) return { ok: false, reason: "notFound" };
       const offered = slots.filter(
         (slot) =>

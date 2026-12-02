@@ -114,7 +114,7 @@ export function PatientSaveFeedback(props: {
 
 const documentTaken = "Ese documento ya está registrado.";
 
-const fieldMessages: Record<string, string> = {
+const fieldMessages = {
   firstName: "Ingresá el nombre.",
   lastName: "Ingresá el apellido.",
   chosenName: "El apodo es demasiado largo.",
@@ -126,17 +126,22 @@ const fieldMessages: Record<string, string> = {
   // A guardian's.
   name: "Ingresá el nombre.",
   relationship: "Ingresá la relación con el paciente.",
-  // The phone and the document carry their own refusal as the issue's message.
-  ...phoneMessages,
-  documentIncomplete: "Elegí el tipo de documento e ingresá su número.",
-  invalidDni: "El DNI tiene que ser un número, con o sin puntos.",
-  futureBirthDate: "La fecha de nacimiento no puede ser futura.",
-  birthDateTooOld: "La fecha de nacimiento no puede ser de hace más de 100 años.",
 };
+
+// The phone and the document carry their own refusal as the issue's message.
+const refusalMessages = new Map(
+  Object.entries({
+    ...phoneMessages,
+    documentIncomplete: "Elegí el tipo de documento e ingresá su número.",
+    invalidDni: "El DNI tiene que ser un número, con o sin puntos.",
+    futureBirthDate: "La fecha de nacimiento no puede ser futura.",
+    birthDateTooOld: "La fecha de nacimiento no puede ser de hace más de 100 años.",
+  }),
+);
 
 /** The copy for a patient's or guardian's field: the phone and the document carry their own. */
 export const patientMessage = (issue: z.core.$ZodIssue) =>
-  fieldMessages[issue.message] ?? messageIn(fieldMessages)(issue);
+  refusalMessages.get(issue.message) ?? messageIn(fieldMessages)(issue);
 
 const noPatient = {
   firstName: "",

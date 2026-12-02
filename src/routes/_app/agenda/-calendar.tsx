@@ -97,7 +97,7 @@ export function DayColumn(props: {
   const { day, view } = props;
   const byId = new Map(day.cards.map((card) => [card.id, card]));
   const placed = layoutDay(view, day.freeStarts, day.cards);
-  const dateLabel = `${weekdayLabels[weekdayOf(day.date)]} ${formatLocalDate(day.date)}`;
+  const dateLabel = `${weekdayLabels.get(weekdayOf(day.date))} ${formatLocalDate(day.date)}`;
 
   return (
     <div className="min-w-28 flex-1 border-r last:border-r-0">

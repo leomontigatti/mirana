@@ -36,13 +36,15 @@ const fieldMessages: Record<EntryField, string> = {
 };
 
 /** The copy for the ranges the schemas refuse, by their issue's message. */
-const rangeMessages: Record<string, string> = {
-  lastBeforeFirst: "El último día no puede ser anterior al primero.",
-  endBeforeStart: "El fin tiene que ser posterior al inicio.",
-};
+const rangeMessages = new Map(
+  Object.entries({
+    lastBeforeFirst: "El último día no puede ser anterior al primero.",
+    endBeforeStart: "El fin tiene que ser posterior al inicio.",
+  }),
+);
 
 const entryMessage = (issue: z.core.$ZodIssue) =>
-  rangeMessages[issue.message] ?? messageIn(fieldMessages)(issue);
+  rangeMessages.get(issue.message) ?? messageIn(fieldMessages)(issue);
 
 interface Deletion<R extends string> {
   question: string;

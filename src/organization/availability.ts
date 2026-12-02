@@ -42,12 +42,14 @@ export interface AvailableStart {
 type Refusal = "forbidden" | "invalidInput" | "notFound";
 
 type Result<T> = ({ ok: true } & T) | { ok: false; reason: Refusal };
+type AvailabilityPractitioners = { ok: true; practitioners: SchedulePractitioner[] };
+type Blocking = { timeOff: TimeRange[]; closures: TimeRange[] };
 
 /** The active practitioners whose free times `acting` may read. */
 export function listAvailabilityPractitioners(
   writer: Writer,
   acting: Acting,
-): { ok: true; practitioners: SchedulePractitioner[] } {
+): AvailabilityPractitioners {
   const rows = writer
     .select({
       id: practitioner.id,
@@ -87,11 +89,7 @@ export const asRange = (row: { startsAt: number; endsAt: number }): TimeRange =>
 });
 
 /** The practitioner's time off that meets `range`, and the closures that meet it. */
-export function findBlocking(
-  writer: Writer,
-  practitionerId: string,
-  range: TimeRange,
-): { timeOff: TimeRange[]; closures: TimeRange[] } {
+export function findBlocking(writer: Writer, practitionerId: string, range: TimeRange): Blocking {
   const timeOffRows = writer
     .select({ startsAt: timeOff.startsAt, endsAt: timeOff.endsAt })
     .from(timeOff)
@@ -107,6 +105,8 @@ export function findBlocking(
 
 /** A schedule as the free times read it, with its room's name. */
 export type FreeTimeSchedule = AvailabilitySchedule & { roomName: string };
+
+type FreeTimes = { free: FreeStart[]; schedules: FreeTimeSchedule[] };
 
 /**
  * The active appointments that meet `range`, of the practitioner or, with
@@ -173,7 +173,7 @@ export function findFreeTimes(
     officeId?: string;
     excludeAppointmentId?: string;
   },
-): { free: FreeStart[]; schedules: FreeTimeSchedule[] } {
+): FreeTimes {
   const { window, durationMinutes, officeId, excludeAppointmentId } = options;
   // A start near the window's end runs past it by up to the duration.
   const reach = { start: window.start, end: new Date(+window.end + durationMinutes * 60_000) };

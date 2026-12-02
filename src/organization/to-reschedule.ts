@@ -309,11 +309,11 @@ function findToReschedule(writer: Writer, acting: Acting): ToRescheduleEntry[] {
   });
 }
 
+type ToRescheduleList = { ok: true; appointments: ToRescheduleEntry[] };
+type ToRescheduleCount = { ok: true; count: number };
+
 /** The appointments to reschedule that `acting` may see, soonest first. */
-export function listToReschedule(
-  writer: Writer,
-  acting: Acting,
-): { ok: true; appointments: ToRescheduleEntry[] } {
+export function listToReschedule(writer: Writer, acting: Acting): ToRescheduleList {
   return { ok: true, appointments: findToReschedule(writer, acting) };
 }
 
@@ -321,7 +321,7 @@ export function listToReschedule(
  * How many appointments `acting`'s list holds, for the menu on every page:
  * the list's rule (`reasonFor`), over rows that carry only what it reads.
  */
-export function countToReschedule(writer: Writer, acting: Acting): { ok: true; count: number } {
+export function countToReschedule(writer: Writer, acting: Acting): ToRescheduleCount {
   const practitionerIds = writer
     .select({ id: practitioner.id })
     .from(practitioner)

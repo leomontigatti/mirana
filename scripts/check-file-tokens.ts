@@ -37,12 +37,12 @@ export function findOversizedFiles(
   files: { byteLength: number; filePath: string }[],
 ): FileTokenViolation[] {
   return files
-    .filter((file) => isCheckedSourceFile(file.filePath))
-    .map((file) => ({
-      estimatedTokens: Math.ceil(file.byteLength / 4),
-      filePath: file.filePath,
-    }))
-    .filter((file) => file.estimatedTokens > maxEstimatedTokens)
+    .flatMap((file) => {
+      const estimatedTokens = Math.ceil(file.byteLength / 4);
+      return isCheckedSourceFile(file.filePath) && estimatedTokens > maxEstimatedTokens
+        ? [{ estimatedTokens, filePath: file.filePath }]
+        : [];
+    })
     .sort((left, right) => right.estimatedTokens - left.estimatedTokens);
 }
 

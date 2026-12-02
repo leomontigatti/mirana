@@ -117,15 +117,15 @@ function storeMessagingLimit(tx: Writer, limit: string) {
 }
 
 /** Meta's send errors that limit the number, not one message: a rate limit, or a block. */
-const holdingErrors: Record<number, { reason: NumberHoldReason; minutes: number }> = {
+const holdingErrors = new Map<number, { reason: NumberHoldReason; minutes: number }>([
   // Throughput: too many messages a second.
-  130429: { reason: "rateLimited", minutes: 30 },
+  [130429, { reason: "rateLimited", minutes: 30 }],
   // Spam rate limit: too many messages blocked or reported.
-  131048: { reason: "rateLimited", minutes: 30 },
+  [131048, { reason: "rateLimited", minutes: 30 }],
   // Temporarily blocked for a policy violation, or the account locked.
-  368: { reason: "restricted", minutes: 60 },
-  131031: { reason: "restricted", minutes: 60 },
-};
+  [368, { reason: "restricted", minutes: 60 }],
+  [131031, { reason: "restricted", minutes: 60 }],
+]);
 
 /**
  * Holds the number when Meta refused a send for a limit on the number, and
@@ -135,7 +135,7 @@ const holdingErrors: Record<number, { reason: NumberHoldReason; minutes: number 
  * starts.
  */
 export function holdOnRefusal(database: Database, error: MetaError) {
-  const holding = error.code === null ? undefined : holdingErrors[error.code];
+  const holding = error.code === null ? undefined : holdingErrors.get(error.code);
   if (!holding) {
     return false;
   }

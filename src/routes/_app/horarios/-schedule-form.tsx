@@ -29,13 +29,15 @@ const fieldMessages: Record<FieldName, string> = {
 };
 
 /** The copy for the ranges `checkRanges` (src/lib/schedules.ts) refuses, by its issue's message. */
-const rangeMessages: Record<string, string> = {
-  endBeforeStart: "La hora de fin tiene que ser posterior a la de inicio.",
-  lastBeforeFirst: "La fecha de fin no puede ser anterior a la de inicio.",
-};
+const rangeMessages = new Map(
+  Object.entries({
+    endBeforeStart: "La hora de fin tiene que ser posterior a la de inicio.",
+    lastBeforeFirst: "La fecha de fin no puede ser anterior a la de inicio.",
+  }),
+);
 
 const scheduleMessage = (issue: z.core.$ZodIssue) =>
-  rangeMessages[issue.message] ?? messageIn(fieldMessages)(issue);
+  rangeMessages.get(issue.message) ?? messageIn(fieldMessages)(issue);
 
 /** The form holds the start and the change's date in one field. */
 const scheduleFieldNames = { firstDate: "date", from: "date" };
@@ -72,7 +74,10 @@ function readValues(values: ScheduleValues): FormFields {
   };
 }
 
-const weekdayOptions = Object.entries(weekdayLabels).map(([value, label]) => ({ value, label }));
+const weekdayOptions = [...weekdayLabels].map(([value, label]) => ({
+  value: String(value),
+  label,
+}));
 
 type ScheduleValues = Omit<Initial, "weekdays" | "lastDate"> & {
   weekdays: string[];

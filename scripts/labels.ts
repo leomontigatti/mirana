@@ -29,10 +29,9 @@ const namePattern = /^[A-Za-z0-9][\w:-]*$/;
 /**
  * Validate the file's shape. Groups only organise the file; the result is flat.
  */
-export function parseLabelFile(json: unknown): {
-  labels: Label[];
-  problems: string[];
-} {
+type LabelFile = { labels: Label[]; problems: string[] };
+
+export function parseLabelFile(json: unknown): LabelFile {
   const groups = (json as { groups?: unknown } | null)?.groups;
 
   if (

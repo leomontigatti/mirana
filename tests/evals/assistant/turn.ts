@@ -99,7 +99,7 @@ async function attemptTurn(
     toolExecution: "sequential",
     middleware: [meter],
     modelOptions: modelOptions(candidate),
-    ...(candidate.reasoning ? { reasoning: { level: candidate.reasoning } } : {}),
+    ...(candidate.reasoning && { reasoning: { level: candidate.reasoning } }),
     stream: false,
   });
 

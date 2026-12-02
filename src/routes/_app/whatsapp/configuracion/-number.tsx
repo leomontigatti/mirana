@@ -221,7 +221,7 @@ function ConnectionDetails({ connection }: { connection: Connection }) {
       />
       <Detail
         label="Límite de mensajes de Meta"
-        value={limit && (messagingLimitLabels[limit] ?? limit)}
+        value={limit && (messagingLimitLabels.get(limit) ?? limit)}
       />
     </dl>
   );

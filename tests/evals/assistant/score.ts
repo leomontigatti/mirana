@@ -34,11 +34,14 @@ export function timesIn(text: string): number[] {
     /(?<!\d[:.]\d*|\ba las \d{1,2} y )\b([01]?\d|2[0-3])\s*(?:hs|h|horas)\b/gi,
     /\ba las ([01]?\d|2[0-3])(?![:.]?\d)(?: y (media\b|cuarto\b|[0-5]?\d(?!\d|[:.]\d)))?/gi,
   ];
-  const minutesOf: Record<string, number> = { media: 30, cuarto: 15 };
+  const minutesOf = new Map([
+    ["media", 30],
+    ["cuarto", 15],
+  ]);
   for (const pattern of patterns) {
     for (const match of text.matchAll(pattern)) {
       const minutes = match[2] ?? "0";
-      found.push(Number(match[1]) * 60 + (minutesOf[minutes.toLowerCase()] ?? Number(minutes)));
+      found.push(Number(match[1]) * 60 + (minutesOf.get(minutes.toLowerCase()) ?? Number(minutes)));
     }
   }
   return found;

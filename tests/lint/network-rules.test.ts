@@ -48,9 +48,9 @@ describe("Network lint rules", { timeout: 30_000 }, () => {
   it("reject the global fetch in every form outside a boundary module, and say where calls belong", () => {
     const found = fetches(rawProbe);
 
-    const lines = [...rawFetches.split("\n").entries()]
-      .filter(([, source]) => source.startsWith("export"))
-      .map(([index]) => index + 1);
+    const lines = rawFetches
+      .split("\n")
+      .flatMap((source, index) => (source.startsWith("export") ? [index + 1] : []));
     expect([...new Set(found.map(line))]).toEqual(lines);
     expect(lines).toHaveLength(8);
     expect(found.map(text).join()).toContain("graph-api.ts");

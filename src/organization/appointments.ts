@@ -137,7 +137,7 @@ function placeNew<Kind extends NewPlacement["kind"]>(
       ...visit,
       practitionerId: found.id,
       roomId: where.roomId,
-      ...(placement.kind === "overbooking" ? { overbooking: true } : {}),
+      ...(placement.kind === "overbooking" && { overbooking: true }),
     };
     const created = tx
       .insert(appointment)

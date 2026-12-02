@@ -24,9 +24,11 @@ export function findCrowding<T extends Presence>(
   const inside = presences.filter((presence) => intersects(presence, span));
   const points = [
     ...new Set(
-      [span.start, span.end, ...inside.flatMap((presence) => [presence.start, presence.end])]
-        .map(Number)
-        .filter((point) => point >= +span.start && point <= +span.end),
+      [
+        span.start,
+        span.end,
+        ...inside.flatMap((presence) => [presence.start, presence.end]),
+      ].flatMap((date) => (+date >= +span.start && +date <= +span.end ? [+date] : [])),
     ),
   ].sort((a, b) => a - b);
   const [first, ...rest] = points;

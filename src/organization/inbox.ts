@@ -363,13 +363,12 @@ export function readConversation(
 function withReactions(rows: MessageRow[]) {
   const live = liveReactions(rows);
   const stored = new Set(rows.map((row) => row.whatsappId));
-  return rows
-    .filter(
-      (row) =>
-        row.type !== reactionType ||
-        (row.reactsTo !== null && !stored.has(row.reactsTo) && live.get(row.reactsTo) === row),
-    )
-    .map((row) => asRead(row, live.get(row.whatsappId)?.text ?? null));
+  const shown = (row: MessageRow) =>
+    row.type !== reactionType ||
+    (row.reactsTo !== null && !stored.has(row.reactsTo) && live.get(row.reactsTo) === row);
+  return rows.flatMap((row) =>
+    shown(row) ? [asRead(row, live.get(row.whatsappId)?.text ?? null)] : [],
+  );
 }
 
 /** A conversation's window, read now: whether a free-form reply may go, and when it closes. */

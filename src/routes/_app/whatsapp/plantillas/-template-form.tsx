@@ -105,6 +105,9 @@ const settingsKept: string[] = [
 ];
 
 /** The body's problems, as the one problem under its field. */
+/** What a refusal said beyond its reason. */
+type RefusalSaid = { reason: string | null; metaMessage: string | null };
+
 function bodyProblem(problems: TemplateProblem[]): FieldProblem[] {
   return [{ field: "body", message: problems.map(problemText).join(" ") }];
 }
@@ -161,7 +164,7 @@ export function TemplateForm(props: {
         return;
       }
       // What a refusal said beyond its reason, read inside the action.
-      const refused: { reason: string | null; metaMessage: string | null } = {
+      const refused: RefusalSaid = {
         reason: null,
         metaMessage: null,
       };

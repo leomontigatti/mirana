@@ -245,7 +245,7 @@ describe("Meta's WhatsApp webhook", () => {
       id,
       timestamp: "4071240000",
       type: "reaction",
-      reaction: { message_id: "wamid.the-proposal", ...(emoji === undefined ? {} : { emoji }) },
+      reaction: { message_id: "wamid.the-proposal", ...(emoji !== undefined && { emoji }) },
     });
     payload.entry[0]!.changes[0]!.value.messages = [
       reaction("wamid.thumbs-up", "👍"),

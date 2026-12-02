@@ -38,7 +38,7 @@ export function instantOf(date: string, time: string, timeZone: string): Date {
   return new Date(+new TZDate(year, month - 1, day, hours, minutes, timeZone));
 }
 
-function splitLocalDateTime(value: string): { date: string; time: string } {
+function splitLocalDateTime(value: string) {
   const [date, time] = value.split("T");
   if (date === undefined || time === undefined) {
     throw new Error("A local date-time is YYYY-MM-DDTHH:MM, with a T between date and time");

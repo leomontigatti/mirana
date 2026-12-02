@@ -309,7 +309,7 @@ export function freeStartsByDay<T extends PlacedStart>(starts: readonly T[]) {
     .sort(([a], [b]) => (a < b ? -1 : 1))
     .map(([date, day]) => ({
       date,
-      label: `${weekdayLabels[weekdayOf(date)]} ${formatLocalDate(date)}`,
+      label: `${weekdayLabels.get(weekdayOf(date))} ${formatLocalDate(date)}`,
       starts: day,
     }));
 }

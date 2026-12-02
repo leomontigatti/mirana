@@ -38,7 +38,8 @@ const endsAt = +nineOnMonday + 30 * 60_000;
 let world: Awaited<ReturnType<typeof setUpBookingWorld>>;
 let medicalServiceId: string;
 /** The drafts every organization starts with. */
-let drafts: { confirmation: string; dayBefore: string; twoHoursBefore: string; followUp: string };
+type Drafts = { confirmation: string; dayBefore: string; twoHoursBefore: string; followUp: string };
+let drafts: Drafts;
 
 /** Has Meta approve template `templateId` at once, as `metaId`. */
 function approve(templateId: string, metaId: string) {

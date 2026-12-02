@@ -9,15 +9,15 @@ import { formatLocalDate } from "#/lib/dates.ts";
 // services run on the weekly fields (ADR-0003).
 
 /** ISO weekdays, 1 for Monday to 7 for Sunday, with their labels. */
-export const weekdayLabels: Record<number, string> = {
-  1: "Lunes",
-  2: "Martes",
-  3: "Miércoles",
-  4: "Jueves",
-  5: "Viernes",
-  6: "Sábado",
-  7: "Domingo",
-};
+export const weekdayLabels = new Map([
+  [1, "Lunes"],
+  [2, "Martes"],
+  [3, "Miércoles"],
+  [4, "Jueves"],
+  [5, "Viernes"],
+  [6, "Sábado"],
+  [7, "Domingo"],
+]);
 
 const localTime = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/);
 const localDate = z.iso.date();
@@ -138,17 +138,17 @@ export function findCollision<T extends WeeklySlot>(
   for (const weekday of candidate.weekdays) {
     const sameDay = others.filter((other) => other.weekdays.includes(weekday));
     const slots = [candidate, ...sameDay];
-    const dates = slots
-      .map((slot) =>
-        nextWeekday(
-          slot.firstDate > candidate.firstDate ? slot.firstDate : candidate.firstDate,
-          weekday,
-        ),
-      )
-      .filter((date) => coversDate(candidate, date));
-    const times = slots
-      .map((slot) => shortTime(slot.startTime))
-      .filter((time) => coversTime(candidate, time));
+    const dates = slots.flatMap((slot) => {
+      const date = nextWeekday(
+        slot.firstDate > candidate.firstDate ? slot.firstDate : candidate.firstDate,
+        weekday,
+      );
+      return coversDate(candidate, date) ? [date] : [];
+    });
+    const times = slots.flatMap((slot) => {
+      const time = shortTime(slot.startTime);
+      return coversTime(candidate, time) ? [time] : [];
+    });
     for (const date of dates) {
       for (const time of times) {
         const schedule = sameDay.find(
@@ -164,7 +164,7 @@ export function findCollision<T extends WeeklySlot>(
 }
 
 export function weekdaysLabel(days: readonly number[]): string {
-  return days.map((day) => weekdayLabels[day]).join(", ");
+  return days.map((day) => weekdayLabels.get(day)).join(", ");
 }
 
 export function validityLabel(dates: { firstDate: string; lastDate: string | null }): string {
@@ -181,7 +181,7 @@ export function collisionLabel(collision: {
   startTime: string;
   endTime: string;
 }): string {
-  const label = weekdayLabels[collision.weekday];
+  const label = weekdayLabels.get(collision.weekday);
   if (label === undefined) {
     throw new Error(`A weekday is 0 to 6, got ${collision.weekday}`);
   }

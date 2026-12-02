@@ -1,4 +1,4 @@
-import type { AffectsAppointments, Notice } from "#/lib/time-ranges.ts";
+import type { AffectsAppointments } from "#/lib/time-ranges.ts";
 
 // The question a time-off or closure save asks when the server refuses it for
 // the appointments it sends to the "to reschedule" list: whether to tell their
@@ -30,10 +30,7 @@ export function questionAfter<V, R extends string>(
 }
 
 /** The save that answers `question`, telling the patients or not. */
-export function answering<V>(
-  question: NoticeQuestion<V>,
-  tellPatients: boolean,
-): { values: V; notice: Notice } {
+export function answering<V>(question: NoticeQuestion<V>, tellPatients: boolean) {
   return { values: question.values, notice: { tellPatients, affected: question.affected } };
 }
 

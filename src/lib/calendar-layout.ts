@@ -33,12 +33,17 @@ const minute = 60_000;
  */
 export function layoutColumn(blocks: readonly LayoutBlock[], day: TimeRange): PlacedBlock[] {
   const inside = blocks
-    .filter((block) => block.start < day.end && block.end > day.start)
-    .map((block) => ({
-      id: block.id,
-      start: Math.max(+block.start, +day.start),
-      end: Math.min(+block.end, +day.end),
-    }))
+    .flatMap((block) =>
+      block.start < day.end && block.end > day.start
+        ? [
+            {
+              id: block.id,
+              start: Math.max(+block.start, +day.start),
+              end: Math.min(+block.end, +day.end),
+            },
+          ]
+        : [],
+    )
     .sort((a, b) => a.start - b.start || a.end - b.end);
   return layoutLanes(inside, day);
 }
@@ -136,7 +141,7 @@ export function layoutDay<T extends { start: Date }>(
   view: TimeRange,
   freeStarts: readonly T[],
   cards: readonly LayoutBlock[],
-): { cells: DayCell<T>[]; cards: PlacedBlock[] } {
+) {
   const cells = layoutCells(view, freeStarts);
   // Card ids are uuids, which never hold a space.
   const cellId = (cell: CalendarCell<T>) => `cell ${cell.top}`;

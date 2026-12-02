@@ -34,6 +34,7 @@ export interface Insurer {
 type Refusal = "invalidInput" | "notFound" | "nameTaken";
 
 type Result<T> = ({ ok: true } & T) | { ok: false; reason: Refusal };
+type InsurerList = { ok: true; insurers: Insurer[]; onlyInactive: boolean };
 
 const invalidInput = { ok: false, reason: "invalidInput" } as const;
 const notFound = { ok: false, reason: "notFound" } as const;
@@ -65,10 +66,7 @@ export interface InsurerListOptions {
   includeInactive: boolean;
 }
 
-export function listInsurers(
-  database: Database,
-  options: InsurerListOptions,
-): { ok: true; insurers: Insurer[]; onlyInactive: boolean } {
+export function listInsurers(database: Database, options: InsurerListOptions): InsurerList {
   const insurers = database
     .select(insurerColumns)
     .from(insurer)

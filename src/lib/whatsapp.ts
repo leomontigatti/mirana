@@ -30,14 +30,16 @@ const messagingLimitsLowestFirst = [
  * Meta's messaging limits: how many people the number may start conversations
  * with a day, each as the settings and notifications name it.
  */
-export const messagingLimitLabels: Record<string, string> = {
-  TIER_50: "50 personas por día",
-  TIER_250: "250 personas por día",
-  TIER_2K: "2.000 personas por día",
-  TIER_10K: "10.000 personas por día",
-  TIER_100K: "100.000 personas por día",
-  TIER_UNLIMITED: "Sin límite",
-} satisfies Record<(typeof messagingLimitsLowestFirst)[number], string>;
+export const messagingLimitLabels = new Map(
+  Object.entries({
+    TIER_50: "50 personas por día",
+    TIER_250: "250 personas por día",
+    TIER_2K: "2.000 personas por día",
+    TIER_10K: "10.000 personas por día",
+    TIER_100K: "100.000 personas por día",
+    TIER_UNLIMITED: "Sin límite",
+  } satisfies Record<(typeof messagingLimitsLowestFirst)[number], string>),
+);
 
 /** Whether `next` is a lower messaging limit than `previous`; a limit Meta gave none or an unknown one is neither. */
 export function isLowerLimit(previous: string | null, next: string) {

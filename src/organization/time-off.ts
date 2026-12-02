@@ -44,6 +44,7 @@ export interface TimeOff {
 type Refusal = "forbidden" | "invalidInput" | "notFound";
 
 type Result<T> = ({ ok: true } & T) | { ok: false; reason: Refusal };
+type TimeOffList = { ok: true; timeOff: TimeOff[]; practitioners: SchedulePractitioner[] };
 
 const forbidden = { ok: false, reason: "forbidden" } as const;
 const invalidInput = { ok: false, reason: "invalidInput" } as const;
@@ -66,10 +67,7 @@ function spanOf(entry: RangeEntry) {
  * Everyone's time off, latest first, and the active practitioners `acting`
  * may record it for.
  */
-export function listTimeOff(
-  database: Database,
-  acting: Acting,
-): { ok: true; timeOff: TimeOff[]; practitioners: SchedulePractitioner[] } {
+export function listTimeOff(database: Database, acting: Acting): TimeOffList {
   const people = database
     .select({
       id: practitioner.id,
