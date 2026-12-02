@@ -1,4 +1,4 @@
-import { and, asc, eq, gt, inArray, isNull, lte, min, notInArray, or } from "drizzle-orm";
+import { and, asc, eq, gt, inArray, isNull, lte, min, notInArray, or, sql } from "drizzle-orm";
 
 import { isOneOf } from "#/lib/is-one-of.ts";
 import { retryAt } from "#/lib/outbox.ts";
@@ -149,7 +149,7 @@ function nextOutboxAlarm(database: Database, cloud: WhatsappCloud): number | nul
   return next?.dueAt ?? null;
 }
 
-/** A queued message, with its appointment as it is now and the number messages to its patient go to. */
+/** A queued message that is due, with its appointment as it is now and the number messages to its patient go to. */
 function readQueued(database: Database, id: string) {
   return database
     .select({
@@ -178,7 +178,13 @@ function readQueued(database: Database, id: string) {
     .innerJoin(office, eq(office.id, room.officeId))
     .innerJoin(medicalService, eq(medicalService.id, appointment.medicalServiceId))
     .leftJoin(guardian, and(eq(guardian.patientId, patient.id), eq(guardian.messageContact, true)))
-    .where(and(eq(outboxMessage.id, id), eq(outboxMessage.state, "queued")))
+    .where(
+      and(
+        eq(outboxMessage.id, id),
+        eq(outboxMessage.state, "queued"),
+        lte(outboxMessage.dueAt, Date.now()),
+      ),
+    )
     .get();
 }
 
@@ -232,7 +238,9 @@ function dropReason(database: Database, queued: Queued, now: number) {
 
 /**
  * Records a failed attempt, with Meta's error when Meta refused it: the
- * message goes again later, or fails for good after its last.
+ * message goes again later, never before it is due now (marking attended again
+ * may have queued it for later while this attempt waited), or fails for good
+ * after its last.
  */
 function recordFailure(database: Database, id: string, attempts: number, error: MetaError | null) {
   const next = retryAt(attempts, Date.now());
@@ -242,7 +250,9 @@ function recordFailure(database: Database, id: string, attempts: number, error: 
       attempts,
       errorCode: error?.code ?? null,
       errorMessage: error?.message ?? null,
-      ...(next === null ? { state: "failed" as const } : { dueAt: next }),
+      ...(next === null
+        ? { state: "failed" as const }
+        : { dueAt: sql`max(${outboxMessage.dueAt}, ${next})` }),
     })
     .where(eq(outboxMessage.id, id))
     .run();
@@ -251,7 +261,7 @@ function recordFailure(database: Database, id: string, attempts: number, error: 
 /**
  * What the queued message `id` says and to whom, read now: from its
  * appointment, or for the reopen template from its conversation
- * (`late-replies.ts`); why it is dropped instead; `null` once it is not queued.
+ * (`late-replies.ts`); why it is dropped instead; `null` once it is not queued, or not due.
  */
 function toSend(database: Database, id: string, kind: OutboxKind) {
   if (kind === "reopenConversation") {
@@ -338,6 +348,9 @@ async function sendQueued(
     cloud,
     { kind: "template", template: message, text: filled.text },
     (tx, stored) => {
+      // By id alone, whatever its state now: marking attended again while this
+      // send waits queues this same row again (`queueAttended`), and only this
+      // write keeps it from going twice.
       tx.update(outboxMessage)
         .set({ state: "sent", attempts, whatsappMessageId: stored.id })
         .where(eq(outboxMessage.id, id))

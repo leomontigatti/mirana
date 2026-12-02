@@ -1,4 +1,4 @@
-import { and, eq, gt, inArray } from "drizzle-orm";
+import { and, desc, eq, gt, inArray, sql } from "drizzle-orm";
 import type { SQLWrapper } from "drizzle-orm";
 
 import type { AppointmentStatus } from "#/lib/appointments.ts";
@@ -76,21 +76,21 @@ function readAppointment(tx: Writer, appointmentId: string) {
 type Appointment = NonNullable<ReturnType<typeof readAppointment>>;
 
 /**
- * Queues the messages of `kinds` the appointment's medical service picks,
- * each for its time: one before the appointment whose time has passed is
- * skipped, not sent late. With `only`, only those templates.
+ * The messages of `kinds` the appointment's medical service picks, each for
+ * its time: one before the appointment whose time has passed is skipped, not
+ * sent late. With `only`, only those templates.
  */
-function queueTimed(
+function timedMessages(
   tx: Writer,
   booked: Appointment,
   kinds: readonly TimingKind[],
   only?: string[],
 ) {
   if (!booked.whatsappConsent) {
-    return;
+    return [];
   }
   const now = Date.now();
-  const rows = pickedTemplates(tx, booked.medicalServiceId, kinds, only).flatMap((picked) => {
+  return pickedTemplates(tx, booked.medicalServiceId, kinds, only).flatMap((picked) => {
     const timing = timingOf(picked);
     if (!timing) {
       return [];
@@ -109,9 +109,59 @@ function queueTimed(
           },
         ];
   });
+}
+
+/** Queues the messages `timedMessages` lists. */
+function queueTimed(
+  tx: Writer,
+  booked: Appointment,
+  kinds: readonly TimingKind[],
+  only?: string[],
+) {
   // A row per insert, as `notify` inserts: the object's SQLite binds at most 100 parameters a query.
-  for (const row of rows) {
+  for (const row of timedMessages(tx, booked, kinds, only)) {
     tx.insert(outboxMessage).values(row).run();
+  }
+}
+
+/**
+ * Queues the messages on and after the attendance of `attended`, each template's
+ * at most once: none for one already sent, and for one dropped earlier, its
+ * latest message again, attempts kept, so one still going to Meta when
+ * attended was undone is the one that ends sent. One that failed every attempt
+ * gets a new message.
+ */
+function queueAttended(tx: Writer, attended: Appointment) {
+  for (const row of timedMessages(tx, attended, attendedTimings)) {
+    const earlier = tx
+      .select({ id: outboxMessage.id, state: outboxMessage.state })
+      .from(outboxMessage)
+      .where(
+        and(
+          eq(outboxMessage.appointmentId, attended.id),
+          eq(outboxMessage.templateId, row.templateId),
+          inArray(outboxMessage.timing, [...attendedTimings]),
+        ),
+      )
+      .orderBy(desc(outboxMessage.createdAt), desc(sql`${outboxMessage}.rowid`))
+      .all();
+    if (earlier.some((one) => one.state === "sent")) {
+      continue;
+    }
+    const again = earlier.find((one) => one.state !== "failed");
+    if (!again) {
+      tx.insert(outboxMessage).values(row).run();
+      continue;
+    }
+    tx.update(outboxMessage)
+      .set({
+        state: "queued",
+        dueAt: row.dueAt,
+        timing: row.timing,
+        dropReason: null,
+      })
+      .where(eq(outboxMessage.id, again.id))
+      .run();
   }
 }
 
@@ -175,42 +225,12 @@ export function requeueOnStatus(
   if (nextStatus === "attended" && placed.status !== "attended") {
     const attended = readAppointment(tx, placed.id);
     if (attended) {
-      queueTimed(tx, attended, attendedTimings, notSentFor(tx, placed.id));
+      queueAttended(tx, attended);
     }
   }
   if (placed.status === "attended" && nextStatus !== "attended") {
     dropQueued(tx, placed.id, attendedTimings);
   }
-}
-
-/**
- * The templates its medical service picks that went to the appointment
- * `appointmentId` on or after its attendance none of: marking it attended
- * again, after an undo, does not send them twice.
- */
-function notSentFor(tx: Writer, appointmentId: string) {
-  const sent = new Set(
-    tx
-      .select({ templateId: outboxMessage.templateId })
-      .from(outboxMessage)
-      .where(
-        and(
-          eq(outboxMessage.appointmentId, appointmentId),
-          eq(outboxMessage.state, "sent"),
-          inArray(outboxMessage.timing, [...attendedTimings]),
-        ),
-      )
-      .all()
-      .map((row) => row.templateId),
-  );
-  const booked = present(readAppointment(tx, appointmentId), "The appointment is stored");
-  return tx
-    .select({ id: medicalServiceTemplate.templateId })
-    .from(medicalServiceTemplate)
-    .where(eq(medicalServiceTemplate.medicalServiceId, booked.medicalServiceId))
-    .all()
-    .map((row) => row.id)
-    .filter((id) => !sent.has(id));
 }
 
 /**

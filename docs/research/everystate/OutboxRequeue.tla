@@ -18,10 +18,10 @@ CONSTANTS
   MaxAttempts,   \* maxOutboxAttempts (src/lib/outbox.ts)
   MaxEvictions,  \* object evicted mid-alarm
   MaxThrows,     \* metaFetch aborted after 15 s, or any other throw out of the call (graph-api.ts)
-  Claim,         \* TRUE: a stand-in for rubens#283's fix: the send marks the row `sending`
-                 \* before the call, and marking attended again reuses a row claimed,
-                 \* queued or sent instead of queueing a new one
-  ReRead         \* TRUE: sendQueued re-reads the row while queued (toSend, readQueued)
+  Reuse,         \* TRUE: main since rubens#283's fix (#503): marking attended again queues
+                 \* the template's earlier unsent row again (queueAttended), and the send
+                 \* skips a row that is not due (readQueued). FALSE: main before it
+  SettleById     \* TRUE: sendQueued's settle marks the row sent by id alone, whatever its state
 
 \* outboxMessage rows: r1 and r2 queued at the start, r3 not inserted yet.
 Rows == {"r1", "r2", "r3"}
@@ -52,7 +52,7 @@ apps == <<held, upcoming, attended, consent, picked>>
 alarm == <<pc, batch, cur, call, calledWhileHeld, evictions, throws>>
 
 TypeOK ==
-  /\ rstate \in [Rows -> {"unused", "queued", "sending", "sent", "failed", "dropped"}]
+  /\ rstate \in [Rows -> {"unused", "queued", "sent", "failed", "dropped"}]
   /\ rkey \in [Rows -> Keys \cup {NoRow}]
   /\ due \in [Rows -> BOOLEAN]
   /\ attempts \in [Rows -> 0..MaxAttempts]
@@ -75,11 +75,11 @@ Init ==
   /\ calledWhileHeld = FALSE /\ evictions = 0 /\ throws = 0
 
 Queued(r) == rstate[r] = "queued"
-\* What dropQueued and its kin match: `state = 'queued'`, so never a row mid-send under Claim.
+\* What dropQueued and its kin match: `state = 'queued'`, a row mid-send included.
 DropWhere(P(_)) == [r \in Rows |-> IF Queued(r) /\ P(r) THEN "dropped" ELSE rstate[r]]
-\* notSentFor (template-messages.ts): a template that went to the appointment is not queued again.
-\* Under Claim, nor one claimed, or queued again after an eviction left it claimed (Recover).
-GoneOrGoing(k) == \E r \in Rows : rkey[r] = k /\ (rstate[r] = "sent" \/ (Claim /\ rstate[r] \in {"sending", "queued"}))
+Sent(k) == \E r \in Rows : rkey[r] = k /\ rstate[r] = "sent"
+\* queueAttended: the template's latest row that is neither sent nor failed.
+Reusable(k) == {r \in Rows : rkey[r] = k /\ rstate[r] \in {"queued", "dropped"}}
 \* toSend -> dropReason -> stillAbout (outbox.ts).
 StillAbout(r) == consent /\ (rkey[r] = "before" => upcoming) /\ (rkey[r] = "after" => attended)
 
@@ -115,12 +115,12 @@ AlarmEnd(a) ==
   /\ UNCHANGED <<rstate, rkey, due, attempts, accepted, lost, batch, cur, call, calledWhileHeld, evictions, throws>>
   /\ UNCHANGED apps
 
-\* sendQueued: toSend re-reads the row while queued and drops it when no longer
+\* sendQueued: toSend re-reads the row while queued (and, under Reuse, due) and drops it when no longer
 \* about its appointment; send() reads reach and calls Meta, no await in between.
 Pick(a, r) ==
   /\ pc[a] = "loop" /\ r \in batch[a] /\ ~held
   /\ batch' = [batch EXCEPT ![a] = @ \ {r}]
-  /\ IF ReRead /\ ~Queued(r)
+  /\ IF ~(Queued(r) /\ (Reuse => due[r]))
        THEN UNCHANGED <<rstate, pc, cur, call, calledWhileHeld>>
      ELSE IF ~StillAbout(r)
        THEN /\ rstate' = [rstate EXCEPT ![r] = "dropped"]
@@ -128,8 +128,8 @@ Pick(a, r) ==
      ELSE /\ pc' = [pc EXCEPT ![a] = "await"]
           /\ cur' = [cur EXCEPT ![a] = r]
           /\ call' = [call EXCEPT ![a] = "pending"]
-          /\ rstate' = IF Claim THEN [rstate EXCEPT ![r] = "sending"] ELSE rstate
           /\ calledWhileHeld' = (calledWhileHeld \/ held)
+          /\ UNCHANGED rstate
   /\ UNCHANGED <<rkey, due, attempts, accepted, lost, evictions, throws>> /\ UNCHANGED apps
 
 \* Meta takes the request: the patient gets the message.
@@ -150,18 +150,16 @@ MetaRefuses(a) ==
 Done(a) == pc' = [pc EXCEPT ![a] = "loop"] /\ cur' = [cur EXCEPT ![a] = NoRow] /\ call' = [call EXCEPT ![a] = "none"]
 
 \* recordFailure (outbox.ts): `where id` only, so a row dropped mid-send keeps its
-\* state and gets a later dueAt; any row turns failed after its last attempt.
+\* state and gets a later dueAt (never an earlier one); any row turns failed after its last attempt.
 RecordFailure(r) ==
   /\ attempts' = [attempts EXCEPT ![r] = @ + 1]
-  /\ rstate' = [rstate EXCEPT ![r] =
-       IF attempts[r] + 1 >= MaxAttempts THEN "failed"
-       ELSE IF @ = "sending" THEN "queued" ELSE @]
+  /\ rstate' = [rstate EXCEPT ![r] = IF attempts[r] + 1 >= MaxAttempts THEN "failed" ELSE @]
   /\ due' = [due EXCEPT ![r] = FALSE]
 
 \* send's transaction: storeOutgoing, then sendQueued's settle marks the row sent (`where id` only).
 SettleSent(a) ==
   /\ pc[a] = "await" /\ call[a] = "ok"
-  /\ rstate' = [rstate EXCEPT ![cur[a]] = "sent"]
+  /\ rstate' = IF SettleById \/ Queued(cur[a]) THEN [rstate EXCEPT ![cur[a]] = "sent"] ELSE rstate
   /\ attempts' = [attempts EXCEPT ![cur[a]] = IF @ < MaxAttempts THEN @ + 1 ELSE @]
   /\ Done(a)
   /\ UNCHANGED <<rkey, due, accepted, lost, batch, calledWhileHeld, evictions, throws>> /\ UNCHANGED apps
@@ -170,9 +168,8 @@ SettleSent(a) ==
 SettleLimited(a) ==
   /\ pc[a] = "await" /\ call[a] = "limit"
   /\ held' = TRUE
-  /\ rstate' = [rstate EXCEPT ![cur[a]] = IF @ = "sending" THEN "queued" ELSE @]
   /\ Done(a)
-  /\ UNCHANGED <<rkey, due, attempts, accepted, lost, batch, calledWhileHeld, evictions, throws>>
+  /\ UNCHANGED <<rstate, rkey, due, attempts, accepted, lost, batch, calledWhileHeld, evictions, throws>>
   /\ UNCHANGED <<upcoming, attended, consent, picked>>
 
 SettleRefused(a) ==
@@ -197,14 +194,6 @@ Evict(a) ==
   /\ pc' = [pc EXCEPT ![a] = "idle"] /\ batch' = [batch EXCEPT ![a] = {}]
   /\ cur' = [cur EXCEPT ![a] = NoRow] /\ call' = [call EXCEPT ![a] = "none"]
   /\ UNCHANGED <<rstate, rkey, due, attempts, accepted, calledWhileHeld, throws>> /\ UNCHANGED apps
-
-\* Under Claim, a row left `sending` by an eviction is sent again, as outbox.ts
-\* says it must be (dropping it would lose a reminder silently).
-Recover(r) ==
-  /\ ~InLoop
-  /\ Claim /\ rstate[r] = "sending" /\ \A a \in Alarms : cur[a] # r
-  /\ rstate' = [rstate EXCEPT ![r] = "queued"]
-  /\ UNCHANGED <<rkey, due, apps>> /\ Untouched
 
 \* A failed attempt's retry time comes (retryAt).
 RetryDue(r) ==
@@ -250,12 +239,21 @@ UndoAttended ==
   /\ rstate' = DropWhere(LAMBDA r : rkey[r] = "after")
   /\ UNCHANGED <<rkey, due, held, upcoming, consent, picked>> /\ Untouched
 
-\* requeueOnStatus: marking attended queues the aftercare (queueTimed) unless
-\* notSentFor finds it gone; queueTimed queues nothing without consent or a pick.
+\* requeueOnStatus: marking attended queues the aftercare unless it went; nothing
+\* without consent or a pick. Under Reuse (queueAttended) the latest row neither
+\* sent nor failed is queued again, due, and only failed ones get a new row;
+\* before it (queueTimed with notSentFor) a new row is inserted.
 MarkAttended ==
   /\ ~InLoop
   /\ ~attended /\ attended' = TRUE
-  /\ IF consent /\ picked /\ ~GoneOrGoing("after") /\ rstate["r3"] = "unused"
+  /\ IF ~consent \/ ~picked \/ Sent("after")
+       THEN UNCHANGED <<rstate, rkey, due>>
+     ELSE IF Reuse /\ Reusable("after") # {}
+       THEN LET r == CHOOSE x \in Reusable("after") : TRUE IN
+            /\ rstate' = [rstate EXCEPT ![r] = "queued"]
+            /\ due' = [due EXCEPT ![r] = TRUE]
+            /\ UNCHANGED rkey
+     ELSE IF rstate["r3"] = "unused"
        THEN /\ rstate' = [rstate EXCEPT !["r3"] = "queued"]
             /\ rkey' = [rkey EXCEPT !["r3"] = "after"]
             /\ due' = [due EXCEPT !["r3"] = TRUE]
@@ -288,7 +286,7 @@ Next ==
         \/ AlarmStart(a) \/ StopOnHold(a) \/ AlarmEnd(a) \/ MetaAccepts(a) \/ MetaRefuses(a)
         \/ SettleSent(a) \/ SettleLimited(a) \/ SettleRefused(a) \/ Throw(a) \/ Evict(a)
         \/ \E r \in Rows : Pick(a, r)
-  \/ \E r \in Rows : Recover(r) \/ RetryDue(r)
+  \/ \E r \in Rows : RetryDue(r)
   \/ HoldNumber \/ LiftHold \/ ConsentOff \/ ConsentOn \/ ToggleB
   \/ UndoAttended \/ MarkAttended \/ Rebuild \/ Unpick \/ Repick
 

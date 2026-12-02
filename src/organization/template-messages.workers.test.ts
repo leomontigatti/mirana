@@ -413,6 +413,70 @@ describe("templates on and after the appointment's attendance", () => {
     expect(sentTemplates()).toEqual([metaTemplateName(drafts.followUp, 1)]);
   });
 
+  it("sends it once when attended is undone and marked again while it is sending", async () => {
+    const { appointmentId } = await bookMartina();
+    vi.setSystemTime(endsAt + hours(30));
+    await markAttended(appointmentId);
+    const release = fakeMeta.holdNext();
+    const sending = runDurableObjectAlarm(world.organization);
+    await fakeMeta.received(world.organization, 1);
+
+    expectOk(await world.organization.undoAppointmentStatus(adminCaller, { appointmentId }));
+    await markAttended(appointmentId);
+    release();
+    await sending;
+
+    expect(await queued()).toEqual([]);
+    await runDurableObjectAlarm(world.organization);
+
+    expect(sentTemplates()).toEqual([metaTemplateName(drafts.followUp, 1)]);
+  });
+
+  it("does not send it before its new time when it is retimed while marked attended again mid-send", async () => {
+    await world.pickTemplates(medicalServiceId, [drafts.dayBefore, drafts.followUp]);
+    await approve(drafts.dayBefore, "900000000000011");
+    await retime(drafts.dayBefore, { when: "after", hours: 1 });
+    const { appointmentId } = await bookMartina();
+    vi.setSystemTime(endsAt + hours(30));
+    await markAttended(appointmentId);
+    for (const id of ["wamid.first", "wamid.second"]) {
+      fakeMeta.answerNextWith(200, {
+        messaging_product: "whatsapp",
+        contacts: [{ input: "5491155550000", wa_id: "5491155550000" }],
+        messages: [{ id }],
+      });
+    }
+    const release = fakeMeta.holdNext();
+    const sending = runDurableObjectAlarm(world.organization);
+    await fakeMeta.received(world.organization, 1);
+
+    expectOk(await world.organization.undoAppointmentStatus(adminCaller, { appointmentId }));
+    await retime(drafts.followUp, { when: "after", hours: 48 });
+    await markAttended(appointmentId);
+    release();
+    await sending;
+
+    expect(sentTemplates()).toEqual([metaTemplateName(drafts.dayBefore, 1)]);
+  });
+
+  it("keeps its new time when Meta refuses the send it was marked attended again during", async () => {
+    const { appointmentId } = await bookMartina();
+    vi.setSystemTime(endsAt + hours(30));
+    await markAttended(appointmentId);
+    fakeMeta.answerNextWith(400, { error: { code: 131026, message: "Message undeliverable" } });
+    const release = fakeMeta.holdNext();
+    const sending = runDurableObjectAlarm(world.organization);
+    await fakeMeta.received(world.organization, 1);
+
+    expectOk(await world.organization.undoAppointmentStatus(adminCaller, { appointmentId }));
+    await retime(drafts.followUp, { when: "after", hours: 48 });
+    await markAttended(appointmentId);
+    release();
+    await sending;
+
+    expect(await queued()).toEqual([{ templateId: drafts.followUp, dueAt: endsAt + hours(48) }]);
+  });
+
   it("drops it when marking the appointment attended is undone", async () => {
     const { appointmentId } = await bookMartina();
     await markAttended(appointmentId);
