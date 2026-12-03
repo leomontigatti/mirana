@@ -5,6 +5,7 @@ import {
   invalidateTopic,
   liveMessageTopics,
   livePath,
+  liveReconnectEvent,
   reconnectDelayMs,
   topicsToRefresh,
 } from "#/lib/live-updates.ts";
@@ -54,6 +55,15 @@ export function useLiveUpdates() {
       });
     }
 
+    function reconnectNow() {
+      if (socket || stopped) {
+        return;
+      }
+      clearTimeout(retry);
+      failures = 0;
+      connect();
+    }
+
     function onVisibilityChange() {
       if (document.visibilityState === "visible") {
         refresh({ kind: "visible" });
@@ -62,10 +72,12 @@ export function useLiveUpdates() {
 
     connect();
     document.addEventListener("visibilitychange", onVisibilityChange);
+    window.addEventListener(liveReconnectEvent, reconnectNow);
     return () => {
       stopped = true;
       clearTimeout(retry);
       document.removeEventListener("visibilitychange", onVisibilityChange);
+      window.removeEventListener(liveReconnectEvent, reconnectNow);
       const open = socket;
       if (open?.readyState === WebSocket.CONNECTING) {
         open.addEventListener("open", () => open.close());

@@ -6,6 +6,7 @@ import { openLiveSocket } from "#/organization/live-channel.test-support.ts";
 import { notification } from "#/organization/schema.ts";
 import {
   addMember,
+  addRefusedAdmin,
   addStaff,
   adminCaller,
   at,
@@ -274,6 +275,19 @@ describe("a socket opened as an active member", () => {
     expect(await reception.closed).toBe(accessChangedCode);
   });
 
+  it("is closed when an admin sets its member's starting password", async () => {
+    const reception = await openLiveSocket(world.organization, world.receptionist);
+
+    expectOk(
+      await world.organization.setStartingPassword(adminCaller, {
+        memberId: world.receptionist.userId,
+        password: "another-start",
+      }),
+    );
+
+    expect(await reception.closed).toBe(accessChangedCode);
+  });
+
   it("is closed when its member's roles change, and not when another's do", async () => {
     const bystander = await addStaff(world.organization, "Otra Persona", ["receptionist"]);
     const reception = await openLiveSocket(world.organization, world.receptionist);
@@ -328,6 +342,17 @@ describe("a request for a socket", () => {
     });
 
     expect(response.status).toBe(401);
+  });
+
+  it("gets none for a member who must change their password", async () => {
+    const held = await addRefusedAdmin(world.organization, "mustChangePassword");
+
+    const response = await world.organization.fetch("https://organization.test/live", {
+      headers: { ...upgrade, [liveCallerHeader]: held.userId },
+    });
+
+    expect(response.status).toBe(401);
+    expect(response.webSocket).toBeNull();
   });
 
   it("is refused when it is not a WebSocket upgrade", async () => {

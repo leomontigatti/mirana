@@ -15,12 +15,14 @@ server functions it already uses.
   `as()`, so what a member reads is decided as before.
 - **The object owns the channel.** A browser opens one WebSocket per tab to `/api/live`. The Worker
   resolves the caller from the session as the step in front of every server function does, sets the
-  member's id on the request itself, and hands the upgrade to that organization's object, which checks
-  the member table before it accepts (`src/server/live-socket.ts`, `LiveChannel`). Sockets use the
+  member's id on the request itself, and hands the upgrade to that organization's object, which authorizes
+  the member as a server function does (active, and not holding a starting password) before it
+  accepts (`src/server/live-socket.ts`, `LiveChannel`). Sockets use the
   Durable Object WebSocket Hibernation API, so an idle open socket neither stays in memory nor bills
   duration. The socket outlives Clerk's short-lived session token: the token is checked at the
-  upgrade only, and access is kept honest by closing a member's sockets when they are deactivated or
-  their roles change.
+  upgrade only, and access is kept honest by closing a member's sockets when they are deactivated, must change
+  their password or their roles change. The browser reconnects with backoff, and at once after the
+  member's own password change (`liveReconnectEvent`).
 - **Topics are collected where the object already knows a call wrote.** `openDatabase` reports the
   tables a committed transaction wrote, or a statement run outside any (the alarm's hold returns),
   which `src/organization/live-topics.ts` maps to topics; a rolled-back transaction, or a nested

@@ -16,7 +16,7 @@ import { member } from "#/organization/schema.ts";
  */
 export const liveCallerHeader = "x-underthing-live-user";
 
-/** The close code of a socket whose member was deactivated or whose roles changed. */
+/** The close code of a socket whose member was deactivated, must change their password, or whose roles changed. */
 export const accessChangedCode = 4403;
 
 const attachmentSchema = z.object({ userId: z.string(), roles: z.string() });
@@ -52,15 +52,16 @@ export class LiveChannel {
   }
 
   /**
-   * Accepts a member's socket: a request with no active member behind it gets
-   * none. The member is checked against the member table, as every call is.
+   * Accepts a member's socket: a request with no active member behind it, or
+   * one who must change their password, gets none. The member is checked
+   * against the member table as a server function checks them.
    */
   accept(request: Request): Response {
     if (request.headers.get("upgrade") !== "websocket") {
       return new Response(null, { status: 426 });
     }
     const userId = request.headers.get(liveCallerHeader);
-    const authorized = userId ? authorize(this.#database, { userId }, "signedIn") : null;
+    const authorized = userId ? authorize(this.#database, { userId }, "any") : null;
     if (!authorized?.ok) {
       return new Response(null, { status: 401 });
     }
@@ -96,12 +97,21 @@ export class LiveChannel {
       const held = attachmentSchema.safeParse(socket.deserializeAttachment());
       const row = held.success
         ? this.#database
-            .select({ roles: member.roles, active: member.active })
+            .select({
+              roles: member.roles,
+              active: member.active,
+              mustChangePassword: member.mustChangePassword,
+            })
             .from(member)
             .where(eq(member.userId, held.data.userId))
             .get()
         : undefined;
-      if (!held.success || !row?.active || rolesKey(row.roles) !== held.data.roles) {
+      if (
+        !held.success ||
+        !row?.active ||
+        row.mustChangePassword ||
+        rolesKey(row.roles) !== held.data.roles
+      ) {
         socket.close(accessChangedCode, "access changed");
       }
     }
