@@ -1,16 +1,14 @@
+import { useSuspenseQuery } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
 import { useState } from "react";
 import * as z from "zod";
 
 import { ErrorAlert } from "#/components/admin-form.tsx";
 import { PageHeader } from "#/components/page-header.tsx";
-import {
-  getConversation,
-  getOpenHandoffs,
-  takeOverConversation,
-} from "#/server/inbox.functions.ts";
+import { takeOverConversation } from "#/server/inbox.functions.ts";
 
 import { ConversationChat } from "#/routes/_app/conversaciones/-chat.tsx";
+import { conversationQuery } from "#/routes/_app/conversaciones/-inbox-queries.ts";
 import { pageHead } from "#/lib/page-title.ts";
 import { conversationName } from "#/routes/_app/conversaciones/-labels.ts";
 import {
@@ -38,14 +36,8 @@ import { PageCrumbs } from "#/components/app-breadcrumbs.tsx";
 
 export const Route = createFileRoute("/_app/conversaciones/$conversationId")({
   validateSearch: z.object({ mensaje: z.uuid().optional().catch(undefined) }),
-  loader: async ({ params }) => {
-    const data = { conversationId: params.conversationId };
-    const [conversation, handoffs] = await Promise.all([
-      getConversation({ data }),
-      getOpenHandoffs({ data }),
-    ]);
-    return { conversation, handoffs };
-  },
+  loader: ({ context, params }) =>
+    context.queryClient.fetchQuery(conversationQuery(context.viewer, params.conversationId)),
   head: ({ loaderData }) =>
     pageHead(
       loaderData?.conversation.ok
@@ -57,9 +49,14 @@ export const Route = createFileRoute("/_app/conversaciones/$conversationId")({
 });
 
 function ConversationPage() {
-  const { conversation: result, handoffs } = Route.useLoaderData();
+  const { viewer } = Route.useRouteContext();
+  const { conversationId } = Route.useParams();
+  const {
+    data: { conversation: result, handoffs },
+  } = useSuspenseQuery(conversationQuery(viewer, conversationId));
   const { mensaje } = Route.useSearch();
   const [draft, setDraft] = useState<ReplyDraft | null>(null);
+  const [unsent, setUnsent] = useState({ conversationId: "", text: "" });
   const action = useHoldAction();
 
   if (!result.ok) {
@@ -95,6 +92,7 @@ function ConversationPage() {
       return;
     }
     setDraft({ id: Date.now(), conversationId: conversation.id, text });
+    setUnsent({ conversationId: conversation.id, text });
   }
 
   return (
@@ -131,6 +129,8 @@ function ConversationPage() {
         hold={hold}
         window={window}
         draft={liveDraft}
+        unsent={unsent.conversationId === conversation.id ? unsent.text : ""}
+        onUnsent={(text) => setUnsent({ conversationId: conversation.id, text })}
         // A practitioner answering what was handed to them is told reception reads it too.
         readByReception={open.some((handoff) => handoff.forPractitioner && handoff.mayAnswer)}
       />
@@ -139,7 +139,11 @@ function ConversationPage() {
 }
 
 function Crumbs() {
-  const { conversation } = Route.useLoaderData();
+  const { viewer } = Route.useRouteContext();
+  const { conversationId } = Route.useParams();
+  const {
+    data: { conversation },
+  } = useSuspenseQuery(conversationQuery(viewer, conversationId));
   return (
     <PageCrumbs
       items={[

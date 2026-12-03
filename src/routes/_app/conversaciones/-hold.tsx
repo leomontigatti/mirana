@@ -90,6 +90,9 @@ export function ReplyBox(props: {
   hold: ConversationHold | null;
   window: ConversationWindow;
   draft: ReplyDraft | null;
+  /** What the member typed and has not sent, kept by the page: it outlives the box, which a colleague's take-over removes. */
+  unsent: string;
+  onUnsent: (text: string) => void;
   /** The member answers a handoff to the practitioner in a conversation reception reads too. */
   readByReception: boolean;
 }) {
@@ -102,7 +105,8 @@ export function ReplyBox(props: {
       conversationId={props.conversationId}
       window={props.window}
       heldUntil={props.hold.heldUntil}
-      initialText={props.draft?.text ?? ""}
+      initialText={props.unsent}
+      onUnsent={props.onUnsent}
       readByReception={props.readByReception}
     />
   );
@@ -113,10 +117,16 @@ function ReplyForm(props: {
   window: ConversationWindow;
   heldUntil: number;
   initialText: string;
+  onUnsent: (text: string) => void;
   readByReception: boolean;
 }) {
   const { running, run } = useHoldAction();
   const [text, setText] = useState(props.initialText);
+
+  function change(next: string) {
+    setText(next);
+    props.onUnsent(next);
+  }
 
   async function submit(event: FormEvent) {
     event.preventDefault();
@@ -124,7 +134,7 @@ function ReplyForm(props: {
       replyToConversation({ data: { conversationId: props.conversationId, text } }),
     );
     if (sent) {
-      setText("");
+      change("");
     }
   }
 
@@ -151,7 +161,7 @@ function ReplyForm(props: {
           name="reply"
           value={text}
           maxLength={maxReplyLength}
-          onChange={(event) => setText(event.target.value)}
+          onChange={(event) => change(event.target.value)}
           aria-describedby="reply-hint"
         />
         <FieldDescription id="reply-hint">{hint}</FieldDescription>

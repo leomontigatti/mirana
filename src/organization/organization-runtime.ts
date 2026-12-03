@@ -14,6 +14,7 @@ import type { Accounts } from "#/organization/accounts.ts";
 import { migrateDatabase, openDatabase } from "#/organization/database.ts";
 import type { Database } from "#/organization/database.ts";
 import { organizationCipher } from "#/organization/encryption.ts";
+import { LiveChannel } from "#/organization/live-channel.ts";
 import type { OrganizationCipher } from "#/organization/encryption.ts";
 import {
   configuredWhatsappSettings,
@@ -79,6 +80,8 @@ export abstract class OrganizationRuntime extends DurableObject {
   #failedUntil = 0;
   /** How many transactions the object has opened: a call that changed it wrote. */
   #transactionsOpened = 0;
+  /** The members' WebSockets, and the topics the object's writes changed (`src/organization/live-channel.ts`). */
+  readonly #live: LiveChannel;
   /** The patient assistant's model (`src/organization/assistant-model.ts`). */
   protected readonly assistant: AssistantModel;
   /** What transcribes patients' voice notes (`src/organization/transcription.ts`). */
@@ -88,7 +91,11 @@ export abstract class OrganizationRuntime extends DurableObject {
 
   constructor(ctx: DurableObjectState, env: Cloudflare.Env) {
     super(ctx, env);
-    this.database = openDatabase(ctx.storage, () => this.#transactionsOpened++);
+    this.database = openDatabase(ctx.storage, {
+      opened: () => this.#transactionsOpened++,
+      committed: (tables) => this.#live.record(tables),
+    });
+    this.#live = new LiveChannel(ctx, this.database);
     this.accounts = accountsFor(env);
     this.assistant = fakesModel(env) ? fakeModel : assistantModelFor(env);
     this.transcriber = transcriberFor(env);
@@ -122,6 +129,16 @@ export abstract class OrganizationRuntime extends DurableObject {
     });
   }
 
+  /** A member's browser opening its live channel; the Worker's step in front of it set the member (`src/server/live-socket.ts`). */
+  override fetch(request: Request): Response {
+    return this.#live.accept(request);
+  }
+
+  /** Hibernated sockets deliver messages here; the channel only sends, so a message is refused. */
+  override webSocketMessage(socket: WebSocket) {
+    socket.close(1003, "this channel only sends");
+  }
+
   /**
    * Authorizes `caller` against the member table for `requirement`, then runs
    * `work` as them, then sets the alarm if it wrote: every RPC method that
@@ -147,6 +164,7 @@ export abstract class OrganizationRuntime extends DurableObject {
     const failures = await this.#runJobs();
     this.#failedUntil = failures.length > 0 ? Date.now() + afterFailureMs : 0;
     await this.#armAlarm();
+    this.#live.send();
     if (failures.length > 0) {
       throw failures[0];
     }
@@ -203,6 +221,7 @@ export abstract class OrganizationRuntime extends DurableObject {
       if (this.#transactionsOpened !== before) {
         await this.#armAlarm();
       }
+      this.#live.send();
     }
   }
 }

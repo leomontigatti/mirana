@@ -3,6 +3,7 @@ import { useState } from "react";
 
 import { serverAnswer, shownPath } from "#/components/save-failure.ts";
 import { toast } from "#/components/ui/toast.tsx";
+import { useRefresh } from "#/hooks/use-refresh.ts";
 import { WhatsappStatus } from "#/components/whatsapp-status.tsx";
 import type { InboxMessage } from "#/organization/inbox.ts";
 
@@ -28,6 +29,7 @@ export function MessageStatus({ message }: { message: InboxMessage }) {
  */
 export function useInboxAction<Refusal extends string>(refusals: Record<Refusal, string>) {
   const router = useRouter();
+  const refresh = useRefresh();
   const [running, setRunning] = useState(false);
 
   async function run(
@@ -38,7 +40,7 @@ export function useInboxAction<Refusal extends string>(refusals: Record<Refusal,
     try {
       const result = await serverAnswer(tag, shownPath(router), call);
       if (result?.ok) {
-        await router.invalidate();
+        await refresh();
       } else if (result) {
         toast.add({ title: refusals[result.reason], type: "destructive" });
       }

@@ -13,6 +13,7 @@ import { Route as AppRouteImport } from './routes/_app'
 import { Route as IngresarRouteImport } from './routes/ingresar'
 import { Route as AppIndexRouteImport } from './routes/_app/index'
 import { Route as AppCambiarContrasenaRouteImport } from './routes/_app/cambiar-contrasena'
+import { Route as ApiLiveRouteImport } from './routes/api/live'
 import { Route as ApiSetupRouteImport } from './routes/api/setup'
 import { Route as ApiWhatsappRouteImport } from './routes/api/whatsapp'
 import { Route as AppAReprogramarIndexRouteImport } from './routes/_app/a-reprogramar/index'
@@ -85,6 +86,11 @@ const AppCambiarContrasenaRoute = AppCambiarContrasenaRouteImport.update({
   id: '/cambiar-contrasena',
   path: '/cambiar-contrasena',
   getParentRoute: () => AppRoute,
+} as any)
+const ApiLiveRoute = ApiLiveRouteImport.update({
+  id: '/api/live',
+  path: '/api/live',
+  getParentRoute: () => rootRouteImport,
 } as any)
 const ApiSetupRoute = ApiSetupRouteImport.update({
   id: '/api/setup',
@@ -382,6 +388,7 @@ export interface FileRoutesByFullPath {
   '/': typeof AppIndexRoute
   '/ingresar': typeof IngresarRoute
   '/cambiar-contrasena': typeof AppCambiarContrasenaRoute
+  '/api/live': typeof ApiLiveRoute
   '/api/setup': typeof ApiSetupRoute
   '/api/whatsapp': typeof ApiWhatsappRoute
   '/cierres/$closureId': typeof AppCierresClosureIdRoute
@@ -439,6 +446,7 @@ export interface FileRoutesByFullPath {
 export interface FileRoutesByTo {
   '/ingresar': typeof IngresarRoute
   '/cambiar-contrasena': typeof AppCambiarContrasenaRoute
+  '/api/live': typeof ApiLiveRoute
   '/api/setup': typeof ApiSetupRoute
   '/api/whatsapp': typeof ApiWhatsappRoute
   '/': typeof AppIndexRoute
@@ -499,6 +507,7 @@ export interface FileRoutesById {
   '/_app': typeof AppRouteWithChildren
   '/ingresar': typeof IngresarRoute
   '/_app/cambiar-contrasena': typeof AppCambiarContrasenaRoute
+  '/api/live': typeof ApiLiveRoute
   '/api/setup': typeof ApiSetupRoute
   '/api/whatsapp': typeof ApiWhatsappRoute
   '/_app/': typeof AppIndexRoute
@@ -560,6 +569,7 @@ export interface FileRouteTypes {
     | '/'
     | '/ingresar'
     | '/cambiar-contrasena'
+    | '/api/live'
     | '/api/setup'
     | '/api/whatsapp'
     | '/cierres/$closureId'
@@ -617,6 +627,7 @@ export interface FileRouteTypes {
   to:
     | '/ingresar'
     | '/cambiar-contrasena'
+    | '/api/live'
     | '/api/setup'
     | '/api/whatsapp'
     | '/'
@@ -676,6 +687,7 @@ export interface FileRouteTypes {
     | '/_app'
     | '/ingresar'
     | '/_app/cambiar-contrasena'
+    | '/api/live'
     | '/api/setup'
     | '/api/whatsapp'
     | '/_app/'
@@ -735,6 +747,7 @@ export interface FileRouteTypes {
 export interface RootRouteChildren {
   AppRoute: typeof AppRouteWithChildren
   IngresarRoute: typeof IngresarRoute
+  ApiLiveRoute: typeof ApiLiveRoute
   ApiSetupRoute: typeof ApiSetupRoute
   ApiWhatsappRoute: typeof ApiWhatsappRoute
   ApiConversacionesConversationIdMensajesMessageIdRoute: typeof ApiConversacionesConversationIdMensajesMessageIdRoute
@@ -769,6 +782,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/cambiar-contrasena'
       preLoaderRoute: typeof AppCambiarContrasenaRouteImport
       parentRoute: typeof AppRoute
+    }
+    '/api/live': {
+      id: '/api/live'
+      path: '/api/live'
+      fullPath: '/api/live'
+      preLoaderRoute: typeof ApiLiveRouteImport
+      parentRoute: typeof rootRouteImport
     }
     '/api/setup': {
       id: '/api/setup'
@@ -1272,6 +1292,7 @@ const AppRouteWithChildren = AppRoute._addFileChildren(AppRouteChildren)
 const rootRouteChildren: RootRouteChildren = {
   AppRoute: AppRouteWithChildren,
   IngresarRoute: IngresarRoute,
+  ApiLiveRoute: ApiLiveRoute,
   ApiSetupRoute: ApiSetupRoute,
   ApiWhatsappRoute: ApiWhatsappRoute,
   ApiConversacionesConversationIdMensajesMessageIdRoute:

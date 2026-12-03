@@ -14,6 +14,8 @@ import {
   CardTitle,
 } from "#/components/ui/card.tsx";
 import { Field, FieldLabel } from "#/components/ui/field.tsx";
+import { useRefresh } from "#/hooks/use-refresh.ts";
+import { liveReconnectEvent } from "#/lib/live-updates.ts";
 import { hasPlainCharacters, passwordChangeSchema } from "#/lib/password-change.ts";
 import { changePassword } from "#/server/account.functions.ts";
 
@@ -41,6 +43,7 @@ const messages = {
 function ChangePassword() {
   const { viewer } = Route.useRouteContext();
   const router = useRouter();
+  const refresh = useRefresh();
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
 
@@ -74,7 +77,8 @@ function ChangePassword() {
       setError(messages[result.reason]);
       return;
     }
-    await router.invalidate();
+    await refresh();
+    window.dispatchEvent(new Event(liveReconnectEvent));
     await router.navigate({ to: "/" });
   }
 

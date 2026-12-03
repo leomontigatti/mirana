@@ -1,9 +1,10 @@
 import { expect } from "@playwright/test";
-import type { Page } from "@playwright/test";
+import type { Browser, Page } from "@playwright/test";
 
 import { formatLocalDate } from "#/lib/dates.ts";
 
-import { medicalServiceName, organizationName } from "./world.test-support.ts";
+import { medicalServiceName, organizationName, storageStateOf } from "./world.test-support.ts";
+import type { E2eRole } from "./world.test-support.ts";
 
 /**
  * Opens the account menu from the sidebar's organization and checks that it
@@ -80,4 +81,10 @@ export async function fillBooking(page: Page, patient: string) {
   await page.getByRole("combobox", { name: "Paciente" }).fill(patient);
   await page.getByRole("option", { name: patient }).click();
   await selectMedicalService(page);
+}
+
+/** A page in a browser context of its own, signed in as `role`: a second member at the same time. */
+export async function pageAs(browser: Browser, role: E2eRole) {
+  const context = await browser.newContext({ storageState: storageStateOf(role) });
+  return context.newPage();
 }
