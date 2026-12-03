@@ -1,0 +1,1 @@
+ALTER TABLE `late_reply` ADD `attempts` integer DEFAULT 0 NOT NULL;

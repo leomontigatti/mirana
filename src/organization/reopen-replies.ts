@@ -2,7 +2,8 @@ import { and, eq, gte, inArray, or } from "drizzle-orm";
 import { alias } from "drizzle-orm/sqlite-core";
 
 import type { Database } from "#/organization/database.ts";
-import { lateReply, outboxMessage, whatsappMessage } from "#/organization/whatsapp-schema.ts";
+import { lateReply } from "#/organization/late-reply-schema.ts";
+import { outboxMessage, whatsappMessage } from "#/organization/whatsapp-schema.ts";
 
 // What a reopen template left behind it, as the assistant's turn reads it
 // (`late-replies.ts` sends and delivers): whether its replies were withdrawn,

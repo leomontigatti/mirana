@@ -11,6 +11,7 @@ export default defineConfig({
     "./src/organization/whatsapp-schema.ts",
     "./src/organization/assistant-usage-schema.ts",
     "./src/organization/webhook-schema.ts",
+    "./src/organization/late-reply-schema.ts",
   ],
   out: "./src/organization/migrations",
 });

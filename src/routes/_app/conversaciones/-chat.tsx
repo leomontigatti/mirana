@@ -10,7 +10,8 @@ import { WhatsappStatus } from "#/components/whatsapp-status.tsx";
 import { formatDateTime } from "#/lib/dates.ts";
 import { practiceTimeZone } from "#/lib/dates.ts";
 import type { InboxMessage } from "#/organization/inbox.ts";
-import type { QueuedReopen, ShownLateReply, WithdrawnReply } from "#/organization/late-replies.ts";
+import type { QueuedReopen } from "#/organization/late-replies.ts";
+import type { ShownLateReply, WithdrawnReply } from "#/organization/late-replies-shown.ts";
 import type { ShownOptOut } from "#/organization/opt-out-holds.ts";
 
 import {

@@ -34,12 +34,10 @@ import {
   handoff,
   whatsappMessage,
 } from "#/organization/whatsapp-schema.ts";
-import {
-  lateRepliesShown,
-  queuedReopenShown,
-  withdrawnRepliesShown,
-} from "#/organization/late-replies.ts";
-import type { QueuedReopen, ShownLateReply, WithdrawnReply } from "#/organization/late-replies.ts";
+import { queuedReopenShown } from "#/organization/late-replies.ts";
+import type { QueuedReopen } from "#/organization/late-replies.ts";
+import { lateRepliesShown, withdrawnRepliesShown } from "#/organization/late-replies-shown.ts";
+import type { ShownLateReply, WithdrawnReply } from "#/organization/late-replies-shown.ts";
 import { lastIncomingAt } from "#/organization/whatsapp-messages.ts";
 import { optOutsShown } from "#/organization/opt-out-holds.ts";
 import type { ShownOptOut } from "#/organization/opt-out-holds.ts";

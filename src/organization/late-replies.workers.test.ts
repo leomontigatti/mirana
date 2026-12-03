@@ -1,5 +1,5 @@
 import { runDurableObjectAlarm } from "cloudflare:test";
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { z } from "zod";
 
@@ -22,6 +22,7 @@ import {
   setUpBookingWorld,
   submitTemplate,
 } from "#/organization/organization.test-support.ts";
+import { lateReply } from "#/organization/late-reply-schema.ts";
 import type { Caller } from "#/organization/members.ts";
 import { outboxMessage, whatsappMessage } from "#/organization/whatsapp-schema.ts";
 
@@ -929,5 +930,78 @@ describe("an assistant reply whose window closed meanwhile", () => {
     ]);
     const handoffNotified = await notificationsOf(adminCaller);
     expect(handoffNotified).toEqual([expect.objectContaining({ kind: "handoff" })]);
+  });
+});
+
+/** Makes storage refuse every write `when` names, as a failing disk or a broken row would. */
+function storageRefuses(name: string, when: string) {
+  return inStorage(world.organization, (database) =>
+    database.run(
+      sql.raw(`CREATE TRIGGER ${name} BEFORE ${when} BEGIN SELECT RAISE(ABORT, 'refused'); END`),
+    ),
+  );
+}
+
+describe("a late reply whose settling throws", () => {
+  it("is tried at each alarm up to its bound, then not delivered and its writer told, while the others go", async () => {
+    await handedOffThenClosed();
+    expectOk(await replyAs(world.receptionist));
+    expectOk(await replyAs(world.receptionist, "Y traé la orden."));
+    await runDurableObjectAlarm(world.organization);
+    const [first] = await inStorage(world.organization, (database) =>
+      database
+        .select({ id: lateReply.id })
+        .from(lateReply)
+        .orderBy(sql`rowid`)
+        .all(),
+    );
+    // A row the alarm cannot read: settling it throws each time, before anything is sent.
+    await inStorage(world.organization, (database) =>
+      database
+        .update(lateReply)
+        .set({ patientIds: sql`json('{}')` })
+        .where(eq(lateReply.id, first!.id))
+        .run(),
+    );
+    fakeMeta.requests = [];
+    await writes("sí, decime");
+
+    for (let attempt = 1; attempt < 5; attempt++) {
+      await expect(runDurableObjectAlarm(world.organization)).rejects.toThrow();
+      expect((await read()).lateReplies).toEqual([expect.objectContaining({ state: "waiting" })]);
+    }
+    expect(fakeMeta.textsSent()).toEqual([{ to: martinaTo, text: "*Rita Paz*\nY traé la orden." }]);
+    expect(await notificationsOf(world.receptionist)).toEqual([]);
+
+    await expect(runDurableObjectAlarm(world.organization)).rejects.toThrow();
+    expect((await read()).lateReplies).toEqual([
+      expect.objectContaining({ id: first!.id, state: "notDelivered", writer: "Rita Paz" }),
+    ]);
+    expect(await notificationsOf(world.receptionist)).toEqual([
+      expect.objectContaining({ kind: "replyNotDelivered", conversationId }),
+    ]);
+    await runDurableObjectAlarm(world.organization);
+    expect(fakeMeta.textsSent()).toHaveLength(1);
+  });
+
+  it("is unconfirmed at once when storing it fails after Meta took it, even when its writer cannot be told", async () => {
+    await handedOffThenClosed();
+    expectOk(await replyAs(world.receptionist));
+    await runDurableObjectAlarm(world.organization);
+    fakeMeta.requests = [];
+    await writes("sí, decime");
+    await storageRefuses(
+      "refuse_delivered",
+      "UPDATE OF state ON late_reply WHEN NEW.state = 'delivered'",
+    );
+    await storageRefuses("refuse_notification", "INSERT ON notification");
+
+    await runDurableObjectAlarm(world.organization);
+
+    expect(fakeMeta.textsSent()).toEqual([{ to: martinaTo, text: `*Rita Paz*\n${reply}` }]);
+    expect((await read()).lateReplies).toEqual([
+      expect.objectContaining({ state: "unconfirmed", writer: "Rita Paz" }),
+    ]);
+    expect(await notificationsOf(world.receptionist)).toEqual([]);
   });
 });
