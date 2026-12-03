@@ -1,5 +1,12 @@
 import { CalendarDaysIcon, PlusIcon } from "lucide-react";
-import { ClientOnly, Link, createFileRoute, useNavigate } from "@tanstack/react-router";
+import { useSuspenseQuery } from "@tanstack/react-query";
+import {
+  ClientOnly,
+  Link,
+  createFileRoute,
+  retainSearchParams,
+  useNavigate,
+} from "@tanstack/react-router";
 import { useState } from "react";
 import * as z from "zod";
 
@@ -8,6 +15,7 @@ import { RefusalMessage } from "#/components/admin-form.tsx";
 import { PageHeader } from "#/components/page-header.tsx";
 import { DateInput } from "#/components/date-time-input.tsx";
 import { isLocalDate } from "#/components/date-time-text.ts";
+import { PrototypeSwitcher } from "#/components/prototype-switcher.tsx";
 import { Button } from "#/components/ui/button.tsx";
 import { mondayOf } from "#/lib/appointments.ts";
 import { visibleWeekHours } from "#/lib/calendar-layout.ts";
@@ -15,7 +23,12 @@ import { practiceTimeZone } from "#/lib/dates.ts";
 import { formatLocalDate } from "#/lib/dates.ts";
 import { shiftDate, today, weekdayLabels, weekdayOf } from "#/lib/schedules.ts";
 import { getCalendarWeekView } from "#/server/appointments.functions.ts";
-import type { CalendarAppointment, CalendarWeek } from "#/organization/calendar-week.ts";
+import type { CalendarWeekQuery } from "#/lib/appointments.ts";
+import type {
+  CalendarAppointment,
+  CalendarDay,
+  CalendarWeek,
+} from "#/organization/calendar-week.ts";
 
 import { AppointmentDialog } from "#/routes/_app/agenda/-appointment.tsx";
 import type { PickedAppointment } from "#/routes/_app/agenda/-appointment.tsx";
@@ -23,6 +36,12 @@ import { DayColumn, TimeAxis, WeekGridFrame } from "#/routes/_app/agenda/-calend
 import type { PickedCell } from "#/routes/_app/agenda/-calendar.tsx";
 import type { CalendarSearch } from "#/routes/_app/agenda/-filter-changes.ts";
 import { CalendarFilters } from "#/routes/_app/agenda/-filters.tsx";
+import { DbWeek, PrototypeSignal } from "#/routes/_app/agenda/-prototype-db.tsx";
+import {
+  frameQueryOptions,
+  seedWeekRows,
+  weekQueryOptions,
+} from "#/routes/_app/agenda/-prototype-data.ts";
 
 // The calendar (docs/domain/appointments.md § Calendar): one room's week,
 // narrowed to a practitioner or a medical service. What is viewed lives in
@@ -36,7 +55,22 @@ const searchSchema = z.object({
   prestacion: z.uuid().optional().catch(undefined),
   fecha: z.iso.date().optional().catch(undefined),
   cancelados: z.boolean().optional().catch(undefined),
+  // PROTOTYPE (prototype/tanstack-db-calendar): which data layer draws the week.
+  variant: z.enum(["query", "db"]).optional().catch(undefined),
 });
+
+type Search = z.infer<typeof searchSchema>;
+
+/** PROTOTYPE: the switcher's variants; the first is today's loader. */
+const variants = [
+  { key: "today", label: "Hoy: loader" },
+  { key: "query", label: "Opción 1: TanStack Query" },
+  { key: "db", label: "Opción 2: TanStack DB" },
+] as const;
+
+type Variant = (typeof variants)[number]["key"];
+
+type CalendarResult = Awaited<ReturnType<typeof getCalendarWeekView>>;
 
 type DatedSearch = CalendarSearch & { fecha: string };
 
@@ -55,28 +89,50 @@ function viewedSearch(search: DatedSearch, week: CalendarWeek | null): DatedSear
 export const Route = createFileRoute("/_app/agenda/")({
   head: () => ({ meta: [{ title: "Agenda · underthing" }] }),
   validateSearch: searchSchema,
+  search: { middlewares: [retainSearchParams(["variant"])] },
   loaderDeps: ({ search }) => search,
-  loader: async ({ deps }) => {
-    const date = deps.fecha ?? today(practiceTimeZone);
-    const calendar = await getCalendarWeekView({
-      data: {
-        roomId: deps.consultorio,
-        date,
-        practitionerId: deps.profesional,
-        medicalServiceId: deps.prestacion,
-        includeCancelledAndNoShow: deps.cancelados === true,
-      },
-    });
-    if (!calendar.ok) {
-      return calendar;
+  loader: async ({ deps, context }) => {
+    const query = weekQueryOf(deps);
+    if (deps.variant === "query") {
+      await context.queryClient.fetchQuery(weekQueryOptions(query));
+      return { variant: "query" as const, query };
+    }
+    if (deps.variant === "db") {
+      const frame = await context.queryClient.fetchQuery(frameQueryOptions(query));
+      if (frame.ok && frame.week) {
+        await seedWeekRows(context.queryClient, frame.week, query);
+      }
+      return { variant: "db" as const, query };
     }
     return {
-      ...calendar,
-      search: viewedSearch({ ...deps, fecha: mondayOf(date) }, calendar.week),
+      variant: "today" as const,
+      result: withSearch(await getCalendarWeekView({ data: query }), deps),
     };
   },
   component: Agenda,
 });
+
+function weekQueryOf(search: Search): CalendarWeekQuery & { date: string } {
+  return {
+    roomId: search.consultorio,
+    date: search.fecha ?? today(practiceTimeZone),
+    practitionerId: search.profesional,
+    medicalServiceId: search.prestacion,
+    includeCancelledAndNoShow: search.cancelados === true,
+  };
+}
+
+/** The week, with the search its filters extend. */
+function withSearch(calendar: CalendarResult, search: Search) {
+  if (!calendar.ok) {
+    return calendar;
+  }
+  const date = search.fecha ?? today(practiceTimeZone);
+  return {
+    ...calendar,
+    search: viewedSearch({ ...search, fecha: mondayOf(date) }, calendar.week),
+  };
+}
 
 const refusalMessages = {
   unauthenticated: "Tu sesión terminó. Ingresá de nuevo.",
@@ -87,7 +143,44 @@ const refusalMessages = {
 };
 
 function Agenda() {
-  const result = Route.useLoaderData();
+  const loaded = Route.useLoaderData();
+  const navigate = useNavigate();
+  return (
+    <>
+      {loaded.variant === "query" && <QueryAgenda query={loaded.query} />}
+      {loaded.variant === "db" && <DbAgenda query={loaded.query} />}
+      {loaded.variant === "today" && <AgendaView result={loaded.result} variant="today" />}
+      <PrototypeSwitcher
+        variants={variants}
+        current={loaded.variant}
+        onChange={(variant) =>
+          void navigate({
+            to: "/agenda",
+            search: (previous) => ({
+              ...previous,
+              variant: variant === "today" ? undefined : variant,
+            }),
+          })
+        }
+      />
+    </>
+  );
+}
+
+/** PROTOTYPE option 1: the same view model, read from a query the signal invalidates. */
+function QueryAgenda(props: { query: CalendarWeekQuery }) {
+  const { data } = useSuspenseQuery(weekQueryOptions(props.query));
+  return <AgendaView result={withSearch(data, Route.useSearch())} variant="query" />;
+}
+
+/** PROTOTYPE option 2: the frame from a query; the days from collections, in the browser. */
+function DbAgenda(props: { query: CalendarWeekQuery }) {
+  const { data } = useSuspenseQuery(frameQueryOptions(props.query));
+  return <AgendaView result={withSearch(data, Route.useSearch())} variant="db" />;
+}
+
+function AgendaView(props: { result: ReturnType<typeof withSearch>; variant: Variant }) {
+  const { result } = props;
   const isAdmin = Route.useRouteContext().viewer.roles.includes("admin");
   if (!result.ok) {
     return <RefusalMessage message={refusalMessages[result.reason]} />;
@@ -115,13 +208,21 @@ function Agenda() {
       </div>
     );
   }
-  return <Calendar week={result.week} roomChoices={result.roomChoices} search={result.search} />;
+  return (
+    <Calendar
+      week={result.week}
+      roomChoices={result.roomChoices}
+      search={result.search}
+      variant={props.variant}
+    />
+  );
 }
 
 function Calendar(props: {
   week: CalendarWeek;
   roomChoices: Parameters<typeof CalendarFilters>[0]["roomChoices"];
   search: DatedSearch;
+  variant: Variant;
 }) {
   const { week, search } = props;
   const navigate = useNavigate();
@@ -156,30 +257,36 @@ function Calendar(props: {
       />
       <CalendarFilters week={week} roomChoices={props.roomChoices} search={search} />
       <WeekNavigation search={search} />
-      <WeekGrid
-        week={week}
-        onPick={(cell) =>
-          void navigate({
-            to: "/agenda/turnos/nuevo",
-            search: {
-              ...viewed,
-              // The medical service filtered starts the form, with its duration.
-              prestacion: week.filter.medicalServiceId ?? undefined,
-              inicio: cell.start.toISOString(),
-              profesionales: [cell.practitionerId],
-            },
-          })
-        }
-        onOpen={(appointment) =>
-          setPicked({
-            appointment,
-            practitioner: {
-              id: appointment.practitionerId,
-              displayName: appointment.practitionerName,
-            },
-          })
-        }
-      />
+      {props.variant !== "today" && (
+        <PrototypeSignal
+          variant={variants.find((one) => one.key === props.variant)?.label ?? ""}
+          roomId={week.room.id}
+          date={search.fecha}
+        />
+      )}
+      {props.variant === "db" ? (
+        <DbWeek
+          week={week}
+          date={search.fecha}
+          includeCancelledAndNoShow={search.cancelados === true}
+        >
+          {(days, onOpen) => <WeekGrid days={days} onPick={pick} onOpen={onOpen} />}
+        </DbWeek>
+      ) : (
+        <WeekGrid
+          days={week.days}
+          onPick={pick}
+          onOpen={(appointment) =>
+            setPicked({
+              appointment,
+              practitioner: {
+                id: appointment.practitionerId,
+                displayName: appointment.practitionerName,
+              },
+            })
+          }
+        />
+      )}
       <AppointmentDialog
         picked={picked}
         onClose={() => setPicked(null)}
@@ -187,6 +294,19 @@ function Calendar(props: {
       />
     </div>
   );
+
+  function pick(cell: PickedCell) {
+    void navigate({
+      to: "/agenda/turnos/nuevo",
+      search: {
+        ...viewed,
+        // The medical service filtered starts the form, with its duration.
+        prestacion: week.filter.medicalServiceId ?? undefined,
+        inicio: cell.start.toISOString(),
+        profesionales: [cell.practitionerId],
+      },
+    });
+  }
 }
 
 /** The week before and after, and a date to jump to. */
@@ -244,13 +364,13 @@ function DateJump(props: { date: string; onJump: (date: string) => void }) {
 }
 
 function WeekGrid(props: {
-  week: CalendarWeek;
+  days: CalendarDay[];
   onPick: (cell: PickedCell) => void;
   onOpen: (appointment: CalendarAppointment) => void;
 }) {
-  const { week } = props;
+  const { days } = props;
   const views = visibleWeekHours(
-    week.days.map((day) => ({ date: day.date, ranges: [...day.schedules, ...day.cards] })),
+    days.map((day) => ({ date: day.date, ranges: [...day.schedules, ...day.cards] })),
     practiceTimeZone,
   );
   const [firstView] = views;
@@ -264,7 +384,7 @@ function WeekGrid(props: {
     <ClientOnly fallback={<WeekGridFrame view={firstView} />}>
       <div className="flex overflow-x-auto rounded-xl border">
         <TimeAxis view={firstView} />
-        {week.days.flatMap((day, index) => {
+        {days.flatMap((day, index) => {
           const view = views[index];
           return view
             ? [

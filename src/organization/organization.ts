@@ -85,6 +85,12 @@ import {
 import { getAvailability, listAvailabilityPractitioners } from "#/organization/availability.ts";
 import { getCalendarWeek } from "#/organization/calendar-week.ts";
 import {
+  getCalendarFrame,
+  listAppointmentRows,
+  listAvailabilityRows,
+} from "#/organization/calendar-rows.prototype.ts";
+import type { AppointmentScope } from "#/organization/calendar-rows.prototype.ts";
+import {
   createClosure,
   deleteClosure,
   listClosures,
@@ -521,6 +527,20 @@ export class Organization extends OrganizationWhatsapp {
 
   getCalendarWeek(caller: Caller, input: CalendarWeekQuery) {
     return this.as(caller, bookers, (acting) => getCalendarWeek(this.database, acting, input));
+  }
+
+  // PROTOTYPE (prototype/tanstack-db-calendar): the calendar as rows.
+
+  prototypeCalendarFrame(caller: Caller, input: CalendarWeekQuery) {
+    return this.as(caller, bookers, (acting) => getCalendarFrame(this.database, acting, input));
+  }
+
+  prototypeAppointmentRows(caller: Caller, input: AppointmentScope) {
+    return this.as(caller, bookers, (acting) => listAppointmentRows(this.database, acting, input));
+  }
+
+  prototypeAvailabilityRows(caller: Caller, input: { roomId: string; from: number; to: number }) {
+    return this.as(caller, bookers, (acting) => listAvailabilityRows(this.database, acting, input));
   }
 
   bookAppointment(caller: Caller, input: BookingInput & WarningConfirmation) {

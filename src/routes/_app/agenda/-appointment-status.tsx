@@ -94,7 +94,7 @@ export function StatusSection(props: { appointment: DayAppointment; onDone: () =
   );
 }
 
-function StatusLine({ appointment }: { appointment: DayAppointment }) {
+export function StatusLine({ appointment }: { appointment: DayAppointment }) {
   return (
     <div className="flex flex-col gap-1 text-sm">
       <p className="flex items-center gap-1.5">

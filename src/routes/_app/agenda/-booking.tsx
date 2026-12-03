@@ -1,4 +1,4 @@
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRouteContext, useRouter } from "@tanstack/react-router";
 import type { NavigateOptions } from "@tanstack/react-router";
 import { useStore } from "@tanstack/react-form";
@@ -34,6 +34,7 @@ import type { RoomOccupant } from "#/organization/appointment-placement.ts";
 import { addAppointment, addOverbooking } from "#/server/appointments.functions.ts";
 import { FreeStartList, FreeStartsOfWeek, StartGroup } from "#/routes/_app/agenda/-free-starts.tsx";
 import { PatientPicker } from "#/routes/_app/agenda/-patient-picker.tsx";
+import { afterAwaitedWrite } from "#/routes/_app/agenda/-prototype-data.ts";
 import { formatDateTime, formatTime } from "#/lib/dates.ts";
 
 // Booking a patient on a page of its own, from either entry: a free cell
@@ -206,6 +207,7 @@ export interface BookingPageProps {
 function useBookingForm(props: BookingPageProps) {
   const page = useFormPage(props.back);
   const router = useRouter();
+  const queryClient = useQueryClient();
   const [answer, setAnswer] = useState<Answer>(noAnswer);
   const [pending, setPending] = useState(false);
 
@@ -226,6 +228,9 @@ function useBookingForm(props: BookingPageProps) {
       return;
     }
     if (result.ok) {
+      // PROTOTYPE (prototype/tanstack-db-calendar): the awaited write's glue,
+      // which the push signal would replace.
+      void afterAwaitedWrite(queryClient);
       page.leave();
       return;
     }

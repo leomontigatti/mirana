@@ -1,5 +1,6 @@
 import { createFileRoute, useRouter } from "@tanstack/react-router";
 import { useState } from "react";
+import * as z from "zod";
 
 import { useAppForm } from "#/components/app-form.tsx";
 import { fieldProblems, messageIn } from "#/components/form-problems.ts";
@@ -20,6 +21,7 @@ import {
 } from "#/routes/_app/agenda/-appointment-page.tsx";
 import type { LoadedAppointment } from "#/routes/_app/agenda/-appointment-page.tsx";
 import { roomFullMessage } from "#/routes/_app/agenda/-booking.tsx";
+import { AppointmentFromCollection } from "#/routes/_app/agenda/-prototype-db.tsx";
 import { fixedCrumbs } from "#/components/app-breadcrumbs.tsx";
 
 // An appointment's own fields, saved together: its room, another of its
@@ -27,6 +29,8 @@ import { fixedCrumbs } from "#/components/app-breadcrumbs.tsx";
 
 export const Route = createFileRoute("/_app/agenda/turnos/$appointmentId/editar")({
   head: () => ({ meta: [{ title: "Editar turno · underthing" }] }),
+  // PROTOTYPE (prototype/tanstack-db-calendar): `?variant=db` shows the appointment from the collection.
+  validateSearch: z.object({ variant: z.enum(["db"]).optional().catch(undefined) }),
   loader: ({ params }) => getAppointmentRecord({ data: { appointmentId: params.appointmentId } }),
   staticData: { crumbs: fixedCrumbs("Editar turno") },
   component: EditAppointment,
@@ -61,10 +65,15 @@ function refusalOf(result: Exclude<SaveResult, { ok: true }>): FieldProblem {
 }
 
 function EditAppointment() {
+  const { variant } = Route.useSearch();
+  const { appointmentId } = Route.useParams();
   return (
-    <AppointmentPage loaded={Route.useLoaderData()}>
-      {(loaded) => <AppointmentForm loaded={loaded} />}
-    </AppointmentPage>
+    <>
+      {variant === "db" && <AppointmentFromCollection appointmentId={appointmentId} />}
+      <AppointmentPage loaded={Route.useLoaderData()}>
+        {(loaded) => <AppointmentForm loaded={loaded} />}
+      </AppointmentPage>
+    </>
   );
 }
 
