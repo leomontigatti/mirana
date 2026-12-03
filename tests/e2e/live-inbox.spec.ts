@@ -1,8 +1,9 @@
 import { createHmac } from "node:crypto";
 
 import { expect, test } from "@playwright/test";
-import type { APIRequestContext, Browser } from "@playwright/test";
+import type { APIRequestContext } from "@playwright/test";
 
+import { pageAs } from "./steps.test-support.ts";
 import { storageStateOf } from "./world.test-support.ts";
 
 // The inbox updates by itself (docs/adr/0016-live-updates-by-signal.md): a patient's message
@@ -17,11 +18,6 @@ const phoneNumberId = "100000000000000";
 const patientNumber = "5493514777001";
 const firstText = "Hola, ¿tienen turno para el viernes?";
 const secondText = "Y también el sábado, si hay lugar";
-
-async function pageAs(browser: Browser, role: "admin" | "receptionist") {
-  const context = await browser.newContext({ storageState: storageStateOf(role) });
-  return context.newPage();
-}
 
 /** A patient's text message, signed and posted to the webhook as Meta does. */
 async function patientWrites(request: APIRequestContext, text: string) {

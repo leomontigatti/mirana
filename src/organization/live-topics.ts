@@ -58,10 +58,12 @@ const topicTables: Record<LiveTopic, readonly SQLiteTable[]> = {
     handoffRecipient,
     inboxSettings,
     lateReply,
+    member,
     optOutDecision,
     optOutHold,
     outboxMessage,
     patient,
+    practitioner,
     whatsappMessage,
   ],
 };

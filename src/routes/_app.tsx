@@ -43,7 +43,10 @@ export const Route = createFileRoute("/_app")({
   shouldReload: ({ preload }) => !preload,
   loader: async ({ context }) => {
     await Promise.all([
-      context.queryClient.ensureQueryData(toRescheduleCountQuery(context.viewer)),
+      context.queryClient.ensureQueryData({
+        ...toRescheduleCountQuery(context.viewer),
+        revalidateIfStale: true,
+      }),
       context.queryClient.ensureQueryData(unreadNotificationCountQuery(context.viewer)),
     ]);
     return { sidebarOpen: sidebarStartsOpen() };

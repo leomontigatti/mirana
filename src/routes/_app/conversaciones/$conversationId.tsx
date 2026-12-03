@@ -36,8 +36,6 @@ import { PageCrumbs } from "#/components/app-breadcrumbs.tsx";
 
 export const Route = createFileRoute("/_app/conversaciones/$conversationId")({
   validateSearch: z.object({ mensaje: z.uuid().optional().catch(undefined) }),
-  // A live query (docs/adr/0016-live-updates-by-signal.md): the first render is served from
-  // the loader, and a signal or a save reads the conversation again.
   loader: ({ context, params }) =>
     context.queryClient.fetchQuery(conversationQuery(context.viewer, params.conversationId)),
   head: ({ loaderData }) =>

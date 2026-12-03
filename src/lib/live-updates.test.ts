@@ -3,32 +3,85 @@ import { describe, expect, it } from "vite-plus/test";
 
 import {
   invalidateLiveQueries,
+  invalidateTopic,
   liveKey,
-  liveMessage,
   liveMessageTopics,
   liveTopics,
   reconnectDelayMs,
   topicsToRefresh,
 } from "#/lib/live-updates.ts";
 
-describe("what a signal makes the browser read again", () => {
-  it("is exactly the topics the signal names", () => {
-    expect(topicsToRefresh({ kind: "signal", topics: ["calendar"] })).toEqual(["calendar"]);
-    expect(topicsToRefresh({ kind: "signal", topics: ["inbox", "toReschedule"] })).toEqual([
-      "inbox",
-      "toReschedule",
-    ]);
-  });
+const viewer = { organizationId: "org", userId: "user" };
 
+function clientWithOneQueryPerTopic() {
+  const queryClient = new QueryClient();
+  for (const topic of liveTopics) {
+    queryClient.setQueryData(liveKey(topic, viewer, "read"), topic);
+  }
+  queryClient.setQueryData(["patients", "search", "org", "user"], "patients");
+  return queryClient;
+}
+
+function isInvalidated(queryClient: QueryClient, key: readonly unknown[]) {
+  return queryClient.getQueryState(key)?.isInvalidated;
+}
+
+describe("what the browser reads again", () => {
   it("is every topic after a connection opens or a hidden tab shows, since signals may have been missed", () => {
     expect(topicsToRefresh({ kind: "connected" })).toEqual(liveTopics);
     expect(topicsToRefresh({ kind: "visible" })).toEqual(liveTopics);
+  });
+
+  it("is only the queries of the topic signalled", async () => {
+    const queryClient = clientWithOneQueryPerTopic();
+
+    await invalidateTopic(queryClient, "calendar");
+
+    expect(
+      liveTopics.filter((topic) => isInvalidated(queryClient, liveKey(topic, viewer, "read"))),
+    ).toEqual(["calendar"]);
+  });
+
+  it("is every live query after a save, and no other", async () => {
+    const queryClient = clientWithOneQueryPerTopic();
+
+    await invalidateLiveQueries(queryClient);
+
+    expect(
+      liveTopics.every((topic) => isInvalidated(queryClient, liveKey(topic, viewer, "read"))),
+    ).toBe(true);
+    expect(isInvalidated(queryClient, ["patients", "search", "org", "user"])).toBe(false);
+  });
+
+  it("includes a query a loader is still reading, so its older answer is not kept as fresh", async () => {
+    const queryClient = new QueryClient();
+    const key = liveKey("calendar", viewer, "week");
+    const releases: (() => void)[] = [];
+    let reads = 0;
+    const queryFn = () =>
+      new Promise<number>((resolve) => {
+        reads += 1;
+        const read = reads;
+        releases.push(() => resolve(read));
+      });
+    const loading = queryClient.fetchQuery({ queryKey: key, queryFn, staleTime: Infinity });
+    loading.catch(() => undefined);
+
+    await invalidateTopic(queryClient, "calendar");
+    releases.forEach((release) => release());
+    await loading;
+    const reading = queryClient.fetchQuery({ queryKey: key, queryFn, staleTime: Infinity });
+    releases.forEach((release) => release());
+    await reading;
+
+    expect(reads).toBe(2);
+    expect(queryClient.getQueryData(key)).toBe(2);
   });
 });
 
 describe("reading a message from the object", () => {
   it("returns the topics it names", () => {
-    expect(liveMessageTopics(liveMessage(["calendar", "notifications"]))).toEqual([
+    expect(liveMessageTopics('{"topics":["calendar","notifications"]}')).toEqual([
       "calendar",
       "notifications",
     ]);
@@ -36,7 +89,7 @@ describe("reading a message from the object", () => {
 
   it("returns none for anything else, so a malformed message refreshes nothing", () => {
     expect(liveMessageTopics("not json")).toEqual([]);
-    expect(liveMessageTopics(JSON.stringify({ topics: ["patients"] }))).toEqual([]);
+    expect(liveMessageTopics('{"topics":["patients"]}')).toEqual([]);
     expect(liveMessageTopics(new ArrayBuffer(2))).toEqual([]);
   });
 });
@@ -45,31 +98,5 @@ describe("the wait before trying to connect again", () => {
   it("doubles with each failure in a row and stops growing at thirty seconds", () => {
     expect([1, 2, 3, 4].map(reconnectDelayMs)).toEqual([1_000, 2_000, 4_000, 8_000]);
     expect(reconnectDelayMs(20)).toBe(30_000);
-  });
-});
-
-describe("invalidating the live queries", () => {
-  it("marks each live query stale, and no other", async () => {
-    const queryClient = new QueryClient();
-    const live = liveKey("calendar", "org", "user", "week");
-    const other = ["patients", "search", "org", "user"] as const;
-    queryClient.setQueryData(live, 1);
-    queryClient.setQueryData(other, 2);
-
-    await invalidateLiveQueries(queryClient);
-
-    expect(queryClient.getQueryState(live)?.isInvalidated).toBe(true);
-    expect(queryClient.getQueryState(other)?.isInvalidated).toBe(false);
-  });
-});
-
-describe("a live query's key", () => {
-  it("starts with its topic, then the organization and the user", () => {
-    expect(liveKey("inbox", "org-1", "user-1", "list")).toEqual([
-      "inbox",
-      "org-1",
-      "user-1",
-      "list",
-    ]);
   });
 });

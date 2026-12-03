@@ -8,6 +8,7 @@ import {
   expectOk,
   fakeAccounts,
   setUpTestOrganization,
+  theOffice,
 } from "#/organization/organization.test-support.ts";
 import { serveLiveSocket } from "#/server/live-socket.ts";
 import type { VerifySession, WorkerEnv } from "#/server/caller.ts";
@@ -73,7 +74,7 @@ describe("the Worker's live socket", () => {
     tokenValid = false;
     expectOk(
       await organization.createRoom(adminCaller, {
-        officeId: await officeIdOf(organization),
+        officeId: (await theOffice(organization)).id,
         name: "Box",
       }),
     );
@@ -83,10 +84,3 @@ describe("the Worker's live socket", () => {
     expect(again.status).toBe(401);
   });
 });
-
-async function officeIdOf(
-  organization: Awaited<ReturnType<typeof setUpTestOrganization>>["organization"],
-) {
-  const listed = expectOk(await organization.listOffices(adminCaller));
-  return listed.offices[0]!.id;
-}

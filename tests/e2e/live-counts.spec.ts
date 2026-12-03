@@ -1,7 +1,6 @@
 import { expect, test } from "@playwright/test";
-import type { Browser } from "@playwright/test";
 
-import { fillBooking, openBooking, pickOption } from "./steps.test-support.ts";
+import { fillBooking, openBooking, pageAs, pickOption } from "./steps.test-support.ts";
 import { formatLocalDate } from "#/lib/dates.ts";
 import {
   fullName,
@@ -18,11 +17,6 @@ import {
 // page loaded afterwards shows, not with a number.
 
 test.use({ storageState: storageStateOf("receptionist") });
-
-async function pageAs(browser: Browser, role: "admin" | "receptionist") {
-  const context = await browser.newContext({ storageState: storageStateOf(role) });
-  return context.newPage();
-}
 
 test("a time off the admin saves changes the count of appointments to reschedule in reception's menu", async ({
   page,

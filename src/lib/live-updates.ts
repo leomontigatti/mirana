@@ -38,13 +38,8 @@ export function liveMessageTopics(data: unknown): readonly LiveTopic[] {
  * matches, and carries the organization and the user so one member's data is
  * never served to another's session.
  */
-export function liveKey(
-  topic: LiveTopic,
-  organizationId: string,
-  userId: string,
-  ...rest: readonly unknown[]
-) {
-  return [topic, organizationId, userId, ...rest] as const;
+export function liveKey(topic: LiveTopic, viewer: LiveViewer, ...rest: readonly unknown[]) {
+  return [topic, viewer.organizationId, viewer.userId, ...rest] as const;
 }
 
 /** What the browser heard or did that bears on its live queries. */
@@ -62,11 +57,34 @@ export function topicsToRefresh(event: LiveEvent): readonly LiveTopic[] {
   return event.kind === "signal" ? event.topics : liveTopics;
 }
 
-/** Reads every live query on screen again, in the background: what a save does, since it cannot say what it changed. */
+/** Who a live query belongs to: part of every key. */
+export interface LiveViewer {
+  organizationId: string;
+  userId: string;
+}
+
+/**
+ * Reads the queries of `topic` that are on screen again, in the background. A
+ * query a loader is reading for the first time (a week being opened) cannot be
+ * restarted, so it is marked stale again once it lands: its answer may
+ * predate the change.
+ */
+export async function invalidateTopic(queryClient: QueryClient, topic: LiveTopic): Promise<void> {
+  const loading = queryClient.getQueryCache().findAll({
+    queryKey: [topic],
+    predicate: (query) => query.state.fetchStatus === "fetching" && !query.isActive(),
+  });
+  for (const query of loading) {
+    void query.promise
+      ?.catch(() => undefined)
+      .then(() => queryClient.invalidateQueries({ queryKey: query.queryKey, exact: true }));
+  }
+  await queryClient.invalidateQueries({ queryKey: [topic] });
+}
+
+/** Reads every live query on screen again: what a save does, since it cannot say what it changed. */
 export async function invalidateLiveQueries(queryClient: QueryClient): Promise<void> {
-  await Promise.all(
-    liveTopics.map((topic) => queryClient.invalidateQueries({ queryKey: [topic] })),
-  );
+  await Promise.all(liveTopics.map((topic) => invalidateTopic(queryClient, topic)));
 }
 
 const firstRetryMs = 1_000;

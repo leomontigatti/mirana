@@ -56,7 +56,7 @@ was chosen for that shape, not inherited wholesale from En Escena.
 - **Drizzle over Prisma.** The hard parts of this schema are Postgres features:
   exclusion constraints, row-level security, triggers. Drizzle sits closest to SQL
   and declares RLS policies natively. TanStack has no ORM; TanStack DB is a
-  client-side store and is deliberately not adopted (pre-1.0; see the 2026-12-03 amendment).
+  client-side store and is deliberately not adopted yet (pre-1.0).
 - **Better Auth over Clerk.** Self-hosted, no per-user pricing, and no patient
   data in a third-party identity vendor.
 - **pg-boss over Trigger.dev or Inngest.** Job payloads carry patient names,

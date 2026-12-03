@@ -38,8 +38,6 @@ export const Route = createFileRoute("/_app/conversaciones/")({
     page: search.pagina,
     withHandoff: search.derivacion === "abierta",
   }),
-  // A live query (docs/adr/0016-live-updates-by-signal.md): the first render is served from
-  // the loader, and a signal or a save reads the list again.
   loader: async ({ context, deps }) => {
     await context.queryClient.fetchQuery(conversationListQuery(context.viewer, deps));
   },

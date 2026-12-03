@@ -110,6 +110,37 @@ describe("a socket opened as an active member", () => {
     expect(await admin.next()).toContain("calendar");
   });
 
+  it("hears calendar and toReschedule after another member changes an appointment's status", async () => {
+    const booking = await aBookableWorld();
+    const booked = await bookMartina(booking);
+    const admin = await openLiveSocket(world.organization, adminCaller);
+
+    expectOk(
+      await world.organization.changeAppointmentStatus(world.receptionist, {
+        appointmentId: booked.id,
+        status: "confirmed",
+      }),
+    );
+
+    expect(await admin.next()).toEqual(expect.arrayContaining(["calendar", "toReschedule"]));
+  });
+
+  it("hears inbox when another member takes a conversation over", async () => {
+    expectOk(await patientWrites("Hola"));
+    const [conversation] = expectOk(
+      await world.organization.listConversations(world.receptionist, {}),
+    ).conversations;
+    const admin = await openLiveSocket(world.organization, adminCaller);
+
+    expectOk(
+      await world.organization.takeOverConversation(world.receptionist, {
+        conversationId: conversation!.id,
+      }),
+    );
+
+    expect(await admin.next()).toContain("inbox");
+  });
+
   it("hears inbox when a patient's message arrives through the webhook", async () => {
     const admin = await openLiveSocket(world.organization, adminCaller);
 
@@ -162,7 +193,7 @@ describe("a socket opened as an active member", () => {
     expect(await admin.next()).toEqual(["inbox"]);
   });
 
-  it("is told once per call, with every topic the call changed", async () => {
+  it("hears one signal for each call, each naming what that call changed", async () => {
     const admin = await openLiveSocket(world.organization, adminCaller);
 
     expectOk(await patientWrites("Hola"));
@@ -199,7 +230,7 @@ describe("a socket opened as an active member", () => {
     expectOk(await patientWrites("Hola"));
 
     expect(await reception.closed).toBe(accessChangedCode);
-    expect(await other.next()).toEqual(["calendar", "toReschedule"]);
+    expect(await other.next()).toEqual(["calendar", "inbox", "toReschedule"]);
     expect(await other.next()).toEqual(["inbox"]);
   });
 });

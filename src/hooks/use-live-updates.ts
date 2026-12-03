@@ -2,6 +2,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useEffect } from "react";
 
 import {
+  invalidateTopic,
   liveMessageTopics,
   livePath,
   reconnectDelayMs,
@@ -27,7 +28,7 @@ export function useLiveUpdates() {
 
     function refresh(event: LiveEvent) {
       for (const topic of topicsToRefresh(event)) {
-        void queryClient.invalidateQueries({ queryKey: [topic] });
+        void invalidateTopic(queryClient, topic);
       }
     }
 

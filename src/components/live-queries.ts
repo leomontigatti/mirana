@@ -1,6 +1,7 @@
 import { queryOptions } from "@tanstack/react-query";
 
 import { liveKey } from "#/lib/live-updates.ts";
+import type { LiveViewer } from "#/lib/live-updates.ts";
 import { getToRescheduleCount } from "#/server/appointments.functions.ts";
 import { getUnreadNotificationCount } from "#/server/notifications.functions.ts";
 
@@ -8,27 +9,28 @@ import { getUnreadNotificationCount } from "#/server/notifications.functions.ts"
 // functions a loader would call, and read again only when a signal or a save
 // invalidates them, so a query is fresh until then.
 
-interface Viewer {
-  organizationId: string;
-  userId: string;
-}
+const minuteMs = 60_000;
 
-/** The sidebar's count of appointments to reschedule; null when the member may not read it. */
-export function toRescheduleCountQuery(viewer: Viewer) {
+/**
+ * The sidebar's count of appointments to reschedule; null when the member may
+ * not read it. An appointment leaves the list when its start passes, with no
+ * write to signal it, so this count is read again once a minute old.
+ */
+export function toRescheduleCountQuery(viewer: LiveViewer) {
   return queryOptions({
-    queryKey: liveKey("toReschedule", viewer.organizationId, viewer.userId, "count"),
+    queryKey: liveKey("toReschedule", viewer, "count"),
     queryFn: async () => {
       const result = await getToRescheduleCount();
       return result.ok ? result.count : null;
     },
-    staleTime: Infinity,
+    staleTime: minuteMs,
   });
 }
 
 /** The notification bell's count of unread notifications. */
-export function unreadNotificationCountQuery(viewer: Viewer) {
+export function unreadNotificationCountQuery(viewer: LiveViewer) {
   return queryOptions({
-    queryKey: liveKey("notifications", viewer.organizationId, viewer.userId, "unread"),
+    queryKey: liveKey("notifications", viewer, "unread"),
     queryFn: async () => {
       const result = await getUnreadNotificationCount();
       return result.ok ? result.count : 0;

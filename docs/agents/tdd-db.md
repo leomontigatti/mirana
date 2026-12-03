@@ -48,10 +48,8 @@ organization's data: the organization object's methods and the area modules in
   (`src/organization/outbox.workers.test.ts`). When the alarm is set (after any call that
   wrote, never after one that only read) is pinned once, in
   `src/organization/organization-runtime.workers.test.ts`: a method's own tests need not check it.
-- **The live channel** is tested through a socket: `openLiveSocket(organization, caller)` opens one as the
-  Worker does for a verified session, `next()` resolves with the topics of the next signal, and
-  `closed` with the close code. A test that a call sent nothing makes a write it knows the topics of
-  next and expects those to be the first signal (`src/organization/live-channel.workers.test.ts`).
+- **The live channel** is tested through a socket (`openLiveSocket`), and a test that a call sent
+  nothing makes a write it knows the topics of next and expects those to be the first signal.
 - **Fixtures**: `src/organization/organization.test-support.ts` (`setUpTestOrganization`,
   `adminCaller`, `addMember`, `addRefusedAdmin`, `addStaff`, `theOffice`, `addRoom`, `setUpBookingWorld` with its
   `appointmentOf`, `at`, `expectOk`, `inStorage`, `auditEntriesFor`, `fakeAccounts`, `fakeMeta`). Extend it before adding another support file

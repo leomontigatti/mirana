@@ -1,8 +1,9 @@
-import type { Page } from "@playwright/test";
+import type { Browser, Page } from "@playwright/test";
 
 import { formatLocalDate } from "#/lib/dates.ts";
 
-import { medicalServiceName } from "./world.test-support.ts";
+import { medicalServiceName, storageStateOf } from "./world.test-support.ts";
+import type { E2eRole } from "./world.test-support.ts";
 
 // Browser steps more than one spec takes. Locators go by role and accessible
 // name; a date or a time in a name is the data the spec chose, never copy.
@@ -62,4 +63,10 @@ export async function fillBooking(page: Page, patient: string) {
   await page.getByRole("combobox", { name: "Paciente" }).fill(patient);
   await page.getByRole("option", { name: patient }).click();
   await selectMedicalService(page);
+}
+
+/** A page in a browser context of its own, signed in as `role`: a second member at the same time. */
+export async function pageAs(browser: Browser, role: E2eRole) {
+  const context = await browser.newContext({ storageState: storageStateOf(role) });
+  return context.newPage();
 }
