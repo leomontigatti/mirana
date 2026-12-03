@@ -3,7 +3,6 @@ import { handoffReasonLabel } from "#/lib/handoff-copy.ts";
 import type { HandoffDetail, HandoffReason } from "#/lib/handoffs.ts";
 import type { NotificationKind } from "#/lib/notifications.ts";
 import { practiceTimeZone } from "#/lib/dates.ts";
-import { formatPhone } from "#/lib/phones.ts";
 import { messagingLimitLabels } from "#/lib/whatsapp.ts";
 import { rejectionText } from "#/lib/whatsapp-template-copy.ts";
 
@@ -271,7 +270,7 @@ function reminderText(facts: NotificationFacts) {
 /** Why a late reply did not reach the patient, and the phone to reach them another way. */
 function notDeliveredText(patient: NotificationFacts["patient"]) {
   const other = patient
-    ? `contactalo por otro medio, al ${formatPhone(patient.phone)}`
+    ? `contactalo por otro medio, al ${patient.phone}`
     : "contactalo por otro medio";
   return `La escribiste con la ventana de conversación cerrada, y no pudimos reabrirla: el paciente no respondió a tiempo la plantilla, o no se le pudo enviar. Si sigue haciendo falta, respondele cuando vuelva a escribir o ${other}.`;
 }
@@ -279,7 +278,7 @@ function notDeliveredText(patient: NotificationFacts["patient"]) {
 /** Why a late reply may have reached the patient, and how to check before sending it again. */
 function unconfirmedText(patient: NotificationFacts["patient"]) {
   const ask = patient
-    ? `preguntale al paciente, o contactalo al ${formatPhone(patient.phone)}`
+    ? `preguntale al paciente, o contactalo al ${patient.phone}`
     : "preguntale al paciente";
   return `El paciente respondió y la enviamos, pero WhatsApp no confirmó el envío, así que no sabemos si la recibió. Antes de enviarla de nuevo, ${ask}.`;
 }

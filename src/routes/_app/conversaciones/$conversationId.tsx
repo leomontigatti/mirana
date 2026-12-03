@@ -4,7 +4,6 @@ import * as z from "zod";
 
 import { ErrorAlert } from "#/components/admin-form.tsx";
 import { PageHeader } from "#/components/page-header.tsx";
-import { formatPhone } from "#/lib/phones.ts";
 import {
   getConversation,
   getOpenHandoffs,
@@ -109,7 +108,7 @@ function ConversationPage() {
             <HandoffBadges handoffs={open} />
           </>
         }
-        description={<HandoffDescription phone={formatPhone(conversation.phone)} handoffs={open} />}
+        description={<HandoffDescription phone={conversation.phone} handoffs={open} />}
         actions={
           <>
             <HandoffActions handoffs={open} />

@@ -1,9 +1,8 @@
 import fc from "fast-check";
-import { getCountries, parsePhoneNumberFromString } from "libphonenumber-js";
 import { describe, expect, it } from "vite-plus/test";
 
 import {
-  formatPhone,
+  keepPhoneCharacters,
   parsePhone,
   parsePhoneEntry,
   phoneSpellings,
@@ -19,6 +18,12 @@ describe("parsePhone", () => {
     ["0351 455-5123", "+543514555123"],
     ["011 15 5555-1234", "+5491155551234"],
     ["11 5555 1234", "+541155551234"],
+    ["02966 15 45-5512", "+5492966455512"],
+    ["(0351) 15 555-1234", "+5493515551234"],
+    ["(0351) 455-5123", "+543514555123"],
+    ["005493515551234", "+5493515551234"],
+    ["+54 351 15 555 1234", "+5493515551234"],
+    ["+54 (0351) 15 555-1234", "+5493515551234"],
     ["+54 9 351 555 1234", "+5493515551234"],
     ["+5493515551234", "+5493515551234"],
   ])("reads the Argentine number %s as %s", (input, phone) => {
@@ -37,23 +42,10 @@ describe("parsePhone", () => {
     "abc",
     "",
     "+34 12",
+    "+54 12345",
     "0351 15 555-1234-9999",
   ])("reads %s as no phone", (input) => {
     expect(parsePhone(input)).toBeNull();
-  });
-});
-
-describe("formatPhone", () => {
-  it.each([
-    ["+5493515551234", "351 555-1234"],
-    ["+543515551234", "351 555-1234"],
-    ["+5491155551234", "11 5555-1234"],
-  ])("shows the Argentine number %s as its 10 digits, without a 0 or a 15", (phone, shown) => {
-    expect(formatPhone(phone)).toBe(shown);
-  });
-
-  it("shows a foreign number with its country prefix", () => {
-    expect(formatPhone("+34612345678")).toBe("+34 612 34 56 78");
   });
 });
 
@@ -87,34 +79,54 @@ describe("parsePhoneEntry", () => {
     });
   });
 
-  it("refuses an empty number as missing, not as wrong", () => {
-    expect(parsePhoneEntry({ country: "AR", number: " " })).toEqual({
-      ok: false,
-      reason: "missingPhone",
-    });
-  });
+  it.each(["AR", "other"] as const)(
+    "refuses an empty number on %s as missing, not as wrong",
+    (country) => {
+      expect(parsePhoneEntry({ country, number: " " })).toEqual({
+        ok: false,
+        reason: "missingPhone",
+      });
+    },
+  );
 
-  it("reads another country's national number with that country's prefix", () => {
-    expect(parsePhoneEntry({ country: "ES", number: "612345678" })).toEqual({
-      ok: true,
-      phone: "+34612345678",
-    });
+  it.each([
+    ["+59899123456", "+59899123456"],
+    ["+34612345678", "+34612345678"],
+  ])("reads the international number %s, typed with its country code, as %s", (number, phone) => {
+    expect(parsePhoneEntry({ country: "other", number })).toEqual({ ok: true, phone });
   });
 
   it.each([
-    ["ES", "12"],
-    ["XX", "612345678"],
-    ["IM", "7676066122"],
-    ["BY", "08142331369"],
-  ])("refuses a number of %s that cannot be valid there: %s", (country, number) => {
-    expect(parsePhoneEntry({ country, number })).toEqual({ ok: false, reason: "invalidPhone" });
-  });
-
-  it("refuses a number typed with an exit code that dials another country than the one picked", () => {
-    expect(parsePhoneEntry({ country: "DE", number: "0034612345678" })).toEqual({
+    ["99123456", "no +"],
+    ["+5989912", "7 digits"],
+    ["+5989912345678901", "16 digits"],
+    ["+598 99 123 456", "spaces"],
+    ["+1 (202) 555-0123", "brackets and a dash"],
+    ["+598991234ab", "letters"],
+  ])("refuses the international number %s, %s", (number) => {
+    expect(parsePhoneEntry({ country: "other", number })).toEqual({
       ok: false,
       reason: "invalidPhone",
     });
+  });
+
+  it("refuses an Argentine number typed under `Otro`", () => {
+    expect(parsePhoneEntry({ country: "other", number: "+5493515551234" })).toEqual({
+      ok: false,
+      reason: "argentineAsOther",
+    });
+  });
+});
+
+describe("keepPhoneCharacters", () => {
+  it.each([
+    ["AR", "asdasd_-351 555-1234", "3515551234"],
+    ["AR", "+5493515551234", "5493515551234"],
+    ["other", "+598 99 123 456", "+59899123456"],
+    ["other", "598+99abc", "59899"],
+    ["other", "++598", "+598"],
+  ])("keeps on %s only what its number may hold: %s as %s", (country, typed, kept) => {
+    expect(keepPhoneCharacters(country, typed)).toBe(kept);
   });
 });
 
@@ -123,7 +135,7 @@ describe("splitPhone", () => {
     ["+5493515551234", { country: "AR", number: "3515551234" }],
     ["+543515551234", { country: "AR", number: "3515551234" }],
     ["+541155551234", { country: "AR", number: "1155551234" }],
-    ["+34612345678", { country: "ES", number: "612345678" }],
+    ["+34612345678", { country: "other", number: "+34612345678" }],
   ])("splits %s into what the phone field shows", (phone, entry) => {
     expect(splitPhone(phone)).toEqual(entry);
   });
@@ -141,14 +153,14 @@ describe("splitPhone", () => {
 });
 
 describe("phone round trips", () => {
-  const digits = fc.string({
-    unit: fc.constantFrom(..."0123456789".split("")),
-    minLength: 4,
-    maxLength: 13,
-  });
+  const digits = (minLength: number, maxLength: number) =>
+    fc.string({ unit: fc.constantFrom(..."0123456789".split("")), minLength, maxLength });
 
   const savedPhone = fc
-    .record({ country: fc.constantFrom(...getCountries()), number: digits })
+    .oneof(
+      digits(10, 10).map((number) => ({ country: "AR" as const, number })),
+      digits(6, 17).map((number) => ({ country: "other" as const, number: `+${number}` })),
+    )
     .map(parsePhoneEntry)
     .filter((result) => result.ok)
     .map((result) => (result.ok ? result.phone : ""));
@@ -157,17 +169,14 @@ describe("phone round trips", () => {
     .tuple(
       fc.constantFrom("+54", "+549"),
       fc.oneof(
-        digits.map((rest) => `11${rest}`.padEnd(10, "0").slice(0, 10)),
-        fc
-          .tuple(fc.constantFrom("2", "3"), digits)
-          .map(([area, rest]) => `${area}${rest}`.padEnd(10, "0").slice(0, 10)),
+        digits(8, 8).map((rest) => `11${rest}`),
+        fc.tuple(fc.constantFrom("2", "3"), digits(9, 9)).map(([area, rest]) => `${area}${rest}`),
       ),
     )
-    .map(([prefix, national]) => `${prefix}${national}`)
-    .filter((phone) => parsePhoneNumberFromString(phone)?.isValid() === true);
+    .map(([prefix, national]) => `${prefix}${national}`);
 
-  // Catches a number valid only for the country picked, whose E.164 then reopens
-  // as Argentine digits, and a split that keeps or drops the wrong mobile 9.
+  // Catches a number that reopens on the other option, and a split that keeps
+  // or drops the wrong mobile 9.
   it("reopens any phone the field saved and saves it back unchanged", () => {
     fc.assert(
       fc.property(savedPhone, (phone) => {
@@ -177,12 +186,12 @@ describe("phone round trips", () => {
     );
   });
 
-  // Catches a shown number that search reads as some other phone: the mobile's
-  // 9 or the area code lost between formatting and parsing.
-  it("finds an Argentine phone when searched as it is shown", () => {
+  // Catches a stored phone, which is how the app shows it, that search reads
+  // as some other phone: the mobile's 9 or the area code lost in parsing.
+  it("finds an Argentine phone when searched as stored", () => {
     fc.assert(
       fc.property(argentinePhone, (phone) => {
-        const searched = parsePhone(formatPhone(phone));
+        const searched = parsePhone(phone);
         expect(searched === null ? [] : phoneSpellings(searched)).toContain(phone);
       }),
     );

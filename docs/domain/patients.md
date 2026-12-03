@@ -43,14 +43,16 @@ A birth date is neither after today nor more than 100 years before it, today
 being the organization's date. A patient saved earlier with a date outside those
 bounds keeps it until the next save of their record, which asks for a valid one.
 
-A phone is typed as a country, Argentina by default, and the national number,
-digits only, and stored in international format (E.164), the one WhatsApp needs.
-An Argentine number is its 10 digits, the area code without its `0` and the
-number without its `15`, and the app shows it the same way (`351 555-1234`):
-only the field's hint and the refusal of a wrongly typed number name the `0`
-and the `15`. A number that is not valid for
-its country is refused when typed, because a misformatted mobile silently loses
-its reminders.
+A phone is typed as Argentina, the default, and its national number, or as
+another country and the whole international number, and stored in international
+format (E.164), the one WhatsApp needs; the app shows it as stored
+(`+5493515551234`). An Argentine number is its 10 digits, the area code without
+its `0` and the number without its `15`: only the field's hint and the refusal
+of a wrongly typed number name the `0` and the `15`. Another country's number
+is checked only as E.164, a `+` and 8 to 15 digits, and one starting `+54` is
+refused there so an Argentine number is always typed, and stored, one way. A
+number of the wrong shape is refused when typed, because a misformatted mobile
+silently loses its reminders.
 
 Every phone the app keeps is taken to be a mobile, and every call to one is
 taken to be made from a mobile. WhatsApp reaches an Argentine mobile only as

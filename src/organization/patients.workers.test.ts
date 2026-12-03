@@ -182,7 +182,7 @@ describe("registering in full", () => {
 
   it.each([
     ["a phone with no area code", { ...juan, phone: { country: "AR", number: "5551234" } }],
-    ["an invalid phone", { ...juan, phone: { country: "ES", number: "12" } }],
+    ["an invalid phone", { ...juan, phone: { country: "other", number: "+12" } }],
     ["a document number with no type", { ...juan, documentNumber: "123" }],
     [
       "a DNI that is not a number",

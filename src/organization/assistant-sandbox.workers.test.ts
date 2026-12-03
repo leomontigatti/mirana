@@ -952,7 +952,7 @@ describe("a sandbox conversation", () => {
 
     expect(played.turn.outcome).toBe("emergency");
     expect(played.turn.replies).toEqual([
-      "Si es una urgencia, llamá ahora al 107 (emergencias). También podés llamarnos al 351 555-1234. Ya le pasamos tu mensaje a una persona del equipo.",
+      "Si es una urgencia, llamá ahora al 107 (emergencias). También podés llamarnos al +5493515551234. Ya le pasamos tu mensaje a una persona del equipo.",
     ]);
     expect(scriptedModel.checks).toEqual([]);
     expect(played.sandbox.handoffs).toMatchObject([{ reason: "emergency", forPractitioner: true }]);

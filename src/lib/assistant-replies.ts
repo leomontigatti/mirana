@@ -60,15 +60,15 @@ const emergencyNumber = "107";
 
 /**
  * What the patient is told on a message judged an emergency: the emergency
- * number, the organization's phone when it has one (`formattedPhone`, as
- * patients dial it) and that the team is told. Fixed, so an emergency is never
+ * number, the organization's phone when it has one (`organizationPhone`, as
+ * stored) and that the team is told. Fixed, so an emergency is never
  * answered with words the model wrote.
  */
-export function emergencyReply(formOfAddress: FormOfAddress, formattedPhone: string): string {
+export function emergencyReply(formOfAddress: FormOfAddress, organizationPhone: string): string {
   const usted = formOfAddress === "usted";
   const call = `Si es una urgencia, ${usted ? "llame" : "llamá"} ahora al ${emergencyNumber} (emergencias).`;
-  const phone = formattedPhone
-    ? ` También ${usted ? "puede" : "podés"} llamarnos al ${formattedPhone}.`
+  const phone = organizationPhone
+    ? ` También ${usted ? "puede" : "podés"} llamarnos al ${organizationPhone}.`
     : "";
   return `${call}${phone} Ya le pasamos ${usted ? "su" : "tu"} mensaje a una persona del equipo.`;
 }
