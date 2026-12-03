@@ -2,6 +2,7 @@ import { and, eq, gt, gte, inArray, isNotNull, isNull, lte, sql } from "drizzle-
 
 import { windowClosesAt } from "#/lib/conversation-window.ts";
 import { present } from "#/lib/present.ts";
+import { retryAt } from "#/lib/turn-retries.ts";
 
 import { boundAsOne } from "#/organization/database.ts";
 import type { Database, Writer } from "#/organization/database.ts";
@@ -17,20 +18,6 @@ import { lastIncomingAt } from "#/organization/whatsapp-messages.ts";
 // them, and are stored as judged: a person answers them, and no later turn
 // reads them again as new. So are those a person answered meanwhile, by a
 // reply or by closing a handoff. No code reads them in the model's place.
-
-const minuteMs = 60_000;
-
-/** The first retry's wait, doubled after each failure up to `longestRetryMs`. */
-const firstRetryMs = minuteMs;
-
-const longestRetryMs = 60 * minuteMs;
-
-/** How long before the window closes an unread message is handed off (#151's default). */
-const handOffBeforeCloseMs = 6 * 60 * minuteMs;
-
-function retryWait(failedTurns: number) {
-  return Math.min(firstRetryMs * 2 ** failedTurns, longestRetryMs);
-}
 
 /**
  * Whether the turn that started at `startedAt` accepted a proposal before the
@@ -74,13 +61,12 @@ export function retryOrHandOff(
       "A turn's conversation is stored",
     );
     const closesAt = windowClosesAt(lastIncomingAt(tx, conversationId)) ?? now;
-    const handOffAt = closesAt - handOffBeforeCloseMs;
-    if (now < handOffAt && !changed) {
-      const retryAt = Math.min(now + retryWait(failedTurns), handOffAt);
+    const retry = changed ? null : retryAt(failedTurns, now, closesAt);
+    if (retry !== null) {
       tx.update(conversation)
         .set({
           failedTurns: failedTurns + 1,
-          assistantDueAt: sql`coalesce(${conversation.assistantDueAt}, ${retryAt})`,
+          assistantDueAt: sql`coalesce(${conversation.assistantDueAt}, ${retry})`,
         })
         .where(eq(conversation.id, conversationId))
         .run();
