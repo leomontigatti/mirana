@@ -149,10 +149,11 @@ position that a restyle would break.
 
 The keyboard is Tab, Shift+Tab and what the browser and Base UI give a control (Enter and Space
 on a button, the arrows inside a select or a calendar, Escape on a popup). Don't write a key
-handler of our own (`onKeyDown`, a `keydown` listener) or a shortcut: shortcuts may come in a
-later version, as a decision of Leo's, not as part of another change. The one that exists is
-shadcn's own, Ctrl+B or Cmd+B toggling the sidebar (`src/components/ui/sidebar.tsx`): it stays
-until Leo says otherwise, and is no model for another.
+handler of our own (`onKeyDown`, a `keydown` listener) or a shortcut: `ui/no-key-handler`
+rejects one outside `src/components/ui/`. Shortcuts may come in a later version, as a decision
+of Leo's, not as part of another change. The one that exists is
+shadcn's own, Ctrl+B or Cmd+B toggling the sidebar (`src/components/ui/sidebar.tsx`): Leo keeps it
+as shadcn's stock, and it is no model for another.
 
 Where focus goes is ours and stays in scope: into a popover when it opens, back to the control
 that opened it, to the box a control works on (a search's clear button, a variable's chip, a
