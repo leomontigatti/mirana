@@ -27,7 +27,7 @@ function isInvalidated(queryClient: QueryClient, key: readonly unknown[]) {
 }
 
 describe("a live query's key", () => {
-  it("is not shared by two members of one topic, so one's data is never served to the other", () => {
+  it("differs for two members on one topic", () => {
     const other = { organizationId: "org", userId: "someone-else" };
 
     expect(liveKey("calendar", viewer, "week")).not.toEqual(liveKey("calendar", other, "week"));

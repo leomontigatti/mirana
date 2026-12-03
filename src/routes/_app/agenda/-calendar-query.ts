@@ -16,11 +16,15 @@ interface CalendarWeekParams {
   includeCancelledAndNoShow: boolean;
 }
 
+// A card's actions depend on the clock (a no-show can be marked once the start has passed), with
+// no write to signal it, so a week is read again once a minute old.
+const weekStaleMs = 60_000;
+
 /** One room's week, read through the server function a loader would call. */
 export function calendarWeekQuery(viewer: LiveViewer, params: CalendarWeekParams) {
   return queryOptions({
     queryKey: liveKey("calendar", viewer, "week", params),
     queryFn: () => getCalendarWeekView({ data: params }),
-    staleTime: Infinity,
+    staleTime: weekStaleMs,
   });
 }

@@ -203,7 +203,7 @@ describe("a socket opened as an active member", () => {
     expect(await admin.next()).toContain("inbox");
   });
 
-  it("hears notifications when Meta stops a template and the admins are warned", async () => {
+  it("hears notifications when Meta stops a template", async () => {
     const confirmationId = await templateNamed(world.organization, "Confirmación del turno");
     await submitTemplate(world.organization, confirmationId, {
       status: "APPROVED",

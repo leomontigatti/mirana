@@ -17,10 +17,11 @@ const appSecret = "e2e-app-secret";
 const phoneNumberId = "100000000000000";
 const patientNumber = "5493514777001";
 const firstText = "Hola, ¿tienen turno para el viernes?";
+const heldNumber = "5493514777002";
 const secondText = "Y también el sábado, si hay lugar";
 
 /** A patient's text message, signed and posted to the webhook as Meta does. */
-async function patientWrites(request: APIRequestContext, text: string) {
+async function patientWrites(request: APIRequestContext, text: string, number = patientNumber) {
   const body = JSON.stringify({
     object: "whatsapp_business_account",
     entry: [
@@ -32,10 +33,10 @@ async function patientWrites(request: APIRequestContext, text: string) {
             value: {
               messaging_product: "whatsapp",
               metadata: { display_phone_number: "15550783881", phone_number_id: phoneNumberId },
-              contacts: [{ profile: { name: "Laura" }, wa_id: patientNumber }],
+              contacts: [{ profile: { name: "Laura" }, wa_id: number }],
               messages: [
                 {
-                  from: patientNumber,
+                  from: number,
                   id: `wamid.live-inbox-${crypto.randomUUID()}`,
                   timestamp: String(Math.floor(Date.now() / 1000)),
                   type: "text",
@@ -78,5 +79,31 @@ test("a patient's message shows in another member's open inbox and open conversa
 
   await expect(row).toContainText(secondText);
   await expect(chat).toContainText(secondText);
+  await admin.context().close();
+});
+
+test("keeps what a member typed when a colleague takes the conversation over", async ({
+  page,
+  browser,
+  request,
+}) => {
+  await patientWrites(request, firstText, heldNumber);
+  const lastDigits = heldNumber.slice(-4);
+  await page.goto("/conversaciones");
+  await page.getByRole("link", { name: new RegExp(lastDigits, "u") }).click();
+  await page.getByRole("button", { name: "Tomar conversación" }).click();
+  const reply = "Te confirmo el turno del viernes en un rato.";
+  await page.getByLabel("Respuesta").fill(reply);
+
+  const admin = await pageAs(browser, "admin");
+  await admin.goto("/conversaciones");
+  await admin.getByRole("link", { name: new RegExp(lastDigits, "u") }).click();
+  await admin.getByRole("button", { name: "Tomar conversación" }).click();
+
+  await expect(page.getByLabel("Respuesta")).toHaveCount(0);
+  await admin.getByRole("button", { name: "Devolver al asistente" }).click();
+  await page.getByRole("button", { name: "Tomar conversación" }).click();
+
+  await expect(page.getByLabel("Respuesta")).toHaveValue(reply);
   await admin.context().close();
 });

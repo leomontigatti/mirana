@@ -68,11 +68,13 @@ describe("the tables a transaction reports", () => {
     expect(reports).toEqual([["office"]]);
   });
 
-  it("keep a nested transaction's writes with the outer one's, reported once", async () => {
+  it("keep the writes of a nested transaction that committed, and the outer one's after it", async () => {
     const reports = await reportedBy((database) => {
       database.transaction((tx) => {
-        database.transaction(() => undefined);
-        tx.insert(office).values({ name: "Sede Norte", address: "Calle 1" }).run();
+        database.transaction((inner) => {
+          inner.insert(office).values({ name: "Sede Norte", address: "Calle 1" }).run();
+        });
+        tx.update(office).set({ name: "Sede Sur" }).where(eq(office.name, "Sede Norte")).run();
       });
     });
 
@@ -80,6 +82,7 @@ describe("the tables a transaction reports", () => {
   });
 
   it("leave a nested transaction that rolled back out of the report", async () => {
+    let refusal = "";
     const reports = await reportedBy((database) => {
       database.transaction((tx) => {
         try {
@@ -87,12 +90,14 @@ describe("the tables a transaction reports", () => {
             inner.insert(office).values({ name: "Sede Norte", address: "Calle 1" }).run();
             throw new Error("refused");
           });
-        } catch {
+        } catch (error) {
+          refusal = error instanceof Error ? error.message : "";
           tx.select().from(office).all();
         }
       });
     });
 
+    expect(refusal).toBe("refused");
     expect(reports).toEqual([[]]);
   });
 

@@ -56,6 +56,7 @@ function ConversationPage() {
   } = useSuspenseQuery(conversationQuery(viewer, conversationId));
   const { mensaje } = Route.useSearch();
   const [draft, setDraft] = useState<ReplyDraft | null>(null);
+  const [unsent, setUnsent] = useState({ conversationId: "", text: "" });
   const action = useHoldAction();
 
   if (!result.ok) {
@@ -92,6 +93,7 @@ function ConversationPage() {
       return;
     }
     setDraft({ id: Date.now(), conversationId: conversation.id, text });
+    setUnsent({ conversationId: conversation.id, text });
   }
 
   return (
@@ -129,6 +131,8 @@ function ConversationPage() {
         hold={hold}
         window={window}
         draft={liveDraft}
+        unsent={unsent.conversationId === conversation.id ? unsent.text : ""}
+        onUnsent={(text) => setUnsent({ conversationId: conversation.id, text })}
         // A practitioner answering what was handed to them is told reception reads it too.
         readByReception={open.some((handoff) => handoff.forPractitioner && handoff.mayAnswer)}
       />

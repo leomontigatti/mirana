@@ -127,15 +127,18 @@ function Calendar(props: {
 }) {
   const { week, search } = props;
   const navigate = useNavigate();
-  const [pickedAtClick, setPicked] = useState<PickedAppointment | null>(null);
+  const [pickedId, setPickedId] = useState<string | null>(null);
   // The dialog shows the appointment as the week now has it, and closes when it left the week.
-  const current = week.days
-    .flatMap((day) => day.cards)
-    .find((card) => card.id === pickedAtClick?.appointment.id);
-  if (pickedAtClick && !current) {
-    setPicked(null);
+  const current = week.days.flatMap((day) => day.cards).find((card) => card.id === pickedId);
+  if (pickedId && !current) {
+    setPickedId(null);
   }
-  const picked = pickedAtClick && current ? { ...pickedAtClick, appointment: current } : null;
+  const picked: PickedAppointment | null = current
+    ? {
+        appointment: current,
+        practitioner: { id: current.practitionerId, displayName: current.practitionerName },
+      }
+    : null;
   // A booking's page opens on the room and week viewed.
   const viewed = { consultorio: week.room.id, fecha: search.fecha };
 
@@ -180,19 +183,11 @@ function Calendar(props: {
             },
           })
         }
-        onOpen={(appointment) =>
-          setPicked({
-            appointment,
-            practitioner: {
-              id: appointment.practitionerId,
-              displayName: appointment.practitionerName,
-            },
-          })
-        }
+        onOpen={(appointment) => setPickedId(appointment.id)}
       />
       <AppointmentDialog
         picked={picked}
-        onClose={() => setPicked(null)}
+        onClose={() => setPickedId(null)}
         viewed={{ roomId: week.room.id, date: search.fecha }}
       />
     </div>

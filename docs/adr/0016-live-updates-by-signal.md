@@ -24,17 +24,17 @@ server functions it already uses.
 - **Topics are collected where the object already knows a call wrote.** `openDatabase` reports the
   tables a committed transaction wrote, or a statement run outside any (the alarm's hold returns),
   which `src/organization/live-topics.ts` maps to topics; a rolled-back transaction, or a nested
-  one that rolled back, reports none. The runtime sends the collected topics once the call's work
+  `database.transaction` that rolled back, reports none. A signal may name a table for a statement
+  that then failed (the logger sees a statement before it runs, and a `tx.transaction` shares its
+  outer's set): a screen then reads again for nothing, never the reverse. The runtime sends the collected topics once the call's work
   has returned (`armingOnWrite`) and after the alarm's jobs have run, so the outbox, the assistant's
   turns and the WhatsApp webhook signal without any of them doing so. A topic is derived from tables
   rather than named by each module, since `toReschedule` depends on schedules, closures, time off and
   members as much as on appointments, and a module that forgot to name one would leave a screen stale
   without a sign. Every table of the organization's schema is classified: in a topic's list in
   `live-topics.ts`, or in `silentTables` for the tables no live query reads. `live-topics.test.ts`
-  fails for a table in neither, so adding a table asks someone to decide. A transaction nested in
-  another joins it, so the outer one reports every table it wrote once (`database.workers.test.ts`,
-  which also drives an insert, an update, a delete and an upsert, so a Drizzle upgrade that changes
-  the logged SQL fails there).
+  fails for a table in neither, so adding a table asks someone to decide. The tables come from the SQL Drizzle logs, read by a pattern: a Drizzle upgrade that
+  changes its shape fails `database.workers.test.ts`.
 - **The bell signals on a write to `notification` only.** A notification's text also joins the
   appointment, patient and template it speaks of, but the row is written when the thing it reports
   happens, so the count and the list change with it. A later rename of a patient or template leaves an
