@@ -133,9 +133,9 @@ beside it, as a rounded panel inset on the sidebar's background (`Sidebar`'s `va
 - **A page has no title or subtitle**: the top bar's breadcrumbs name it, and a page never adds
   its own `<h1>` (`pnpm lint` enforces it). `PageHeader` takes what a page shows of itself:
   `actions`, the buttons that act on the whole page, at the end of the top bar (their icon alone
-  on a phone); `status`, its
-  record's `Badge`, right after the breadcrumbs; and `description` for a fact about the record
-  under the top bar, such as why a conversation was handed off. A page that is one card holding one form,
+  on a phone); and `status`, its record's `Badge`, right after the breadcrumbs. A state of the
+  record to know about, such as why a conversation was handed off, is an alert (Alerts).
+  A page that is one card holding one form,
   `/ingresar` and `/cambiar-contrasena`, is titled by its `CardTitle`.
 - **A refused detail page keeps its breadcrumbs**, above the refusal's `ErrorAlert`, with the
   way back to its list: `/conversaciones/$conversationId`.
@@ -508,7 +508,8 @@ The pages that are only their form show one problem in an `ErrorAlert`: `/ingres
   button's place.
 - **Who answers a conversation is a state**: a `Badge` after the breadcrumbs (`Asistente`,
   `Tomada por Rita Prueba`), with `Tomar conversación` or `Devolver al asistente` in the page's
-  `actions`.
+  `actions`. Each open handoff is an `info` alert above the chat, its reason as the title and
+  what the assistant leaves to it as the description.
 
 ## Alerts
 

@@ -4,6 +4,7 @@ import { useState } from "react";
 import * as z from "zod";
 
 import { ErrorAlert } from "#/components/admin-form.tsx";
+import { AlertStack } from "#/components/alert-stack.tsx";
 import { PageHeader } from "#/components/page-header.tsx";
 import { takeOverConversation } from "#/server/inbox.functions.ts";
 
@@ -14,7 +15,7 @@ import { conversationName } from "#/routes/_app/conversaciones/-labels.ts";
 import {
   HandoffActions,
   HandoffBadges,
-  HandoffDescription,
+  HandoffAlerts,
   HeldReplies,
 } from "#/routes/_app/conversaciones/-handoffs.tsx";
 import {
@@ -104,7 +105,6 @@ function ConversationPage() {
             <HandoffBadges handoffs={open} />
           </>
         }
-        description={<HandoffDescription handoffs={open} />}
         actions={
           <>
             <HandoffActions handoffs={open} />
@@ -112,6 +112,9 @@ function ConversationPage() {
           </>
         }
       />
+      <AlertStack>
+        <HandoffAlerts handoffs={open} />
+      </AlertStack>
       <HeldReplies handoffs={open} onUseReply={(text) => void putInReply(text)} />
       <ConversationChat
         conversationId={conversation.id}

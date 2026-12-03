@@ -1,6 +1,7 @@
 import { useState } from "react";
 
 import { ConfirmDialog } from "#/components/confirm-dialog.tsx";
+import { Alert, AlertDescription, AlertTitle } from "#/components/ui/alert.tsx";
 import { Badge } from "#/components/ui/badge.tsx";
 import { Button } from "#/components/ui/button.tsx";
 import { Spinner } from "#/components/ui/spinner.tsx";
@@ -79,20 +80,14 @@ export function HandoffBadges({ handoffs }: { handoffs: OpenHandoff[] }) {
   ));
 }
 
-/** Under the top bar: why each open handoff was made and what the assistant leaves to it. */
-export function HandoffDescription(props: { handoffs: OpenHandoff[] }) {
-  if (props.handoffs.length === 0) {
-    return null;
-  }
-  return (
-    <div className="text-muted-foreground flex flex-col gap-0.5 text-sm">
-      {props.handoffs.map((handoff) => (
-        <p key={handoff.id}>
-          {reasonOf(handoff)} · el asistente no responde sobre esto hasta que se cierre
-        </p>
-      ))}
-    </div>
-  );
+/** An `info` alert per open handoff: why it was made, and what the assistant leaves to it. */
+export function HandoffAlerts(props: { handoffs: OpenHandoff[] }) {
+  return props.handoffs.map((handoff) => (
+    <Alert key={handoff.id} variant="info">
+      <AlertTitle>{reasonOf(handoff)}</AlertTitle>
+      <AlertDescription>El asistente no responde sobre esto hasta que se cierre.</AlertDescription>
+    </Alert>
+  ));
 }
 
 /** The header's actions on the open handoffs: `Pasar al profesional`, and `Cerrar sin responder` for whoever may answer. */
