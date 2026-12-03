@@ -1,6 +1,5 @@
 import { BuildingIcon, DoorOpenIcon } from "lucide-react";
 import { Link, createFileRoute } from "@tanstack/react-router";
-import type { ReactNode } from "react";
 import * as z from "zod";
 
 import { ActionsMenu, ArchivedBadge } from "#/components/admin-form.tsx";
@@ -40,7 +39,6 @@ function Rooms() {
   if (!viewer.roles.includes("admin")) {
     return (
       <div className="flex flex-col gap-6">
-        <RoomsHeader />
         <RoomTable rooms={result.rooms} onlyInactive={result.onlyInactive} />
       </div>
     );
@@ -55,7 +53,7 @@ function EditRooms(props: { office: Office; rooms: Room[]; onlyInactive: boolean
   const roomDialog = useRoomDialog(props.office.id, props.rooms);
   return (
     <div className="flex flex-col gap-6">
-      <RoomsHeader
+      <PageHeader
         actions={
           <>
             <ActionsMenu disabled={false}>
@@ -76,17 +74,6 @@ function EditRooms(props: { office: Office; rooms: Room[]; onlyInactive: boolean
       />
       {roomDialog.dialog}
     </div>
-  );
-}
-
-/** The page's title and the line under it. */
-function RoomsHeader(props: { actions?: ReactNode }) {
-  return (
-    <PageHeader
-      title="Consultorios"
-      description="Los consultorios donde se atiende."
-      actions={props.actions}
-    />
   );
 }
 

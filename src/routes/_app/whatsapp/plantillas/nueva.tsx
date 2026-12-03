@@ -29,8 +29,6 @@ function NewTemplate() {
       body=""
       sent={null}
       organizationName={settings.organizationName}
-      title="Nueva plantilla"
-      description="Un mensaje de la organización a los pacientes de las prestaciones que la envíen."
       submitLabel={() => "Crear y enviar a Meta"}
       submitNote="Al crearla, se envía a Meta, que la revisa antes de que se pueda usar."
       lead={

@@ -75,8 +75,6 @@ function Registry({ listed }: { listed: PatientPage }) {
   return (
     <div className="flex flex-col gap-6">
       <PageHeader
-        title="Pacientes"
-        description="Los pacientes de toda la organización, con sus datos y coberturas."
         actions={
           <CreateButton can link={<Link to="/pacientes/nuevo" />}>
             Nuevo paciente

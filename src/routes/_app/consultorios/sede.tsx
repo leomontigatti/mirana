@@ -57,14 +57,7 @@ function OfficeForm({ office }: { office: Office }) {
   });
 
   return (
-    <ActionFormPage
-      page={page}
-      form={form}
-      title="Datos de la sede"
-      description="El nombre y el domicilio de la sede."
-      submitLabel="Guardar"
-      action={action}
-    >
+    <ActionFormPage page={page} form={form} submitLabel="Guardar" action={action}>
       <form.AppField name="name">
         {(field) => <field.TextField label="Nombre" size="half" required />}
       </form.AppField>

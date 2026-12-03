@@ -12,7 +12,7 @@ import {
 
 import { ConversationChat } from "#/routes/_app/conversaciones/-chat.tsx";
 import { pageHead } from "#/lib/page-title.ts";
-import { registeredName } from "#/routes/_app/conversaciones/-labels.ts";
+import { conversationName } from "#/routes/_app/conversaciones/-labels.ts";
 import {
   HandoffActions,
   HandoffBadges,
@@ -49,7 +49,7 @@ export const Route = createFileRoute("/_app/conversaciones/$conversationId")({
   head: ({ loaderData }) =>
     pageHead(
       loaderData?.conversation.ok
-        ? (registeredName(loaderData.conversation.conversation) ?? "Sin registrar")
+        ? conversationName(loaderData.conversation.conversation)
         : "Conversación",
     ),
   staticData: { crumbs: Crumbs },
@@ -65,7 +65,6 @@ function ConversationPage() {
   if (!result.ok) {
     return (
       <div className="flex flex-col gap-6">
-        <PageHeader title="Conversación" />
         <ErrorAlert message={refusalMessages[result.reason]} />
       </div>
     );
@@ -101,14 +100,13 @@ function ConversationPage() {
   return (
     <div className="flex flex-col gap-6">
       <PageHeader
-        title={registeredName(conversation) ?? "Sin registrar"}
         status={
           <>
             <HoldBadge hold={hold} />
             <HandoffBadges handoffs={open} />
           </>
         }
-        description={<HandoffDescription phone={conversation.phone} handoffs={open} />}
+        description={<HandoffDescription handoffs={open} />}
         actions={
           <>
             <HandoffActions handoffs={open} />
@@ -146,9 +144,7 @@ function Crumbs() {
     <PageCrumbs
       items={[
         {
-          label: conversation.ok
-            ? (registeredName(conversation.conversation) ?? "Sin registrar")
-            : "Conversación",
+          label: conversation.ok ? conversationName(conversation.conversation) : "Conversación",
         },
       ]}
     />

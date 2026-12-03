@@ -1,7 +1,6 @@
 import { Link, createFileRoute } from "@tanstack/react-router";
 
 import { RefusalMessage } from "#/components/admin-form.tsx";
-import { PageHeader } from "#/components/page-header.tsx";
 import { CoverageForm } from "#/components/patient-coverages.tsx";
 import { patientRefusalMessages } from "#/components/patient-save.ts";
 import { Button } from "#/components/ui/button.tsx";
@@ -35,7 +34,6 @@ function NewCoverage() {
   if (!insurers.ok || insurers.insurers.length === 0) {
     return (
       <div className="flex flex-col items-start gap-6">
-        <PageHeader title="Agregar cobertura" />
         <p className="text-muted-foreground">{noInsurers}</p>
         <Button
           variant="outline"
@@ -56,8 +54,6 @@ function NewCoverage() {
   return (
     <CoverageForm
       patientId={patientId}
-      title="Agregar cobertura"
-      description="La obra social o prepaga del paciente y su número de afiliado."
       initial={{ insurerId: "", plan: null, memberNumber: "" }}
       insurers={insurers.insurers}
       submitLabel="Agregar cobertura"

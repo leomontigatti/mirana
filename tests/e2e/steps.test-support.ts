@@ -1,8 +1,24 @@
+import { expect } from "@playwright/test";
 import type { Page } from "@playwright/test";
 
 import { formatLocalDate } from "#/lib/dates.ts";
 
-import { medicalServiceName } from "./world.test-support.ts";
+import { medicalServiceName, organizationName } from "./world.test-support.ts";
+
+/**
+ * Opens the account menu from the sidebar's organization and checks that it
+ * names `member`: who is signed in. A click before the page hydrates opens
+ * nothing, so it clicks until the menu shows.
+ */
+export async function expectSignedInAs(page: Page, member: string) {
+  await expect(async () => {
+    await page.getByRole("button", { name: organizationName, exact: true }).click();
+    await expect(page.getByRole("menu").getByText(member, { exact: true })).toBeVisible({
+      timeout: 1000,
+    });
+  }).toPass();
+  await page.keyboard.press("Escape");
+}
 
 // Browser steps more than one spec takes. Locators go by role and accessible
 // name; a date or a time in a name is the data the spec chose, never copy.

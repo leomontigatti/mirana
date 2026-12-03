@@ -28,8 +28,6 @@ function Staff() {
   return (
     <div className="flex flex-col gap-6">
       <PageHeader
-        title="Personal"
-        description="Las personas de la organización, con sus roles y su acceso."
         actions={
           <CreateButton can link={<Link to="/personal/nueva" />}>
             Nueva persona

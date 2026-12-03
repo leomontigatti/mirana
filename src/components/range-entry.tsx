@@ -62,8 +62,6 @@ interface Deletion<R extends string> {
  */
 export function EntryForm<R extends string>(props: {
   back: NavigateOptions;
-  title: string;
-  description?: string;
   subject: QuestionSubject;
   initial: RangeEntry | null;
   owner?: {
@@ -139,8 +137,6 @@ export function EntryForm<R extends string>(props: {
     <ActionFormPage
       page={page}
       form={form}
-      title={props.title}
-      description={props.description}
       submitLabel={props.submitLabel}
       creates={props.creates}
       record={record}

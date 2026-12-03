@@ -45,8 +45,6 @@ function PractitionerSchedules() {
   return (
     <div className="mx-auto flex max-w-3xl flex-col gap-6">
       <PageHeader
-        title={practitioner.displayName}
-        description="Qué días y en qué consultorio atiende cada semana."
         actions={
           <CreateButton
             can={canEdit}

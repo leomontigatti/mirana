@@ -2,7 +2,6 @@ import { ClockIcon } from "lucide-react";
 import { createFileRoute } from "@tanstack/react-router";
 
 import { NoPractitioners } from "#/components/empty-state.tsx";
-import { PageHeader } from "#/components/page-header.tsx";
 import { PractitionerTable, practitionerColumns } from "#/components/practitioner-table.tsx";
 import { getSchedulePractitioners } from "#/server/schedules.functions.ts";
 
@@ -25,10 +24,6 @@ function SchedulePractitioners() {
 
   return (
     <div className="flex flex-col gap-6">
-      <PageHeader
-        title="Horarios"
-        description="Qué días y en qué consultorio atiende cada profesional."
-      />
       {result.practitioners.length === 0 ? (
         <NoPractitioners />
       ) : (

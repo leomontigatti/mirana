@@ -15,7 +15,7 @@ const patient = seededPatients.at(-1)!;
 
 async function openAgenda(page: Page) {
   await page.goto("/agenda");
-  await expect(page.getByRole("heading", { level: 1, name: "Agenda" })).toBeVisible();
+  await expect(page.getByLabel("Ubicación").getByText("Agenda", { exact: true })).toBeVisible();
 }
 
 const filterButton = (page: Page, name: string | RegExp) => page.getByRole("button", { name });
@@ -81,7 +81,9 @@ async function openEdit(page: Page) {
   await page.goto("/pacientes");
   await page.getByRole("link", { name: fullName(patient) }).click();
   // A patient's page is their edit form, the address in its `Contacto` tab.
-  await expect(page.getByRole("heading", { level: 1, name: fullName(patient) })).toBeVisible();
+  await expect(
+    page.getByLabel("Ubicación").getByText(fullName(patient), { exact: true }),
+  ).toBeVisible();
   await page.getByRole("tab", { name: "Contacto" }).click();
   await expect(page.getByLabel("Domicilio")).toBeEditable();
 }

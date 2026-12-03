@@ -1,14 +1,14 @@
 import { Outlet, createFileRoute, redirect, useRouter } from "@tanstack/react-router";
+import { useState } from "react";
 
 import { passwordChangePath } from "#/components/app-nav.ts";
 import { AppBreadcrumbs } from "#/components/app-breadcrumbs.tsx";
 import { AppSidebar } from "#/components/app-sidebar.tsx";
 import { NavigationProgress } from "#/components/navigation-progress.tsx";
-import { NotificationsBell } from "#/components/notifications-bell.tsx";
 import { serverAnswer, shownPath } from "#/components/save-failure.ts";
+import { TopBarSlotsContext } from "#/components/page-header.tsx";
 import { useSignOut } from "#/components/sign-in-provider.tsx";
 import { Separator } from "#/components/ui/separator.tsx";
-import { UserMenu } from "#/components/user-menu.tsx";
 import { SidebarInset, SidebarProvider, SidebarTrigger } from "#/components/ui/sidebar.tsx";
 import { TooltipProvider } from "#/components/ui/tooltip.tsx";
 import { useSessionGuard } from "#/hooks/use-session-guard.ts";
@@ -64,6 +64,8 @@ function AppShell() {
   const { counts, sidebarOpen } = Route.useLoaderData();
   const router = useRouter();
   const endSession = useSignOut();
+  const [statusSlot, setStatusSlot] = useState<HTMLElement | null>(null);
+  const [actionsSlot, setActionsSlot] = useState<HTMLElement | null>(null);
 
   useSessionGuard(viewer.userId);
 
@@ -81,23 +83,32 @@ function AppShell() {
     <TooltipProvider>
       <NavigationProgress />
       <SidebarProvider defaultOpen={sidebarOpen}>
-        <AppSidebar viewer={viewer} counts={{ toReschedule: counts.toReschedule }} />
+        <AppSidebar
+          viewer={viewer}
+          counts={{ toReschedule: counts.toReschedule }}
+          unreadNotifications={counts.unreadNotifications}
+          onSignOut={() => void signOut()}
+        />
         <SidebarInset className="min-w-0">
-          <header className="flex items-center gap-2 border-b px-4 py-2">
+          <header className="flex min-h-12 flex-wrap items-center gap-2 border-b px-4 py-2">
             <SidebarTrigger />
             <Separator
               orientation="vertical"
               className="data-vertical:h-4 data-vertical:self-auto"
             />
             <AppBreadcrumbs />
-            <div className="ml-auto flex items-center gap-1">
-              <NotificationsBell unread={counts.unreadNotifications} />
-              <UserMenu viewer={viewer} onSignOut={() => void signOut()} />
-            </div>
+            <div ref={setStatusSlot} className="flex items-center gap-2 empty:hidden" />
+            <div
+              ref={setActionsSlot}
+              data-slot="top-bar-actions"
+              className="ml-auto flex flex-wrap items-center gap-2 empty:hidden"
+            />
           </header>
-          <div className="flex flex-1 flex-col p-6 *:has-data-[slot=empty]:flex-1">
-            <Outlet />
-          </div>
+          <TopBarSlotsContext.Provider value={{ status: statusSlot, actions: actionsSlot }}>
+            <div className="flex flex-1 flex-col p-6 *:has-data-[slot=empty]:flex-1">
+              <Outlet />
+            </div>
+          </TopBarSlotsContext.Provider>
         </SidebarInset>
       </SidebarProvider>
     </TooltipProvider>

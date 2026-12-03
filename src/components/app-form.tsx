@@ -71,7 +71,7 @@ type InputProps = Pick<
  */
 export function FormGrid(props: Omit<ComponentProps<typeof FieldSet>, "className">) {
   return (
-    <div className="@container">
+    <div className="@container has-[>fieldset:empty]:hidden">
       <FieldSet
         className="grid grid-cols-1 @md:grid-cols-6 @md:[&>*]:col-span-6 @md:[&>[data-size=quarter]]:col-span-3 @md:[&>[data-size=third]]:col-span-3 @md:[&>[data-size][data-starts-row]]:col-start-1 @[56.25rem]:grid-cols-12 @[56.25rem]:[&>*]:col-span-12 @[56.25rem]:[&>[data-size=half]]:col-span-6 @[56.25rem]:[&>[data-size=third]]:col-span-4"
         {...props}

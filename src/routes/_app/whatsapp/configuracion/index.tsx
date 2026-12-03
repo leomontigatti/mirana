@@ -1,7 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 
 import { RefusalMessage } from "#/components/admin-form.tsx";
-import { PageHeader } from "#/components/page-header.tsx";
 import { templateRefusalMessages } from "#/lib/whatsapp-template-copy.ts";
 import { getWhatsappSettings } from "#/server/whatsapp.functions.ts";
 
@@ -25,10 +24,6 @@ function WhatsappSettings() {
   }
   return (
     <div className="flex flex-col gap-6">
-      <PageHeader
-        title="Configuración"
-        description="Cómo la organización escribe a los pacientes por WhatsApp."
-      />
       <NumberSection settings={settings} />
       <CommunicationRulesSection settings={settings} />
       <HandoffContactsSection settings={settings} />
