@@ -77,7 +77,10 @@ export function useFormAction<R extends string>(
      * back to; reloading here would reload the form too, and what was saved can
      * take the form away (a schedule ended yesterday can no longer be changed).
      */
-    save: (action: Action) => attempt(action, () => invalidateLiveQueries(queryClient)),
+    save: (action: Action) =>
+      attempt(action, async () => {
+        void invalidateLiveQueries(queryClient);
+      }),
   };
 }
 
