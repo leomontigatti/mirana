@@ -59,9 +59,9 @@ does when none is written yet.
 
 ## The organization's schema
 
-The object's schema is `src/organization/schema.ts`, with its WhatsApp tables in
-`whatsapp-schema.ts`. Its migrations are generated from
-it and committed under `src/organization/migrations/`; every object applies the ones it
+The object's schema is the files `drizzle.organization.config.ts` lists, starting with
+`src/organization/schema.ts`. Its migrations are generated from
+them and committed under `src/organization/migrations/`; every object applies the ones it
 has not run when it starts.
 
 1. Change the schema.

@@ -34,7 +34,7 @@ src/
 │   │                  `as()`, the authorization every method goes through), one module per area
 │   │                  (`members.ts`, `audit.ts`, …), `conversation-access.ts` (who reads a WhatsApp
 │   │                  conversation and who answers its handoffs, ADR-0013), `encryption.ts` (the organization's key),
-│   │                  `schema.ts` and `whatsapp-schema.ts` (its SQLite schema) and `migrations/` (generated, applied on start)
+│   │                  the `*schema.ts` files `drizzle.organization.config.ts` lists (its SQLite schema) and `migrations/` (generated, applied on start)
 ├── dev/               the dev organization: `world.ts` (its made-up data), `seed.ts` (fills it);
 │                      `fake-meta.ts` (Meta answered inside the Worker, for the browser suite),
 │                      `fake-meta-media.ts` (the made-up media it serves)
@@ -68,7 +68,7 @@ docs/adr/              decisions; docs/agents/ operative rules; docs/domain/ the
 - **A server function**: in a `*.functions.ts` file, it only calls
   `withOrganization((organization, caller) => organization.<method>(caller, data))`
   (`src/server/with-organization.ts`). A refusal comes back as `{ ok: false, reason }`.
-- **A schema change**: edit `src/organization/schema.ts` (or `whatsapp-schema.ts` for a WhatsApp table), run `pnpm organization:generate`,
+- **A schema change**: edit the schema file `drizzle.organization.config.ts` lists for the table (`src/organization/schema.ts` for a new area), run `pnpm organization:generate`,
   and review the generated SQL. Migrations on `main` are never edited.
 - **A background job**: a row in the organization's object and its one alarm (ADR-0008):
   `src/organization/outbox.ts` sends the messages to patients when due

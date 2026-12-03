@@ -7,7 +7,7 @@ import { Spinner } from "#/components/ui/spinner.tsx";
 import { WhatsappBubble } from "#/components/whatsapp-bubble.tsx";
 import { WhatsappStatus } from "#/components/whatsapp-status.tsx";
 import type { ShownStatus } from "#/components/whatsapp-status.tsx";
-import type { ShownLateReply } from "#/organization/late-replies.ts";
+import type { ShownLateReply } from "#/organization/late-replies-shown.ts";
 import { withdrawLateReply } from "#/server/inbox.functions.ts";
 
 import { messageClock } from "#/routes/_app/conversaciones/-labels.ts";

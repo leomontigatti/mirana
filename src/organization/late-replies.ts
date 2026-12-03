@@ -3,8 +3,8 @@ import { and, asc, eq, gte, inArray, isNull, ne, or, sql } from "drizzle-orm";
 import { lateReplyChanceMs, lateReplyReferenceSchema } from "#/lib/conversation-holds.ts";
 import type { LateReplyReference } from "#/lib/conversation-holds.ts";
 import { isWindowOpen } from "#/lib/conversation-window.ts";
+import { errorClass, log } from "#/lib/log.ts";
 import { eventKindTemplates } from "#/lib/outbox.ts";
-import { isOneOf } from "#/lib/is-one-of.ts";
 import { fillTemplate } from "#/lib/template-filling.ts";
 import type { OutboxDropReason } from "#/lib/outbox.ts";
 
@@ -16,13 +16,9 @@ import type { WhatsappCloud } from "#/organization/graph-api.ts";
 import type { Acting } from "#/organization/members.ts";
 import { notifiedPatientOf, notify } from "#/organization/notifications.ts";
 import { settleReply } from "#/organization/personal-replies.ts";
-import { member, patient } from "#/organization/schema.ts";
-import {
-  conversation,
-  lateReply,
-  outboxMessage,
-  whatsappMessage,
-} from "#/organization/whatsapp-schema.ts";
+import { patient } from "#/organization/schema.ts";
+import { lateReply } from "#/organization/late-reply-schema.ts";
+import { conversation, outboxMessage, whatsappMessage } from "#/organization/whatsapp-schema.ts";
 import { reach, send } from "#/organization/sending.ts";
 import { approvedVersion } from "#/organization/whatsapp-templates.ts";
 import { lastIncomingAt, patientsReachedAt } from "#/organization/whatsapp-messages.ts";
@@ -277,27 +273,45 @@ function nextLateReplyAlarm(database: Database, cloud: WhatsappCloud): number | 
  * Marks `waiting` not delivered, or `unconfirmed` when Meta may have taken
  * it, and tells its writer, once; a template it alone waited behind is
  * dropped, for `reason`: `answered` when the patient wrote, so the template
- * had nothing left to reopen.
+ * had nothing left to reopen. The mark holds even when dropping the template
+ * or telling its writer throws, so the alarm never settles it again.
  */
 function notDelivered(
-  database: Database,
+  database: Writer,
   waiting: Waiting,
   reason: "answered" | "replyNotDelivered",
   state: "notDelivered" | "unconfirmed" = "notDelivered",
 ) {
   database.transaction((tx) => {
-    dropUnneededReopen(tx, waiting, reason);
     const marked = tx
       .update(lateReply)
       .set({ state })
       .where(and(eq(lateReply.id, waiting.id), eq(lateReply.state, "waiting")))
       .returning({ id: lateReply.id })
       .get();
-    if (marked) {
-      notify(tx, [waiting.writtenBy], {
-        kind: state === "unconfirmed" ? "replyUnconfirmed" : "replyNotDelivered",
-        conversationId: waiting.conversationId,
-        patientId: notifiedPatientOf(tx, waiting.conversationId),
+    if (!marked) {
+      return;
+    }
+    try {
+      tx.transaction((inner) => dropUnneededReopen(inner, waiting, reason));
+    } catch (error) {
+      log.error("late-reply", "dropping a late reply's template threw", {
+        lateReplyId: waiting.id,
+        error: errorClass(error),
+      });
+    }
+    try {
+      tx.transaction((inner) =>
+        notify(inner, [waiting.writtenBy], {
+          kind: state === "unconfirmed" ? "replyUnconfirmed" : "replyNotDelivered",
+          conversationId: waiting.conversationId,
+          patientId: notifiedPatientOf(inner, waiting.conversationId),
+        }),
+      );
+    } catch (error) {
+      log.error("late-reply", "telling a late reply's writer threw", {
+        lateReplyId: waiting.id,
+        error: errorClass(error),
       });
     }
   });
@@ -392,10 +406,10 @@ function stillWaiting(database: Writer, id: string) {
 /**
  * Sends `waiting` as its writer wrote it. A limit on the number, or anything
  * else that keeps it from going now, leaves it waiting; Meta refusing it
- * makes it not delivered, for its writer to try again. A send that threw is
- * unconfirmed, not sent again: Meta may have taken it before the answer was
- * lost, and its send takes no idempotency key. An eviction before that is
- * recorded leaves it waiting, so the next alarm sends it again.
+ * makes it not delivered, for its writer to try again. A send that threw, or
+ * whose answer could not be stored, is unconfirmed, not sent again: Meta may
+ * have taken it, and its send takes no idempotency key. An eviction before
+ * that is recorded leaves it waiting, so the next alarm sends it again.
  */
 async function deliver(database: Database, cloud: WhatsappCloud, waiting: Waiting) {
   if (!stillWaiting(database, waiting.id)) {
@@ -428,11 +442,17 @@ async function deliver(database: Database, cloud: WhatsappCloud, waiting: Waitin
       .where(eq(lateReply.id, waiting.id))
       .run();
     dropUnneededReopen(tx, waiting, "answered");
+  }).catch((error: unknown) => {
+    log.error("late-reply", "sending a late reply threw", {
+      lateReplyId: waiting.id,
+      error: errorClass(error),
+    });
+    return null;
   });
-  if (!sent.ok && sent.reason === "notReached") {
+  if (!sent || (!sent.ok && sent.reason === "notReached")) {
     notDelivered(database, waiting, "answered", "unconfirmed");
   }
-  if (!sent.ok && sent.reason === "refused") {
+  if (sent && !sent.ok && sent.reason === "refused") {
     notDelivered(database, waiting, "answered");
   }
 }
@@ -463,16 +483,52 @@ function reopenAgain(database: Database, waiting: Waiting) {
   });
 }
 
+/** The alarm's tries at settling a late reply that may throw before it stops waiting. */
+const maxLateReplyAttempts = 5;
+
+/**
+ * Counts a try at settling `waiting` that threw; the last one makes it not
+ * delivered (`notDelivered`), so a reply that throws each time stops waiting
+ * and its writer is told.
+ */
+function countFailedAttempt(database: Database, waiting: Waiting) {
+  database.transaction((tx) => {
+    const counted = tx
+      .update(lateReply)
+      .set({ attempts: sql`${lateReply.attempts} + 1` })
+      .where(and(eq(lateReply.id, waiting.id), eq(lateReply.state, "waiting")))
+      .returning({ attempts: lateReply.attempts })
+      .get();
+    if (counted && counted.attempts >= maxLateReplyAttempts) {
+      log.error("late-reply", "a late reply failed every attempt", { lateReplyId: waiting.id });
+      notDelivered(tx, waiting, "replyNotDelivered");
+    }
+  });
+}
+
 /**
  * Settles every late reply that is due, oldest first: the object's alarm.
  * One the patient answered goes, or waits behind the template again when the
  * window that answer opened closed first; one whose template's chance ended
- * without an answer is not delivered.
+ * without an answer is not delivered. One that throws counts a failed
+ * attempt (`countFailedAttempt`).
  */
 async function settleLateReplies(database: Database, cloud: WhatsappCloud) {
   const failures: unknown[] = [];
   for (const one of waitingReplies(database)) {
-    await settleLateReply(database, cloud, one).catch((error: unknown) => failures.push(error));
+    try {
+      await settleLateReply(database, cloud, one);
+    } catch (error) {
+      failures.push(error);
+      try {
+        countFailedAttempt(database, one);
+      } catch (countError) {
+        log.error("late-reply", "counting a late reply's failed attempt threw", {
+          lateReplyId: one.id,
+          error: errorClass(countError),
+        });
+      }
+    }
   }
   // One that throws keeps none after it from settling; the alarm then fails as it did.
   if (failures.length > 0) {
@@ -497,83 +553,6 @@ async function settleLateReply(database: Database, cloud: WhatsappCloud, one: Wa
   if (endsAt !== null && endsAt <= now) {
     notDelivered(database, one, "replyNotDelivered");
   }
-}
-
-/** The states a late reply is shown in: a delivered one is a message, a withdrawn one is gone. */
-const shownLateReplyStates = ["waiting", "notDelivered", "unconfirmed"] as const;
-
-/** A late reply as the inbox shows it, while it waits or once it was not delivered or is unconfirmed. */
-export interface ShownLateReply {
-  id: string;
-  /** Its writer, by name. */
-  writer: string;
-  writtenAt: number;
-  state: (typeof shownLateReplyStates)[number];
-  /** Whether the reader wrote it, so may withdraw it while it waits. */
-  mine: boolean;
-  /** Its words, under its writer's name. */
-  text: string;
-}
-
-/** A late reply its writer withdrew, as the inbox shows it: who and when, never its words. */
-export interface WithdrawnReply {
-  id: string;
-  /** Its writer, by name. */
-  writer: string;
-  withdrawnAt: number;
-}
-
-/** The late replies of `conversationId` their writers withdrew, oldest first. */
-export function withdrawnRepliesShown(
-  database: Database,
-  conversationId: string,
-): WithdrawnReply[] {
-  return (
-    database
-      // A withdrawn reply changes no more, so its last update is its withdrawal.
-      .select({ id: lateReply.id, writer: member.name, withdrawnAt: lateReply.updatedAt })
-      .from(lateReply)
-      .innerJoin(member, eq(member.userId, lateReply.writtenBy))
-      .where(and(eq(lateReply.conversationId, conversationId), eq(lateReply.state, "withdrawn")))
-      .orderBy(asc(lateReply.updatedAt), asc(sql`${lateReply}.rowid`))
-      .all()
-  );
-}
-
-/**
- * The late replies of `conversationId` not delivered yet, oldest first, as
- * the member `readerId` reads them: a delivered one is a message, a
- * withdrawn one is gone.
- */
-export function lateRepliesShown(
-  database: Database,
-  conversationId: string,
-  readerId: string,
-): ShownLateReply[] {
-  return database
-    .select({
-      id: lateReply.id,
-      writer: member.name,
-      writtenBy: lateReply.writtenBy,
-      writtenAt: lateReply.createdAt,
-      state: lateReply.state,
-      text: lateReply.text,
-    })
-    .from(lateReply)
-    .innerJoin(member, eq(member.userId, lateReply.writtenBy))
-    .where(
-      and(
-        eq(lateReply.conversationId, conversationId),
-        inArray(lateReply.state, [...shownLateReplyStates]),
-      ),
-    )
-    .orderBy(asc(lateReply.createdAt), asc(sql`${lateReply}.rowid`))
-    .all()
-    .map(({ state, writtenBy, ...one }) => ({
-      ...one,
-      state: isOneOf(shownLateReplyStates, state) ? state : "notDelivered",
-      mine: writtenBy === readerId,
-    }));
 }
 
 /** The late replies waiting behind the reopen template, settled when the patient answers or its chance ends. */
