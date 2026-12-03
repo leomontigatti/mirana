@@ -35,8 +35,6 @@ function Insurers() {
   return (
     <div className="flex flex-col gap-6">
       <PageHeader
-        title="Obras sociales y prepagas"
-        description="Las coberturas que se pueden cargar en cada paciente."
         actions={
           <CreateButton can={isAdmin} link={<Link to="/obras-sociales/nueva" />}>
             Nueva obra social o prepaga

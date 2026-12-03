@@ -12,11 +12,7 @@ import {
 } from "#/lib/appointments.ts";
 import { getAppointmentRecord, markAppointmentCancelled } from "#/server/appointments.functions.ts";
 
-import {
-  AppointmentPage,
-  appointmentBack,
-  appointmentSummary,
-} from "#/routes/_app/agenda/-appointment-page.tsx";
+import { AppointmentPage, appointmentBack } from "#/routes/_app/agenda/-appointment-page.tsx";
 import type { LoadedAppointment } from "#/routes/_app/agenda/-appointment-page.tsx";
 import { statusRefusalMessages } from "#/routes/_app/agenda/-appointment-status.tsx";
 import { fixedCrumbs } from "#/components/app-breadcrumbs.tsx";
@@ -74,14 +70,7 @@ function CancelForm({ loaded }: { loaded: LoadedAppointment }) {
   });
 
   return (
-    <ActionFormPage
-      page={page}
-      form={form}
-      title="Cancelar turno"
-      description={appointmentSummary(loaded)}
-      submitLabel="Cancelar turno"
-      action={action}
-    >
+    <ActionFormPage page={page} form={form} submitLabel="Cancelar turno" action={action}>
       <form.AppField name="cancelledBy">
         {(field) => (
           <field.SelectField

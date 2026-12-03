@@ -160,8 +160,6 @@ function EditForm(props: { template: ListedTemplate; organizationName: string })
       body={latest?.body ?? template.draft ?? ""}
       sent={latest ? { body: latest.body, buttons: latest.buttons } : null}
       organizationName={props.organizationName}
-      title="Editar plantilla"
-      description={template.name}
       submitLabel={(submits) => (submits ? "Guardar y enviar a Meta" : "Guardar")}
       versionNote={versionNote}
       followsTrato={template.followsTrato}

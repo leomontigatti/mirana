@@ -27,8 +27,6 @@ function NewClosure() {
   return (
     <EntryForm
       back={{ to: "/cierres" }}
-      title="Nuevo cierre"
-      description="Los días u horas en que no se atiende."
       subject="closure"
       initial={null}
       submitLabel="Crear cierre"

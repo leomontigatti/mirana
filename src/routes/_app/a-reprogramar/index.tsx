@@ -4,7 +4,6 @@ import { cn } from "cn";
 
 import { EmptyState } from "#/components/empty-state.tsx";
 import { RefusalMessage } from "#/components/admin-form.tsx";
-import { PageHeader } from "#/components/page-header.tsx";
 import { Button } from "#/components/ui/button.tsx";
 import { practitionerColorClasses } from "#/lib/practitioner-colors.ts";
 import { getToReschedule } from "#/server/appointments.functions.ts";
@@ -57,10 +56,6 @@ function ToRescheduleList() {
   }
   return (
     <div className="flex flex-col gap-6">
-      <PageHeader
-        title="Turnos a reprogramar"
-        description="Los turnos que quedaron fuera de horario, por una licencia, un cierre o un cambio, para mover o cancelar."
-      />
       {result.appointments.length === 0 ? (
         <EmptyState
           icon={CalendarSyncIcon}

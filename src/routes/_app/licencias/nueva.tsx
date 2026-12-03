@@ -28,8 +28,6 @@ function NewTimeOff() {
   return (
     <EntryForm
       back={{ to: "/licencias" }}
-      title="Nueva licencia"
-      description="Los días u horas en que un profesional no atiende."
       subject="timeOff"
       initial={null}
       submitLabel="Crear licencia"

@@ -1,6 +1,5 @@
 import { CheckIcon, CirclePlusIcon } from "lucide-react";
-import { useRef, useState } from "react";
-import type { KeyboardEvent } from "react";
+import { useState } from "react";
 
 import { matchingOptions, optionSections } from "#/components/filter-groups.ts";
 import type { FilterGroup } from "#/components/filter-groups.ts";
@@ -96,22 +95,9 @@ function FilterOptionList(props: { group: FilterGroup; onPick: (value: string) =
   const hasSearch = group.options.length > searchableOptionCount;
   const options = matchingOptions(group.options, query);
   const searchLabel = `Buscar ${group.label.toLocaleLowerCase("es")}`;
-  const list = useRef<HTMLDivElement>(null);
-
-  // Up and down move between the values, as in a menu; Tab still leaves the list.
-  function moveFocus(event: KeyboardEvent<HTMLDivElement>) {
-    if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return;
-    const buttons = [...(list.current?.querySelectorAll("button") ?? [])];
-    if (buttons.length === 0) return;
-    event.preventDefault();
-    const at = buttons.findIndex((button) => button === document.activeElement);
-    const step = event.key === "ArrowDown" ? 1 : -1;
-    const next = at === -1 ? (step === 1 ? 0 : buttons.length - 1) : at + step;
-    buttons.at(next % buttons.length)?.focus();
-  }
 
   return (
-    <div className="flex flex-col gap-1" onKeyDown={moveFocus}>
+    <div className="flex flex-col gap-1">
       {hasSearch && (
         <Input
           autoFocus
@@ -121,7 +107,7 @@ function FilterOptionList(props: { group: FilterGroup; onPick: (value: string) =
           onChange={(event) => setQuery(event.target.value)}
         />
       )}
-      <div ref={list} className="flex max-h-72 flex-col overflow-y-auto">
+      <div className="flex max-h-72 flex-col overflow-y-auto">
         {optionSections(options).map((section) => (
           <div key={section.name ?? ""} className="flex flex-col">
             {section.name && (

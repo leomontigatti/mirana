@@ -7,7 +7,6 @@ import * as z from "zod";
 import { OptionSelect } from "#/components/option-select.tsx";
 import { EmptyState, NoPractitioners } from "#/components/empty-state.tsx";
 import { ErrorAlert, RefusalMessage } from "#/components/admin-form.tsx";
-import { PageHeader } from "#/components/page-header.tsx";
 import { DateInput } from "#/components/date-time-input.tsx";
 import { Button } from "#/components/ui/button.tsx";
 import { Card, CardContent, CardHeader, CardTitle } from "#/components/ui/card.tsx";
@@ -75,10 +74,6 @@ function Availability() {
 
   return (
     <div className="mx-auto flex max-w-3xl flex-col gap-6">
-      <PageHeader
-        title="Disponibilidad"
-        description="Los horarios libres para dar un turno, sin licencias, cierres ni turnos ya dados."
-      />
       {result.practitioners.length === 0 ? (
         <NoPractitioners />
       ) : (

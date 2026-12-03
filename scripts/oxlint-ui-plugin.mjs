@@ -6,7 +6,7 @@
 // - `require-no-validate`: a `<form>` without `noValidate`.
 // - `require-post-method`: a `<form>` without `method="post"`.
 // - `alert-structure`: an `Alert` without its title and description.
-// - `no-raw-page-title`: an `<h1>` where `PageHeader` belongs.
+// - `no-raw-page-title`: an `<h1>`, where the breadcrumbs name the page.
 // - `no-bare-label`: `Label` where `FieldLabel` belongs.
 // - `no-raw-table`: a `<table>` or the ui `Table` where `DataTable` belongs.
 // - `no-raw-empty`: the ui `Empty` where `EmptyState` belongs.
@@ -22,6 +22,7 @@
 // - `no-icon-stroke`: an icon that sets its own stroke.
 // - `no-cursor-class`: a pointer or default cursor set by a screen.
 // - `state-colours`: a state's tint or its text on the tint drawn by a screen.
+// - `no-key-handler`: a key handler or a key listener of our own (coding-standards.md § Keyboard).
 
 const REPLACEMENTS = new Map([
   ["button", "Button"],
@@ -242,11 +243,11 @@ const noRawPageTitle = {
   meta: {
     type: "suggestion",
     docs: {
-      description: "A page's title comes from PageHeader.",
+      description: "A page has no title of its own: the breadcrumbs name it.",
     },
     messages: {
       title:
-        "Use PageHeader for the page's title: it keeps the title's size, the link to the page above and the actions in one place on every screen (style guide, Page shell).",
+        "A page has no <h1>: the top bar's breadcrumbs name it, and PageHeader puts its status and actions in the top bar (style guide, Page shell).",
     },
     schema: [],
   },
@@ -724,6 +725,42 @@ const noIconStroke = {
   },
 };
 
+const KEY_EVENTS = /^key(down|up|press)$/;
+const KEY_PROPS = /^onKey(Down|Up|Press)(Capture)?$/;
+
+const noKeyHandler = {
+  meta: {
+    type: "problem",
+    docs: { description: "The keyboard is Tab and what the browser and Base UI give a control." },
+    messages: {
+      key: "`{{name}}` is a key handler of our own: the keyboard is Tab and what the browser and Base UI give a control, and a shortcut is Leo's decision, not part of another change (docs/agents/coding-standards.md § Keyboard).",
+    },
+    schema: [],
+  },
+  create(context) {
+    return {
+      JSXAttribute(node) {
+        const name = node.name?.name;
+        if (typeof name !== "string" || !KEY_PROPS.test(name)) return;
+        context.report({ node, messageId: "key", data: { name } });
+      },
+      // Props built as an object and spread onto an element.
+      Property(node) {
+        if (node.computed || node.parent.type !== "ObjectExpression") return;
+        const name = node.key.name ?? node.key.value;
+        if (typeof name !== "string" || !KEY_PROPS.test(name)) return;
+        context.report({ node, messageId: "key", data: { name } });
+      },
+      CallExpression(node) {
+        if ((node.callee.property ?? node.callee).name !== "addEventListener") return;
+        const event = node.arguments[0];
+        if (event?.type !== "Literal" || !KEY_EVENTS.test(event.value)) return;
+        context.report({ node, messageId: "key", data: { name: event.value } });
+      },
+    };
+  },
+};
+
 export default {
   meta: { name: "ui" },
   rules: {
@@ -733,6 +770,7 @@ export default {
     "motion-tokens": motionTokens,
     "no-cursor-class": noCursorClass,
     "no-icon-stroke": noIconStroke,
+    "no-key-handler": noKeyHandler,
     "no-bare-label": noBareLabel,
     "no-raw-date-format": noRawDateFormat,
     "no-raw-form": noRawForm,

@@ -7,7 +7,6 @@ import { useAppForm } from "#/components/app-form.tsx";
 import { FormProblemsContext } from "#/components/field-problem.tsx";
 import type { FieldProblem } from "#/components/form-problems.ts";
 import { EmptyState } from "#/components/empty-state.tsx";
-import { PageHeader } from "#/components/page-header.tsx";
 import { RecordSection } from "#/components/record-section.tsx";
 import { serverAnswer, shownPath } from "#/components/save-failure.ts";
 import { Button } from "#/components/ui/button.tsx";
@@ -41,9 +40,6 @@ type Scenario = Extract<
   { ok: true }
 >["scenarios"][number];
 
-const description =
-  "Escribí como el paciente y mirá cómo responde el asistente sobre la agenda real. Nada se guarda ni se envía.";
-
 function AssistantSandbox() {
   const listed = Route.useLoaderData();
   if (!listed.ok) {
@@ -52,7 +48,6 @@ function AssistantSandbox() {
   const [first] = listed.scenarios;
   return (
     <div className="flex flex-col gap-6">
-      <PageHeader title="Prueba del asistente" description={description} />
       {first === undefined ? (
         <EmptyState
           icon={CalendarIcon}

@@ -119,8 +119,6 @@ export function TemplateForm(props: {
   body: string;
   /** Fills `{{organizacion}}` in the preview. */
   organizationName: string;
-  title: string;
-  description?: string;
   /** The submit button's label, by whether a save submits the template to Meta. */
   submitLabel: (submits: boolean) => string;
   /** The text and buttons of the version at Meta now, against which a change is sent; none for one never sent. */
@@ -235,8 +233,6 @@ export function TemplateForm(props: {
     <FormPage
       page={page}
       form={form}
-      title={props.title}
-      description={props.description}
       submitLabel={props.submitLabel(submits)}
       submitNote={props.submitNote}
       creates={templateId === null}

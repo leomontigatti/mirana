@@ -36,8 +36,6 @@ function NewSchedule() {
   return (
     <ScheduleForm
       practitionerId={practitioner.id}
-      title="Nuevo horario"
-      description="Los días y horas en que el profesional atiende, y en qué consultorio."
       rooms={rooms}
       initial={emptyInitial}
       dateLabel="Desde"

@@ -5,7 +5,6 @@ import { useState } from "react";
 
 import { RefusalMessage } from "#/components/admin-form.tsx";
 import { EmptyState } from "#/components/empty-state.tsx";
-import { PageHeader } from "#/components/page-header.tsx";
 import { serverAnswer, shownPath } from "#/components/save-failure.ts";
 import { Badge } from "#/components/ui/badge.tsx";
 import { Button } from "#/components/ui/button.tsx";
@@ -98,10 +97,6 @@ function NotificationList() {
   }
   return (
     <div className="flex flex-col gap-6">
-      <PageHeader
-        title="Notificaciones"
-        description="Los avisos para vos: derivaciones, turnos cancelados por WhatsApp, pedidos de baja y avisos de Meta."
-      />
       {result.notifications.length === 0 ? (
         <EmptyState
           icon={BellIcon}

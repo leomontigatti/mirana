@@ -4,10 +4,10 @@ import type { Page } from "@playwright/test";
 import { appointmentCard, fillBooking, openBooking } from "./steps.test-support.ts";
 import { fullName, nextWeek, seededPatients, storageStateOf } from "./world.test-support.ts";
 
-// Where focus goes when a filter is added or removed and when a form refuses
-// what was sent, and the question before leaving a form with unsaved changes:
-// what a keyboard or screen reader user follows, and what keeps an edit from
-// being lost.
+// Where focus goes when a filter is added or removed, when a control hands
+// over to the box it works on and when a form refuses what was sent, and the
+// question before leaving a form with unsaved changes: what a keyboard user
+// follows, and what keeps an edit from being lost.
 
 test.use({ storageState: storageStateOf("admin") });
 
@@ -15,7 +15,7 @@ const patient = seededPatients.at(-1)!;
 
 async function openAgenda(page: Page) {
   await page.goto("/agenda");
-  await expect(page.getByRole("heading", { level: 1, name: "Agenda" })).toBeVisible();
+  await expect(page.getByLabel("Ubicación").getByText("Agenda", { exact: true })).toBeVisible();
 }
 
 const filterButton = (page: Page, name: string | RegExp) => page.getByRole("button", { name });
@@ -52,11 +52,38 @@ test.describe("the filter bar", () => {
   });
 });
 
+test("clearing a list's search puts focus back in its box", async ({ page }) => {
+  await page.goto("/pacientes");
+  const search = page.getByRole("textbox", { name: "Buscar paciente" });
+  await search.fill(patient.lastName);
+  await page.getByRole("button", { name: "Borrar búsqueda" }).click();
+  await expect(search).toHaveValue("");
+  await expect(search).toBeFocused();
+});
+
+test("picking a phone's country moves focus to its number", async ({ page }) => {
+  await page.goto("/pacientes/nuevo");
+  await page.getByRole("combobox", { name: /^País: / }).click();
+  await page.getByRole("option", { name: "Otro" }).click();
+  await expect(page.getByRole("textbox", { name: "Teléfono" })).toBeFocused();
+});
+
+test("a variable's chip leaves focus in the template's text", async ({ page }) => {
+  await page.goto("/whatsapp/plantillas/nueva");
+  const text = page.getByRole("textbox", { name: "Texto" });
+  await expect(text).toBeEditable();
+  await page.getByRole("group", { name: "Insertar variable" }).getByRole("button").first().click();
+  await expect(text).not.toHaveValue("");
+  await expect(text).toBeFocused();
+});
+
 async function openEdit(page: Page) {
   await page.goto("/pacientes");
   await page.getByRole("link", { name: fullName(patient) }).click();
   // A patient's page is their edit form, the address in its `Contacto` tab.
-  await expect(page.getByRole("heading", { level: 1, name: fullName(patient) })).toBeVisible();
+  await expect(
+    page.getByLabel("Ubicación").getByText(fullName(patient), { exact: true }),
+  ).toBeVisible();
   await page.getByRole("tab", { name: "Contacto" }).click();
   await expect(page.getByLabel("Domicilio")).toBeEditable();
 }

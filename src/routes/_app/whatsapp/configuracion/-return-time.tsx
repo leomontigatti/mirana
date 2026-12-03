@@ -10,7 +10,7 @@ import type { getWhatsappSettings } from "#/server/whatsapp.functions.ts";
 
 type Settings = Extract<Awaited<ReturnType<typeof getWhatsappSettings>>, { ok: true }>;
 
-export const returnTimeHint =
+const returnTimeHint =
   "Cuánto después de que alguien toma una conversación, o de su última respuesta, vuelve a responder el asistente.";
 
 function hoursText(hours: number) {

@@ -35,6 +35,6 @@ from it.
 - **A new component keeps shadcn's edges, motion and cursors.** Its stock `border-input`,
   `ring-1 ring-foreground/10`, `shadow-xs` to `shadow-lg` and `duration-100` pass
   `ui/edge-tokens` and `ui/motion-tokens` (Edges and Motion in [style-guide.md](./style-guide.md)),
-  and `pnpm lint` names what is off those scales. Its `cursor-default` stays: `ui/no-cursor-class`
-  is off in `src/components/ui`.
+  and `pnpm lint` names what is off those scales. Its `cursor-default` goes, so the pointer rule
+  in `src/styles.css` applies; `ui/no-cursor-class` is off in `src/components/ui`.
 - **The style rules** for how components are used are in [style-guide.md](./style-guide.md).

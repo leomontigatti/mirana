@@ -280,6 +280,7 @@ export default defineConfig({
       "ui/motion-tokens": "error",
       "ui/no-cursor-class": "error",
       "ui/no-icon-stroke": "error",
+      "ui/no-key-handler": "error",
       "ui/create-names-thing": "error",
       "ui/no-bare-label": "error",
       "ui/no-raw-date-format": "error",
@@ -479,6 +480,7 @@ export default defineConfig({
         files: ["src/components/ui/**"],
         rules: {
           "ui/no-cursor-class": "off",
+          "ui/no-key-handler": "off",
           "ui/state-colours": "off",
           "shadcn/no-restyle": "off",
           "shadcn/no-arbitrary-values": "off",

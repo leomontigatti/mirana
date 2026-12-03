@@ -79,13 +79,7 @@ function RulesForm(props: { initial: Omit<CommunicationRulesInput, "phone"> & { 
   });
 
   return (
-    <ActionFormPage
-      page={page}
-      form={form}
-      action={action}
-      title="Reglas de comunicación"
-      submitLabel="Guardar"
-    >
+    <ActionFormPage page={page} form={form} action={action} submitLabel="Guardar">
       <form.AppField name="formOfAddress">
         {(field) => (
           <field.SelectField

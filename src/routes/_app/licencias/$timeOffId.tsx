@@ -39,8 +39,6 @@ function EditTimeOff() {
   return (
     <EntryForm
       back={{ to: "/licencias" }}
-      title={item.practitionerName}
-      description="Los días u horas en que el profesional no atiende."
       subject="timeOff"
       initial={item.entry}
       submitLabel="Guardar"

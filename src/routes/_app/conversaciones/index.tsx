@@ -9,7 +9,6 @@ import { DataTable, NoMatches, RowName, useServerDataTable } from "#/components/
 import type { DataTableColumn } from "#/components/data-table.tsx";
 import { EmptyState } from "#/components/empty-state.tsx";
 import type { FilterGroup } from "#/components/filter-groups.ts";
-import { PageHeader } from "#/components/page-header.tsx";
 import { useDebounced } from "#/hooks/use-debounced.ts";
 import { conversationPageSize } from "#/lib/whatsapp-messages.ts";
 import { findConversations } from "#/server/inbox.functions.ts";
@@ -142,10 +141,6 @@ function Conversations() {
   }
   return (
     <div className="flex flex-col gap-6">
-      <PageHeader
-        title="Conversaciones"
-        description="Los mensajes de WhatsApp con los pacientes."
-      />
       <ConversationTable listed={result} />
     </div>
   );

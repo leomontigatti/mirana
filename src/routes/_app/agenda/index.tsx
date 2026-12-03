@@ -91,10 +91,6 @@ function Agenda() {
   if (!result.week) {
     return (
       <div className="flex flex-col gap-6">
-        <PageHeader
-          title="Agenda"
-          description="Los turnos de la semana, consultorio por consultorio."
-        />
         <EmptyState
           icon={CalendarDaysIcon}
           title="Sin consultorios activos"
@@ -145,8 +141,6 @@ function Calendar(props: {
   return (
     <div className="flex flex-col gap-6">
       <PageHeader
-        title="Agenda"
-        description="Los turnos de la semana, consultorio por consultorio."
         actions={
           <>
             <Button
