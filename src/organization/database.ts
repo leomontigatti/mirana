@@ -68,6 +68,9 @@ export function openDatabase(
   });
   const transaction = database.transaction.bind(database);
   database.transaction = (work, config) => {
+    if (written) {
+      return transaction(work, config);
+    }
     observer.opened();
     const tables = new Set<string>();
     written = tables;

@@ -6,27 +6,41 @@ import type { LiveTopic } from "#/lib/live-updates.ts";
 
 import {
   appointment,
+  auditLog,
   closure,
+  coverage,
+  guardian,
+  insurer,
   medicalService,
   member,
   notification,
   office,
   optOutDecision,
+  organization,
   patient,
   practitioner,
   room,
   schedule,
   timeOff,
 } from "#/organization/schema.ts";
+import { modelUsage, transcriptionUsage } from "#/organization/assistant-usage-schema.ts";
+import { rejectedWebhookEvent } from "#/organization/webhook-schema.ts";
 import {
+  communicationRules,
   conversation,
   conversationPatient,
   handoff,
   handoffRecipient,
   inboxSettings,
+  medicalServiceTemplate,
   optOutHold,
   outboxMessage,
+  proposal,
+  template,
+  whatsappConnection,
   whatsappMessage,
+  whatsappNumberHold,
+  whatsappTemplate,
 } from "#/organization/whatsapp-schema.ts";
 import { lateReply } from "#/organization/late-reply-schema.ts";
 
@@ -67,6 +81,28 @@ const topicTables: Record<LiveTopic, readonly SQLiteTable[]> = {
     whatsappMessage,
   ],
 };
+
+// The tables no live query reads: the audit trail, usage records, the
+// directory of coverage, the WhatsApp connection and template settings, and
+// the assistant's proposals. A table is in a topic's list or here, and
+// `live-topics.test.ts` fails for a new table in neither.
+export const silentTables: readonly SQLiteTable[] = [
+  auditLog,
+  communicationRules,
+  coverage,
+  guardian,
+  insurer,
+  medicalServiceTemplate,
+  modelUsage,
+  organization,
+  proposal,
+  rejectedWebhookEvent,
+  template,
+  transcriptionUsage,
+  whatsappConnection,
+  whatsappNumberHold,
+  whatsappTemplate,
+];
 
 /** The topics a transaction that wrote the tables named `tables` changes. */
 export function topicsOf(tables: ReadonlySet<string>): LiveTopic[] {
