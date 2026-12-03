@@ -166,6 +166,27 @@ describe("a socket opened as an active member", () => {
     expect(await admin.next()).toContain("inbox");
   });
 
+  it("hears notifications when Meta stops a template and the admins are warned", async () => {
+    const confirmationId = await templateNamed(world.organization, "Confirmación del turno");
+    await submitTemplate(world.organization, confirmationId, {
+      status: "APPROVED",
+      metaId: "900000000000001",
+    });
+    const admin = await openLiveSocket(world.organization, adminCaller);
+
+    expectOk(
+      await world.organization.storeWhatsappEvents({
+        messages: [],
+        statuses: [],
+        templateStatuses: [{ metaId: "900000000000001", status: "paused", reason: null }],
+        templateCategories: [],
+        numberEvents: [],
+      }),
+    );
+
+    expect(await admin.next()).toContain("notifications");
+  });
+
   it("hears notifications when a member's notification is marked read", async () => {
     const admin = await openLiveSocket(world.organization, adminCaller);
     const [made] = await inStorage(world.organization, (database) =>
@@ -193,7 +214,7 @@ describe("a socket opened as an active member", () => {
     expect(await admin.next()).toEqual(["inbox"]);
   });
 
-  it("hears one signal for each call, each naming what that call changed", async () => {
+  it("hears a signal for each call, not one for several", async () => {
     const admin = await openLiveSocket(world.organization, adminCaller);
 
     expectOk(await patientWrites("Hola"));

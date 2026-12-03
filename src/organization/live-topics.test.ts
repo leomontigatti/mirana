@@ -2,15 +2,15 @@ import { getTableName, is } from "drizzle-orm";
 import { SQLiteTable } from "drizzle-orm/sqlite-core";
 import { describe, expect, it } from "vite-plus/test";
 
-import * as usageSchema from "#/organization/assistant-usage-schema.ts";
-import * as lateReplySchema from "#/organization/late-reply-schema.ts";
 import { silentTables, topicsOf } from "#/organization/live-topics.ts";
-import * as coreSchema from "#/organization/schema.ts";
-import * as webhookSchema from "#/organization/webhook-schema.ts";
-import * as whatsappSchema from "#/organization/whatsapp-schema.ts";
+import type * as schema from "#/organization/schema.ts";
 
-const schemaTableNames = [coreSchema, whatsappSchema, lateReplySchema, usageSchema, webhookSchema]
-  .flatMap((schema) => Object.values<unknown>(schema))
+const schemaModules = import.meta.glob<typeof schema>("/src/organization/*schema.ts", {
+  eager: true,
+});
+
+const schemaTableNames = Object.values(schemaModules)
+  .flatMap((schema) => Object.values(schema))
   .flatMap((value) => (is(value, SQLiteTable) ? [getTableName(value)] : []));
 
 const silentTableNames = new Set(silentTables.map(getTableName));

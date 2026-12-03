@@ -26,7 +26,19 @@ function isInvalidated(queryClient: QueryClient, key: readonly unknown[]) {
   return queryClient.getQueryState(key)?.isInvalidated;
 }
 
+describe("a live query's key", () => {
+  it("is not shared by two members of one topic, so one's data is never served to the other", () => {
+    const other = { organizationId: "org", userId: "someone-else" };
+
+    expect(liveKey("calendar", viewer, "week")).not.toEqual(liveKey("calendar", other, "week"));
+  });
+});
+
 describe("what the browser reads again", () => {
+  it("is only the topics a signal names", () => {
+    expect(topicsToRefresh({ kind: "signal", topics: ["calendar"] })).toEqual(["calendar"]);
+  });
+
   it("is every topic after a connection opens or a hidden tab shows, since signals may have been missed", () => {
     expect(topicsToRefresh({ kind: "connected" })).toEqual(liveTopics);
     expect(topicsToRefresh({ kind: "visible" })).toEqual(liveTopics);

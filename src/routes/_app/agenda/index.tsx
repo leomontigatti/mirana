@@ -127,12 +127,15 @@ function Calendar(props: {
 }) {
   const { week, search } = props;
   const navigate = useNavigate();
-  const [pickedBefore, setPicked] = useState<PickedAppointment | null>(null);
+  const [pickedAtClick, setPicked] = useState<PickedAppointment | null>(null);
   // The dialog shows the appointment as the week now has it, and closes when it left the week.
   const current = week.days
     .flatMap((day) => day.cards)
-    .find((card) => card.id === pickedBefore?.appointment.id);
-  const picked = pickedBefore && current ? { ...pickedBefore, appointment: current } : null;
+    .find((card) => card.id === pickedAtClick?.appointment.id);
+  if (pickedAtClick && !current) {
+    setPicked(null);
+  }
+  const picked = pickedAtClick && current ? { ...pickedAtClick, appointment: current } : null;
   // A booking's page opens on the room and week viewed.
   const viewed = { consultorio: week.room.id, fecha: search.fecha };
 

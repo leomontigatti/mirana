@@ -45,7 +45,11 @@ server functions it already uses.
 - **Live screens read through TanStack Query**: the loader ensures the query so the first render is
   served by the server, and the component reads it. Keys are
   `[<topic>, organizationId, userId, ...]`. A save through the shared form actions invalidates the live
-  queries as well as the router (`invalidateLiveQueries`).
+  queries as well as the router (`invalidateLiveQueries`), beside each `router.invalidate()` the form
+  actions already call. The sidebar's to-reschedule count is also fresh for a minute only: an
+  appointment leaves that list when its start passes, with no write and so no signal, so a
+  navigation after a minute reads it again. The appointment dialog follows the live week card and
+  closes when the card leaves the week, so it never offers an action on a status another member changed.
 - **No model check.** The channel reads nothing back, writes no row, adds no actor to the outbox,
   turn-claim, late-reply or hold rows, and adds no `await` between a check and the write it guards. A
   change that breaks one of these needs the verification again
