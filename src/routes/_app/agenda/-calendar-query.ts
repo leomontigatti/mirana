@@ -17,7 +17,8 @@ interface CalendarWeekParams {
 }
 
 // A card's actions depend on the clock (a no-show can be marked once the start has passed), with
-// no write to signal it, so a week is read again once a minute old.
+// no write to signal it, so a week shown again (a navigation, the tab's focus) is read again once
+// a minute old. An agenda left open and untouched keeps its week until one of those.
 const weekStaleMs = 60_000;
 
 /** One room's week, read through the server function a loader would call. */

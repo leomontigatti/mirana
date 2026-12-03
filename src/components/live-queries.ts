@@ -14,7 +14,8 @@ const minuteMs = 60_000;
 /**
  * The sidebar's count of appointments to reschedule; null when the member may
  * not read it. An appointment leaves the list when its start passes, with no
- * write to signal it, so this count is read again once a minute old.
+ * write to signal it, so this count is read again, once a minute old, when the shell loads or the
+ * tab regains focus.
  */
 export function toRescheduleCountQuery(viewer: LiveViewer) {
   return queryOptions({
