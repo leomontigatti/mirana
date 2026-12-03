@@ -1,5 +1,4 @@
 import { BellIcon } from "lucide-react";
-import { useQueryClient } from "@tanstack/react-query";
 import { Link, createFileRoute, useRouter } from "@tanstack/react-router";
 import { cn } from "cn";
 import { useState } from "react";
@@ -12,7 +11,7 @@ import { Badge } from "#/components/ui/badge.tsx";
 import { Button } from "#/components/ui/button.tsx";
 import { Spinner } from "#/components/ui/spinner.tsx";
 import { toast } from "#/components/ui/toast.tsx";
-import { invalidateLiveQueries } from "#/lib/live-updates.ts";
+import { useRefresh } from "#/hooks/use-refresh.ts";
 import {
   getNotifications,
   markNotificationRead,
@@ -67,7 +66,7 @@ const markers = {
 /** Marks one notification read or unread, the one in progress shown on its row; a refusal is a toast, since no form holds it. */
 function useMarkRead() {
   const router = useRouter();
-  const queryClient = useQueryClient();
+  const refresh = useRefresh();
   const [marking, setMarking] = useState<string | null>(null);
 
   async function mark(notificationId: string, read: boolean) {
@@ -78,7 +77,7 @@ function useMarkRead() {
         marker.run({ data: { notificationId } }),
       );
       if (result?.ok) {
-        await Promise.all([router.invalidate(), invalidateLiveQueries(queryClient)]);
+        await refresh();
       } else if (result) {
         toast.add({ title: refusalMessages[result.reason], type: "destructive" });
       }

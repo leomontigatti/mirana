@@ -1,10 +1,9 @@
-import { useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "@tanstack/react-router";
 import { useState } from "react";
 
 import { serverAnswer, shownPath } from "#/components/save-failure.ts";
 import { toast } from "#/components/ui/toast.tsx";
-import { invalidateLiveQueries } from "#/lib/live-updates.ts";
+import { useRefresh } from "#/hooks/use-refresh.ts";
 import { WhatsappStatus } from "#/components/whatsapp-status.tsx";
 import type { InboxMessage } from "#/organization/inbox.ts";
 
@@ -30,7 +29,7 @@ export function MessageStatus({ message }: { message: InboxMessage }) {
  */
 export function useInboxAction<Refusal extends string>(refusals: Record<Refusal, string>) {
   const router = useRouter();
-  const queryClient = useQueryClient();
+  const refresh = useRefresh();
   const [running, setRunning] = useState(false);
 
   async function run(
@@ -41,8 +40,7 @@ export function useInboxAction<Refusal extends string>(refusals: Record<Refusal,
     try {
       const result = await serverAnswer(tag, shownPath(router), call);
       if (result?.ok) {
-        void invalidateLiveQueries(queryClient);
-        await router.invalidate();
+        await refresh();
       } else if (result) {
         toast.add({ title: refusals[result.reason], type: "destructive" });
       }

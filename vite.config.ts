@@ -187,6 +187,16 @@ const sendProperties = ["sendText", "sendTemplate"].map((property) => ({
     "A message reaches Meta only through send() in src/organization/sending.ts, which checks that it may go, holds the number on a limit and stores the message (docs/agents/codebase-map.md).",
 }));
 
+// Only `useRefresh` invalidates the router, so a save also reads the live queries again.
+const routerProperties = [
+  {
+    object: "router",
+    property: "invalidate",
+    message:
+      "A save reads the route's loaders and the live queries again together: call the refresh from useRefresh() (src/hooks/use-refresh.ts), never router.invalidate() (docs/adr/0016-live-updates-by-signal.md).",
+  },
+];
+
 // The organization object's migrations are `.sql` files its generated index
 // imports (`src/organization/migrations/migrations.js`): each loads as its text.
 const sqlAsText: Plugin = {
@@ -375,9 +385,21 @@ export default defineConfig({
       "jsx-a11y/alt-text": "error",
       "typescript/return-await": ["error", "error-handling-correctness-only"],
       "no-restricted-globals": ["error", { name: "fetch", message: fetchBan }],
-      "no-restricted-properties": ["error", ...fetchProperties, ...sendProperties],
+      "no-restricted-properties": [
+        "error",
+        ...fetchProperties,
+        ...sendProperties,
+        ...routerProperties,
+      ],
     },
     overrides: [
+      {
+        // The one place the router is invalidated.
+        files: ["src/hooks/use-refresh.ts"],
+        rules: {
+          "no-restricted-properties": ["error", ...fetchProperties, ...sendProperties],
+        },
+      },
       {
         // The type assertions the ratchet still allows, and the shared utilities that
         // exist to hold one: `pnpm check:type-assertions` keeps this list and the

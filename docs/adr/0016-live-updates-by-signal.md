@@ -45,8 +45,8 @@ server functions it already uses.
 - **Live screens read through TanStack Query**: the loader ensures the query so the first render is
   served by the server, and the component reads it. Keys are
   `[<topic>, organizationId, userId, ...]`. A save through the shared form actions invalidates the live
-  queries as well as the router (`invalidateLiveQueries`), beside each `router.invalidate()` the form
-  actions already call. The sidebar's to-reschedule count is also fresh for a minute only: an
+  queries as well as the router, in one place: `useRefresh` (`src/hooks/use-refresh.ts`) invalidates both, and
+  a lint rule rejects a bare `router.invalidate()` anywhere else. The sidebar's to-reschedule count is also fresh for a minute only: an
   appointment leaves that list when its start passes, with no write and so no signal, so a
   navigation after a minute reads it again. The appointment dialog follows the live week card and
   closes when the card leaves the week, so it never offers an action on a status another member changed.

@@ -1,12 +1,10 @@
-import { useQueryClient } from "@tanstack/react-query";
-import { useRouter } from "@tanstack/react-router";
 import { useState } from "react";
 
 import { Button } from "#/components/ui/button.tsx";
 import { Spinner } from "#/components/ui/spinner.tsx";
 import { formatDateTime } from "#/lib/dates.ts";
 import { practiceTimeZone } from "#/lib/dates.ts";
-import { invalidateLiveQueries } from "#/lib/live-updates.ts";
+import { useRefresh } from "#/hooks/use-refresh.ts";
 import type { ShownOptOut } from "#/organization/opt-out-holds.ts";
 import { submitOptOutDecision } from "#/server/patients.functions.ts";
 
@@ -30,8 +28,7 @@ const refusals = {
 
 /** The opt-out's rows under the patient's message: the held patients' to decide, then the decided lines. */
 export function OptOutRows({ optOuts }: { optOuts: ShownOptOut[] }) {
-  const router = useRouter();
-  const queryClient = useQueryClient();
+  const refresh = useRefresh();
   const action = useInboxAction(refusals);
   // The button saving, which shows the spinner while every button waits.
   const [saving, setSaving] = useState<string | null>(null);
@@ -43,8 +40,7 @@ export function OptOutRows({ optOuts }: { optOuts: ShownOptOut[] }) {
     try {
       // A decision someone else made shows once the page reloads.
       if (!(await action.run("decide-opt-out", () => submitOptOutDecision({ data })))) {
-        void invalidateLiveQueries(queryClient);
-        await router.invalidate();
+        await refresh();
       }
     } finally {
       setSaving(null);
