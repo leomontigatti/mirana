@@ -447,6 +447,39 @@ describe("UI lint rules", { timeout: 30_000 }, () => {
     expect(rule("no-icon-stroke", codes(strokeProbe))).toHaveLength(1);
   });
 
+  // The handler #510 removed from the filter bar, and the listener form of the same thing.
+  const keyHandlerProbe = probe(
+    "key-handler.tsx",
+    `export const List = (props: { move: () => void }) => {
+  globalThis.addEventListener("keydown", props.move);
+  globalThis.addEventListener("click", props.move);
+  return <div onKeyDown={props.move} onClick={props.move} />;
+};
+
+export const Spread = (props: { move: () => void }) => {
+  addEventListener("keyup", props.move);
+  const boxProps = { onKeyUp: props.move, onBlur: props.move };
+  return <input {...boxProps} />;
+};
+
+export const Without = (props: { onKeyDown?: () => void; onBlur?: () => void }) => {
+  const { onKeyDown: _, ...rest } = props;
+  return <input {...rest} />;
+};
+`,
+  );
+
+  it("reject a key handler or a key listener of our own, and keep the other events", () => {
+    const found = lint(keyHandlerProbe).filter((d) => d.code.includes("no-key-handler"));
+
+    expect(found.map((d) => d.labels[0]?.span.line)).toEqual([2, 4, 8, 9]);
+    expect(found.map(text).join()).toContain("coding-standards.md");
+  });
+
+  it("leave shadcn's sidebar its shortcut", () => {
+    expect(codes(existing("src/components/ui/sidebar.tsx"))).toEqual([]);
+  });
+
   const uiComponents = [
     existing("src/components/ui/input.tsx"),
     existing("src/components/ui/select.tsx"),
