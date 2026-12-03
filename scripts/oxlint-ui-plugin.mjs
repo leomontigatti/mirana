@@ -6,7 +6,7 @@
 // - `require-no-validate`: a `<form>` without `noValidate`.
 // - `require-post-method`: a `<form>` without `method="post"`.
 // - `alert-structure`: an `Alert` without its title and description.
-// - `no-raw-page-title`: an `<h1>` where `PageHeader` belongs.
+// - `no-raw-page-title`: an `<h1>`, where the breadcrumbs name the page.
 // - `no-bare-label`: `Label` where `FieldLabel` belongs.
 // - `no-raw-table`: a `<table>` or the ui `Table` where `DataTable` belongs.
 // - `no-raw-empty`: the ui `Empty` where `EmptyState` belongs.
@@ -243,11 +243,11 @@ const noRawPageTitle = {
   meta: {
     type: "suggestion",
     docs: {
-      description: "A page's title comes from PageHeader.",
+      description: "A page has no title of its own: the breadcrumbs name it.",
     },
     messages: {
       title:
-        "Use PageHeader for the page's title: it keeps the title's size, the link to the page above and the actions in one place on every screen (style guide, Page shell).",
+        "A page has no <h1>: the top bar's breadcrumbs name it, and PageHeader puts its status and actions in the top bar (style guide, Page shell).",
     },
     schema: [],
   },

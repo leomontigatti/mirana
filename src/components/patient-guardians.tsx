@@ -202,8 +202,6 @@ export function MessageContactChoice(props: { patient: Patient; guardians: Guard
 
 interface GuardianFormProps {
   patientId: string;
-  title: string;
-  description: string;
   /** The guardian's fields, the phone as stored (E.164), or empty for a new guardian. */
   initial: Omit<GuardianFields, "phone"> & { phone: string };
   submitLabel: string;
@@ -258,8 +256,6 @@ export function GuardianForm(props: GuardianFormProps) {
     <ActionFormPage
       page={page}
       form={form}
-      title={props.title}
-      description={props.description}
       submitLabel={props.submitLabel}
       creates={props.creates}
       record={props.record}

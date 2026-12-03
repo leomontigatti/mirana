@@ -58,15 +58,7 @@ function StaffForm() {
   });
 
   return (
-    <ActionFormPage
-      page={page}
-      form={form}
-      title="Nueva persona"
-      description="Alguien que entra a la organización, con sus roles y su acceso."
-      submitLabel="Crear cuenta"
-      creates
-      action={action}
-    >
+    <ActionFormPage page={page} form={form} submitLabel="Crear cuenta" creates action={action}>
       <form.AppField name="name">
         {(field) => <field.TextField label="Nombre" required />}
       </form.AppField>

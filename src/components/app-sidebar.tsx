@@ -1,6 +1,6 @@
 import { Link, useRouterState } from "@tanstack/react-router";
 import { ChevronRightIcon } from "lucide-react";
-import { useState } from "react";
+import { useRef, useState } from "react";
 
 import { isCurrentPath, isOpenOn, navFor } from "#/components/app-nav.ts";
 import type { NavCounts } from "#/components/app-nav.ts";
@@ -26,6 +26,7 @@ import {
   SidebarMenuSubItem,
   useSidebar,
 } from "#/components/ui/sidebar.tsx";
+import { UserMenu } from "#/components/user-menu.tsx";
 import type { Role } from "#/lib/access.ts";
 
 interface Viewer {
@@ -80,6 +81,7 @@ function NavFolder(props: { folder: NavFolderItem; pathname: string }) {
   const { state, isMobile, setOpen: setSidebarOpen, setOpenMobile } = useSidebar();
   const current = isOpenOn(pathname, folder);
   const [open, setOpen] = useState(current);
+  const item = useRef<HTMLLIElement>(null);
   const [wasCurrent, setWasCurrent] = useState(current);
   if (current !== wasCurrent) {
     setWasCurrent(current);
@@ -94,8 +96,16 @@ function NavFolder(props: { folder: NavFolderItem; pathname: string }) {
     <Collapsible
       open={open}
       // Collapsed, its entries are hidden whatever it says: a click shows them, never hides them.
-      onOpenChange={(next) => setOpen(collapsed || next)}
-      render={<SidebarMenuItem />}
+      onOpenChange={(next) => {
+        setOpen(collapsed || next);
+        // Opened near the bottom, its entries would sit below the fold: the list follows them.
+        if (next) {
+          requestAnimationFrame(() =>
+            item.current?.scrollIntoView({ block: "nearest", behavior: "smooth" }),
+          );
+        }
+      }}
+      render={<SidebarMenuItem ref={item} />}
     >
       <CollapsibleTrigger
         render={
@@ -134,30 +144,24 @@ function NavFolder(props: { folder: NavFolderItem; pathname: string }) {
   );
 }
 
-/** The app's menu: the organization and the links by group. */
-export function AppSidebar(props: { viewer: Viewer; counts: NavCounts }) {
-  const { viewer } = props;
-  const { setOpenMobile } = useSidebar();
-
+/** The app's menu: the organization, which opens the member's account, and the links by group. */
+export function AppSidebar(props: {
+  viewer: Viewer;
+  counts: NavCounts;
+  unreadNotifications: number;
+  onSignOut: () => void;
+}) {
   return (
     <Sidebar collapsible="icon" variant="inset">
       <SidebarHeader>
-        <SidebarMenu>
-          <SidebarMenuItem>
-            <SidebarMenuButton
-              tooltip={viewer.organizationName}
-              render={<Link to="/agenda" onClick={() => setOpenMobile(false)} />}
-            >
-              <span className="bg-sidebar-primary text-sidebar-primary-foreground flex size-4 shrink-0 items-center justify-center rounded-sm text-xs font-semibold">
-                {viewer.organizationName.charAt(0)}
-              </span>
-              <span className="font-semibold">{viewer.organizationName}</span>
-            </SidebarMenuButton>
-          </SidebarMenuItem>
-        </SidebarMenu>
+        <UserMenu
+          viewer={props.viewer}
+          unreadNotifications={props.unreadNotifications}
+          onSignOut={props.onSignOut}
+        />
       </SidebarHeader>
       <SidebarContent>
-        <NavMenu roles={viewer.roles} counts={props.counts} />
+        <NavMenu roles={props.viewer.roles} counts={props.counts} />
       </SidebarContent>
     </Sidebar>
   );

@@ -118,8 +118,6 @@ function TemplateList({ settings }: { settings: Settings }) {
   return (
     <div className="flex flex-col gap-6">
       <PageHeader
-        title="Plantillas"
-        description="Los mensajes con los que la organización les escribe primero a los pacientes."
         actions={
           <div className="flex gap-2">
             <Button

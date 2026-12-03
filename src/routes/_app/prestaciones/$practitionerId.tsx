@@ -42,8 +42,6 @@ function PractitionerMedicalServices() {
   return (
     <div className="flex flex-col gap-6">
       <PageHeader
-        title={practitioner.displayName}
-        description="Los tipos de consulta que ofrece, con su duración y su precio."
         actions={
           <CreateButton
             can={canEdit}

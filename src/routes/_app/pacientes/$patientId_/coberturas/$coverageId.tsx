@@ -57,8 +57,6 @@ function CoverageRecord(props: { patientId: string; coverage: Coverage; insurers
   return (
     <CoverageForm
       patientId={patientId}
-      title={coverageLabel(coverage)}
-      description="La obra social o prepaga del paciente y su número de afiliado."
       record={record}
       initial={coverage}
       insurers={offeredInsurers(props.insurers, coverage)}

@@ -3,7 +3,7 @@ import { createFileRoute } from "@tanstack/react-router";
 
 import { useAppForm } from "#/components/app-form.tsx";
 import { ActionFormPage, useFormPage } from "#/components/form-page.tsx";
-import { scheduleEndSchema, validityLabel } from "#/lib/schedules.ts";
+import { scheduleEndSchema } from "#/lib/schedules.ts";
 import { finishSchedule, getSchedules } from "#/server/schedules.functions.ts";
 import type { Schedule } from "#/organization/schedules.ts";
 
@@ -56,14 +56,7 @@ function EndForm(props: { schedule: Schedule; initial: string }) {
   });
 
   return (
-    <ActionFormPage
-      page={page}
-      form={form}
-      title="Terminar horario"
-      description={validityLabel(props.schedule)}
-      submitLabel="Terminar horario"
-      action={action}
-    >
+    <ActionFormPage page={page} form={form} submitLabel="Terminar horario" action={action}>
       <form.AppField name="lastDate">
         {(field) => <field.DateField label="Último día" required />}
       </form.AppField>

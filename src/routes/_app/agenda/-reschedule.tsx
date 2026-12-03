@@ -14,7 +14,7 @@ import { rescheduleQueryOf, rescheduleRequestOf } from "#/lib/booking-draft.ts";
 import type { BookingWarning, RescheduleValues } from "#/lib/booking-draft.ts";
 import { moveAppointment } from "#/server/appointments.functions.ts";
 
-import { appointmentBack, appointmentSummary } from "#/routes/_app/agenda/-appointment-page.tsx";
+import { appointmentBack } from "#/routes/_app/agenda/-appointment-page.tsx";
 import type { LoadedAppointment } from "#/routes/_app/agenda/-appointment-page.tsx";
 import { PatientWarnings, durationMessage } from "#/routes/_app/agenda/-booking.tsx";
 import { FreeStartsOfWeek, StartGroup } from "#/routes/_app/agenda/-free-starts.tsx";
@@ -155,8 +155,6 @@ export function ReschedulePage({ loaded }: { loaded: LoadedAppointment }) {
     <FormPage
       page={page}
       form={form}
-      title="Reprogramar turno"
-      description={appointmentSummary(loaded)}
       submitLabel="Reprogramar"
       pending={pending}
       refusals={answer.refusal ? [answer.refusal] : undefined}

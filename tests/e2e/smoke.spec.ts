@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 
-import { pickOption } from "./steps.test-support.ts";
+import { expectSignedInAs, pickOption } from "./steps.test-support.ts";
 import { fullName, people, roles, seededPatients, storageStateOf } from "./world.test-support.ts";
 
 // The app serves, each role is signed in and reaches the agenda, and what only
@@ -13,11 +13,8 @@ for (const role of roles) {
     test("opens on the agenda", async ({ page }) => {
       await page.goto("/");
       await expect(page).toHaveURL(/\/agenda/);
-      await expect(page.getByRole("heading", { level: 1, name: "Agenda" })).toBeVisible();
-      // The account menu at the end of the top bar names who is signed in.
-      await expect(
-        page.locator("header").getByRole("button", { name: people[role].name }),
-      ).toBeVisible();
+      await expect(page.getByLabel("Ubicación").getByText("Agenda", { exact: true })).toBeVisible();
+      await expectSignedInAs(page, people[role].name);
     });
   });
 }
@@ -32,7 +29,9 @@ test.describe("as the admin", () => {
     await page.goto("/pacientes");
     await expect(page.getByRole("link", { name: "Personal" })).toBeVisible();
     await page.getByRole("link", { name: patientName }).click();
-    await expect(page.getByRole("heading", { level: 1, name: patientName })).toBeVisible();
+    await expect(
+      page.getByLabel("Ubicación").getByText(patientName, { exact: true }),
+    ).toBeVisible();
     await page.getByRole("button", { name: "Acciones" }).click();
     await expect(page.getByRole("menuitem", { name: "Archivar" })).toBeVisible();
   });
@@ -44,7 +43,9 @@ test.describe("as the receptionist", () => {
   test("sees no admin controls", async ({ page }) => {
     await page.goto("/pacientes");
     await page.getByRole("link", { name: patientName }).click();
-    await expect(page.getByRole("heading", { level: 1, name: patientName })).toBeVisible();
+    await expect(
+      page.getByLabel("Ubicación").getByText(patientName, { exact: true }),
+    ).toBeVisible();
     // The page is the patient's form for every member; the deactivation, in
     // `Acciones` for an admin (the test above), is absent here.
     await expect(page.getByRole("button", { name: "Guardar" })).toBeVisible();
@@ -64,7 +65,7 @@ test.describe("as the receptionist", () => {
     await page.getByLabel("Teléfono").fill("3514000100");
     await page.getByRole("button", { name: "Registrar paciente" }).click();
     await expect(
-      page.getByRole("heading", { level: 1, name: `${firstName} ${lastName}` }),
+      page.getByLabel("Ubicación").getByText(`${firstName} ${lastName}`, { exact: true }),
     ).toBeVisible();
 
     await page.goto("/pacientes");
@@ -74,7 +75,7 @@ test.describe("as the receptionist", () => {
     await expect(page.getByRole("link", { name: patientName })).toHaveCount(0);
     await found.click();
     await expect(
-      page.getByRole("heading", { level: 1, name: `${firstName} ${lastName}` }),
+      page.getByLabel("Ubicación").getByText(`${firstName} ${lastName}`, { exact: true }),
     ).toBeVisible();
   });
 });

@@ -8,7 +8,6 @@ import { returnTimeSchema } from "#/lib/conversation-holds.ts";
 import { returnTimeChoices } from "#/lib/hour-choices.ts";
 import { getWhatsappSettings, saveReturnTime } from "#/server/whatsapp.functions.ts";
 
-import { returnTimeHint } from "#/routes/_app/whatsapp/configuracion/-return-time.tsx";
 import { fixedCrumbs } from "#/components/app-breadcrumbs.tsx";
 
 export const Route = createFileRoute("/_app/whatsapp/configuracion/devolucion")({
@@ -65,14 +64,7 @@ function ReturnTimeForm(props: { hours: number }) {
   });
 
   return (
-    <ActionFormPage
-      page={page}
-      form={form}
-      action={action}
-      title="Devolución al asistente"
-      description={returnTimeHint}
-      submitLabel="Guardar"
-    >
+    <ActionFormPage page={page} form={form} action={action} submitLabel="Guardar">
       <form.AppField name="hours">
         {(field) => (
           <field.SelectField

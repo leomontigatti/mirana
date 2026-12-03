@@ -79,11 +79,13 @@ export function HandoffBadges({ handoffs }: { handoffs: OpenHandoff[] }) {
   ));
 }
 
-/** The header's description: the number, then why each handoff was made and what the assistant leaves to it. */
-export function HandoffDescription(props: { phone: string; handoffs: OpenHandoff[] }) {
+/** Under the top bar: why each open handoff was made and what the assistant leaves to it. */
+export function HandoffDescription(props: { handoffs: OpenHandoff[] }) {
+  if (props.handoffs.length === 0) {
+    return null;
+  }
   return (
     <div className="text-muted-foreground flex flex-col gap-0.5 text-sm">
-      <p>{props.phone}</p>
       {props.handoffs.map((handoff) => (
         <p key={handoff.id}>
           {reasonOf(handoff)} · el asistente no responde sobre esto hasta que se cierre

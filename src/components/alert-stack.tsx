@@ -11,5 +11,5 @@ export function AlertStack({ children }: { children: ReactNode }) {
   if (alerts.length === 0) {
     return null;
   }
-  return <div className="flex flex-col gap-3">{alerts}</div>;
+  return <div className="flex flex-col gap-3 empty:hidden">{alerts}</div>;
 }

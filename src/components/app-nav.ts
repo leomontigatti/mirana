@@ -123,7 +123,7 @@ export interface SectionCrumb {
   to?: Path;
 }
 
-/** The pages the top bar opens rather than the menu: the bell and the account menu. */
+/** The pages the account menu opens rather than the menu's groups. */
 const outsideTheMenu = [
   { label: "Notificaciones", to: notificationsPath },
   { label: "Cambiar contraseña", to: passwordChangePath },

@@ -7,10 +7,7 @@ import { handoffContactsSchema } from "#/lib/handoff-contacts.ts";
 import type { HandoffContactCandidate } from "#/organization/handoff-contacts.ts";
 import { getHandoffContacts, saveHandoffContacts } from "#/server/whatsapp.functions.ts";
 
-import {
-  handoffContactsHint,
-  keepsRecordsLabel,
-} from "#/routes/_app/whatsapp/configuracion/-handoff-contacts.tsx";
+import { keepsRecordsLabel } from "#/routes/_app/whatsapp/configuracion/-handoff-contacts.tsx";
 import { fixedCrumbs } from "#/components/app-breadcrumbs.tsx";
 
 export const Route = createFileRoute("/_app/whatsapp/configuracion/contactos")({
@@ -75,14 +72,7 @@ function ContactsForm({ members }: { members: HandoffContactCandidate[] }) {
   });
 
   return (
-    <ActionFormPage
-      page={page}
-      form={form}
-      action={action}
-      title="Contactos de derivación"
-      description={handoffContactsHint}
-      submitLabel="Guardar"
-    >
+    <ActionFormPage page={page} form={form} action={action} submitLabel="Guardar">
       <form.AppField name="memberIds">
         {(field) => <field.CheckboxGroupField legend="Contactos" options={options} />}
       </form.AppField>

@@ -30,8 +30,6 @@ function TimeOffList() {
   return (
     <div className="flex flex-col gap-6">
       <PageHeader
-        title="Licencias"
-        description="Los días en que un profesional no atiende, por vacaciones o por enfermedad."
         actions={
           <CreateButton can={canCreate} link={<Link to="/licencias/nueva" />}>
             Nueva licencia

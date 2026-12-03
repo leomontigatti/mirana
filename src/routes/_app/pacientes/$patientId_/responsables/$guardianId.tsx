@@ -48,8 +48,6 @@ function GuardianRecord({ patientId, guardian }: { patientId: string; guardian: 
   return (
     <GuardianForm
       patientId={patientId}
-      title={guardian.name}
-      description="Quién está a cargo del paciente y cómo ubicarlo."
       record={record}
       initial={guardian}
       submitLabel="Guardar"

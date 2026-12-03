@@ -21,13 +21,13 @@ What is settled already:
   is one per state, shared by `Badge`, `Alert` and the toast (`alertTones`, Alerts): a screen
   never draws a state's tint or its `-foreground` text itself (`ui/state-colours`). shadcn's own components keep their `text-destructive`: a menu's `Archivar`, a field's
   error, a `destructive` button, and an error line of ours beside a form. A brand colour, if one comes, is never one of them.
-- **The type is Inter on Tailwind's scale**: `text-sm` is 14px on a 20px line. Rows stay 40px. Numbers are
+- **The type is Inter on Tailwind's scale, with `text-sm` at 13px** on a 20px line (`src/styles.css`). Rows stay 40px. Numbers are
   proportional, the font's own.
-- **Icons are `lucide` at its own stroke of 2**, sized by the component that holds them
-  (`size-4`): an icon never sets its own `strokeWidth` (`ui/no-icon-stroke`).
-- **The cursor is shadcn's**: the browser's arrow on a button, a tab or a checkbox, its pointer on
-  a link, `cursor-default` on a menu item or an option, and a pointer on a `Trace` line that
-  opens, which the components set themselves.
+- **Icons are `lucide` at a stroke of 1.5**, set once for every icon in `src/styles.css`, and sized by
+  the component that holds them (`size-4`): an icon never sets its own `strokeWidth` (`ui/no-icon-stroke`).
+- **Whatever a click acts on shows the pointer**: a link, a button, a tab, a checkbox, a select or
+  combobox trigger, and a menu item or an option, by one rule in `src/styles.css`; a disabled
+  one keeps the arrow, and a text box its caret.
   A screen never sets `cursor-pointer` or `cursor-default` (`ui/no-cursor-class`).
 - The UI is Spanish; the copy is written with the user's terms from `GLOSSARY.md`
   (the `ui:` values), not with code identifiers.
@@ -82,11 +82,9 @@ What is settled already:
 A screen is used, not read: its words are the ones a person needs to act. What an agent tends to
 add beyond them reads as generated and buries the rest.
 
-- **A line under a heading says what the heading does not.** A page's or a dialog's
-  `description` says what Page shell and Form pages give it to say, never the title again or an
-  order to manage it: `Obras sociales` /
-  `Las coberturas que se pueden cargar en cada paciente.`, never `Administrá las obras sociales
-  de la organización.` A section, a card or a menu item gets no line of its own unless it
+- **A line under a heading says what the heading does not.** A dialog's `description` says what
+  Form dialogs give it to say, never the title again or an order to manage it. A page has no
+  subtitle (Page shell). A section, a card or a menu item gets no line of its own unless it
   carries a fact.
 - **No text narrates the screen or how it was built**: no `Hacé clic en el botón para empezar`,
   `Esta tabla muestra los turnos`, `(se actualiza en tiempo real)`. An instruction earns its place
@@ -125,24 +123,31 @@ beside it, as a rounded panel inset on the sidebar's background (`Sidebar`'s `va
   guards nothing: the screen's server functions decide what a member may do.
 - **Every link has a `lucide` icon**, the only thing left when the sidebar is collapsed.
 - **The sidebar is shadcn's stock one**: links in the sidebar's foreground at regular weight,
-  filled grey on hover; the current page keeps that grey fill (`sidebar-accent`), in medium
-  weight for a link and regular for a folder's entry, and moves at once when the page changes. A count beside a
+  filled grey on hover; the current page keeps that grey fill (`sidebar-accent`), in semibold
+  for a link and medium for a folder's entry, and moves at once when the page changes. Opening a
+  folder scrolls the menu to its entries, and the menu fades at an edge past which links are
+  hidden. A count beside a
   link, `A reprogramar`'s, is a `destructive` `Badge` in `SidebarMenuBadge`.
 - **A navigation that waits shows a thin bar across the top** (`NavigationProgress`), only once it
   has waited 160ms, so a quick one shows nothing. A page has no skeleton and no spinner of its own.
-- **Every page opens with `PageHeader`**, never its own `<h1>` (`pnpm lint` enforces it): `title`,
-  `status` for its `Badge`, `description` for a line of detail, and `actions` for the buttons
-  that act on the whole page. The way up is the top bar's breadcrumbs, not a link in the header. A page in the sidebar has a one-line
-  `description` saying what it is for; a detail or form page uses it for the record (an address,
-  an email, a name). A page that is one card holding one form,
-  `/ingresar` and `/cambiar-contrasena`, is titled by its `CardTitle` instead.
-- **A refused detail page keeps its header**, above the refusal's `ErrorAlert`, and its
-  breadcrumbs keep the way back to its list: `/conversaciones/$conversationId`.
+- **A page has no title or subtitle**: the top bar's breadcrumbs name it, and a page never adds
+  its own `<h1>` (`pnpm lint` enforces it). `PageHeader` takes what a page shows of itself:
+  `actions`, the buttons that act on the whole page, at the end of the top bar (their icon alone
+  on a phone); `status`, its
+  record's `Badge`, right after the breadcrumbs; and `description` for a fact about the record
+  under the top bar, such as why a conversation was handed off. A page that is one card holding one form,
+  `/ingresar` and `/cambiar-contrasena`, is titled by its `CardTitle`.
+- **A refused detail page keeps its breadcrumbs**, above the refusal's `ErrorAlert`, with the
+  way back to its list: `/conversaciones/$conversationId`.
 - **The top bar holds the breadcrumbs and the member's own things.** After the sidebar's toggle,
   `AppBreadcrumbs` names the section as the sidebar does, then the steps a page under it declares
   in its route's `staticData.crumbs` (`fixedCrumbs` for fixed labels, a `Crumbs` component with
-  `PageCrumbs` when a step names a record). At its end, the notifications bell with the unread
-  count, then the account menu (`UserMenu`).
+  `PageCrumbs` when a step names a record), then the page's `status` and, at its end, its
+  `actions`.
+- **The sidebar's header is the organization**, a `primary` avatar with a `HouseHeartIcon` and its
+  name, with a red dot while notifications are unread. It opens the account menu (`UserMenu`):
+  the member's avatar, name and email, `Notificaciones` with the unread count, `Cambiar
+  contraseña`, and past a separator `Cerrar sesión` in red.
 
 ## Filters
 
@@ -201,7 +206,7 @@ duration is a step of shadcn's scale, on Tailwind's easings and `tw-animate-css`
   dialog, a menu or a section of a page, a sentence is enough.
 - **Its title is short, `Sin consultorios`; its description says there are none yet, then how to
   start**: `Todavía no hay consultorios. Empezá creando el primero.` Without the permission to
-  start, the first sentence stands alone. What the page is for goes in the page's subtitle, not here.
+  start, the first sentence stands alone.
 - **What to do next is a button in it**, as shadcn's `Empty` shows: `CreateButton` for a create,
   `EmptyStateLink` for a way elsewhere, the main action first and the rest `outline`, even when the
   page header has the same button. Pass only the buttons the viewer may use.
@@ -239,7 +244,7 @@ duration is a step of shadcn's scale, on Tailwind's easings and `tw-animate-css`
   (`src/components/form-page.tsx`), never in a list, a card or a side panel. The exceptions are
   [Form dialogs](#form-dialogs), each named there. `pnpm lint` rejects any other `<form>`
   (`ui/no-raw-form`). `CreateButton` opens a create, with a leading plus: in the `PageHeader`'s
-  `actions`, on the title's line, and again in the list's `EmptyState`.
+  `actions`, at the end of the top bar, and again in the list's `EmptyState`.
 - **A form that holds a form of its own goes in `lead`**, above the form element: booking's patient
   picker, whose quick registration submits apart. Its problems still show under its field.
 - **A create's submit button names the thing**: `Crear prestación`, `Agregar cobertura`, never
@@ -273,18 +278,16 @@ duration is a step of shadcn's scale, on Tailwind's easings and `tw-animate-css`
 - **A record's page is its edit form**, the model being an insurer's
   (`/obras-sociales/$insurerId`); detail pages move to it one by one. The list's name opens it: no detail page, no `Editar`. Its fields are
   the create's, in the same order, so a create and an edit look alike.
-- **Its title is the record's name, with its state badge beside it** when there is one
+- **The breadcrumbs name the record, with its state badge after them** when there is one
   (`ArchivedBadge`, which shows none on an active record),
-  and its actions on the right in one `Acciones` menu (`activeRecord`'s `menu`,
+  and its actions at the end of the top bar in one `Acciones` menu (`activeRecord`'s `menu`,
   `src/components/admin-form.tsx`): a create for each of its lists first, such as `Agregar
   cobertura`, then, past a separator, `Archivar` in red or `Restaurar`, or `Eliminar`. Its
   items each lead with a `lucide` icon: `PlusIcon` for a create, `ArchiveIcon` and
   `ArchiveRestoreIcon`, `Trash2Icon` for `Eliminar` or `Quitar`. One
-  that asks first keeps asking: its dialog sits outside the menu (`useDeactivation`). The
-  subtitle says what the page holds, the same for every record, never one of its fields; a
-  create's says what the new record is (`Una sala de la sede donde se atiende.`). The browser tab
-  names the page as its title does: the record's name on its page (`pageHead`, `src/lib/page-title.ts`).
-- **A record with lists of its own gets full-width `Tabs` under its header**: `Datos generales`
+  that asks first keeps asking: its dialog sits outside the menu (`useDeactivation`). The browser tab
+  names the page as its breadcrumbs do: the record's name on its page (`pageHead`, `src/lib/page-title.ts`).
+- **A record with lists of its own gets full-width `Tabs` under the top bar**: `Datos generales`
   first, holding the form, then one tab per list, named by it with a count of its active rows in an
   `outline` `Badge` (the tab list's background hides a `secondary` one). A list in a tab has no
   heading or button of its own: its create is in `Acciones`, and again in its empty state. A
@@ -293,16 +296,16 @@ duration is a step of shadcn's scale, on Tailwind's easings and `tw-animate-css`
   and `Responsables` only once there is one,
   and ends with `Actividad`: `Turnos`, the past ones collapsed, and for an admin `Historial`,
   collapsed, each a line of shadcn's `Trace` that opens on its detail. A
-  list page of its own keeps its create button visible in its header (`Nuevo consultorio`).
+  list page of its own keeps its create button visible in the top bar (`Nuevo consultorio`).
   The form's tab stays mounted, so an edit survives a look at another tab, and a tab switch is no
   navigation, which would ask before discarding it. `?seccion=` only picks the tab a page
   opens on; a list row's pages lead back to their tab with it. A list in a tab is a `DataTable`
   like any other, and a row's actions, such as a coverage's `Quitar`, are
   in its own page's `Acciones`, never buttons in the row.
-- **Who can't edit the record sees its header and its lists**, with no form and no tabs. Its
+- **Who can't edit the record sees its badge and its lists**, with no form and no tabs. Its
   list's name cell links only for someone who may open the page, and is plain text otherwise.
-- **The office has no page of its own**, titled by its name: its form page, `Datos de la sede`
-  (`/consultorios/sede`), opens from its rooms' list, whose header has an `Acciones` menu with
+- **The office has no page of its own**: its form page, `Datos de la sede`
+  (`/consultorios/sede`), opens from its rooms' list, whose top bar has an `Acciones` menu with
   that one item beside `Nuevo consultorio`; its save goes back to the list. It is the one list
   page with an `Acciones` menu, and the one whose item opens another record's form page
   (the winner comment on LEO-6 of 2026-11-26).
@@ -323,7 +326,7 @@ here take one; a new one is a product decision, added to this list first.
 - **The list opens it**: the row's name is a button (`RowName`'s `onOpen`) that looks like the
   other lists' links, and `CreateButton`'s `onClick` opens an empty one. No URL changes.
 - **Its title is the record's name with its state badge**, like a record's page, and a create's
-  is the thing (`Nuevo consultorio`). The description says what it holds, as a page's subtitle.
+  is the thing (`Nuevo consultorio`). The description says what it holds.
 - **The fields stack in one column**, in the create's order, as on the page they replace.
 - **The footer holds every action**: the record's state action (`Archivar` in red or
   `Restaurar`) on the left; `Cancelar` and the submit, named as on a page, on the right. No
@@ -503,8 +506,8 @@ The pages that are only their form show one problem in an `ErrorAlert`: `/ingres
   `Ver video` open a dialog over the chat, `Abrir archivo` a new tab, `Escuchar` a player in
   place. Nothing loads before the press. Once Meta deleted it, a muted line says so in the
   button's place.
-- **Who answers a conversation is a state**: a `Badge` beside the title (`Asistente`,
-  `Tomada por Rita Prueba`), with `Tomar conversación` or `Devolver al asistente` in the header's
+- **Who answers a conversation is a state**: a `Badge` after the breadcrumbs (`Asistente`,
+  `Tomada por Rita Prueba`), with `Tomar conversación` or `Devolver al asistente` in the page's
   `actions`.
 
 ## Alerts

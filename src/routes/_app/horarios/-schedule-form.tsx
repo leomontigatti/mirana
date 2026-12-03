@@ -86,8 +86,6 @@ type ScheduleValues = Omit<Initial, "weekdays" | "lastDate"> & {
 
 export function ScheduleForm(props: {
   practitionerId: string;
-  title: string;
-  description?: string;
   rooms: RoomOption[];
   initial: Initial;
   dateLabel: string;
@@ -125,8 +123,6 @@ export function ScheduleForm(props: {
     <ActionFormPage
       page={page}
       form={form}
-      title={props.title}
-      description={props.description}
       submitLabel={props.submitLabel}
       creates={props.creates}
       action={action}

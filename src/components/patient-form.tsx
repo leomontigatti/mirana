@@ -451,8 +451,6 @@ export function PatientRegistrationPage() {
     <FormPage
       page={page}
       form={form}
-      title="Nuevo paciente"
-      description="Alguien que se atiende en la organización: con nombre y teléfono alcanza para darle un turno."
       submitLabel="Registrar paciente"
       creates
       pending={save.pending}

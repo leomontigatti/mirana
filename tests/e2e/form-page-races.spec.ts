@@ -20,7 +20,9 @@ const [first, second] = seededPatients;
 async function openEdit(page: Page, patient: (typeof seededPatients)[number]) {
   await page.getByRole("link", { name: fullName(patient) }).click();
   // A patient's page is their edit form.
-  await expect(page.getByRole("heading", { level: 1, name: fullName(patient) })).toBeVisible();
+  await expect(
+    page.getByLabel("Ubicación").getByText(fullName(patient), { exact: true }),
+  ).toBeVisible();
   // The address is in the form's `Contacto` tab.
   await page.getByRole("tab", { name: "Contacto" }).click();
   await expect(page.getByLabel("Domicilio")).toBeEditable();
@@ -86,7 +88,9 @@ async function settle(page: Page) {
 // loaded, which hides the race.
 test("#106: a sidebar link clicked during a save opens its page, and stays", async ({ page }) => {
   await page.goto("/consultorios/sede");
-  await expect(page.getByRole("heading", { level: 1, name: "Datos de la sede" })).toBeVisible();
+  await expect(
+    page.getByLabel("Ubicación").getByText("Datos de la sede", { exact: true }),
+  ).toBeVisible();
   await expect(page.getByLabel("Domicilio")).toBeEditable();
   const save = await startHeldSave(page, "Calle Sidebar 106");
   const shown = addressesFrom(page);
@@ -98,7 +102,7 @@ test("#106: a sidebar link clicked during a save opens its page, and stays", asy
   // Never back to the form or the rooms on the way: only the agenda.
   expect(shown.filter((pathname) => pathname !== "/agenda")).toEqual([]);
   await expect(page).toHaveURL(/\/agenda/);
-  await expect(page.getByRole("heading", { level: 1, name: "Agenda" })).toBeVisible();
+  await expect(page.getByLabel("Ubicación").getByText("Agenda", { exact: true })).toBeVisible();
   await expect(page.getByRole("button", { name: "Guardar" })).toHaveCount(0);
 });
 

@@ -133,6 +133,8 @@
 
 @theme inline {
   --font-sans: "Inter Variable", sans-serif;
+  --text-sm: 0.8125rem;
+  --text-sm--line-height: calc(1.25 / 0.8125);
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --color-card: var(--card);
@@ -193,6 +195,59 @@
   html {
     @apply font-sans;
   }
+  .lucide {
+    stroke-width: 1.5;
+  }
+  /* Whatever a click acts on shows the pointer, so it reads as clickable. */
+  :is(
+    button,
+    [role="button"],
+    [role="menuitem"],
+    [role="menuitemcheckbox"],
+    [role="menuitemradio"],
+    [role="option"],
+    [role="tab"],
+    [role="checkbox"],
+    [role="radio"],
+    [role="switch"],
+    [role="combobox"]:not(input)
+  ):not(:disabled, [aria-disabled="true"], [data-disabled]) {
+    cursor: pointer;
+  }
+}
+
+/* On a phone, a page's buttons in the top bar show their icon alone. */
+@media (width < 40rem) {
+  [data-slot="top-bar-actions"] [data-slot="button"]:has(> svg) {
+    aspect-ratio: 1;
+    justify-content: center;
+    gap: 0;
+    padding-inline: 0;
+    font-size: 0;
+  }
+}
+
+/* The sidebar's list fades at an edge past which links are hidden. */
+[data-slot="sidebar-content"] {
+  --fade-above: 0px;
+  --fade-below: 0px;
+  mask-image: linear-gradient(
+    to bottom,
+    transparent,
+    black var(--fade-above),
+    black calc(100% - var(--fade-below)),
+    transparent
+  );
+}
+[data-slot="sidebar-content"][data-hidden-above] {
+  --fade-above: 2rem;
+}
+[data-slot="sidebar-content"][data-hidden-below] {
+  --fade-below: 2rem;
+}
+/* A link scrolled into view clears the fade. */
+[data-slot="sidebar-content"] [data-sidebar="menu-item"] {
+  scroll-margin-block: 2rem;
 }
 
 /* The sidebar's list scrolls without a bar beside its links. */
