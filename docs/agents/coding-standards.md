@@ -48,8 +48,9 @@ assert props, classes or attributes, and do not test that a callback fired unles
 something observable follows. Keep reducers, state machines, validation, formatting
 and label logic in pure modules, tested without React, and render-test only a user
 flow whose outcome matters (what is submitted, what the user is told, what becomes
-disabled) or a keyboard contract (where focus goes). What a component
-looks like is checked in the browser ([verification.md](./verification.md)).
+disabled). What a component
+looks like is checked in the browser ([verification.md](./verification.md)). Where focus goes
+is proven in the browser suite ([Keyboard](#keyboard)).
 
 A regression test for a real bug stays even when its assertion looks like markup:
 the bug is why it exists, and its name should say so.
@@ -143,6 +144,21 @@ suite (`tests/e2e/README.md`, "Locate by role and accessible name or label") and
 `playwright-cli` snapshot find a control. A field has a label, and a control with no visible text
 (an icon button) gets an `aria-label` naming it, so a spec can reach it without a class or a
 position that a restyle would break.
+
+## Keyboard
+
+The keyboard is Tab, Shift+Tab and what the browser and Base UI give a control (Enter and Space
+on a button, the arrows inside a select or a calendar, Escape on a popup). Don't write a key
+handler of our own (`onKeyDown`, a `keydown` listener) or a shortcut: shortcuts may come in a
+later version, as a decision of Leo's, not as part of another change. The one that exists is
+shadcn's own, Ctrl+B or Cmd+B toggling the sidebar (`src/components/ui/sidebar.tsx`): it stays
+until Leo says otherwise, and is no model for another.
+
+Where focus goes is ours and stays in scope: into a popover when it opens, back to the control
+that opened it, to the box a control works on (a search's clear button, a variable's chip, a
+phone's country), and to the first refused field of a form. A change that adds one of these adds
+its case to `tests/e2e/focus-and-leaving.spec.ts`, which proves them in Chromium; there is no
+component render harness for it.
 
 ## Code language
 
