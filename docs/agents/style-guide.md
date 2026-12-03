@@ -133,8 +133,8 @@ beside it, as a rounded panel inset on the sidebar's background (`Sidebar`'s `va
 - **A page has no title or subtitle**: the top bar's breadcrumbs name it, and a page never adds
   its own `<h1>` (`pnpm lint` enforces it). `PageHeader` takes what a page shows of itself:
   `actions`, the buttons that act on the whole page, at the end of the top bar (their icon alone
-  on a phone); and `status`, its record's `Badge`, right after the breadcrumbs. A fact about
-  the record the page must show, such as why a conversation was handed off, is an alert (Alerts).
+  on a phone); and `status`, its record's `Badge`, right after the breadcrumbs. A state of the
+  record to know about, such as why a conversation was handed off, is an alert (Alerts).
   A page that is one card holding one form,
   `/ingresar` and `/cambiar-contrasena`, is titled by its `CardTitle`.
 - **A refused detail page keeps its breadcrumbs**, above the refusal's `ErrorAlert`, with the
