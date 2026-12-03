@@ -1,0 +1,54 @@
+# ADR-0016: Live updates are signals from the organization's object; TanStack DB is not adopted
+
+Date: 2026-12-03 (LEO-63). Decided in the thread "Evaluate TanStack DB and Query fit", from the spike
+branch `prototype/tanstack-db-calendar`.
+
+A screen was fresh when it loaded and after its own save, and stale otherwise, in a clinic where
+several people share one calendar and one WhatsApp number. The organization's object now tells each
+signed-in member's browser that something changed, and the browser reads its data again through the
+server functions it already uses.
+
+- **Signals, not rows.** The channel carries topic names only: `calendar`, `inbox`, `notifications`,
+  `toReschedule` (`src/lib/live-updates.ts`). No ids, no patient data, no per-week or
+  per-conversation topic. A finer topic that names a conversation would tell a practitioner about one
+  they may not read (ADR-0013); every read still goes through a server function and the object's
+  `as()`, so what a member reads is decided as before.
+- **The object owns the channel.** A browser opens one WebSocket per tab to `/api/live`. The Worker
+  resolves the caller from the session as the step in front of every server function does, sets the
+  member's id on the request itself, and hands the upgrade to that organization's object, which checks
+  the member table before it accepts (`src/server/live-socket.ts`, `LiveChannel`). Sockets use the
+  Durable Object WebSocket Hibernation API, so an idle open socket neither stays in memory nor bills
+  duration. The socket outlives Clerk's short-lived session token: the token is checked at the
+  upgrade only, and access is kept honest by closing a member's sockets when they are deactivated or
+  their roles change.
+- **Topics are collected where the object already knows a call wrote.** `openDatabase` reports the
+  tables a committed transaction wrote, which `src/organization/live-topics.ts` maps to topics; a
+  rolled-back transaction reports none. The runtime sends the collected topics once the call's work
+  has returned (`armingOnWrite`) and after the alarm's jobs have run, so the outbox, the assistant's
+  turns and the WhatsApp webhook signal without any of them doing so. A topic is derived from tables
+  rather than named by each module, since `toReschedule` depends on schedules, closures, time off and
+  members as much as on appointments, and a module that forgot to name one would leave a screen stale
+  without a sign.
+- **One hook in the signed-in shell** (`useLiveUpdates`) opens the socket, reconnects with backoff, and
+  invalidates the queries whose key starts with the signalled topic. A connection that opens, and a
+  hidden tab that shows, invalidate every live query, since signals may have been missed.
+- **Live screens read through TanStack Query**: the loader ensures the query so the first render is
+  served by the server, and the component reads it. Keys are
+  `[<topic>, organizationId, userId, ...]`. A save through the shared form actions invalidates the live
+  queries as well as the router (`invalidateLiveQueries`).
+- **No model check.** The channel reads nothing back, writes no row, adds no actor to the outbox,
+  turn-claim, late-reply or hold rows, and adds no `await` between a check and the write it guards. A
+  change that breaks one of these needs the verification again
+  ([review.md](../agents/review.md#formal-verification)).
+
+## Considered options
+
+- **TanStack DB** (collections and live queries over the calendar). The spike found about twenty times
+  the code for the calendar, with the same invalidation still needed, and a pre-1.0 store beside the
+  server functions that already authorize each read. Not adopted; ADR-0001 says so.
+- **Rows in the signal.** Less to read again, but the channel would then carry patient data and
+  decide who may see which row, which the object's reads already do.
+- **Polling.** Seconds of staleness against the object's reads, and an open tab that bills the object
+  all day.
+
+Governs: `src/organization/live-channel.ts`, `LiveChannel`, `src/server/live-socket.ts`, `useLiveUpdates`, `liveTopics`

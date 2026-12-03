@@ -1,4 +1,5 @@
 import { cn } from "cn";
+import { useQueryClient } from "@tanstack/react-query";
 import {
   useBlocker,
   useCanGoBack,
@@ -26,6 +27,7 @@ import { Card, CardContent, CardFooter } from "#/components/ui/card.tsx";
 import { Spinner } from "#/components/ui/spinner.tsx";
 import { useFocusProblem } from "#/hooks/use-focus-problem.ts";
 import { useMountedRef } from "#/hooks/use-mounted-ref.ts";
+import { invalidateLiveQueries } from "#/lib/live-updates.ts";
 import { isSessionChanging } from "#/lib/session-change.ts";
 
 /**
@@ -36,6 +38,7 @@ import { isSessionChanging } from "#/lib/session-change.ts";
  */
 export function useFormPage(back: NavigateOptions) {
   const router = useRouter();
+  const queryClient = useQueryClient();
   const navigate = useNavigate();
   const canGoBack = useCanGoBack();
   // The page this render shows: a route reused across records renders each one.
@@ -89,6 +92,7 @@ export function useFormPage(back: NavigateOptions) {
    * It leaves once: a save and a delete that both succeed go back one page.
    */
   function leave(to?: NavigateOptions) {
+    void invalidateLiveQueries(queryClient);
     if (userLeft()) {
       void router.invalidate();
       return;

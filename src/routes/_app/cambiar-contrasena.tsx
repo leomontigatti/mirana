@@ -1,3 +1,4 @@
+import { useQueryClient } from "@tanstack/react-query";
 import { createFileRoute, useRouter } from "@tanstack/react-router";
 import { useState } from "react";
 import type { FormEvent } from "react";
@@ -14,6 +15,7 @@ import {
   CardTitle,
 } from "#/components/ui/card.tsx";
 import { Field, FieldLabel } from "#/components/ui/field.tsx";
+import { invalidateLiveQueries } from "#/lib/live-updates.ts";
 import { hasPlainCharacters, passwordChangeSchema } from "#/lib/password-change.ts";
 import { changePassword } from "#/server/account.functions.ts";
 
@@ -41,6 +43,7 @@ const messages = {
 function ChangePassword() {
   const { viewer } = Route.useRouteContext();
   const router = useRouter();
+  const queryClient = useQueryClient();
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
 
@@ -74,7 +77,7 @@ function ChangePassword() {
       setError(messages[result.reason]);
       return;
     }
-    await router.invalidate();
+    await Promise.all([router.invalidate(), invalidateLiveQueries(queryClient)]);
     await router.navigate({ to: "/" });
   }
 

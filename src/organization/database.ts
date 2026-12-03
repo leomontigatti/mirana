@@ -29,20 +29,56 @@ export type Database = DrizzleSqliteDODatabase<typeof schema>;
 /** A transaction, or the database itself: what a write that must commit with others takes. */
 export type Writer = Parameters<Parameters<Database["transaction"]>[0]>[0] | Database;
 
+/** What the runtime learns from the transactions an object opens. */
+interface TransactionObserver {
+  /** A transaction was opened: the call that opened it wrote, or tried to. */
+  opened(): void;
+  /** A transaction committed, having inserted into, updated or deleted from the tables named `tables`. */
+  committed(tables: ReadonlySet<string>): void;
+}
+
+const writeTarget =
+  /^\s*(?:insert(?:\s+or\s+\w+)?\s+into|update(?:\s+or\s+\w+)?|delete\s+from)\s+"([^"]+)"/i;
+
 /**
- * Opens the object's storage. `onTransaction`, when given, is told of every
- * transaction opened: the only way an area writes (`docs/agents/coding-standards.md`),
- * so the runtime knows which calls wrote.
+ * Opens the object's storage. `observer`, when given, is told of every
+ * transaction opened and, once one commits, of the tables its statements wrote:
+ * the only way an area writes (`docs/agents/coding-standards.md`), so the
+ * runtime knows which calls wrote, and what they changed. A transaction rolled
+ * back reports no tables.
  */
-export function openDatabase(storage: DurableObjectStorage, onTransaction?: () => void): Database {
-  const database = drizzle(storage, { schema });
-  if (onTransaction) {
-    const transaction = database.transaction.bind(database);
-    database.transaction = (work, config) => {
-      onTransaction();
-      return transaction(work, config);
-    };
+export function openDatabase(
+  storage: DurableObjectStorage,
+  observer?: TransactionObserver,
+): Database {
+  if (!observer) {
+    return drizzle(storage, { schema });
   }
+  let written: Set<string> | null = null;
+  const database = drizzle(storage, {
+    schema,
+    logger: {
+      logQuery(query) {
+        const table = writeTarget.exec(query)?.[1];
+        if (table) {
+          written?.add(table);
+        }
+      },
+    },
+  });
+  const transaction = database.transaction.bind(database);
+  database.transaction = (work, config) => {
+    observer.opened();
+    const tables = new Set<string>();
+    written = tables;
+    try {
+      const result = transaction(work, config);
+      observer.committed(tables);
+      return result;
+    } finally {
+      written = null;
+    }
+  };
   return database;
 }
 

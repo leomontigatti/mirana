@@ -12,6 +12,7 @@ src/
 │   │                  `_app/whatsapp/` holds two pages, `configuracion/` (the settings and the
 │   │                  form page of each) and `plantillas/` (the templates and each one's edit page)
 │   └── api/           `setup.ts` (creates an organization, behind SETUP_SECRET),
+│                      `live.ts` (a member's live WebSocket, handed to the object by `src/server/live-socket.ts`),
 │                      `whatsapp.ts` (Meta's WhatsApp webhook, behind Meta's signature; its body is parsed
 │                      only in `src/server/whatsapp-webhook.ts`),
 │                      `conversaciones/…/mensajes/$messageId.ts` (a patient's media, streamed from Meta)
@@ -33,7 +34,7 @@ src/
 │   │                  methods) over `organization-runtime.ts` (its storage, services, alarm and
 │   │                  `as()`, the authorization every method goes through), one module per area
 │   │                  (`members.ts`, `audit.ts`, …), `conversation-access.ts` (who reads a WhatsApp
-│   │                  conversation and who answers its handoffs, ADR-0013), `encryption.ts` (the organization's key),
+│   │                  conversation and who answers its handoffs, ADR-0013), `encryption.ts` (the organization's key), `live-channel.ts` and `live-topics.ts` (the members' WebSockets and the topics a write signals, ADR-0016),
 │   │                  the `*schema.ts` files `drizzle.organization.config.ts` lists (its SQLite schema) and `migrations/` (generated, applied on start)
 ├── dev/               the dev organization: `world.ts` (its made-up data), `seed.ts` (fills it);
 │                      `fake-meta.ts` (Meta answered inside the Worker, for the browser suite),

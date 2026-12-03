@@ -17,6 +17,10 @@ through Clerk ([ADR-0009](./0009-staff-sign-in-through-clerk.md)). Nitro, Postgr
 pg-boss and Better Auth go, and with them the reasons below for Drizzle's RLS support,
 for pg-boss and for Better Auth over Clerk. Until then, the table describes the code.
 
+Amended 2026-12-03 (LEO-63): TanStack DB is not adopted, now for a reason beyond its age. A spike put the
+calendar on it and found about twenty times the code for the same invalidation; screens read live data through
+TanStack Query and the organization's object signals changes ([ADR-0016](./0016-live-updates-by-signal.md)).
+
 Amended 2026-11-02: TanStack Virtual is dropped. Nothing imported it, and no list needs it: the
 patient registry is paged and the calendar is a fixed grid. A list that grows past paging adds it back.
 
@@ -52,7 +56,7 @@ was chosen for that shape, not inherited wholesale from En Escena.
 - **Drizzle over Prisma.** The hard parts of this schema are Postgres features:
   exclusion constraints, row-level security, triggers. Drizzle sits closest to SQL
   and declares RLS policies natively. TanStack has no ORM; TanStack DB is a
-  client-side store and is deliberately not adopted yet (pre-1.0).
+  client-side store and is deliberately not adopted (pre-1.0; see the 2026-12-03 amendment).
 - **Better Auth over Clerk.** Self-hosted, no per-user pricing, and no patient
   data in a third-party identity vendor.
 - **pg-boss over Trigger.dev or Inngest.** Job payloads carry patient names,

@@ -1,3 +1,4 @@
+import { useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "@tanstack/react-router";
 import { ArchiveIcon, ArchiveRestoreIcon, EllipsisIcon } from "lucide-react";
 import { useState } from "react";
@@ -8,6 +9,7 @@ import type { Deactivation } from "#/components/confirm-dialog.tsx";
 import type { RecordHeader } from "#/components/form-page.tsx";
 import { serverAnswer, shownPath } from "#/components/save-failure.ts";
 import { Badge } from "#/components/ui/badge.tsx";
+import { invalidateLiveQueries } from "#/lib/live-updates.ts";
 import { Alert, AlertAction, AlertDescription, AlertTitle } from "#/components/ui/alert.tsx";
 import { Button } from "#/components/ui/button.tsx";
 import {
@@ -34,6 +36,7 @@ export function useFormAction<R extends string>(
   refusalFields: Partial<Record<R, string>> = {},
 ) {
   const router = useRouter();
+  const queryClient = useQueryClient();
   const [error, setError] = useState<string | null>(null);
   const [errorField, setErrorField] = useState("");
   const [pending, setPending] = useState(false);
@@ -54,6 +57,7 @@ export function useFormAction<R extends string>(
         setErrorField(refusalFields[result.reason] ?? "");
         return false;
       }
+      void invalidateLiveQueries(queryClient);
       await after?.();
       return true;
     } finally {

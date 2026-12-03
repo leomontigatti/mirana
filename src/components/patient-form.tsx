@@ -22,6 +22,7 @@ import type { RefusalState, SaveResult } from "#/components/patient-save.ts";
 import { Button } from "#/components/ui/button.tsx";
 import { useFocusProblem } from "#/hooks/use-focus-problem.ts";
 import { isOneOf } from "#/lib/is-one-of.ts";
+import { invalidateLiveQueries } from "#/lib/live-updates.ts";
 import { documentTypeLabels, documentTypes, patientInputSchema } from "#/lib/patients.ts";
 import type { DocumentType, DuplicateConfirmation, PatientInput } from "#/lib/patients.ts";
 import { emptyPhoneEntry, splitPhone } from "#/lib/phones.ts";
@@ -55,6 +56,7 @@ export function usePatientSave<I extends object>(
         await Promise.all([
           router.invalidate(),
           queryClient.invalidateQueries({ queryKey: patientSearchQueries }),
+          invalidateLiveQueries(queryClient),
         ]);
       }
     } finally {
