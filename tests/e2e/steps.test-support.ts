@@ -8,11 +8,13 @@ import { medicalServiceName, organizationName } from "./world.test-support.ts";
 /**
  * Opens the account menu from the sidebar's organization and checks that it
  * names `member`: who is signed in. A click before the page hydrates opens
- * nothing, so it clicks until the menu shows.
+ * nothing, so it clicks until the menu shows, and never while it is open.
  */
 export async function expectSignedInAs(page: Page, member: string) {
   await expect(async () => {
-    await page.getByRole("button", { name: organizationName, exact: true }).click();
+    if (!(await page.getByRole("menu").isVisible())) {
+      await page.getByRole("button", { name: organizationName, exact: true }).click();
+    }
     await expect(page.getByRole("menu").getByText(member, { exact: true })).toBeVisible({
       timeout: 1000,
     });
