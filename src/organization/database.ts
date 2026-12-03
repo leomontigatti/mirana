@@ -60,8 +60,13 @@ export function openDatabase(
     logger: {
       logQuery(query) {
         const table = writeTarget.exec(query)?.[1];
-        if (table) {
-          written?.add(table);
+        if (!table) {
+          return;
+        }
+        if (written) {
+          written.add(table);
+        } else {
+          observer.committed(new Set([table]));
         }
       },
     },
@@ -69,7 +74,18 @@ export function openDatabase(
   const transaction = database.transaction.bind(database);
   database.transaction = (work, config) => {
     if (written) {
-      return transaction(work, config);
+      const outer = written;
+      const inner = new Set<string>();
+      written = inner;
+      try {
+        const result = transaction(work, config);
+        for (const table of inner) {
+          outer.add(table);
+        }
+        return result;
+      } finally {
+        written = outer;
+      }
     }
     observer.opened();
     const tables = new Set<string>();

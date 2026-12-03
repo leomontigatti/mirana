@@ -149,6 +149,43 @@ describe("a socket opened as an active member", () => {
     expect(await admin.next()).toContain("inbox");
   });
 
+  it("hears inbox when the alarm gives an expired hold back to the assistant", async () => {
+    expectOk(await patientWrites("Hola"));
+    const [conversation] = expectOk(
+      await world.organization.listConversations(world.receptionist, {}),
+    ).conversations;
+    expectOk(
+      await world.organization.takeOverConversation(world.receptionist, {
+        conversationId: conversation!.id,
+      }),
+    );
+    const admin = await openLiveSocket(world.organization, adminCaller);
+
+    vi.setSystemTime(Date.now() + 4 * 60 * 60_000 + 1);
+    await runDurableObjectAlarm(world.organization);
+
+    expect(await admin.next()).toContain("inbox");
+  });
+
+  it("hears nothing when the alarm gives no hold back", async () => {
+    const booking = await aBookableWorld();
+    expectOk(await patientWrites("Hola"));
+    const [conversation] = expectOk(
+      await world.organization.listConversations(world.receptionist, {}),
+    ).conversations;
+    expectOk(
+      await world.organization.takeOverConversation(world.receptionist, {
+        conversationId: conversation!.id,
+      }),
+    );
+    const admin = await openLiveSocket(world.organization, adminCaller);
+
+    await runDurableObjectAlarm(world.organization);
+    await bookMartina(booking);
+
+    expect(await admin.next()).toEqual(expect.arrayContaining(["calendar", "toReschedule"]));
+  });
+
   it("hears inbox when the alarm's job sends a queued message", async () => {
     const booking = await aBookableWorld();
     const confirmationId = await templateNamed(world.organization, "Confirmación del turno");

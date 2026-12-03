@@ -219,6 +219,14 @@ function nextReturnAlarm(database: Database): number | null {
  * object's alarm. Nothing is sent; the assistant answers the patient's next message.
  */
 function returnDueConversations(database: Database) {
+  const due = database
+    .select({ id: conversation.id })
+    .from(conversation)
+    .where(and(isNotNull(conversation.heldBy), lte(conversation.heldUntil, Date.now())))
+    .get();
+  if (!due) {
+    return;
+  }
   database
     .update(conversation)
     .set({ heldBy: null, heldUntil: null })

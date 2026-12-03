@@ -69,16 +69,19 @@ const topicTables: Record<LiveTopic, readonly SQLiteTable[]> = {
     conversation,
     conversationPatient,
     handoff,
+    guardian,
     handoffRecipient,
     inboxSettings,
     lateReply,
     member,
     optOutDecision,
     optOutHold,
+    organization,
     outboxMessage,
     patient,
     practitioner,
     whatsappMessage,
+    whatsappTemplate,
   ],
 };
 
@@ -90,18 +93,15 @@ export const silentTables: readonly SQLiteTable[] = [
   auditLog,
   communicationRules,
   coverage,
-  guardian,
   insurer,
   medicalServiceTemplate,
   modelUsage,
-  organization,
   proposal,
   rejectedWebhookEvent,
   template,
   transcriptionUsage,
   whatsappConnection,
   whatsappNumberHold,
-  whatsappTemplate,
 ];
 
 /** The topics a transaction that wrote the tables named `tables` changes. */

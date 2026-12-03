@@ -22,8 +22,9 @@ server functions it already uses.
   upgrade only, and access is kept honest by closing a member's sockets when they are deactivated or
   their roles change.
 - **Topics are collected where the object already knows a call wrote.** `openDatabase` reports the
-  tables a committed transaction wrote, which `src/organization/live-topics.ts` maps to topics; a
-  rolled-back transaction reports none. The runtime sends the collected topics once the call's work
+  tables a committed transaction wrote, or a statement run outside any (the alarm's hold returns),
+  which `src/organization/live-topics.ts` maps to topics; a rolled-back transaction, or a nested
+  one that rolled back, reports none. The runtime sends the collected topics once the call's work
   has returned (`armingOnWrite`) and after the alarm's jobs have run, so the outbox, the assistant's
   turns and the WhatsApp webhook signal without any of them doing so. A topic is derived from tables
   rather than named by each module, since `toReschedule` depends on schedules, closures, time off and

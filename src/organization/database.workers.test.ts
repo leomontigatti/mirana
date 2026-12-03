@@ -79,6 +79,31 @@ describe("the tables a transaction reports", () => {
     expect(reports).toEqual([["office"]]);
   });
 
+  it("leave a nested transaction that rolled back out of the report", async () => {
+    const reports = await reportedBy((database) => {
+      database.transaction((tx) => {
+        try {
+          database.transaction((inner) => {
+            inner.insert(office).values({ name: "Sede Norte", address: "Calle 1" }).run();
+            throw new Error("refused");
+          });
+        } catch {
+          tx.select().from(office).all();
+        }
+      });
+    });
+
+    expect(reports).toEqual([[]]);
+  });
+
+  it("report a write made outside a transaction", async () => {
+    const reports = await reportedBy((database) => {
+      database.insert(office).values({ name: "Sede Norte", address: "Calle 1" }).run();
+    });
+
+    expect(reports).toEqual([["office"]]);
+  });
+
   it("name none for a transaction that only read", async () => {
     const reports = await reportedBy((database) => {
       database.transaction((tx) => {
