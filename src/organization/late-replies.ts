@@ -273,8 +273,8 @@ function nextLateReplyAlarm(database: Database, cloud: WhatsappCloud): number | 
  * Marks `waiting` not delivered, or `unconfirmed` when Meta may have taken
  * it, and tells its writer, once; a template it alone waited behind is
  * dropped, for `reason`: `answered` when the patient wrote, so the template
- * had nothing left to reopen. The mark holds even when telling its writer
- * throws, so the alarm never settles it again.
+ * had nothing left to reopen. The mark holds even when dropping the template
+ * or telling its writer throws, so the alarm never settles it again.
  */
 function notDelivered(
   database: Writer,
@@ -292,15 +292,22 @@ function notDelivered(
     if (!marked) {
       return;
     }
-    dropUnneededReopen(tx, waiting, reason);
     try {
-      tx.transaction((inner) => {
+      tx.transaction((inner) => dropUnneededReopen(inner, waiting, reason));
+    } catch (error) {
+      log.error("late-reply", "dropping a late reply's template threw", {
+        lateReplyId: waiting.id,
+        error: errorClass(error),
+      });
+    }
+    try {
+      tx.transaction((inner) =>
         notify(inner, [waiting.writtenBy], {
           kind: state === "unconfirmed" ? "replyUnconfirmed" : "replyNotDelivered",
           conversationId: waiting.conversationId,
           patientId: notifiedPatientOf(inner, waiting.conversationId),
-        });
-      });
+        }),
+      );
     } catch (error) {
       log.error("late-reply", "telling a late reply's writer threw", {
         lateReplyId: waiting.id,

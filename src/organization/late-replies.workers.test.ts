@@ -1004,4 +1004,25 @@ describe("a late reply whose settling throws", () => {
     ]);
     expect(await notificationsOf(world.receptionist)).toEqual([]);
   });
+
+  it("is unconfirmed when storing it fails after Meta took it, even when its template cannot be dropped", async () => {
+    await handedOffThenClosed();
+    // Meta refuses the template for now: it stays queued for a retry.
+    fakeMeta.answerNextWith(400, { error: { code: 131_000, message: "Something went wrong" } });
+    expectOk(await replyAs(world.receptionist));
+    await runDurableObjectAlarm(world.organization);
+    fakeMeta.requests = [];
+    await writes("sí, decime");
+    await storageRefuses(
+      "refuse_drop",
+      "UPDATE OF state ON outbox_message WHEN NEW.state = 'dropped'",
+    );
+
+    await runDurableObjectAlarm(world.organization).catch(() => null);
+
+    expect(fakeMeta.textsSent()).toEqual([{ to: martinaTo, text: `*Rita Paz*\n${reply}` }]);
+    expect((await read()).lateReplies).toEqual([
+      expect.objectContaining({ state: "unconfirmed", writer: "Rita Paz" }),
+    ]);
+  });
 });
