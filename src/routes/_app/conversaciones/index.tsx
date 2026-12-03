@@ -11,7 +11,6 @@ import { EmptyState } from "#/components/empty-state.tsx";
 import type { FilterGroup } from "#/components/filter-groups.ts";
 import { PageHeader } from "#/components/page-header.tsx";
 import { useDebounced } from "#/hooks/use-debounced.ts";
-import { formatPhone } from "#/lib/phones.ts";
 import { conversationPageSize } from "#/lib/whatsapp-messages.ts";
 import { findConversations, getConversations } from "#/server/inbox.functions.ts";
 import type { ConversationSummary } from "#/organization/inbox.ts";
@@ -72,9 +71,9 @@ const columns: DataTableColumn<ConversationSummary>[] = [
     header: "Teléfono",
     cell: (conversation) =>
       registeredName(conversation) === null ? (
-        <RowName name={formatPhone(conversation.phone)} link={conversationLink(conversation.id)} />
+        <RowName name={conversation.phone} link={conversationLink(conversation.id)} />
       ) : (
-        formatPhone(conversation.phone)
+        conversation.phone
       ),
   },
   {

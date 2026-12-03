@@ -3,7 +3,7 @@ import * as z from "zod";
 import { appointmentStatusLabels, cancellerLabels } from "#/lib/appointment-statuses.ts";
 import { practiceTimeZone } from "#/lib/dates.ts";
 import { toPersonLastName, toPersonName } from "#/lib/person-names.ts";
-import { formatPhone, parsePhoneEntry } from "#/lib/phones.ts";
+import { parsePhoneEntry } from "#/lib/phones.ts";
 import { formatDateTime, formatLocalDate } from "#/lib/dates.ts";
 import { today } from "#/lib/schedules.ts";
 
@@ -253,7 +253,6 @@ const localDateTime = (instant: string, context: HistoryContext) =>
 
 const formatters = new Map<string, (text: string, context: HistoryContext) => string>(
   Object.entries({
-    phone: formatPhone,
     birthDate: formatLocalDate,
     documentType: (text) => documentTypeLabels[text as DocumentType] ?? text,
     start: localDateTime,

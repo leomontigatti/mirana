@@ -1,3 +1,5 @@
+import { useRef } from "react";
+
 import {
   Select,
   SelectContent,
@@ -35,9 +37,15 @@ export function OptionSelect(props: {
   /** Shows the choice the form cannot change, with a lock in place of the chevron. */
   readOnly?: boolean;
   onBlur?: () => void;
+  /** Runs once the list has closed on a pick, such as to move on to the next input. */
+  onPicked?: () => void;
+  /** The box as wide as its choice, as the phone field's country beside its number. */
+  fit?: boolean;
+  "aria-label"?: string;
   "aria-invalid"?: true;
   "aria-describedby"?: string;
 }) {
+  const picked = useRef(false);
   const items = props.options.map((option) => ({
     value: toSelect(option.value),
     label: option.label,
@@ -51,12 +59,27 @@ export function OptionSelect(props: {
       readOnly={props.readOnly}
       value={props.value === undefined ? undefined : toSelect(props.value)}
       defaultValue={props.defaultValue === undefined ? undefined : toSelect(props.defaultValue)}
-      onValueChange={(value) => props.onValueChange?.(fromSelect(value))}
+      onValueChange={(value) => {
+        picked.current = true;
+        props.onValueChange?.(fromSelect(value));
+      }}
+      onOpenChange={(open) => {
+        if (open) {
+          picked.current = false;
+        }
+      }}
+      onOpenChangeComplete={(open) => {
+        if (!open && picked.current) {
+          picked.current = false;
+          props.onPicked?.();
+        }
+      }}
     >
       <SelectTrigger
         id={props.id}
-        className="w-full"
+        className={props.fit ? "w-fit" : "w-full"}
         onBlur={props.onBlur}
+        aria-label={props["aria-label"]}
         aria-invalid={props["aria-invalid"]}
         aria-describedby={props["aria-describedby"]}
       >

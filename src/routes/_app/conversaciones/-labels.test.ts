@@ -21,8 +21,8 @@ describe("who a conversation is with", () => {
     expect(conversationName({ phone: "+5493515551234", patients })).toBe("Martina Paz, Bruno Paz");
   });
 
-  it("falls back to the number, written the local way, when it stands for no patient", () => {
-    expect(conversationName({ phone: "+5493515551234", patients: [] })).toBe("351 555-1234");
+  it("falls back to the number, as stored, when it stands for no patient", () => {
+    expect(conversationName({ phone: "+5493515551234", patients: [] })).toBe("+5493515551234");
   });
 
   it("names no one in the list's contact when the number stands for no patient", () => {

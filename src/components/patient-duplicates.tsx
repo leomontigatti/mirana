@@ -12,7 +12,6 @@ import {
   DialogTitle,
 } from "#/components/ui/dialog.tsx";
 import { patientName } from "#/lib/patients.ts";
-import { formatPhone } from "#/lib/phones.ts";
 import { formatLocalDate } from "#/lib/dates.ts";
 import type { DuplicateCandidate, DuplicateMatch, Patient } from "#/organization/patients.ts";
 
@@ -53,7 +52,7 @@ const matchLabels: Record<DuplicateMatch, string> = {
 /** What tells the candidate apart, and why they matched. */
 function candidateDetails({ patient, matches }: DuplicateCandidate): string {
   return [
-    formatPhone(patient.phone),
+    patient.phone,
     patient.birthDate && formatLocalDate(patient.birthDate),
     ...matches.map((match) => matchLabels[match]),
   ]

@@ -206,7 +206,7 @@ describe("a not-delivered late reply's text", () => {
     const patient = { id: "patient-1", name: "Marta Quiroga", phone: "+5493514000001" };
 
     expect(notificationText({ ...notDelivered, patient })).toBe(
-      "La escribiste con la ventana de conversación cerrada, y no pudimos reabrirla: el paciente no respondió a tiempo la plantilla, o no se le pudo enviar. Si sigue haciendo falta, respondele cuando vuelva a escribir o contactalo por otro medio, al 351 400-0001.",
+      "La escribiste con la ventana de conversación cerrada, y no pudimos reabrirla: el paciente no respondió a tiempo la plantilla, o no se le pudo enviar. Si sigue haciendo falta, respondele cuando vuelva a escribir o contactalo por otro medio, al +5493514000001.",
     );
   });
 
@@ -229,7 +229,7 @@ describe("an unconfirmed late reply's notification", () => {
 
   it("asks to check with the patient, at their phone, before sending it again", () => {
     expect(notificationText({ ...unconfirmed, patient })).toBe(
-      "El paciente respondió y la enviamos, pero WhatsApp no confirmó el envío, así que no sabemos si la recibió. Antes de enviarla de nuevo, preguntale al paciente, o contactalo al 351 400-0001.",
+      "El paciente respondió y la enviamos, pero WhatsApp no confirmó el envío, así que no sabemos si la recibió. Antes de enviarla de nuevo, preguntale al paciente, o contactalo al +5493514000001.",
     );
   });
 });

@@ -10,7 +10,6 @@ import {
 } from "#/lib/assistant-replies.ts";
 import { isWindowOpen } from "#/lib/conversation-window.ts";
 import type { HeldReplyCheck } from "#/lib/handoffs.ts";
-import { formatPhone } from "#/lib/phones.ts";
 import { checkReply } from "#/lib/reply-checks.ts";
 import { announcesHandoff, leaksInternals } from "#/lib/reply-leaks.ts";
 
@@ -156,7 +155,7 @@ function handOffClosed(database: Database, turn: TurnToAnswer) {
 function fixedReply(turn: TurnToAnswer) {
   const { rules } = turn;
   if (turn.settled === "emergency") {
-    return emergencyReply(rules.formOfAddress, rules.phone && formatPhone(rules.phone));
+    return emergencyReply(rules.formOfAddress, rules.phone);
   }
   return {
     toPractitioner: practitionerHandoffReply(rules.formOfAddress, turn.practitioner),

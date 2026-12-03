@@ -39,6 +39,7 @@ const refusalFields: Partial<Record<keyof typeof refusalMessages, string>> = {
   notDigits: "phone",
   wrongArgentineNumber: "phone",
   invalidPhone: "phone",
+  argentineAsOther: "phone",
 };
 
 function EditCommunicationRules() {

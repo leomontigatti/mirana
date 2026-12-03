@@ -3,7 +3,6 @@ import { Link } from "@tanstack/react-router";
 import { Detail, RecordSection } from "#/components/record-section.tsx";
 import { Button } from "#/components/ui/button.tsx";
 import type { FormOfAddress } from "#/lib/communication-rules.ts";
-import { formatPhone } from "#/lib/phones.ts";
 import type { getWhatsappSettings } from "#/server/whatsapp.functions.ts";
 
 // The assistant's communication rules in the WhatsApp settings: how it
@@ -38,10 +37,7 @@ export function CommunicationRulesSection({ settings }: { settings: Settings }) 
         </p>
         <dl className="grid gap-4 sm:grid-cols-3">
           <Detail label="Trato" value={formOfAddressLabels[rules.formOfAddress]} />
-          <Detail
-            label="Teléfono para urgencias"
-            value={rules.phone ? formatPhone(rules.phone) : null}
-          />
+          <Detail label="Teléfono para urgencias" value={rules.phone || null} />
         </dl>
         <dl>
           <Detail

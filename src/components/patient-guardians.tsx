@@ -27,7 +27,7 @@ import { Field, FieldLabel } from "#/components/ui/field.tsx";
 import type { GuardianInput } from "#/lib/guardians.ts";
 import { documentLabel } from "#/lib/patients.ts";
 import type { DocumentType } from "#/lib/patients.ts";
-import { formatPhone, splitPhone } from "#/lib/phones.ts";
+import { splitPhone } from "#/lib/phones.ts";
 import { changeMessageContact, deleteGuardian } from "#/server/guardians.functions.ts";
 import type { Guardian } from "#/organization/guardians.ts";
 import type { Patient } from "#/organization/patients.ts";
@@ -84,7 +84,7 @@ const guardianColumns: DataTableColumn<ListedGuardian>[] = [
     ),
   },
   { id: "relationship", header: "Relación", cell: (guardian) => guardian.relationship },
-  { id: "phone", header: "Teléfono", cell: (guardian) => formatPhone(guardian.phone) },
+  { id: "phone", header: "Teléfono", cell: (guardian) => guardian.phone },
   { id: "document", header: "Documento", cell: (guardian) => documentLabel(guardian) },
   { id: "email", header: "Correo electrónico", cell: (guardian) => guardian.email },
 ];
@@ -188,10 +188,10 @@ export function MessageContactChoice(props: { patient: Patient; guardians: Guard
           );
         }}
         options={[
-          { value: "", label: `El paciente (${formatPhone(props.patient.phone)})` },
+          { value: "", label: `El paciente (${props.patient.phone})` },
           ...props.guardians.map((guardian) => ({
             value: guardian.id,
-            label: `${guardian.name} (${formatPhone(guardian.phone)})`,
+            label: `${guardian.name} (${guardian.phone})`,
           })),
         ]}
       />

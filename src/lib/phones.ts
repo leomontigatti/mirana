@@ -1,112 +1,130 @@
-import {
-  getCountryCallingCode,
-  isSupportedCountry,
-  parsePhoneNumberFromString,
-} from "libphonenumber-js";
-
-// Phones are typed in the phone field, a country and its national number, and
-// stored in E.164, the format WhatsApp needs (docs/domain/patients.md).
-
-const defaultRegion = "AR";
+// Phones are typed in the phone field, Argentina's 10 digits or another
+// country's whole international number, and stored in E.164, the format
+// WhatsApp needs (docs/domain/patients.md).
 
 export type PhoneEntryRefusal =
   | "missingPhone"
   | "notDigits"
   | "wrongArgentineNumber"
-  | "invalidPhone";
+  | "invalidPhone"
+  | "argentineAsOther";
 
 export type PhoneResult = { ok: true; phone: string } | { ok: false; reason: PhoneEntryRefusal };
 
-/**
- * The E.164 phone a search text spells, typed any local way (`0351 15 555-1234`,
- * `3515551234`) or with its `+`; a number with no `+` is read as Argentine.
- * Null when the text is no valid phone.
- */
-export function parsePhone(input: string): string | null {
-  const parsed = parsePhoneNumberFromString(input, defaultRegion);
-  return parsed?.isValid() ? parsed.number : null;
-}
+/** The phone field's two options: Argentina, `+54`, and any other country, `Otro`. */
+export type PhoneCountry = "AR" | "other";
 
 export interface PhoneEntry {
+  /** A `PhoneCountry`; anything but `AR` is read as `other`. */
   country: string;
   number: string;
 }
+
+export const emptyPhoneEntry: PhoneEntry = { country: "AR", number: "" };
+
+/** The 10 digits of an Argentine number: the area code without its `0`, the number without its `15`. */
+const argentineNumber = /^(?:11\d{8}|[23]\d{9})$/;
+
+const internationalNumber = /^\+\d{8,15}$/;
+
+/** What a person types between the digits of a phone searched for. */
+const separators = /[\s().-]/g;
 
 export function parsePhoneEntry(entry: PhoneEntry): PhoneResult {
   const { number } = entry;
   if (number.trim() === "") {
     return { ok: false, reason: "missingPhone" };
   }
-  if (!/^\d+$/.test(number)) {
-    return { ok: false, reason: "notDigits" };
-  }
-  if (entry.country === defaultRegion) {
+  if (entry.country === "AR") {
+    if (!/^\d+$/.test(number)) {
+      return { ok: false, reason: "notDigits" };
+    }
     return argentineNumber.test(number)
       ? { ok: true, phone: `+549${number}` }
       : { ok: false, reason: "wrongArgentineNumber" };
   }
-  const { country } = entry;
-  if (!isSupportedCountry(country)) {
+  if (!internationalNumber.test(number)) {
     return { ok: false, reason: "invalidPhone" };
   }
-  const parsed = parsePhoneNumberFromString(number, country);
-  const phone =
-    parsed?.isValid() && parsed.countryCallingCode === getCountryCallingCode(country)
-      ? parsed.number
-      : null;
-  return phone !== null && reopens(phone)
-    ? { ok: true, phone }
-    : { ok: false, reason: "invalidPhone" };
+  return number.startsWith("+54")
+    ? { ok: false, reason: "argentineAsOther" }
+    : { ok: true, phone: number };
 }
 
 /**
- * Whether a phone, split into its field again, reads back as itself: a number
- * valid only for the country picked can fail to, and would then block saving
- * the record it belongs to.
+ * What a phone field's number keeps of what is typed or pasted: digits, and for
+ * another country also the `+` that starts it.
  */
-function reopens(phone: string): boolean {
-  const entry = splitPhone(phone);
-  const parsed = isSupportedCountry(entry.country)
-    ? parsePhoneNumberFromString(entry.number, entry.country)
-    : undefined;
-  return parsed?.isValid() === true && parsed.number === phone;
+export function keepPhoneCharacters(country: string, typed: string): string {
+  const digits = typed.replace(/\D/g, "");
+  return country !== "AR" && typed.trimStart().startsWith("+") ? `+${digits}` : digits;
 }
 
-export const emptyPhoneEntry: PhoneEntry = { country: defaultRegion, number: "" };
-
 /**
- * A stored E.164 phone as its phone field shows it again: its country, and
- * the national number, an Argentine one without the `9` of a mobile.
+ * A stored E.164 phone as its phone field shows it again: an Argentine one as
+ * its 10 digits, without the `9` of a mobile; any other as it is stored.
  */
 export function splitPhone(phone: string): PhoneEntry {
-  const parsed = parsePhoneNumberFromString(phone);
-  const country = parsed?.country ?? parsed?.getPossibleCountries()[0];
-  if (!parsed || !country) {
-    return { country: defaultRegion, number: phone.replace(/\D/g, "") };
+  if (phone === "" || phone.startsWith("+54") || !phone.startsWith("+")) {
+    const national = phone.replace(/^\+54/, "").replace(/\D/g, "");
+    return { country: "AR", number: national.replace(/^9(?=\d{10}$)/, "") };
   }
-  const national = parsed.nationalNumber;
-  if (country === defaultRegion) {
-    return { country, number: national.replace(/^9(?=\d{10}$)/, "") };
-  }
-  const readsBack = parsePhoneNumberFromString(national, country)?.number === parsed.number;
-  return { country, number: readsBack ? national : parsed.formatNational().replace(/\D/g, "") };
+  return { country: "other", number: phone };
 }
 
-const argentineNumber = /^(?:11\d{8}|[23]\d{9})$/;
+/**
+ * The E.164 phone a search text spells, typed any local way (`0351 15 555-1234`,
+ * `3515551234`) or with its `+`; a number with no `+` is read as Argentine.
+ * Null when the text is no phone.
+ */
+export function parsePhone(input: string): string | null {
+  const typed = input.trim().replace(/^00/, "+");
+  if (!typed.startsWith("+")) {
+    return localPhone(typed);
+  }
+  const phone = typed.replace(separators, "");
+  if (!internationalNumber.test(phone)) {
+    return null;
+  }
+  const mobile = /^\+549(\d{10})$/.exec(phone)?.[1];
+  if (mobile !== undefined) {
+    return argentineNumber.test(mobile) ? phone : null;
+  }
+  return phone.startsWith("+54") ? localPhone(typed.replace(/^\+[\s(]*54\)?/, "")) : phone;
+}
+
+/** The E.164 phone of an Argentine number typed the local way, with or without its `0` and `15`. */
+function localPhone(typed: string): string | null {
+  if (!/^[\d\s().-]+$/.test(typed)) {
+    return null;
+  }
+  const local = typed.trim().replace(/^(\(?)0/, "$1");
+  const digits = local.replace(/\D/g, "");
+  if (argentineNumber.test(digits)) {
+    return `+54${digits}`;
+  }
+  const mobile = withoutFifteen(local, digits);
+  return mobile === null ? null : `+549${mobile}`;
+}
 
 /**
- * An E.164 phone as people read it: an Argentine number as the 10 digits its
- * phone field takes, spaced the local way with no `0` and no `15`; any other
- * with its country prefix.
+ * The 10 digits of a mobile typed the local way, its `15` after an area code of
+ * two to four digits; where the typed spaces mark the `15`, that one.
  */
-export function formatPhone(phone: string): string {
-  const parsed = parsePhoneNumberFromString(phone);
-  if (parsed?.country !== defaultRegion) {
-    return parsed ? parsed.formatInternational() : phone;
+function withoutFifteen(typed: string, digits: string): string | null {
+  if (digits.length !== 12) {
+    return null;
   }
-  const digits = splitPhone(phone).number;
-  const landline = parsePhoneNumberFromString(`+54${digits}`);
-  return landline ? landline.formatNational().replace(/^0/, "") : digits;
+  const candidates = [2, 3, 4].flatMap((area) => {
+    const national = digits.slice(0, area) + digits.slice(area + 2);
+    return digits.slice(area, area + 2) === "15" && argentineNumber.test(national)
+      ? [{ area, national }]
+      : [];
+  });
+  const marked = candidates.find(({ area }) =>
+    new RegExp(`^\\D*(?:\\d\\D*){${area}}\\D*?[\\s-]15`).test(typed),
+  );
+  return (marked ?? candidates[0])?.national ?? null;
 }
 
 export function phoneSpellings(phone: string): string[] {

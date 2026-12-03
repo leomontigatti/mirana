@@ -9,7 +9,6 @@ import {
 } from "#/lib/dates.ts";
 import type { MediaKind, MessageMedia } from "#/lib/message-media.ts";
 import { practiceTimeZone } from "#/lib/dates.ts";
-import { formatPhone } from "#/lib/phones.ts";
 import { reactionType } from "#/lib/reactions.ts";
 import type { ConversationSummary, InboxMessage } from "#/organization/inbox.ts";
 
@@ -132,5 +131,5 @@ export function registeredName(conversation: Pick<ConversationSummary, "patients
 
 /** Who the conversation is with: its patients, or its number when it stands for none. */
 export function conversationName(conversation: Pick<ConversationSummary, "phone" | "patients">) {
-  return registeredName(conversation) ?? formatPhone(conversation.phone);
+  return registeredName(conversation) ?? conversation.phone;
 }

@@ -17,7 +17,6 @@ import { usePatientSearch } from "#/components/use-patient-search.ts";
 import type { PatientSearch } from "#/components/use-patient-search.ts";
 import { Badge } from "#/components/ui/badge.tsx";
 import { documentLabel, patientName, patientPageSize } from "#/lib/patients.ts";
-import { formatPhone } from "#/lib/phones.ts";
 import { getPatients } from "#/server/patients.functions.ts";
 import type { ListedPatient, PatientPage } from "#/organization/patients.ts";
 
@@ -184,6 +183,6 @@ const columns: DataTableColumn<ListedPatient>[] = [
     header: "Documento",
     cell: (patient) => documentLabel(patient) ?? "Sin documento",
   },
-  { id: "phone", header: "Teléfono", cell: (patient) => formatPhone(patient.phone) },
+  { id: "phone", header: "Teléfono", cell: (patient) => patient.phone },
   { id: "insurer", header: "Obra social", cell: (patient) => patient.insurerName ?? "Particular" },
 ];

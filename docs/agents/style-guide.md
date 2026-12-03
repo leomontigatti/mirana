@@ -364,14 +364,16 @@ carried over from en-escena.
   field's hint.
 - **A rule the user needs while typing is a hint under the field**: a `FieldDescription`, with
   the input's `aria-describedby` pointing at it: `PhoneField` (`src/components/phone-field.tsx`).
-- **A person's phone is the form kit's `PhoneField`**, never a text field: the country, shown as
-  its flag and dial code (`🇦🇷 +54`, Argentina by default), picked from a list searched by name
-  or dial code, beside the national number, digits only. For Argentina the number is 10 digits,
-  the area code without its `0` and the number without its `15`, with the placeholder
-  `3515551234` and the hint `Código de área sin 0 y número sin 15.`; another country's is checked
-  for that country. Only the hint and the refusal of a wrong Argentine number name the `0` and the
-  `15`; everywhere else, `formatPhone` (`src/lib/phones.ts`) shows the 10 digits (`351 555-1234`). Picking a country
-  moves the focus to the number, and a refused number marks the country's button too. The form holds the country and the number apart, and `phoneSchema`
+- **A person's phone is the form kit's `PhoneField`**, never a text field: a select of two
+  options, `🇦🇷 +54` (the default) and `Otro`, joined to the number. With `🇦🇷 +54` the number is
+  10 digits, the area code without its `0` and the number without its `15`, with the placeholder
+  `3515551234` and the hint `Código de área sin 0 y número sin 15.`; with `Otro` it is the whole
+  international number, checked only as E.164 (a `+` and 8 to 15 digits). The number takes only
+  the characters its option allows, digits and `Otro`'s leading `+`. In this project `Otro` has
+  the hint `Con el código de país, como en WhatsApp: +59899123456.`, since every phone is reached
+  by WhatsApp. Only the hint and the refusal of a wrong Argentine number name the `0` and the
+  `15`; everywhere else a phone shows as stored, in E.164 with no spaces (`+5493515551234`). Picking an option
+  moves the focus to the number, and a refused number marks the option's button too. The form holds the country and the number apart, and `phoneSchema`
   (`src/lib/patients.ts`) reads them into E.164. Every phone a person is reached at takes it: a
   patient's, a guardian's and the organization's `Teléfono para urgencias`; only a search box
   reads a phone typed as text. In a patient's `Contacto` it is a `half` on a row of its own, with

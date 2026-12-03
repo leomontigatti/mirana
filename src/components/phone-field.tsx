@@ -1,32 +1,21 @@
 import { requiredMessage } from "#/components/form-problems.ts";
 import { useRef } from "react";
-import type { ReactNode, RefObject } from "react";
+import type { ReactNode } from "react";
 
 import { FieldHint, FormFieldLabel, joinIds, useFieldContext } from "#/components/form-fields.tsx";
 import { placeAttributes } from "#/components/field-size.ts";
 import type { FieldPlace } from "#/components/field-size.ts";
 import { FieldProblemText, useFieldId, useFieldProblem } from "#/components/field-problem.tsx";
-import { Button } from "#/components/ui/button.tsx";
+import { OptionSelect } from "#/components/option-select.tsx";
 import { ButtonGroup } from "#/components/ui/button-group.tsx";
-import {
-  Combobox,
-  ComboboxContent,
-  ComboboxEmpty,
-  ComboboxInput,
-  ComboboxItem,
-  ComboboxList,
-  ComboboxTrigger,
-  ComboboxValue,
-} from "#/components/ui/combobox.tsx";
 import { Field } from "#/components/ui/field.tsx";
 import { Input } from "#/components/ui/input.tsx";
-import { countryMatches, phoneCountries } from "#/lib/phone-countries.ts";
-import type { PhoneCountry } from "#/lib/phone-countries.ts";
-import type { PhoneEntry, PhoneEntryRefusal } from "#/lib/phones.ts";
+import { keepPhoneCharacters } from "#/lib/phones.ts";
+import type { PhoneCountry, PhoneEntry, PhoneEntryRefusal } from "#/lib/phones.ts";
 
-// A person's phone: the country picked from a searchable list, Argentina
-// first, and the national number beside it, digits only. The form holds a
-// `PhoneEntry`; `phoneSchema` reads it into E.164 (`src/lib/phones.ts`).
+// A person's phone: Argentina, `🇦🇷 +54`, and its 10 national digits, or
+// `Otro` and the whole international number. The form holds a `PhoneEntry`;
+// `phoneSchema` reads it into E.164 (`src/lib/phones.ts`).
 
 /** What each refusal of a phone field's entry tells the user to type. */
 export const phoneMessages: Record<PhoneEntryRefusal, string> = {
@@ -34,10 +23,18 @@ export const phoneMessages: Record<PhoneEntryRefusal, string> = {
   notDigits: "Escribí solo los números, sin espacios, guiones ni el código del país.",
   wrongArgentineNumber:
     "Ingresá 10 números: el código de área sin 0 y el número sin 15, por ejemplo 3515551234.",
-  invalidPhone: "El teléfono no es válido para el país elegido. Revisá el número.",
+  invalidPhone:
+    "Escribí un + y el número con el código de país, de 8 a 15 números, por ejemplo +59899123456.",
+  argentineAsOther:
+    "Para un número de Argentina, elegí +54 y escribí sus 10 números, por ejemplo 3515551234.",
 };
 
-const argentina = "AR";
+const countryLabels: Record<PhoneCountry, string> = { AR: "🇦🇷 +54", other: "Otro" };
+
+const countryOptions = Object.entries(countryLabels).map(([value, label]) => ({ value, label }));
+
+/** How a number reaches WhatsApp: this project's hint for `Otro`. */
+const otherHint = "Con el código de país, como en WhatsApp: +59899123456.";
 
 export function PhoneField(
   props: FieldPlace & {
@@ -56,29 +53,44 @@ export function PhoneField(
   const { problem, errorId, invalid } = useFieldProblem(field.name);
   const id = useFieldId(field.name);
   const hintId = `${id}-hint`;
-  const argentine = entry.country === argentina;
+  const country: PhoneCountry = entry.country === "AR" ? "AR" : "other";
+  const argentine = country === "AR";
   return (
     <Field {...placeAttributes(props, "quarter")} data-invalid={invalid}>
       <FormFieldLabel htmlFor={id} optional={props.optional}>
         {props.label}
       </FormFieldLabel>
       <ButtonGroup className="w-full">
-        <CountryPicker
-          code={entry.country}
-          onChange={(country) => field.handleChange({ ...entry, country })}
-          numberInput={numberInput}
+        <OptionSelect
+          id={`${id}-country`}
+          fit
+          options={countryOptions}
+          value={country}
+          onValueChange={(picked) =>
+            field.handleChange({
+              country: picked,
+              number: keepPhoneCharacters(picked, entry.number),
+            })
+          }
+          onPicked={() => numberInput.current?.focus()}
+          aria-label={`País: ${countryLabels[country]}`}
         />
         <Input
           ref={numberInput}
           id={id}
           name={field.name}
           type="tel"
-          inputMode="numeric"
-          autoComplete="tel-national"
+          inputMode={argentine ? "numeric" : "tel"}
+          autoComplete={argentine ? "tel-national" : "tel"}
           required={props.required}
           placeholder={argentine ? "3515551234" : undefined}
           value={entry.number}
-          onChange={(event) => field.handleChange({ ...entry, number: event.target.value })}
+          onChange={(event) =>
+            field.handleChange({
+              ...entry,
+              number: keepPhoneCharacters(entry.country, event.target.value),
+            })
+          }
           onBlur={field.handleBlur}
           aria-invalid={invalid}
           aria-describedby={joinIds(hintId, errorId)}
@@ -86,78 +98,11 @@ export function PhoneField(
         {props.action}
       </ButtonGroup>
       <FieldHint id={hintId}>
-        {[
-          props.hint,
-          argentine
-            ? "Código de área sin 0 y número sin 15."
-            : "Solo números, sin el código del país.",
-        ]
+        {[props.hint, argentine ? "Código de área sin 0 y número sin 15." : otherHint]
           .filter(Boolean)
           .join(" ")}
       </FieldHint>
       <FieldProblemText id={errorId}>{problem}</FieldProblemText>
     </Field>
-  );
-}
-
-/**
- * The country, shown as its flag and dial code, picked by typing its name or
- * code. Picking one moves on to the number; closing without a pick does not.
- */
-function CountryPicker(props: {
-  code: string;
-  onChange: (code: string) => void;
-  numberInput: RefObject<HTMLInputElement | null>;
-}) {
-  const picked = phoneCountries.find((country) => country.code === props.code) ?? null;
-  const justPicked = useRef(false);
-  return (
-    <Combobox
-      items={phoneCountries}
-      value={picked}
-      onValueChange={(country: PhoneCountry | null) => {
-        if (country) {
-          justPicked.current = true;
-          props.onChange(country.code);
-        }
-      }}
-      itemToStringLabel={(country: PhoneCountry) => `${country.name} ${country.dialCode}`}
-      isItemEqualToValue={(country, other) => country.code === other.code}
-      filter={countryMatches}
-      autoHighlight
-      onOpenChange={(open) => {
-        if (open) {
-          justPicked.current = false;
-        }
-      }}
-      onOpenChangeComplete={(open) => {
-        if (!open && justPicked.current) {
-          justPicked.current = false;
-          props.numberInput.current?.focus();
-        }
-      }}
-    >
-      <ComboboxTrigger
-        render={<Button variant="outline" />}
-        aria-label={picked ? `País: ${picked.name} ${picked.dialCode}` : "País"}
-      >
-        <ComboboxValue>
-          {(country: PhoneCountry | null) => country && `${country.flag} ${country.dialCode}`}
-        </ComboboxValue>
-      </ComboboxTrigger>
-      <ComboboxContent align="start" className="w-72">
-        <ComboboxInput showTrigger={false} placeholder="Buscar país o código" />
-        <ComboboxEmpty>Ningún país coincide.</ComboboxEmpty>
-        <ComboboxList>
-          {(country: PhoneCountry) => (
-            <ComboboxItem key={country.code} value={country}>
-              <span aria-hidden="true">{country.flag}</span>
-              {country.name}
-              <span className="text-muted-foreground ml-auto">{country.dialCode}</span>
-            </ComboboxItem>
-          )}
-        </ComboboxList>
-      </ComboboxContent>
-    </Combobox>
   );
 }
