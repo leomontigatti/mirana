@@ -91,7 +91,7 @@ describe("a patient's guardians", () => {
     await add(adminCaller, {
       name: "Pedro Pérez",
       relationship: "Padre",
-      phone: { country: "ES", number: "612345678" },
+      phone: { country: "other", number: "+34612345678" },
     });
     await add(practitioner, { name: "Ana Pérez", relationship: "Abuela" });
 

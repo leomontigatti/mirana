@@ -129,7 +129,7 @@ describe("the organization's communication rules", () => {
     expect(
       await organization.saveCommunicationRules(adminCaller, {
         ...usted,
-        phone: { country: "ES", number: "12" },
+        phone: { country: "other", number: "+12" },
       }),
     ).toEqual({ ok: false, reason: "invalidPhone" });
     expect((await shownRules()).version).toBe(0);
