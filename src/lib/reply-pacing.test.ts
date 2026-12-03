@@ -1,3 +1,4 @@
+import fc from "fast-check";
 import { describe, expect, it } from "vite-plus/test";
 
 import { splitReply, typingPauseOf } from "#/lib/reply-pacing.ts";
@@ -41,5 +42,33 @@ describe("how long the assistant types a message", () => {
     const pauses = ["Sí.", "x".repeat(60), "x".repeat(120), "x".repeat(600)].map(typingPauseOf);
 
     expect(pauses).toEqual([1_575, 3_000, 4_500, 6_000]);
+  });
+});
+
+describe("splitting any reply with words", () => {
+  const line = fc
+    .string({ unit: fc.constantFrom("a", "b", " ", "\t"), minLength: 1, maxLength: 6 })
+    .filter((text) => text.trim() === text && text.length > 0);
+  const paragraph = fc.array(line, { minLength: 1, maxLength: 3 }).map((lines) => lines.join("\n"));
+  const blank = fc.constantFrom("\n\n", "\n \n", "\n\t\n\n", "\n\n\n");
+  const reply = fc
+    .tuple(fc.array(paragraph, { minLength: 1, maxLength: 6 }), blank, blank)
+    .map(([paragraphs, between, around]) => ({
+      paragraphs,
+      text: `${around}${paragraphs.join(between)}${around}`,
+    }));
+
+  // Catches a split past the cap, an empty message from a blank line, and
+  // paragraphs dropped, repeated or sent out of order.
+  it("sends at most three messages, none empty, with the paragraphs in their order", () => {
+    fc.assert(
+      fc.property(reply, ({ paragraphs, text }) => {
+        const messages = splitReply(text, { whole: false });
+        expect(messages.length).toBeLessThanOrEqual(3);
+        expect(messages.every((message) => message.trim().length > 0)).toBe(true);
+        expect(messages.flatMap((message) => message.split("\n\n"))).toEqual(paragraphs);
+      }),
+      { numRuns: 1000 },
+    );
   });
 });

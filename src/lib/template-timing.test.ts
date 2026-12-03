@@ -1,3 +1,4 @@
+import fc from "fast-check";
 import { describe, expect, it } from "vite-plus/test";
 
 import {
@@ -8,6 +9,7 @@ import {
   timingRank,
   timingSchema,
 } from "#/lib/template-timing.ts";
+import type { Timing } from "#/lib/template-timing.ts";
 import { timingLabel } from "#/lib/whatsapp-template-copy.ts";
 
 const hour = 60 * 60_000;
@@ -107,5 +109,26 @@ describe("a timing as the template's form holds it", () => {
     expect(parse("1.5", "hours")).toBe(false);
     expect(parse("31", "days")).toBe(false);
     expect(parse("30", "days")).toBe(true);
+  });
+});
+
+describe("any timing in the template's form", () => {
+  const timing: fc.Arbitrary<Timing> = fc.oneof(
+    fc.constantFrom({ when: "booking" as const }, { when: "attended" as const }),
+    fc.record({
+      when: fc.constantFrom("before" as const, "after" as const),
+      hours: fc.integer({ min: 1, max: 30 * 24 }),
+    }),
+  );
+
+  // Catches whole days read back as hours or hours as days, and a timing
+  // with no hours given hours when the form is saved unchanged.
+  it("saves back the timing it opened with", () => {
+    fc.assert(
+      fc.property(timing, (opened) => {
+        expect(timingFromEntry(timingEntry(opened))).toEqual(opened);
+      }),
+      { numRuns: 1000 },
+    );
   });
 });

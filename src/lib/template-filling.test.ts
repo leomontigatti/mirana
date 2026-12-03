@@ -1,3 +1,4 @@
+import fc from "fast-check";
 import { describe, expect, it } from "vite-plus/test";
 
 import {
@@ -6,7 +7,7 @@ import {
   sampleAppointment,
   templateValues,
 } from "#/lib/template-filling.ts";
-import type { TemplateAppointment } from "#/lib/template-filling.ts";
+import type { TemplateAppointment, TemplateVariable } from "#/lib/template-filling.ts";
 
 const appointment: TemplateAppointment = {
   patient: { firstName: "Martina", chosenName: null },
@@ -99,5 +100,56 @@ describe("the sample appointment", () => {
       text: "Te esperamos en Av. Colón 100.",
       parameters: [{ name: "direccion", value: "Av. Colón 100" }],
     });
+  });
+});
+
+describe("filling any template", () => {
+  const known: TemplateVariable[] = [
+    "paciente",
+    "organizacion",
+    "profesional",
+    "fecha",
+    "hora",
+    "domicilio",
+    "prestacion",
+    "direccion",
+  ];
+  const text = fc
+    .string({ unit: fc.constantFrom("a", " ", "{", "}", ".") })
+    .filter((piece) => !piece.includes("{{") && !piece.endsWith("{") && !piece.startsWith("}"));
+  const piece = fc.oneof(
+    text.map((value) => ({ text: value, variable: null })),
+    fc.constantFrom(...known).map((name) => ({ text: `{{${name}}}`, variable: name })),
+    fc
+      .constantFrom("nombre", "fecha_turno")
+      .map((name) => ({ text: `{{${name}}}`, variable: null })),
+  );
+  const values = fc.record(
+    Object.fromEntries(
+      known.map((name) => [name, fc.string({ unit: fc.constantFrom("x", " ", "9") })]),
+    ),
+    { requiredKeys: [] },
+  );
+
+  // Catches a variable sent to Meta twice or out of the order it first
+  // appears in, one left unfilled, dropped or filled with another's value in
+  // the text, and an unknown one not kept as written.
+  it("sends each variable once, in the order it first appears, with the value it fills the text with", () => {
+    fc.assert(
+      fc.property(fc.array(piece, { maxLength: 12 }), values, (pieces, filled) => {
+        const body = pieces.map((each) => each.text).join("");
+        const { text: filledText, parameters } = fillTemplate(body, filled);
+        const used = [
+          ...new Set(pieces.flatMap((each) => (each.variable === null ? [] : [each.variable]))),
+        ];
+        expect(parameters).toEqual(used.map((name) => ({ name, value: filled[name] ?? "" })));
+        expect(filledText).toBe(
+          pieces
+            .map((each) => (each.variable === null ? each.text : (filled[each.variable] ?? "")))
+            .join(""),
+        );
+      }),
+      { numRuns: 1000 },
+    );
   });
 });

@@ -1,13 +1,18 @@
+import { tz } from "@date-fns/tz";
+import { differenceInYears, parseISO } from "date-fns";
+import fc from "fast-check";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 
 import { guardianInputSchema } from "#/lib/guardians.ts";
 import {
   historyChanges,
   historyTitle,
+  isMinor,
   patientInputSchema,
   patientName,
   patientUpdateSchema,
 } from "#/lib/patients.ts";
+import { shiftDate } from "#/lib/schedules.ts";
 
 const typed = {
   firstName: "juan",
@@ -281,5 +286,56 @@ describe("guardianInputSchema", () => {
       patientId: crypto.randomUUID(),
     };
     expect(guardianInputSchema.parse(input).name).toBe("María del Carmen López");
+  });
+});
+
+describe("isMinor", () => {
+  const utc = { in: tz("UTC") };
+  const date = fc
+    .date({
+      min: new Date("1900-01-01T00:00:00Z"),
+      max: new Date("2100-12-31T00:00:00Z"),
+      noInvalidDate: true,
+    })
+    .map((instant) => instant.toISOString().slice(0, 10));
+
+  // Catches an age that flips back to minor on a later day, as a comparison
+  // of the wrong date parts would.
+  it("stays an adult once one", () => {
+    fc.assert(
+      fc.property(date, date, date, (birthDate, oneDay, otherDay) => {
+        const [earlier, later] = oneDay < otherDay ? [oneDay, otherDay] : [otherDay, oneDay];
+        if (!isMinor(birthDate, earlier)) {
+          expect(isMinor(birthDate, later)).toBe(false);
+        }
+      }),
+      { numRuns: 1000 },
+    );
+  });
+
+  // Catches an off-by-one on the 18th birthday, a year counted by days
+  // (leap years drift it), and a birthday compared by month alone.
+  it("is a minor until the 18th birthday, as counted in whole years", () => {
+    fc.assert(
+      fc.property(
+        date,
+        fc.option(fc.integer({ min: -1, max: 1 })),
+        date,
+        (birthDate, nearBirthday, other) => {
+          const birthday = `${String(Number(birthDate.slice(0, 4)) + 18).padStart(4, "0")}${birthDate.slice(4)}`;
+          const today = nearBirthday === null ? other : shiftDate(birthday, nearBirthday);
+          fc.pre(birthDate <= today && !birthDate.endsWith("-02-29"));
+          expect(isMinor(birthDate, today)).toBe(
+            differenceInYears(parseISO(today, utc), parseISO(birthDate, utc), utc) < 18,
+          );
+        },
+      ),
+      { numRuns: 2000 },
+    );
+  });
+
+  it("turns someone born on February 29 into an adult on March 1 of a common year", () => {
+    expect(isMinor("2008-02-29", "2026-02-28")).toBe(true);
+    expect(isMinor("2008-02-29", "2026-03-01")).toBe(false);
   });
 });

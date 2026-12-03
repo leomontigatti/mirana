@@ -91,6 +91,33 @@ describe("the dates two schedules share", () => {
   });
 });
 
+describe("the dates any two schedules share", () => {
+  const window = Array.from({ length: 41 }, (_, days) => shiftDate(firstMonday, days));
+  const holds = (dates: { firstDate: string; lastDate: string | null }, date: string) =>
+    dates.firstDate <= date && (dates.lastDate === null || date <= dates.lastDate);
+
+  // Catches a swapped min or max (the earlier first date or the later last
+  // date kept), an open end lost or taken from the other schedule, and a
+  // range that ends before it starts returned instead of none.
+  it("are the dates both hold, in either order, open only when both are, and none when they hold no date together", () => {
+    fc.assert(
+      fc.property(weeklySlot, weeklySlot, (a, b) => {
+        const shared = sharedDates(a, b);
+        expect(sharedDates(b, a)).toEqual(shared);
+        const both = window.filter((date) => holds(a, date) && holds(b, date));
+        if (both.length === 0) {
+          expect(shared).toBeNull();
+          return;
+        }
+        expect(shared).not.toBeNull();
+        expect(window.filter((date) => shared !== null && holds(shared, date))).toEqual(both);
+        expect(shared?.lastDate === null).toBe(a.lastDate === null && b.lastDate === null);
+      }),
+      { numRuns: 500 },
+    );
+  });
+});
+
 describe("findCollision", () => {
   // Every date a slot below can cover, with a week to spare past the latest first date.
   const dates = Array.from({ length: 42 }, (_, day) => shiftDate(firstMonday, day));

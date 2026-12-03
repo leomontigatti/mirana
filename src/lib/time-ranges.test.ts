@@ -1,8 +1,17 @@
+import fc from "fast-check";
 import { describe, expect, it } from "vite-plus/test";
 
-import type { RangeEntry } from "#/lib/time-ranges.ts";
+import { shiftDate } from "#/lib/schedules.ts";
+import { clockTime } from "#/test-support/weekly-slots.ts";
+import type { RangeEntry, TimeRange } from "#/lib/time-ranges.ts";
 
-import { rangeEntryLabel, rangeEntrySchema, toRangeEntry, toTimeRange } from "#/lib/time-ranges.ts";
+import {
+  instantOf,
+  rangeEntryLabel,
+  rangeEntrySchema,
+  toRangeEntry,
+  toTimeRange,
+} from "#/lib/time-ranges.ts";
 
 const buenosAires = "America/Argentina/Buenos_Aires";
 
@@ -26,6 +35,28 @@ describe("turning an entry into a time range", () => {
       start: new Date("2026-11-06T17:00:00Z"),
       end: new Date("2026-11-06T23:00:00Z"),
     });
+  });
+
+  it("keeps the minutes of the hours it reads", () => {
+    expect(
+      toTimeRange(
+        { kind: "hours", start: "2026-11-06T14:30", end: "2026-11-06T14:45" },
+        buenosAires,
+      ),
+    ).toEqual({
+      start: new Date("2026-11-06T17:30:00Z"),
+      end: new Date("2026-11-06T17:45:00Z"),
+    });
+  });
+
+  it("starts a whole day with no midnight at the first minute it has", () => {
+    const santiagoSkipsMidnight = "2026-09-06";
+    expect(
+      toTimeRange(
+        { kind: "days", firstDate: santiagoSkipsMidnight, lastDate: santiagoSkipsMidnight },
+        "America/Santiago",
+      ).start,
+    ).toEqual(new Date("2026-09-06T04:00:00Z"));
   });
 
   it("follows the zone's daylight-saving change across whole days", () => {
@@ -101,4 +132,48 @@ describe("an entry as the screens show it", () => {
   ])("shows %o as %s", (entry, label) => {
     expect(rangeEntryLabel(entry)).toBe(label);
   });
+});
+
+describe("time range round trips", () => {
+  const santiago = "America/Santiago";
+
+  // Santiago's clocks go back at midnight on 2026-04-05 and skip midnight on
+  // 2026-09-06, so these weeks hold a repeated hour and a missing midnight.
+  // Ranges are built from local times, as the form enters them: the second
+  // pass through the repeated hour has no local time of its own.
+  const santiagoClockChangeWeeks = ["2026-03-31", "2026-09-01"];
+
+  const localInstant = (timeZone: string) =>
+    fc
+      .tuple(
+        fc.constantFrom(...santiagoClockChangeWeeks),
+        fc.integer({ min: 0, max: 10 }),
+        fc.oneof(fc.constant(0), fc.integer({ min: 0, max: 24 * 60 - 1 })),
+      )
+      .map(([week, days, minutes]) =>
+        instantOf(shiftDate(week, days), clockTime(minutes), timeZone),
+      );
+
+  const rangeIn = (timeZone: string): fc.Arbitrary<TimeRange> =>
+    fc
+      .tuple(localInstant(timeZone), localInstant(timeZone))
+      .filter(([a, b]) => +a !== +b)
+      .map(([a, b]) => (a < b ? { start: a, end: b } : { start: b, end: a }));
+
+  // Catches a range read back a day short or long (the last day taken as the
+  // end's own date), an hour off across a clock change, and an entry the form
+  // would then refuse, such as a last day before the first.
+  it.each([buenosAires, santiago])(
+    "reads any range of local minutes in %s back as a valid entry for the same instants",
+    (timeZone) => {
+      fc.assert(
+        fc.property(rangeIn(timeZone), (range) => {
+          const entry = toRangeEntry(range, timeZone);
+          expect(rangeEntrySchema.safeParse(entry).success).toBe(true);
+          expect(toTimeRange(entry, timeZone)).toEqual(range);
+        }),
+        { numRuns: 1000 },
+      );
+    },
+  );
 });
