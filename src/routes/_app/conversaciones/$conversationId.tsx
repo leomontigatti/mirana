@@ -1,16 +1,14 @@
+import { useSuspenseQuery } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
 import { useState } from "react";
 import * as z from "zod";
 
 import { ErrorAlert } from "#/components/admin-form.tsx";
 import { PageHeader } from "#/components/page-header.tsx";
-import {
-  getConversation,
-  getOpenHandoffs,
-  takeOverConversation,
-} from "#/server/inbox.functions.ts";
+import { takeOverConversation } from "#/server/inbox.functions.ts";
 
 import { ConversationChat } from "#/routes/_app/conversaciones/-chat.tsx";
+import { conversationQuery } from "#/routes/_app/conversaciones/-inbox-queries.ts";
 import { pageHead } from "#/lib/page-title.ts";
 import { registeredName } from "#/routes/_app/conversaciones/-labels.ts";
 import {
@@ -38,14 +36,10 @@ import { PageCrumbs } from "#/components/app-breadcrumbs.tsx";
 
 export const Route = createFileRoute("/_app/conversaciones/$conversationId")({
   validateSearch: z.object({ mensaje: z.uuid().optional().catch(undefined) }),
-  loader: async ({ params }) => {
-    const data = { conversationId: params.conversationId };
-    const [conversation, handoffs] = await Promise.all([
-      getConversation({ data }),
-      getOpenHandoffs({ data }),
-    ]);
-    return { conversation, handoffs };
-  },
+  // A live query (docs/adr/0016-live-updates-by-signal.md): the first render is served from
+  // the loader, and a signal or a save reads the conversation again.
+  loader: ({ context, params }) =>
+    context.queryClient.fetchQuery(conversationQuery(context.viewer, params.conversationId)),
   head: ({ loaderData }) =>
     pageHead(
       loaderData?.conversation.ok
@@ -57,7 +51,11 @@ export const Route = createFileRoute("/_app/conversaciones/$conversationId")({
 });
 
 function ConversationPage() {
-  const { conversation: result, handoffs } = Route.useLoaderData();
+  const { viewer } = Route.useRouteContext();
+  const { conversationId } = Route.useParams();
+  const {
+    data: { conversation: result, handoffs },
+  } = useSuspenseQuery(conversationQuery(viewer, conversationId));
   const { mensaje } = Route.useSearch();
   const [draft, setDraft] = useState<ReplyDraft | null>(null);
   const action = useHoldAction();
@@ -141,7 +139,11 @@ function ConversationPage() {
 }
 
 function Crumbs() {
-  const { conversation } = Route.useLoaderData();
+  const { viewer } = Route.useRouteContext();
+  const { conversationId } = Route.useParams();
+  const {
+    data: { conversation },
+  } = useSuspenseQuery(conversationQuery(viewer, conversationId));
   return (
     <PageCrumbs
       items={[

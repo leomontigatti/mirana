@@ -1,5 +1,5 @@
 import { ArrowRightLeftIcon, MessagesSquareIcon } from "lucide-react";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useSuspenseQuery } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
 import { useState } from "react";
 import * as z from "zod";
@@ -12,9 +12,10 @@ import type { FilterGroup } from "#/components/filter-groups.ts";
 import { PageHeader } from "#/components/page-header.tsx";
 import { useDebounced } from "#/hooks/use-debounced.ts";
 import { conversationPageSize } from "#/lib/whatsapp-messages.ts";
-import { findConversations, getConversations } from "#/server/inbox.functions.ts";
+import { findConversations } from "#/server/inbox.functions.ts";
 import type { ConversationSummary } from "#/organization/inbox.ts";
 
+import { conversationListQuery } from "#/routes/_app/conversaciones/-inbox-queries.ts";
 import { messageText, messageTime, registeredName } from "#/routes/_app/conversaciones/-labels.ts";
 import { HandoffSummary } from "#/routes/_app/conversaciones/-handoffs.tsx";
 import { MessageStatus, refusalMessages } from "#/routes/_app/conversaciones/-messages.tsx";
@@ -37,7 +38,11 @@ export const Route = createFileRoute("/_app/conversaciones/")({
     page: search.pagina,
     withHandoff: search.derivacion === "abierta",
   }),
-  loader: async ({ deps }) => ({ conversations: await getConversations({ data: deps }) }),
+  // A live query (docs/adr/0016-live-updates-by-signal.md): the first render is served from
+  // the loader, and a signal or a save reads the list again.
+  loader: async ({ context, deps }) => {
+    await context.queryClient.fetchQuery(conversationListQuery(context.viewer, deps));
+  },
   component: Conversations,
 });
 
@@ -128,7 +133,11 @@ function useConversationSearch(typed: string, withHandoff: boolean) {
 }
 
 function Conversations() {
-  const { conversations: result } = Route.useLoaderData();
+  const { viewer } = Route.useRouteContext();
+  const { pagina, derivacion } = Route.useSearch();
+  const { data: result } = useSuspenseQuery(
+    conversationListQuery(viewer, { page: pagina, withHandoff: derivacion === "abierta" }),
+  );
 
   if (!result.ok) {
     return <RefusalMessage message={refusalMessages[result.reason]} />;
