@@ -67,6 +67,18 @@ export const account = sqliteTable(
   (table) => [index("account_user_id_idx").on(table.userId)],
 );
 
+/**
+ * Better Auth's rate-limit counters (`rateLimit` in `src/server/auth.ts`): one
+ * row per client address and path, kept here because Worker isolates share no
+ * memory.
+ */
+export const rateLimit = sqliteTable("rate_limit", {
+  id: text("id").primaryKey(),
+  key: text("key").notNull().unique(),
+  count: integer("count").notNull(),
+  lastRequest: integer("last_request").notNull(),
+});
+
 export const verification = sqliteTable(
   "verification",
   {

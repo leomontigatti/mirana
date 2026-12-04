@@ -20,6 +20,9 @@ import type { VerifySession, WorkerEnv } from "#/server/caller.ts";
 
 const day = 60 * 60 * 24;
 
+/** Sign-in attempts one client address may make in a minute. */
+export const signInRateLimit = { window: 60, max: 10 };
+
 function createAuth(secret: string, database: D1Database) {
   return betterAuth({
     secret,
@@ -36,6 +39,14 @@ function createAuth(secret: string, database: D1Database) {
         organizationId: { type: "string", required: true, input: false },
       },
     },
+    // Counted in D1 per client address, which only Cloudflare's
+    // `CF-Connecting-IP` names: `X-Forwarded-For` is whatever the client sent.
+    rateLimit: {
+      enabled: true,
+      storage: "database",
+      customRules: { "/sign-in/email": signInRateLimit },
+    },
+    advanced: { ipAddress: { ipAddressHeaders: ["cf-connecting-ip"] } },
     session: {
       expiresIn: 7 * day,
       updateAge: day,

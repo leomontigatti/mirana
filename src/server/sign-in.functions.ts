@@ -1,6 +1,5 @@
 import { createServerFn } from "@tanstack/react-start";
 import { deleteCookie, getRequest, setCookie } from "@tanstack/react-start/server";
-import { APIError } from "better-auth/api";
 import * as z from "zod";
 
 import { seedDevAccounts, seedDevOrganization } from "#/dev/seed.ts";
@@ -9,7 +8,8 @@ import { devOrganizationId, devUserCookie, organizationObject } from "#/server/c
 import { currentAuthMode, forwardCookies, workerEnv } from "#/server/with-organization.ts";
 
 // Signing in and out. With Better Auth's secret, the member signs in with
-// email and password on `/ingresar` (`src/server/auth.ts`); with a Clerk
+// email and password on `/ingresar`, which posts to Better Auth's own route
+// (`src/lib/password-sign-in.ts`), and signs out here; with a Clerk
 // secret, Clerk's own components sign in and out (ADR-0009,
 // `src/components/sign-in-provider.tsx`); with neither, the dev sign-in picks a
 // member of the dev organization, seeded on its first use (`src/dev/seed.ts`).
@@ -62,40 +62,6 @@ export const getSignIn = createServerFn({ method: "GET" }).handler(async () => {
   }
   return { mode, members: await seededDevMembers() };
 });
-
-/**
- * Signs in with email and password. A wrong password and an unknown email get
- * the same refusal, so the answer does not tell whether the email exists. A
- * deactivated member with the right password is told so.
- */
-export const signInWithPassword = createServerFn({ method: "POST" })
-  .validator(z.object({ email: z.string().trim(), password: z.string() }))
-  .handler(async ({ data }) => {
-    if (currentAuthMode() !== "betterAuth") {
-      return { ok: false as const, reason: "notBetterAuth" as const };
-    }
-    try {
-      const { headers } = await authFor(workerEnv).api.signInEmail({
-        body: data,
-        headers: getRequest().headers,
-        returnHeaders: true,
-      });
-      forwardCookies(headers.getSetCookie());
-      return { ok: true as const };
-    } catch (error) {
-      if (error instanceof APIError && error.body?.code === "BANNED_USER") {
-        return { ok: false as const, reason: "deactivated" as const };
-      }
-      // Better Auth answers 401 for both, and 400 for an empty or malformed email.
-      if (
-        error instanceof APIError &&
-        (error.status === "UNAUTHORIZED" || error.status === "BAD_REQUEST")
-      ) {
-        return { ok: false as const, reason: "wrongCredentials" as const };
-      }
-      throw error;
-    }
-  });
 
 /** Ends the Better Auth session on the server, and its cookies in the browser. */
 export const signOutOfBetterAuth = createServerFn({ method: "POST" }).handler(async () => {
