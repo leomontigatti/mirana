@@ -21,6 +21,7 @@ tmp/
 # lint probes tests/lint/*.test.ts write and remove; a killed run can
 # leave them behind, and they break the rules on purpose
 tests/lint/.probes-*/
+src/components/ui/probe-*.tsx
 
 # the browser suite's saved sign-ins, traces and report (tests/e2e/README.md)
 tests/e2e/.auth/

@@ -32,20 +32,23 @@ export const text = (d: Diagnostic) => `${d.message} ${d.help ?? ""}`;
 export function lintProbes(name: string) {
   const probeDir = path.join("tests", "lint", `.probes-${name}-${process.pid}`);
   const probes = new Map<string, string>();
-  const placed: string[] = [];
+  const placed = new Set<string>();
   const committed: string[] = [];
   let diagnostics: Diagnostic[] | undefined;
 
   function lintEverything() {
-    mkdirSync(path.join(root, probeDir), { recursive: true });
-    for (const [file, source] of probes) {
-      writeFileSync(path.join(root, file), source);
-    }
+    const created: string[] = [];
     try {
+      mkdirSync(path.join(root, probeDir), { recursive: true });
+      for (const [file, source] of probes) {
+        // A placed probe never replaces a file: `wx` fails on a path that holds one.
+        writeFileSync(path.join(root, file), source, { flag: placed.has(file) ? "wx" : "w" });
+        if (placed.has(file)) created.push(file);
+      }
       return runLint([...probes.keys(), ...committed]);
     } finally {
       rmSync(path.join(root, probeDir), { recursive: true, force: true });
-      for (const file of placed) rmSync(path.join(root, file), { force: true });
+      for (const file of created) rmSync(path.join(root, file), { force: true });
     }
   }
 
@@ -59,7 +62,7 @@ export function lintProbes(name: string) {
     /** Declares a file holding `source` at `file`, a path of the repository no file holds. */
     probeAt: (file: string, source: string): string => {
       probes.set(file, source);
-      placed.push(file);
+      placed.add(file);
       return file;
     },
     /** Declares a file of the repository for the same run. */
