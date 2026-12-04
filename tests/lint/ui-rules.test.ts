@@ -1,3 +1,5 @@
+import { randomUUID } from "node:crypto";
+
 import { describe, expect, it } from "vite-plus/test";
 
 import { lintProbes, text } from "./lint.test-support.ts";
@@ -5,7 +7,7 @@ import { lintProbes, text } from "./lint.test-support.ts";
 // The style guide's rules that a machine can judge: `@shadcn/lint`'s rules and
 // the repo's own `ui` plugin (scripts/oxlint-ui-plugin.mjs).
 
-const { probe, existing, lint } = lintProbes("ui");
+const { probe, probeAt, existing, lint } = lintProbes("ui");
 
 const codes = (...files: string[]) => lint(...files).map((d) => d.code);
 
@@ -478,6 +480,92 @@ export const Without = (props: { onKeyDown?: () => void; onBlur?: () => void }) 
 
   it("leave shadcn's sidebar its shortcut", () => {
     expect(codes(existing("src/components/ui/sidebar.tsx"))).toEqual([]);
+  });
+
+  // "\u2014" is the em dash, written as its escape so this file holds none.
+  const emDashProbe = probe(
+    "em-dash.tsx",
+    `// A comment may keep one \u2014 it is not copy.
+export const empty = "\u2014";
+export const escaped = "\\u2014";
+export const sentence = \`Sin turnos \u2014 \${empty}\`;
+export const Cell = () => <td title="a \u2014 b">Sin datos \u2014 todavía</td>;
+export const Entity = () => <td>&mdash;</td>;
+export const hyphen = "lunes-viernes";
+`,
+  );
+
+  it("reject an em dash in a string, a template or a JSX text, escaped too, and leave comments", () => {
+    const found = lint(emDashProbe).filter((d) => d.code.includes("no-em-dash"));
+
+    expect(found.map((d) => d.labels[0]?.span.line)).toEqual([2, 3, 4, 5, 5, 6]);
+    expect(found.map(text).join()).toContain("style-guide.md");
+  });
+
+  const nativeDateProbe = probe(
+    "native-date.tsx",
+    `import { InputGroupInput } from "#/components/ui/input-group.tsx";
+import { Input } from "#/components/ui/input.tsx";
+
+const Report = (props: { type: string }) => <p>{props.type}</p>;
+
+export const Fields = (props: { value: string; onChange: () => void }) => (
+  <>
+    <input type="date" {...props} />
+    <input type={"time"} {...props} />
+    <Input type="datetime-local" {...props} />
+    <Input type="text" {...props} />
+    <InputGroupInput type="week" {...props} />
+    <Report type="date" />
+  </>
+);
+`,
+  );
+
+  it("reject a native date or time input, raw or a ui input, naming DateField and TimeField", () => {
+    const found = lint(nativeDateProbe);
+
+    expect(found.map((d) => [d.code, d.labels[0]?.span.line])).toEqual([
+      ["ui(no-native-date-input)", 8],
+      ["ui(no-native-date-input)", 9],
+      ["ui(no-native-date-input)", 10],
+      ["ui(no-native-date-input)", 12],
+    ]);
+    expect(found.map(text).join("\n")).toMatch(/DateField[^]*TimeField/);
+    expect(found.map(text).join("\n")).not.toContain("#/components/ui");
+  });
+
+  const alertDialogProbe = probe(
+    "alert-dialog.tsx",
+    `import { AlertDialog } from "#/components/ui/alert-dialog.tsx";
+import { AlertDialogTitle } from "../../../src/components/ui/alert-dialog.tsx";
+
+export const parts = [AlertDialog, AlertDialogTitle];
+`,
+  );
+
+  it("reject the ui AlertDialog outside ConfirmDialog, by its alias or a relative path", () => {
+    const found = lint(alertDialogProbe);
+
+    expect(found.map((d) => d.code)).toEqual([
+      "eslint(no-restricted-imports)",
+      "eslint(no-restricted-imports)",
+    ]);
+    expect(found.map(text).join()).toContain("ConfirmDialog");
+  });
+
+  // The folder whose override lifts the effect ban, which is the same rule.
+  const alertDialogInUiProbe = probeAt(
+    `src/components/ui/lint-probe-${process.pid}-${randomUUID()}.tsx`,
+    `import { AlertDialog } from "./alert-dialog.tsx";\n\nexport const Probe = AlertDialog;\n`,
+  );
+
+  it("reject the ui AlertDialog from a ui component beside it", () => {
+    expect(codes(alertDialogInUiProbe)).toEqual(["eslint(no-restricted-imports)"]);
+  });
+
+  it("allow the ui AlertDialog in ConfirmDialog", () => {
+    expect(codes(existing("src/components/confirm-dialog.tsx"))).toEqual([]);
   });
 
   const uiComponents = [

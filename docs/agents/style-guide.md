@@ -101,8 +101,8 @@ add beyond them reads as generated and buries the rest.
   practitioner or `vos`. `No le llega al paciente.` says who does not get the message; a bare
   `se envía` leaves the reader asking who sends it. An impersonal `se` stays where the actor does
   not matter (`Todavía no se envió a Meta`).
-- **No em dash in a sentence**: a period or a comma instead. A lone `—` stands for an empty value
-  (`Detail`, `src/components/record-section.tsx`).
+- **No em dash in copy** (`ui/no-em-dash`): a period or a comma instead, and an empty
+  value shows nothing unless its screen's rule says otherwise.
 
 ## Page shell
 
@@ -289,13 +289,13 @@ duration is a step of shadcn's scale, on Tailwind's easings and `tw-animate-css`
 - **A record with lists of its own gets full-width `Tabs` under the top bar**: `Datos generales`
   first, holding the form, then one tab per list, named by it with a count of its active rows in an
   `outline` `Badge` (the tab list's background hides a `secondary` one). A list in a tab has no
-  heading or button of its own: its create is in `Acciones`, and again in its empty state. A
+  heading or button of its own: its create is in `Acciones`, and in its empty state. A
   patient's page splits its form over `Datos generales` and `Contacto` (one form; a refusal opens
   the tab of the field it names), shows `Cobertura` (the one the patient has, or `Particular`)
-  and `Responsables` only once there is one,
-  and ends with `Actividad`: `Turnos`, the past ones collapsed, and for an admin `Historial`,
-  collapsed, each a line of shadcn's `Trace` that opens on its detail. A
-  list page of its own keeps its create button visible in the top bar (`Nuevo consultorio`).
+  and `Responsables` once there is one,
+  and ends with `Actividad`: `Turnos`, past ones collapsed, and for an admin `Historial`,
+  collapsed, each a line of `Trace` opening on its detail; a cleared value is `sin dato`. A
+  list page of its own keeps its create button in the top bar (`Nuevo consultorio`).
   The form's tab stays mounted, so an edit survives a look at another tab, and a tab switch is no
   navigation, which would ask before discarding it. `?seccion=` only picks the tab a page
   opens on; a list row's pages lead back to their tab with it. A list in a tab is a `DataTable`
@@ -417,7 +417,8 @@ carried over from en-escena.
   `FieldGroup data-slot="checkbox-group"`.
 - **A date is a `DateField` and a time a `TimeField`**, two fields side by side, never
   `type="date"`, `type="time"` or `datetime-local`: the browser draws those in its own language
-  and clock. They are typed as `dd/mm/aaaa` and `HH:mm` (`src/components/date-time-input.tsx`).
+  and clock (`ui/no-native-date-input`). Typed as `dd/mm/aaaa` and `HH:mm`
+  (`date-time-input.tsx`).
   A date or a time shown to a person is written by `src/lib/dates.ts`: day first, on a
   24-hour clock, with Spanish names, in the zone the caller passes, never the process's
   or the browser's. `pnpm lint` keeps

@@ -20,7 +20,7 @@ export function Detail(props: { label: string; value: ReactNode }) {
   return (
     <div className="flex flex-col gap-1">
       <dt className="text-muted-foreground text-sm">{props.label}</dt>
-      <dd>{props.value ?? "—"}</dd>
+      <dd>{props.value}</dd>
     </div>
   );
 }

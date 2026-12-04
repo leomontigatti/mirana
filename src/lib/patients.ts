@@ -265,12 +265,13 @@ const formatters = new Map<string, (text: string, context: HistoryContext) => st
   }),
 );
 
-function formatValue(field: string, value: HistoryValue, context: HistoryContext): string {
+/** The value as the patient page writes it, or `null` when the field held nothing. */
+function formatValue(field: string, value: HistoryValue, context: HistoryContext): string | null {
   if (field === "messageContact") {
     return value === null || value === undefined ? "El paciente" : String(value);
   }
-  if (value === null || value === undefined) {
-    return "—";
+  if (value === null || value === undefined || value === "") {
+    return null;
   }
   if (typeof value === "boolean") {
     return value ? "Sí" : "No";
@@ -281,7 +282,8 @@ function formatValue(field: string, value: HistoryValue, context: HistoryContext
 
 export interface FieldChange {
   field: string;
-  before: string;
+  /** `null` when the field held nothing before: the history then shows the new value alone. */
+  before: string | null;
   after: string;
 }
 
@@ -292,7 +294,7 @@ const hiddenFields = new Set(["insurerId", "patientId", "active"]);
 
 /**
  * An audit entry's changed fields, labelled and formatted for the change
- * history: ids by their `names`.
+ * history: ids by their `names`. A field empty before and after is left out.
  */
 export function historyChanges(
   entry: {
@@ -305,11 +307,14 @@ export function historyChanges(
   const fields = Object.keys({ ...entry.before, ...entry.after })
     .filter((field) => !hiddenFields.has(field))
     .sort((a, b) => fieldRank(a) - fieldRank(b));
-  return fields.map((field) => ({
-    field: fieldLabelsInFormOrder.get(field) ?? field,
-    before: formatValue(field, entry.before?.[field], context),
-    after: formatValue(field, entry.after?.[field], context),
-  }));
+  return fields.flatMap((field) => {
+    const before = formatValue(field, entry.before?.[field], context);
+    const after = formatValue(field, entry.after?.[field], context);
+    if (before === null && after === null) return [];
+    return [
+      { field: fieldLabelsInFormOrder.get(field) ?? field, before, after: after ?? "sin dato" },
+    ];
+  });
 }
 
 const actionLabels = {

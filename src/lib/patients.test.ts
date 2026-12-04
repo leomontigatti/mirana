@@ -40,7 +40,7 @@ describe("historyChanges", () => {
       }),
     ).toEqual([
       { field: "Teléfono", before: "+5493515551234", after: "+541155551234" },
-      { field: "Fecha de nacimiento", before: "—", after: "01/06/2015" },
+      { field: "Fecha de nacimiento", before: null, after: "01/06/2015" },
       { field: "Acepta WhatsApp", before: "Sí", after: "No" },
     ]);
   });
@@ -49,8 +49,8 @@ describe("historyChanges", () => {
     expect(
       historyChanges({ before: null, after: { firstName: "Juan", documentType: "passport" } }),
     ).toEqual([
-      { field: "Nombre", before: "—", after: "Juan" },
-      { field: "Tipo de documento", before: "—", after: "Pasaporte" },
+      { field: "Nombre", before: null, after: "Juan" },
+      { field: "Tipo de documento", before: null, after: "Pasaporte" },
     ]);
   });
 
@@ -76,10 +76,10 @@ describe("historyChanges", () => {
         },
       }),
     ).toEqual([
-      { field: "Obra social / prepaga", before: "—", after: "OSDE" },
-      { field: "Plan", before: "—", after: "310" },
-      { field: "Número de afiliado", before: "—", after: "123" },
-      { field: "Principal", before: "—", after: "Sí" },
+      { field: "Obra social / prepaga", before: null, after: "OSDE" },
+      { field: "Plan", before: null, after: "310" },
+      { field: "Número de afiliado", before: null, after: "123" },
+      { field: "Principal", before: null, after: "Sí" },
     ]);
   });
 
@@ -90,10 +90,19 @@ describe("historyChanges", () => {
         after: { phone: "+543514123456", relationship: "Madre", name: "Laura Gómez" },
       }),
     ).toEqual([
-      { field: "Nombre", before: "—", after: "Laura Gómez" },
-      { field: "Relación", before: "—", after: "Madre" },
-      { field: "Teléfono", before: "—", after: "+543514123456" },
+      { field: "Nombre", before: null, after: "Laura Gómez" },
+      { field: "Relación", before: null, after: "Madre" },
+      { field: "Teléfono", before: null, after: "+543514123456" },
     ]);
+  });
+
+  it("says a cleared value has no data, and leaves out a field empty on both sides", () => {
+    expect(
+      historyChanges({
+        before: { phone: "+5493515551234", email: null, chosenName: "" },
+        after: { phone: null, email: null, chosenName: null },
+      }),
+    ).toEqual([{ field: "Teléfono", before: "+5493515551234", after: "sin dato" }]);
   });
 
   it("names the patient as the message contact when no guardian is", () => {
@@ -132,13 +141,13 @@ describe("historyChanges", () => {
           names,
         ),
       ).toEqual([
-        { field: "Inicio", before: "—", after: "05/01/2099 09:00" },
-        { field: "Fin", before: "—", after: "05/01/2099 09:30" },
-        { field: "Profesional", before: "—", after: "Juan Gómez" },
-        { field: "Prestación", before: "—", after: "Consulta" },
-        { field: "Consultorio", before: "—", after: "Consultorio 1" },
-        { field: "Estado", before: "—", after: "Reservado" },
-        { field: "Nota de recepción", before: "—", after: "Trae estudios" },
+        { field: "Inicio", before: null, after: "05/01/2099 09:00" },
+        { field: "Fin", before: null, after: "05/01/2099 09:30" },
+        { field: "Profesional", before: null, after: "Juan Gómez" },
+        { field: "Prestación", before: null, after: "Consulta" },
+        { field: "Consultorio", before: null, after: "Consultorio 1" },
+        { field: "Estado", before: null, after: "Reservado" },
+        { field: "Nota de recepción", before: null, after: "Trae estudios" },
       ]);
     });
 
@@ -168,8 +177,8 @@ describe("historyChanges", () => {
         ),
       ).toEqual([
         { field: "Estado", before: "Confirmado", after: "Cancelado" },
-        { field: "Canceló", before: "—", after: "El paciente" },
-        { field: "Motivo de cancelación", before: "—", after: "Viaje" },
+        { field: "Canceló", before: null, after: "El paciente" },
+        { field: "Motivo de cancelación", before: null, after: "Viaje" },
       ]);
     });
 
