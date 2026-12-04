@@ -8,6 +8,7 @@ import { isPasswordCompromised } from "better-auth/plugins/haveibeenpwned";
 import {
   authFor,
   createCredentialUser,
+  endUserSessions,
   findAuthUser,
   setBanned,
   setCredentialPassword,
@@ -64,6 +65,8 @@ export interface Accounts {
   /** Bans the user, which also ends every session they have. */
   ban(userId: string): Promise<void>;
   unban(userId: string): Promise<void>;
+  /** Ends every session the user has. */
+  endSessions(userId: string): Promise<void>;
 }
 
 /**
@@ -114,8 +117,12 @@ function betterAuthAccounts(env: WorkerEnv): Accounts {
     async deleteUser(userId) {
       await (await authFor(env).$context).internalAdapter.deleteUser(userId);
     },
-    ban: (userId) => setBanned(env, userId, true),
+    async ban(userId) {
+      await setBanned(env, userId, true);
+      await endUserSessions(env, userId);
+    },
     unban: (userId) => setBanned(env, userId, false),
+    endSessions: (userId) => endUserSessions(env, userId),
   };
 }
 
@@ -229,6 +236,8 @@ function clerkAccounts(secretKey: string): Accounts {
     async unban(userId) {
       await answeredInTime(users.unbanUser(userId));
     },
+    // Clerk goes with LEO-73; a reset there keeps the sessions it always kept.
+    endSessions: () => Promise.resolve(),
   };
 }
 
@@ -246,4 +255,5 @@ const localAccounts: Accounts = {
   deleteUser: () => Promise.resolve(),
   ban: () => Promise.resolve(),
   unban: () => Promise.resolve(),
+  endSessions: () => Promise.resolve(),
 };

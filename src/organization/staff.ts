@@ -463,8 +463,10 @@ async function mirrorActive(
 }
 
 /**
- * Gives the member a new starting password, which they must replace again. An
- * admin's own password goes through `changeOwnPassword` instead.
+ * Gives the member a new starting password, which they must replace again,
+ * and ends every session of theirs; the hold closes their live sockets
+ * (`live-channel.ts`). An admin's own password goes through
+ * `changeOwnPassword` instead.
  */
 export async function setStartingPassword(
   database: Database,
@@ -502,6 +504,7 @@ export async function setStartingPassword(
     return set;
   }
   markPasswordChange(database, memberId, true);
+  await accounts.endSessions(memberId);
   return { ok: true as const };
 }
 

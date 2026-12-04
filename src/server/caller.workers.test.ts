@@ -1,7 +1,7 @@
 import { env } from "cloudflare:test";
 import { beforeAll, describe, expect, it, vi } from "vite-plus/test";
 
-import { betterAuthSession } from "#/server/auth.ts";
+import { betterAuthSession, endOtherSessions } from "#/server/auth.ts";
 import {
   addUser,
   appRequest,
@@ -147,6 +147,26 @@ describe("the request-to-caller step, with Better Auth", () => {
       vi.setSystemTime(Date.now() + 61_000);
 
       expect(await resolve(appRequest(cookie))).toEqual({ ok: false, reason: "unauthenticated" });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("refuses the user's other sessions once theirs ends them and the cookie cache expires, and keeps theirs", async () => {
+    const user = await addUser("org-a");
+    const current = await signIn(user);
+    const otherBrowser = await signIn(user);
+
+    await endOtherSessions(authEnv, appRequest(current));
+    vi.useFakeTimers({ toFake: ["Date"] });
+    try {
+      vi.setSystemTime(Date.now() + 61_000);
+
+      expect(await resolve(appRequest(otherBrowser))).toEqual({
+        ok: false,
+        reason: "unauthenticated",
+      });
+      expect((await resolve(appRequest(current))).ok).toBe(true);
     } finally {
       vi.useRealTimers();
     }

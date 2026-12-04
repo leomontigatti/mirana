@@ -154,6 +154,28 @@ export async function verifyCredentialPassword(env: WorkerEnv, userId: string, p
   return account?.password ? context.password.verify({ hash: account.password, password }) : false;
 }
 
+/** Ends every session of `userId`: each is refused once its cookie cache expires. */
+export async function endUserSessions(env: WorkerEnv, userId: string) {
+  await (await authFor(env).$context).internalAdapter.deleteUserSessions(userId);
+}
+
+/**
+ * Ends every session of the request's user but the request's own: what
+ * changing your own password does. `forwardCookies` takes the cookies the
+ * request's session was renewed with, as in `betterAuthSession`.
+ */
+export async function endOtherSessions(
+  env: WorkerEnv,
+  request: Request,
+  forwardCookies: (cookies: string[]) => void = () => {},
+) {
+  const { headers } = await authFor(env).api.revokeOtherSessions({
+    headers: request.headers,
+    returnHeaders: true,
+  });
+  forwardCookies(headers.getSetCookie());
+}
+
 /** Bans `userId`, which refuses their next sign-in, or lifts the ban. */
 export async function setBanned(env: WorkerEnv, userId: string, banned: boolean) {
   await (await authFor(env).$context).internalAdapter.updateUser(userId, { banned });

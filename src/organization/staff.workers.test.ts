@@ -633,7 +633,10 @@ describe("passwords", () => {
     });
 
     expect(result).toEqual({ ok: true });
-    expect(fakeAccounts.calls).toEqual([["setPassword", created.userId, "another-start"]]);
+    expect(fakeAccounts.calls).toEqual([
+      ["setPassword", created.userId, "another-start"],
+      ["endSessions", created.userId],
+    ]);
     expect(await organization.listStaff(created)).toEqual({
       ok: false,
       reason: "mustChangePassword",
@@ -706,7 +709,10 @@ describe("passwords", () => {
       { ok: false, reason: "passwordCharacters" },
       { ok: true },
     ]);
-    expect(fakeAccounts.calls).toEqual([["setPassword", created.userId, "Clave-segura-1!"]]);
+    expect(fakeAccounts.calls).toEqual([
+      ["setPassword", created.userId, "Clave-segura-1!"],
+      ["endSessions", created.userId],
+    ]);
   });
 
   it("refuses a starting password longer than Clerk's 72 bytes", async () => {

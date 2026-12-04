@@ -19,10 +19,13 @@ server functions it already uses.
   the member as a server function does (active, and not holding a starting password) before it
   accepts (`src/server/live-socket.ts`, `LiveChannel`). Sockets use the
   Durable Object WebSocket Hibernation API, so an idle open socket neither stays in memory nor bills
-  duration. The socket outlives Clerk's short-lived session token: the token is checked at the
-  upgrade only, and access is kept honest by closing a member's sockets when they are deactivated, must change
-  their password or their roles change. The browser reconnects with backoff, and at once after the
-  member's own password change (`liveReconnectEvent`).
+  duration. The socket outlives its session: the session is checked at the upgrade only, and access
+  is kept honest by closing a member's sockets when they are deactivated, must change their password
+  (an admin's reset) or their roles change. A deactivation and a reset also end every session of the
+  member, so nothing re-checks an open socket on a timer. An upgrade whose `Origin` is not the app's
+  own is refused, since the browser sends the member's cookies with another site's socket too. The
+  browser reconnects with backoff, and at once after the member's own password change
+  (`liveReconnectEvent`).
 - **Topics are collected where the object already knows a call wrote.** `openDatabase` reports the
   tables a committed transaction wrote, or a statement run outside any (the alarm's hold returns),
   which `src/organization/live-topics.ts` maps to topics; a rolled-back transaction, or a nested
