@@ -6,6 +6,11 @@
   // A custom entry, so the Durable Object class is exported beside Start's handler.
   "main": "src/server.ts",
   "observability": { "enabled": true },
+  // Served only on the custom domain, where the zone's sign-in rate-limiting rule runs
+  // (docs/operations/infrastructure.md); a workers.dev address would get around it.
+  "routes": [{ "pattern": "app.underthing.dev", "custom_domain": true }],
+  "workers_dev": false,
+  "preview_urls": false,
   // One SQLite-backed object per organization, holding all its data (ADR-0008).
   "durable_objects": {
     "bindings": [
