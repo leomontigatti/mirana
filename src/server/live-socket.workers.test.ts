@@ -131,7 +131,7 @@ describe("the Worker's live socket", () => {
       socket.addEventListener("message", (event) => resolve(liveMessageTopics(event.data)));
     });
 
-    await postToAuth("sign-out", {}, member.cookie);
+    await postToAuth("sign-out", {}, { cookie: member.cookie });
     pastTheCookieCache();
     expectOk(
       await organization.createRoom(adminCaller, {
