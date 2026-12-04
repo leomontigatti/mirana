@@ -98,7 +98,7 @@ function AppShell() {
               className="data-vertical:h-4 data-vertical:self-auto"
             />
             <AppBreadcrumbs />
-            <div ref={setStatusSlot} className="flex items-center gap-2 empty:hidden" />
+            <div ref={setStatusSlot} className="flex flex-wrap items-center gap-2 empty:hidden" />
             <div
               ref={setActionsSlot}
               data-slot="top-bar-actions"

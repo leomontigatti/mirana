@@ -82,6 +82,7 @@ function NavFolder(props: { folder: NavFolderItem; pathname: string }) {
   const current = isOpenOn(pathname, folder);
   const [open, setOpen] = useState(current);
   const item = useRef<HTMLLIElement>(null);
+  const opened = useRef(open);
   const [wasCurrent, setWasCurrent] = useState(current);
   if (current !== wasCurrent) {
     setWasCurrent(current);
@@ -97,12 +98,21 @@ function NavFolder(props: { folder: NavFolderItem; pathname: string }) {
       open={open}
       // Collapsed, its entries are hidden whatever it says: a click shows them, never hides them.
       onOpenChange={(next) => {
-        setOpen(collapsed || next);
-        // Opened near the bottom, its entries would sit below the fold: the list follows them.
-        if (next) {
-          requestAnimationFrame(() =>
-            item.current?.scrollIntoView({ block: "nearest", behavior: "smooth" }),
-          );
+        opened.current = collapsed || next;
+        setOpen(opened.current);
+        // Opened near the bottom, or shown by a click on the collapsed menu, its entries could sit
+        // below the fold: once the sidebar has settled, the list jumps to them, with no smooth
+        // scroll to move under reduced motion, unless a second click closed it meanwhile.
+        if (opened.current) {
+          requestAnimationFrame(() => {
+            const sidebar =
+              item.current?.closest('[data-slot="sidebar"]') ??
+              item.current?.closest('[data-sidebar="content"]');
+            const moving = sidebar?.getAnimations({ subtree: true }) ?? [];
+            void Promise.allSettled(moving.map((animation) => animation.finished)).then(
+              () => opened.current && item.current?.scrollIntoView({ block: "nearest" }),
+            );
+          });
         }
       }}
       render={<SidebarMenuItem ref={item} />}

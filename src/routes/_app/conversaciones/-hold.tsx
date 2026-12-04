@@ -1,3 +1,4 @@
+import { BotIcon, HandIcon } from "lucide-react";
 import { useState } from "react";
 import type { FormEvent } from "react";
 
@@ -69,6 +70,7 @@ export function HoldActions(props: { conversationId: string; hold: ConversationH
       disabled={action.running}
       onClick={() => void action.run("return-conversation", () => returnConversation({ data }))}
     >
+      <BotIcon data-icon="inline-start" aria-hidden />
       Devolver al asistente
     </Button>
   ) : (
@@ -79,6 +81,7 @@ export function HoldActions(props: { conversationId: string; hold: ConversationH
         void action.run("take-over-conversation", () => takeOverConversation({ data }))
       }
     >
+      <HandIcon data-icon="inline-start" aria-hidden />
       Tomar conversación
     </Button>
   );

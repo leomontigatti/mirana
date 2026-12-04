@@ -65,21 +65,23 @@ export function TemplateReview(props: {
           )}
           {running ? "Revisando…" : "Revisar"}
         </Button>
+        <div aria-live="polite" className="flex flex-col gap-2 not-empty:mt-3">
+          {running ? (
+            <p className="text-muted-foreground text-sm">El asistente está leyendo el texto.</p>
+          ) : (
+            reviewed && (
+              <>
+                <ReviewOutcome reviewed={reviewed} />
+                {reviewed.body !== props.body && (
+                  <p className="text-muted-foreground text-sm">
+                    El texto cambió desde esta revisión. Revisalo de nuevo para ver el actual.
+                  </p>
+                )}
+              </>
+            )
+          )}
+        </div>
       </div>
-      {running ? (
-        <p className="text-muted-foreground text-sm">El asistente está leyendo el texto.</p>
-      ) : (
-        reviewed && (
-          <div className="flex flex-col gap-2">
-            <ReviewOutcome reviewed={reviewed} />
-            {reviewed.body !== props.body && (
-              <p className="text-muted-foreground text-sm">
-                El texto cambió desde esta revisión. Revisalo de nuevo para ver el actual.
-              </p>
-            )}
-          </div>
-        )
-      )}
     </section>
   );
 }

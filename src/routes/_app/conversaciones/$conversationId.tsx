@@ -11,7 +11,7 @@ import { takeOverConversation } from "#/server/inbox.functions.ts";
 import { ConversationChat } from "#/routes/_app/conversaciones/-chat.tsx";
 import { conversationQuery } from "#/routes/_app/conversaciones/-inbox-queries.ts";
 import { pageHead } from "#/lib/page-title.ts";
-import { conversationName } from "#/routes/_app/conversaciones/-labels.ts";
+import { conversationName, registeredName } from "#/routes/_app/conversaciones/-labels.ts";
 import {
   HandoffActions,
   HandoffBadges,
@@ -42,7 +42,7 @@ export const Route = createFileRoute("/_app/conversaciones/$conversationId")({
   head: ({ loaderData }) =>
     pageHead(
       loaderData?.conversation.ok
-        ? conversationName(loaderData.conversation.conversation)
+        ? (registeredName(loaderData.conversation.conversation) ?? "Sin registrar")
         : "Conversación",
     ),
   staticData: { crumbs: Crumbs },

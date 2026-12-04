@@ -1,4 +1,4 @@
-import { CalendarDaysIcon, PlusIcon } from "lucide-react";
+import { CalendarDaysIcon, CalendarPlusIcon, PlusIcon } from "lucide-react";
 import { ClientOnly, Link, createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useSuspenseQuery } from "@tanstack/react-query";
 import { useState } from "react";
@@ -148,7 +148,7 @@ function Calendar(props: {
               nativeButton={false}
               render={<Link to="/agenda/sobreturnos/nuevo" search={viewed} />}
             >
-              <PlusIcon data-icon="inline-start" aria-hidden />
+              <CalendarPlusIcon data-icon="inline-start" aria-hidden />
               Sobreturno
             </Button>
             <Button
