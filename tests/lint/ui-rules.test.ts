@@ -504,12 +504,15 @@ export const hyphen = "lunes-viernes";
     "native-date.tsx",
     `import { Input } from "#/components/ui/input.tsx";
 
+const Report = (props: { type: string }) => <p>{props.type}</p>;
+
 export const Fields = (props: { value: string; onChange: () => void }) => (
   <>
     <input type="date" {...props} />
     <input type={"time"} {...props} />
     <Input type="datetime-local" {...props} />
     <Input type="text" {...props} />
+    <Report type="date" />
   </>
 );
 `,
@@ -518,10 +521,10 @@ export const Fields = (props: { value: string; onChange: () => void }) => (
   it("reject a native date or time input, raw or the ui Input, naming DateField and TimeField", () => {
     const found = lint(nativeDateProbe);
 
-    expect(found.map((d) => d.code)).toEqual([
-      "ui(no-native-date-input)",
-      "ui(no-native-date-input)",
-      "ui(no-native-date-input)",
+    expect(found.map((d) => [d.code, d.labels[0]?.span.line])).toEqual([
+      ["ui(no-native-date-input)", 7],
+      ["ui(no-native-date-input)", 8],
+      ["ui(no-native-date-input)", 9],
     ]);
     expect(found.map(text).join("\n")).toMatch(/DateField[^]*TimeField/);
     expect(found.map(text).join("\n")).not.toContain("#/components/ui");
@@ -546,7 +549,7 @@ export const parts = [AlertDialog, AlertDialogTitle];
     expect(found.map(text).join()).toContain("ConfirmDialog");
   });
 
-  it("allow the ui AlertDialog in ConfirmDialog, the one place a confirmation is drawn", () => {
+  it("allow the ui AlertDialog in ConfirmDialog", () => {
     expect(codes(existing("src/components/confirm-dialog.tsx"))).toEqual([]);
   });
 

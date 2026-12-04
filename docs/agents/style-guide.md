@@ -289,13 +289,13 @@ duration is a step of shadcn's scale, on Tailwind's easings and `tw-animate-css`
 - **A record with lists of its own gets full-width `Tabs` under the top bar**: `Datos generales`
   first, holding the form, then one tab per list, named by it with a count of its active rows in an
   `outline` `Badge` (the tab list's background hides a `secondary` one). A list in a tab has no
-  heading or button of its own: its create is in `Acciones`, and again in its empty state. A
+  heading or button of its own: its create is in `Acciones`, and in its empty state. A
   patient's page splits its form over `Datos generales` and `Contacto` (one form; a refusal opens
   the tab of the field it names), shows `Cobertura` (the one the patient has, or `Particular`)
-  and `Responsables` only once there is one,
-  and ends with `Actividad`: `Turnos`, the past ones collapsed, and for an admin `Historial`,
-  collapsed, each a line of shadcn's `Trace` that opens on its detail. A
-  list page of its own keeps its create button visible in the top bar (`Nuevo consultorio`).
+  and `Responsables` once there is one,
+  and ends with `Actividad`: `Turnos`, past ones collapsed, and for an admin `Historial`,
+  collapsed, each a line of `Trace` opening on its detail; a cleared value is `sin dato`. A
+  list page of its own keeps its create button in the top bar (`Nuevo consultorio`).
   The form's tab stays mounted, so an edit survives a look at another tab, and a tab switch is no
   navigation, which would ask before discarding it. `?seccion=` only picks the tab a page
   opens on; a list row's pages lead back to their tab with it. A list in a tab is a `DataTable`

@@ -172,12 +172,16 @@ const generated = [
 // to them: theirs, kept as published.
 const vendoredSkills = [".agents/skills/**", ".claude/skills/**"];
 
-// An effect lives in a named hook: the ban every file but the hooks and shadcn's components keeps.
 const effectImports = {
   name: "react",
   importNames: ["useEffect", "useLayoutEffect", "useInsertionEffect", "default"],
   message:
     "An effect hides a transition: put it in an event handler, in derived state, in a loader, or in a named hook in src/hooks (docs/agents/coding-standards.md#react).",
+};
+const alertDialogImports = {
+  group: ["**/alert-dialog.tsx"],
+  message:
+    "A confirmation is a ConfirmDialog (src/components/confirm-dialog.tsx), which holds its question, its description and its buttons in one shape (docs/agents/style-guide.md, Confirming an action).",
 };
 // Where a network call belongs, for the ban on the global `fetch` below.
 const fetchBan =
@@ -309,13 +313,7 @@ export default defineConfig({
         "error",
         {
           paths: [effectImports],
-          patterns: [
-            {
-              group: ["**/ui/alert-dialog.tsx"],
-              message:
-                "A confirmation is a ConfirmDialog (src/components/confirm-dialog.tsx), which holds its question, its description and its buttons in one shape (docs/agents/style-guide.md, Confirming an action).",
-            },
-          ],
+          patterns: [alertDialogImports],
         },
       ],
       "typescript/consistent-type-assertions": ["error", { assertionStyle: "never" }],
@@ -526,7 +524,7 @@ export default defineConfig({
         // The one home of an effect: a hook with a name. shadcn's own components keep theirs.
         files: ["src/hooks/**", "src/components/ui/**"],
         rules: {
-          "no-restricted-imports": "off",
+          "no-restricted-imports": ["error", { patterns: [alertDialogImports] }],
         },
       },
       {
