@@ -1,3 +1,4 @@
+import { env } from "cloudflare:test";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
 import { accountsFor } from "#/organization/accounts.ts";
@@ -8,7 +9,7 @@ import {
   postToAuth,
   signIn,
   stubBreachedPasswords,
-} from "#/server/auth.test-support.ts";
+} from "#/test-support/better-auth.ts";
 
 // Better Auth's side of staff management, on the test pool's `AUTH_DB`, with
 // Have I Been Pwned's range API stubbed.
@@ -67,6 +68,11 @@ describe("Better Auth's accounts", () => {
     );
 
     expect(again).toEqual({ ok: false, reason: "emailTaken" });
+    expect(await accounts.findUserByEmail(user.email)).toEqual({
+      userId: user.userId,
+      metadata: { organizationId: "org-a" },
+    });
+    expect(await signInStatus(user)).toBe(200);
   });
 
   it("refuses a breached password as passwordRejected and creates no user", async () => {
@@ -91,6 +97,16 @@ describe("Better Auth's accounts", () => {
     expect(await accounts.verifyPassword(user.userId, "a-new-password")).toBe(true);
     expect(await signInStatus({ ...user, password: "a-new-password" })).toBe(200);
     expect(await signInStatus(user)).toBe(401);
+  });
+
+  it("gives a password to a user an interrupted create left without one, who then signs in", async () => {
+    const user = await createdUser();
+    await env.AUTH_DB.prepare("delete from account where user_id = ?").bind(user.userId).run();
+    expect(await signInStatus(user)).toBe(401);
+
+    expect(await accounts.setPassword(user.userId, "a-new-password")).toEqual({ ok: true });
+
+    expect(await signInStatus({ ...user, password: "a-new-password" })).toBe(200);
   });
 
   it("refuses a breached new password as passwordRejected and keeps the old one", async () => {

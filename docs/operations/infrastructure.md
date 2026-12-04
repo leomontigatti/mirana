@@ -166,8 +166,11 @@ From a clean checkout of the commit to deploy, with `pnpm install` done:
 
 5. **Check it**: sign in at `https://<worker url>/ingresar` as the admin.
 
-A later deploy is steps 2 and 5. A schema change ships with its migration, which each
-object applies on its next start; a migration on `main` is never edited.
+A later deploy applies the auth database's migrations first, which nothing applies on
+its own (it does nothing when none is new):
+`pnpm exec wrangler d1 migrations apply underthing-auth --remote`; then steps 2 and 5. An
+object's schema change ships with its migration, which each object applies on its next
+start; a migration on `main` is never edited.
 
 Rollback: `pnpm exec wrangler rollback` returns to the previous version. An object
 that already ran a newer migration keeps its schema, so a rollback is only safe when

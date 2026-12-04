@@ -3,7 +3,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { handleAuthRequest } from "#/server/auth.ts";
 import { currentAuthMode, workerEnv } from "#/server/with-organization.ts";
 
-// Better Auth's endpoints (`src/server/auth.ts`), served only in its mode.
+// Better Auth's sign-in and sign-out (`handleAuthRequest`), served only in its mode.
 function serve(request: Request) {
   if (currentAuthMode() !== "betterAuth") {
     return new Response(null, { status: 404 });

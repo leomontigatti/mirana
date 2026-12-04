@@ -9,23 +9,28 @@ export type Fetcher = typeof fetch;
 
 type PasswordSignIn =
   | { ok: true }
-  | { ok: false; reason: "wrongCredentials" | "deactivated" | "throttled" };
+  | { ok: false; reason: "missingCredentials" | "wrongCredentials" | "deactivated" | "throttled" };
 
 const banned = z.object({ code: z.literal("BANNED_USER") });
 
 /**
- * A wrong password and an unknown email get the same refusal, so the answer
- * does not tell whether the email exists; a deactivated member with the right
- * password is told so. Throws on any other answer.
+ * An empty email or password is refused before anything is posted. A wrong
+ * password and an unknown email get the same refusal, so the answer does not
+ * tell whether the email exists; a deactivated member with the right password
+ * is told so. Throws on any other answer.
  */
 export async function signInWithPassword(
   credentials: { email: string; password: string },
   fetcher: Fetcher = fetch,
 ): Promise<PasswordSignIn> {
+  const email = credentials.email.trim();
+  if (email === "" || credentials.password === "") {
+    return { ok: false, reason: "missingCredentials" };
+  }
   const response = await fetcher("/api/auth/sign-in/email", {
     method: "POST",
     headers: { "content-type": "application/json" },
-    body: JSON.stringify({ email: credentials.email.trim(), password: credentials.password }),
+    body: JSON.stringify({ email, password: credentials.password }),
   });
   if (response.ok) {
     return { ok: true };

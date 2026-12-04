@@ -9,7 +9,7 @@ import {
   authEnv,
   postToAuth,
   signIn,
-} from "#/server/auth.test-support.ts";
+} from "#/test-support/better-auth.ts";
 
 import { authMode, devOrganizationId, devUserCookie, resolveCaller } from "#/server/caller.ts";
 import type { VerifySession, WorkerEnv } from "#/server/caller.ts";

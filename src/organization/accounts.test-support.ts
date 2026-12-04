@@ -1,4 +1,10 @@
-import type { AccountMetadata, Accounts, CreateUserResult } from "#/organization/accounts.ts";
+import type {
+  AccountMetadata,
+  Accounts,
+  CreateUserResult,
+  PasswordRefusal,
+  SetPasswordResult,
+} from "#/organization/accounts.ts";
 
 // The sign-in provider's accounts faked, for the organization object's tests;
 // `organization.test-support.ts` re-exports it.
@@ -25,6 +31,7 @@ class FakeAccounts implements Accounts {
   readonly #holds = new Map<keyof Accounts, Promise<void>>();
   readonly #failures = new Set<keyof Accounts>();
   #refusal: UserRefusal | undefined;
+  #passwordRefusal: PasswordRefusal | undefined;
 
   /** Forgets the calls and the users: what each test starts from. */
   reset() {
@@ -33,6 +40,7 @@ class FakeAccounts implements Accounts {
     this.#holds.clear();
     this.#failures.clear();
     this.#refusal = undefined;
+    this.#passwordRefusal = undefined;
   }
 
   /** Makes the next `method` call throw, after it is recorded: the accounts unreachable. */
@@ -43,6 +51,11 @@ class FakeAccounts implements Accounts {
   /** Refuses the next user created, as the accounts would. */
   refuseNext(reason: UserRefusal) {
     this.#refusal = reason;
+  }
+
+  /** Refuses the next password set, as the accounts would, and keeps the old one. */
+  refuseNextPassword(reason: PasswordRefusal) {
+    this.#passwordRefusal = reason;
   }
 
   /** Forgets every password, so any current password is wrong. */
@@ -114,10 +127,15 @@ class FakeAccounts implements Accounts {
     return this.#answer("updateMetadata", undefined);
   }
 
-  setPassword(userId: string, password: string) {
+  setPassword(userId: string, password: string): Promise<SetPasswordResult> {
     this.calls.push(["setPassword", userId, password]);
+    const refusal = this.#passwordRefusal;
+    this.#passwordRefusal = undefined;
+    if (refusal) {
+      return this.#answer("setPassword", { ok: false, reason: refusal });
+    }
     this.#passwords.set(userId, password);
-    return this.#answer("setPassword", { ok: true as const });
+    return this.#answer("setPassword", { ok: true });
   }
 
   verifyPassword(userId: string, password: string) {

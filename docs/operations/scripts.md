@@ -100,9 +100,11 @@ Scripts that call `scripts/*.ts` run under `tsx`.
 
 - `test`: `test:unit` then `test:workers`.
 - `test:unit`: `vp test --run --project unit`, the `*.test.ts(x)` files.
-- `test:workers`: `vp test --run --project workers`, the `*.workers.test.ts` files in the
-  Workers runtime (Cloudflare's Vitest plugin): the organization object's methods on real
-  SQLite storage, and the request-to-caller step. No service or account needed.
+- `test:workers`: `vp test --run --project workers --project workers-auth`, the
+  `*.workers.test.ts` files in the Workers runtime (Cloudflare's Vitest plugin): the
+  organization object's methods on real SQLite storage, and the request-to-caller step.
+  `workers-auth` runs the files `vite.config.ts` names with Better Auth's secret set, so
+  the object uses Better Auth's accounts. No service or account needed.
 - `test:e2e` ⚠️ `pnpm build`, then `tests/e2e/prepare.ts`, which deletes the suite's own
   object storage (`.wrangler/e2e-state`), then `playwright test`: the browser suite against
   the production Worker, served by `wrangler dev` with the dev sign-in on `PORT` plus 10000.

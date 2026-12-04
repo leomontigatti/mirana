@@ -19,8 +19,8 @@ America/Argentina/Buenos_Aires.
 Rubens moves from one VPS (Node, Postgres, Coolify) to Cloudflare Workers on the free
 plan (Workers Paid since the 2026-11-07 amendment). An organization's data (offices,
 rooms, practitioners, schedules, patients, appointments, clinical records, the audit
-log) lives in one Durable Object of its own, with SQLite storage. Staff sign in with
-Better Auth, on a D1 database ([ADR-0017](./0017-staff-sign-in-with-better-auth-on-d1.md)). The point is to run no
+log) lives in one Durable Object of its own, with SQLite storage. Staff sign in through
+Clerk (ADR-0009). The point is to run no
 servers for the app, at no cost while the number of organizations is small (US$5/month
 since the 2026-11-07 amendment). Counsel confirmed on 2026-11-05 that the data may be
 stored in the United States.
@@ -91,7 +91,7 @@ app after the access check.
   the organization's object runs the assistant from its alarm
   ([ADR-0010](./0010-whatsapp-cloud-api-number-per-organization.md)).
 - Dev needs no keys and no account: Miniflare runs the Worker and the objects locally,
-  and with no Better Auth secret the app uses a dev sign-in.
+  and with no Clerk key the app uses a dev sign-in.
 
 ## Amended 2026-11-07: Workers Paid
 
@@ -112,7 +112,7 @@ Rejected: **render signed-in pages in the browser** (TanStack Start's selective 
 `ssr: false` on the `_app` layout), to stay on the free plan.
 
 - Nobody measured whether it brings a request under 10 ms: the document shell and
-  the sign-in provider of the time (Clerk's) still render on the server.
+  Clerk's provider still render on the server.
 - Every full page load gets slower: a loading frame, and one or two more round trips
   to US East.
 - Every later feature, such as the app-level encryption of notes and files and the
@@ -124,5 +124,14 @@ Patient search's near-miss matching, which Postgres's `pg_trgm` did, is code in 
 object (`src/lib/search-text.ts`, #135): it pads each word's trigrams as `pg_trgm` pads
 them and matches a query word to a stored word on a trigram threshold, so a near miss
 still matches.
+
+## Amended 2026-12-04: Better Auth replaces Clerk
+
+Staff sign in with Better Auth, on a D1 database the Worker owns
+([ADR-0017](./0017-staff-sign-in-with-better-auth-on-d1.md)), which supersedes ADR-0009:
+where this record says Clerk, the sign-in is now Better Auth's, and dev's sign-in with no
+keys is the one with no Better Auth secret. The organization's data stays in its object;
+D1 holds only the users, sessions and rate-limit counters sign-in needs before it knows
+the organization.
 
 Governs: `wrangler.jsonc`, `src/organization/organization.ts`, `src/organization/organization-runtime.ts`, `src/organization/jobs.ts`, `src/organization/encryption.ts`, `src/lib/search-text.ts`

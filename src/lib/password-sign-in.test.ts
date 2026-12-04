@@ -29,6 +29,19 @@ describe("signing in with a password", () => {
     });
   });
 
+  it.each([
+    ["an empty email", { email: "  ", password: "the-password" }],
+    ["an empty password", { email: "ana@example.com", password: "" }],
+  ])("refuses %s as missing, and posts nothing", async (_, typed) => {
+    const { fetcher, requests } = answering(200);
+
+    expect(await signInWithPassword(typed, fetcher)).toEqual({
+      ok: false,
+      reason: "missingCredentials",
+    });
+    expect(requests).toEqual([]);
+  });
+
   it("refuses an address over the rate limit as throttled", async () => {
     const { fetcher } = answering(429, { message: "Too many requests. Please try again later." });
 

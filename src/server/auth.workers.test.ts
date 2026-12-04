@@ -2,7 +2,7 @@ import { env } from "cloudflare:test";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
 import { accountsFor } from "#/organization/accounts.ts";
-import { betterAuthSession, signInRateLimit } from "#/server/auth.ts";
+import { betterAuthSession, handleAuthRequest, signInRateLimit } from "#/server/auth.ts";
 import {
   addUser,
   appRequest,
@@ -12,16 +12,9 @@ import {
   postToAuth,
   signIn,
   stubBreachedPasswords,
-} from "#/server/auth.test-support.ts";
+} from "#/test-support/better-auth.ts";
 import { resolveCaller } from "#/server/caller.ts";
 import { handleSetupRequest } from "#/server/organization-setup.ts";
-
-// The organization's object creates its first admin through the accounts
-// Better Auth's secret picks, as a deployed Worker with the secret does.
-vi.mock(import("#/organization/accounts.ts"), async (original) => {
-  const accounts = await original();
-  return { ...accounts, accountsFor: () => accounts.accountsFor(authEnv) };
-});
 
 beforeAll(() => applyAuthMigrations());
 beforeEach(() => stubBreachedPasswords());
@@ -86,18 +79,30 @@ describe("signing in at /api/auth", () => {
     expect(unknownEmail.status).toBe(401);
     expect(await wrongPassword.json()).toEqual(await unknownEmail.json());
     expect(wrongPassword.headers.getSetCookie()).toEqual([]);
+    expect(unknownEmail.headers.getSetCookie()).toEqual([]);
   });
 
-  it("refuses a deactivated member in Spanish, and lets them in again once reactivated", async () => {
+  it("sets the session cookie Secure, HttpOnly and SameSite=Lax", async () => {
+    const user = await addUser("org-a");
+
+    const response = await postToAuth("sign-in/email", user);
+
+    const session = response.headers
+      .getSetCookie()
+      .find((cookie) => cookie.includes("session_token="));
+    expect(session).toBeDefined();
+    const attributes = session?.split(";").map((part) => part.trim().toLowerCase());
+    expect(attributes).toEqual(expect.arrayContaining(["secure", "httponly", "samesite=lax"]));
+  });
+
+  it("refuses a deactivated member as banned, and lets them in again once reactivated", async () => {
     const user = await addUser("org-a");
     await accountsFor(authEnv).ban(user.userId);
 
     const refused = await postToAuth("sign-in/email", user);
 
     expect(refused.status).toBe(403);
-    expect(await refused.json()).toMatchObject({
-      message: "Tu cuenta está desactivada. Hablá con un administrador.",
-    });
+    expect(await refused.json()).toMatchObject({ code: "BANNED_USER" });
     expect(refused.headers.getSetCookie()).toEqual([]);
 
     await accountsFor(authEnv).unban(user.userId);
@@ -140,6 +145,36 @@ describe("signing in at /api/auth", () => {
         .bind(user.userId)
         .first(),
     ).toBeNull();
+  });
+});
+
+describe("the routes /api/auth serves", () => {
+  it.each(["change-password", "update-user", "revoke-sessions", "request-password-reset"])(
+    "answers 404 to %s, with a valid session too",
+    async (path) => {
+      const user = await addUser("org-a");
+      const cookie = await signIn(user);
+
+      const response = await postToAuth(
+        path,
+        { currentPassword: user.password, newPassword: "another-password", name: "Eva" },
+        { cookie },
+      );
+
+      expect(response.status).toBe(404);
+    },
+  );
+
+  it("answers 404 to a GET of the session", async () => {
+    const user = await addUser("org-a");
+    const cookie = await signIn(user);
+
+    const response = await handleAuthRequest(
+      new Request("https://underthing.test/api/auth/get-session", { headers: { cookie } }),
+      authEnv,
+    );
+
+    expect(response.status).toBe(404);
   });
 });
 

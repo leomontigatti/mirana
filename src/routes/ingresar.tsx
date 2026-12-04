@@ -1,5 +1,5 @@
 import { createFileRoute, redirect, useRouter } from "@tanstack/react-router";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import type { FormEvent } from "react";
 import * as z from "zod";
 
@@ -11,6 +11,7 @@ import { Button } from "#/components/ui/button.tsx";
 import { Card, CardContent, CardHeader, CardTitle } from "#/components/ui/card.tsx";
 import { Field, FieldLabel } from "#/components/ui/field.tsx";
 import { Input } from "#/components/ui/input.tsx";
+import { useFocusProblem } from "#/hooks/use-focus-problem.ts";
 import { signInWithPassword } from "#/lib/password-sign-in.ts";
 import { returnPath } from "#/lib/return-path.ts";
 import { signInArrival } from "#/lib/sign-in-arrival.ts";
@@ -68,6 +69,7 @@ function SignIn() {
 }
 
 const refusals = {
+  missingCredentials: "Ingresá tu correo y tu contraseña.",
   wrongCredentials: "El correo o la contraseña no son correctos.",
   deactivated: "Tu cuenta está desactivada. Hablá con un administrador.",
   throttled: "Demasiados intentos. Esperá un minuto y probá de nuevo.",
@@ -77,7 +79,12 @@ const refusals = {
 function PasswordSignIn(props: { returnTo: string }) {
   const router = useRouter();
   const [error, setError] = useState<string | null>(null);
+  const [refused, setRefused] = useState(0);
   const [pending, setPending] = useState(false);
+  const content = useRef<HTMLFormElement>(null);
+  const alert = useRef<HTMLDivElement>(null);
+
+  useFocusProblem(content, alert, [refused]);
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -98,14 +105,25 @@ function PasswordSignIn(props: { returnTo: string }) {
     }
     if (!answer.ok) {
       setError(refusals[answer.reason]);
+      setRefused((count) => count + 1);
       return;
     }
     startNewSession(props.returnTo);
   }
 
   return (
-    <form method="post" className="flex flex-col gap-4" onSubmit={handleSubmit} noValidate>
-      <ErrorAlert message={error} />
+    <form
+      ref={content}
+      method="post"
+      className="flex flex-col gap-4"
+      onSubmit={handleSubmit}
+      noValidate
+    >
+      {error && (
+        <div ref={alert} tabIndex={-1} className="outline-none">
+          <ErrorAlert message={error} />
+        </div>
+      )}
       <Field>
         <FieldLabel htmlFor="email">Correo electrónico</FieldLabel>
         <Input id="email" name="email" type="email" autoComplete="username" required />

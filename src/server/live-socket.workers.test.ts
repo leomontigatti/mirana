@@ -18,17 +18,13 @@ import {
   postToAuth,
   signIn,
   stubBreachedPasswords,
-} from "#/server/auth.test-support.ts";
+} from "#/test-support/better-auth.ts";
 import { resolveCaller } from "#/server/caller.ts";
 import { serveLiveSocket } from "#/server/live-socket.ts";
 
 // The Worker's step in front of the live channel (docs/adr/0016-live-updates-by-signal.md),
-// with Better Auth's sessions, and the organization's object on Better Auth's accounts.
-
-vi.mock(import("#/organization/accounts.ts"), async (original) => {
-  const accounts = await original();
-  return { ...accounts, accountsFor: () => accounts.accountsFor(authEnv) };
-});
+// with Better Auth's sessions, and the organization's object on Better Auth's accounts
+// (the `workers-auth` project gives it the secret).
 
 beforeAll(() => applyAuthMigrations());
 beforeEach(() => stubBreachedPasswords());

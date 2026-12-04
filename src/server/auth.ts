@@ -46,7 +46,12 @@ function createAuth(secret: string, database: D1Database) {
       storage: "database",
       customRules: { "/sign-in/email": signInRateLimit },
     },
-    advanced: { ipAddress: { ipAddressHeaders: ["cf-connecting-ip"] } },
+    advanced: {
+      ipAddress: { ipAddressHeaders: ["cf-connecting-ip"] },
+      // The Worker has no NODE_ENV for Better Auth to tell production by.
+      // Localhost is a secure context, so the dev server keeps its cookies.
+      useSecureCookies: true,
+    },
     session: {
       expiresIn: 7 * day,
       updateAge: day,
@@ -55,11 +60,12 @@ function createAuth(secret: string, database: D1Database) {
       cookieCache: { enabled: true, maxAge: 60 },
     },
     plugins: [
-      // A banned user is a deactivated member (`setBanned`). No user has the
-      // plugin's admin role, so its own routes refuse everyone.
-      admin({ bannedUserMessage: "Tu cuenta está desactivada. Hablá con un administrador." }),
-      // Guards Better Auth's own password routes; the staff screens' writes
-      // check `isPasswordCompromised` themselves (`src/organization/accounts.ts`).
+      // A banned user is a deactivated member (`setBanned`), refused with the
+      // `BANNED_USER` code. `handleAuthRequest` serves none of its routes.
+      admin(),
+      // Guards Better Auth's own password routes, which `handleAuthRequest`
+      // does not serve; the staff screens' writes check `isPasswordCompromised`
+      // themselves (`src/organization/accounts.ts`).
       haveIBeenPwned(),
     ],
   });
@@ -82,8 +88,18 @@ export function authFor(env: WorkerEnv): Auth {
   return auth;
 }
 
-/** Serves `/api/auth/*`. */
+/**
+ * The routes of Better Auth's the app uses: the browser's sign-in, and
+ * sign-out. Every other one (changing a password, editing a user, revoking
+ * sessions) would skip the app's own rules, which its server functions keep.
+ */
+const servedRoutes = new Set(["/api/auth/sign-in/email", "/api/auth/sign-out"]);
+
+/** Serves `/api/auth/*`: a POST to a route of `servedRoutes`, and 404 to anything else. */
 export function handleAuthRequest(request: Request, env: WorkerEnv): Promise<Response> {
+  if (request.method !== "POST" || !servedRoutes.has(new URL(request.url).pathname)) {
+    return Promise.resolve(new Response(null, { status: 404 }));
+  }
   return authFor(env).handler(request);
 }
 
@@ -143,18 +159,34 @@ export async function createCredentialUser(
     { ...person, emailVerified: false },
     { method: "admin" },
   );
-  await context.internalAdapter.linkAccount({
-    userId: created.id,
-    providerId: "credential",
-    accountId: created.id,
-    password: await hashPassword(password),
-  });
+  await linkCredentialAccount(context, created.id, password);
   return { ok: true, userId: created.id };
 }
 
-/** Replaces the password `userId` signs in with. */
+async function linkCredentialAccount(
+  context: Awaited<Auth["$context"]>,
+  userId: string,
+  password: string,
+) {
+  await context.internalAdapter.linkAccount({
+    userId,
+    providerId: "credential",
+    accountId: userId,
+    password: await hashPassword(password),
+  });
+}
+
+/**
+ * Replaces the password `userId` signs in with. A user whose create was
+ * interrupted between its two writes has no password yet: it gets one here,
+ * which is how adopting the user, or an admin's reset, repairs it.
+ */
 export async function setCredentialPassword(env: WorkerEnv, userId: string, password: string) {
   const context = await authFor(env).$context;
+  if (!(await context.internalAdapter.findCredentialAccount(userId))) {
+    await linkCredentialAccount(context, userId, password);
+    return;
+  }
   await context.internalAdapter.updatePassword(userId, await hashPassword(password));
 }
 

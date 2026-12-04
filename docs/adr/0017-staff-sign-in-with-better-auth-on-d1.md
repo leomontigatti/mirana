@@ -28,6 +28,12 @@ authority on who is an active member and with which roles: it authorizes every c
 from its member table, and the roles and the starting-password hold live there only.
 Staff are created by admins and by the setup script; there is no public sign-up.
 
+`/api/auth/*` serves two of Better Auth's routes, a POST to `sign-in/email` and to
+`sign-out`, and answers 404 to the rest. Every account change goes through the app's
+server functions and the organization's object, whose rules Better Auth's own routes
+would skip: changing a password past the printable-ASCII rule and the starting-password
+hold, editing a user, revoking sessions, its admin plugin's routes.
+
 ## Sessions and revocation
 
 Better Auth's defaults: 7 days, renewed daily while in use. A signed cookie cache of one

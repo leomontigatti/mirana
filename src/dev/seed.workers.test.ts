@@ -5,7 +5,7 @@ import { devPassword, devPatients, devPeople } from "#/dev/world.ts";
 import { qaPatients, qaPractitioner } from "#/dev/qa-world.ts";
 import { expectOk, freshOrganization } from "#/organization/organization.test-support.ts";
 import { betterAuthSession } from "#/server/auth.ts";
-import { appRequest, applyAuthMigrations, authEnv, signIn } from "#/server/auth.test-support.ts";
+import { appRequest, applyAuthMigrations, authEnv, signIn } from "#/test-support/better-auth.ts";
 import { devOrganizationId, resolveCaller } from "#/server/caller.ts";
 
 // The dev seed runs every step through the object's methods and throws on a
@@ -53,7 +53,7 @@ describe("seedDevOrganization", () => {
 describe("seedDevAccounts", () => {
   beforeAll(() => applyAuthMigrations());
 
-  it("lets each dev member sign in with the dev password, into the dev organization, more than once", async () => {
+  it("lets each dev member sign in with the dev password, into the dev organization, when seeded twice", async () => {
     await seedDevAccounts(authEnv);
     await seedDevAccounts(authEnv);
 
