@@ -66,7 +66,8 @@ expects and messages to patients go out from);
 to, which the templates page submits templates to and whose template status events
 the webhook stores; and `WHATSAPP_ORGANIZATION_ID`, the organization its messages
 and templates are stored in. Without the account id the templates page shows
-submitting disabled, and the Worker logs which setting is missing. In Meta's app dashboard, subscribe the webhook to every field
+submitting disabled, and the Worker logs which setting is missing. In Meta's app dashboard, the webhook's callback URL is
+`https://app.underthing.dev/api/whatsapp`; subscribe it to every field
 it reads (`src/server/whatsapp-webhook.ts`): `messages` (patients' messages and
 delivery statuses), `message_template_status_update` (a template's review),
 `template_category_update` (Meta moving a template to another category),
@@ -125,12 +126,12 @@ To set the rule, in the zone that serves the app:
    allows it.
 6. **Deploy**.
 
-Check it from a shell, against the app's domain, with thirty bad sign-ins in a row:
+Check it from a shell, with thirty bad sign-ins in a row:
 
 ```sh
 for attempt in $(seq 30); do
-  curl -s -o /dev/null -w '%{http_code}\n' -X POST https://<domain>/api/auth/sign-in/email \
-    -H 'content-type: application/json' -H 'origin: https://<domain>' \
+  curl -s -o /dev/null -w '%{http_code}\n' -X POST https://app.underthing.dev/api/auth/sign-in/email \
+    -H 'content-type: application/json' -H 'origin: https://app.underthing.dev' \
     -d '{"email":"nobody@example.com","password":"x"}'
 done
 ```
