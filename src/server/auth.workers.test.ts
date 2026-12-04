@@ -1,6 +1,7 @@
 import { env } from "cloudflare:test";
-import { beforeAll, describe, expect, it, vi } from "vite-plus/test";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
+import { accountsFor } from "#/organization/accounts.ts";
 import { betterAuthSession } from "#/server/auth.ts";
 import {
   addUser,
@@ -10,6 +11,7 @@ import {
   cookiesFrom,
   postToAuth,
   signIn,
+  stubBreachedPasswords,
 } from "#/server/auth.test-support.ts";
 import { resolveCaller } from "#/server/caller.ts";
 import { handleSetupRequest } from "#/server/organization-setup.ts";
@@ -22,6 +24,8 @@ vi.mock(import("#/organization/accounts.ts"), async (original) => {
 });
 
 beforeAll(() => applyAuthMigrations());
+beforeEach(() => stubBreachedPasswords());
+afterEach(() => vi.restoreAllMocks());
 
 describe("signing in at /api/auth", () => {
   it("lets the first admin the setup created in, and their calls reach their organization", async () => {
@@ -82,6 +86,31 @@ describe("signing in at /api/auth", () => {
     expect(unknownEmail.status).toBe(401);
     expect(await wrongPassword.json()).toEqual(await unknownEmail.json());
     expect(wrongPassword.headers.getSetCookie()).toEqual([]);
+  });
+
+  it("refuses a deactivated member in Spanish, and lets them in again once reactivated", async () => {
+    const user = await addUser("org-a");
+    await accountsFor(authEnv).ban(user.userId);
+
+    const refused = await postToAuth("sign-in/email", user);
+
+    expect(refused.status).toBe(403);
+    expect(await refused.json()).toMatchObject({
+      message: "Tu cuenta está desactivada. Hablá con un administrador.",
+    });
+    expect(refused.headers.getSetCookie()).toEqual([]);
+
+    await accountsFor(authEnv).unban(user.userId);
+    expect((await postToAuth("sign-in/email", user)).status).toBe(200);
+  });
+
+  it("gives a deactivated member's wrong password the refusal anyone gets", async () => {
+    const user = await addUser("org-a");
+    await accountsFor(authEnv).ban(user.userId);
+
+    const response = await postToAuth("sign-in/email", { email: user.email, password: "not-it" });
+
+    expect(response.status).toBe(401);
   });
 
   it("is not open to sign-up", async () => {

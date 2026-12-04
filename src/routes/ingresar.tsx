@@ -74,6 +74,7 @@ function SignIn() {
 
 const refusals = {
   wrongCredentials: "El correo o la contraseña no son correctos.",
+  deactivated: "Tu cuenta está desactivada. Hablá con un administrador.",
   notBetterAuth: "No pudimos iniciar sesión. Probá de nuevo.",
 };
 

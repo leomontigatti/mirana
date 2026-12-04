@@ -65,7 +65,8 @@ export const getSignIn = createServerFn({ method: "GET" }).handler(async () => {
 
 /**
  * Signs in with email and password. A wrong password and an unknown email get
- * the same refusal, so the answer does not tell whether the email exists.
+ * the same refusal, so the answer does not tell whether the email exists. A
+ * deactivated member with the right password is told so.
  */
 export const signInWithPassword = createServerFn({ method: "POST" })
   .validator(z.object({ email: z.string().trim(), password: z.string() }))
@@ -82,6 +83,9 @@ export const signInWithPassword = createServerFn({ method: "POST" })
       forwardCookies(headers.getSetCookie());
       return { ok: true as const };
     } catch (error) {
+      if (error instanceof APIError && error.body?.code === "BANNED_USER") {
+        return { ok: false as const, reason: "deactivated" as const };
+      }
       // Better Auth answers 401 for both, and 400 for an empty or malformed email.
       if (
         error instanceof APIError &&

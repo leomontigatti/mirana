@@ -1,8 +1,12 @@
 import { betterAuth } from "better-auth/minimal";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
+import { hashPassword } from "better-auth/crypto";
+import { admin } from "better-auth/plugins/admin";
+import { haveIBeenPwned } from "better-auth/plugins/haveibeenpwned";
 import { eq } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/d1";
 
+import { maxPasswordBytes, minPasswordLength } from "#/lib/password-change.ts";
 import * as schema from "#/server/auth-schema.ts";
 import type { VerifySession, WorkerEnv } from "#/server/caller.ts";
 
@@ -20,7 +24,13 @@ function createAuth(secret: string, database: D1Database) {
   return betterAuth({
     secret,
     database: drizzleAdapter(drizzle(database), { provider: "sqlite", schema }),
-    emailAndPassword: { enabled: true, disableSignUp: true },
+    emailAndPassword: {
+      enabled: true,
+      disableSignUp: true,
+      // Only printable ASCII passes underthing's own checks, so bytes and characters agree.
+      minPasswordLength,
+      maxPasswordLength: maxPasswordBytes,
+    },
     user: {
       additionalFields: {
         organizationId: { type: "string", required: true, input: false },
@@ -33,6 +43,14 @@ function createAuth(secret: string, database: D1Database) {
       // minute: a session deleted at sign-out is refused once it passes.
       cookieCache: { enabled: true, maxAge: 60 },
     },
+    plugins: [
+      // A banned user is a deactivated member (`setBanned`). No user has the
+      // plugin's admin role, so its own routes refuse everyone.
+      admin({ bannedUserMessage: "Tu cuenta está desactivada. Hablá con un administrador." }),
+      // Guards Better Auth's own password routes; the staff screens' writes
+      // check `isPasswordCompromised` themselves (`src/organization/accounts.ts`).
+      haveIBeenPwned(),
+    ],
   });
 }
 
@@ -118,7 +136,25 @@ export async function createCredentialUser(
     userId: created.id,
     providerId: "credential",
     accountId: created.id,
-    password: await context.password.hash(password),
+    password: await hashPassword(password),
   });
   return { ok: true, userId: created.id };
+}
+
+/** Replaces the password `userId` signs in with. */
+export async function setCredentialPassword(env: WorkerEnv, userId: string, password: string) {
+  const context = await authFor(env).$context;
+  await context.internalAdapter.updatePassword(userId, await hashPassword(password));
+}
+
+/** Whether `password` is the one `userId` signs in with. */
+export async function verifyCredentialPassword(env: WorkerEnv, userId: string, password: string) {
+  const context = await authFor(env).$context;
+  const account = await context.internalAdapter.findCredentialAccount(userId);
+  return account?.password ? context.password.verify({ hash: account.password, password }) : false;
+}
+
+/** Bans `userId`, which refuses their next sign-in, or lifts the ban. */
+export async function setBanned(env: WorkerEnv, userId: string, banned: boolean) {
+  await (await authFor(env).$context).internalAdapter.updateUser(userId, { banned });
 }

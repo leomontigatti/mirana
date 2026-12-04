@@ -19,6 +19,11 @@ export const user = sqliteTable("user", {
   updatedAt: instant("updated_at").notNull(),
   /** The organization whose object the user's calls reach; the session carries it. */
   organizationId: text("organization_id").notNull(),
+  // The admin plugin's fields: `banned` is a deactivated member, refused at sign-in.
+  role: text("role"),
+  banned: integer("banned", { mode: "boolean" }).default(false),
+  banReason: text("ban_reason"),
+  banExpires: instant("ban_expires"),
 });
 
 export const session = sqliteTable(
@@ -31,6 +36,8 @@ export const session = sqliteTable(
     updatedAt: instant("updated_at").notNull(),
     ipAddress: text("ip_address"),
     userAgent: text("user_agent"),
+    /** The admin plugin's field; nobody impersonates. */
+    impersonatedBy: text("impersonated_by"),
     userId: text("user_id")
       .notNull()
       .references(() => user.id, { onDelete: "cascade" }),

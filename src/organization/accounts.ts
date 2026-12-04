@@ -3,7 +3,16 @@ import { isClerkAPIResponseError } from "@clerk/backend/errors";
 
 import type { Role } from "#/lib/access.ts";
 
-import { authFor, createCredentialUser, findAuthUser } from "#/server/auth.ts";
+import { isPasswordCompromised } from "better-auth/plugins/haveibeenpwned";
+
+import {
+  authFor,
+  createCredentialUser,
+  findAuthUser,
+  setBanned,
+  setCredentialPassword,
+  verifyCredentialPassword,
+} from "#/server/auth.ts";
 import type { WorkerEnv } from "#/server/caller.ts";
 
 // The sign-in provider's side of staff management: the one small adapter over
@@ -68,19 +77,36 @@ export function accountsFor(env: WorkerEnv): Accounts {
   return env.CLERK_SECRET_KEY ? clerkAccounts(env.CLERK_SECRET_KEY) : localAccounts;
 }
 
-/** A staff-management call Better Auth's accounts do not serve yet (LEO-70). */
-function notYetWithBetterAuth(call: string) {
-  return () => Promise.reject(new Error(`Better Auth's accounts cannot ${call} yet`));
-}
+const breached = { ok: false, reason: "passwordRejected" } as const;
 
 /**
- * Better Auth's users. Only what an organization's setup needs to create its
- * first admin works for now; the staff screens' calls come with LEO-70.
+ * Better Auth's users. A user carries only their organization: the roles and
+ * the starting-password hold live on the member row alone. A password found
+ * in a known breach (Have I Been Pwned) is refused.
  */
 function betterAuthAccounts(env: WorkerEnv): Accounts {
   return {
-    createUser: ({ name, email, password, metadata }) =>
-      createCredentialUser(env, { name, email, password, organizationId: metadata.organizationId }),
+    async createUser({ name, email, password, metadata }) {
+      if (await isPasswordCompromised(password)) {
+        return breached;
+      }
+      return createCredentialUser(env, {
+        name,
+        email,
+        password,
+        organizationId: metadata.organizationId,
+      });
+    },
+    // A user's organization never changes, and the roles are not mirrored.
+    updateMetadata: () => Promise.resolve(),
+    async setPassword(userId, password) {
+      if (await isPasswordCompromised(password)) {
+        return breached;
+      }
+      await setCredentialPassword(env, userId, password);
+      return { ok: true };
+    },
+    verifyPassword: (userId, password) => verifyCredentialPassword(env, userId, password),
     async findUserByEmail(email) {
       const found = await findAuthUser(env, email);
       return found && { userId: found.userId, metadata: { organizationId: found.organizationId } };
@@ -88,11 +114,8 @@ function betterAuthAccounts(env: WorkerEnv): Accounts {
     async deleteUser(userId) {
       await (await authFor(env).$context).internalAdapter.deleteUser(userId);
     },
-    updateMetadata: notYetWithBetterAuth("update a user's metadata"),
-    setPassword: notYetWithBetterAuth("set a password"),
-    verifyPassword: notYetWithBetterAuth("verify a password"),
-    ban: notYetWithBetterAuth("ban a user"),
-    unban: notYetWithBetterAuth("unban a user"),
+    ban: (userId) => setBanned(env, userId, true),
+    unban: (userId) => setBanned(env, userId, false),
   };
 }
 

@@ -1,5 +1,6 @@
 import { applyD1Migrations, env } from "cloudflare:test";
 import type { D1Migration } from "cloudflare:test";
+import { vi } from "vite-plus/test";
 
 import { createCredentialUser, handleAuthRequest } from "#/server/auth.ts";
 import type { WorkerEnv } from "#/server/caller.ts";
@@ -23,6 +24,33 @@ export const authEnv: WorkerEnv = {
 /** Brings the test file's `AUTH_DB` to the latest schema; run it before the first test. */
 export function applyAuthMigrations() {
   return applyD1Migrations(env.AUTH_DB, env.TEST_AUTH_MIGRATIONS);
+}
+
+async function sha1(text: string) {
+  const digest = await crypto.subtle.digest("SHA-1", new TextEncoder().encode(text));
+  return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0"))
+    .join("")
+    .toUpperCase();
+}
+
+/**
+ * Stands in for Have I Been Pwned's range API, the one network call Better
+ * Auth's accounts make: `breached` are the passwords it knows. Undo it with
+ * `vi.restoreAllMocks()`.
+ */
+export function stubBreachedPasswords(breached: readonly string[] = []) {
+  vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
+    const url = new URL(input instanceof Request ? input.url : String(input));
+    if (url.hostname !== "api.pwnedpasswords.com") {
+      throw new Error(`An unexpected fetch of ${url.href}`);
+    }
+    const prefix = url.pathname.slice("/range/".length);
+    const hashes = await Promise.all(breached.map(sha1));
+    const lines = hashes
+      .filter((hash) => hash.startsWith(prefix))
+      .map((hash) => `${hash.slice(5)}:3`);
+    return new Response(lines.join("\r\n"));
+  });
 }
 
 const origin = "https://underthing.test";
