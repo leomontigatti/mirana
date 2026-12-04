@@ -1,3 +1,4 @@
+import { CheckIcon, ForwardIcon, StethoscopeIcon } from "lucide-react";
 import { useState } from "react";
 
 import { ConfirmDialog } from "#/components/confirm-dialog.tsx";
@@ -104,11 +105,7 @@ export function HandoffActions({ handoffs }: { handoffs: OpenHandoff[] }) {
         <CloseButton
           key={handoff.id}
           handoff={handoff}
-          label={
-            closable.length > 1 && handoff.forPractitioner
-              ? "Cerrar sin responder · Clínica"
-              : "Cerrar sin responder"
-          }
+          clinical={closable.length > 1 && handoff.forPractitioner}
         />
       ))}
     </>
@@ -121,7 +118,11 @@ function PassButton({ handoffId }: { handoffId: string }) {
   return (
     <>
       <Button variant="outline" disabled={pass.running} onClick={() => setConfirming(true)}>
-        {pass.running && <Spinner data-icon="inline-start" aria-hidden />}
+        {pass.running ? (
+          <Spinner data-icon="inline-start" aria-hidden />
+        ) : (
+          <ForwardIcon data-icon="inline-start" aria-hidden />
+        )}
         Pasar al profesional
       </Button>
       <ConfirmDialog
@@ -139,15 +140,22 @@ function PassButton({ handoffId }: { handoffId: string }) {
   );
 }
 
-function CloseButton(props: { handoff: OpenHandoff; label: string }) {
+/** Beside reception's, the clinical handoff's button says so, and on a phone its icon tells them apart. */
+function CloseButton(props: { handoff: OpenHandoff; clinical: boolean }) {
   const close = useInboxAction(closeRefusals);
   const [confirming, setConfirming] = useState(false);
   const data = { handoffId: props.handoff.id };
   return (
     <>
       <Button variant="outline" disabled={close.running} onClick={() => setConfirming(true)}>
-        {close.running && <Spinner data-icon="inline-start" aria-hidden />}
-        {props.label}
+        {close.running ? (
+          <Spinner data-icon="inline-start" aria-hidden />
+        ) : props.clinical ? (
+          <StethoscopeIcon data-icon="inline-start" aria-hidden />
+        ) : (
+          <CheckIcon data-icon="inline-start" aria-hidden />
+        )}
+        {props.clinical ? "Cerrar sin responder · Clínica" : "Cerrar sin responder"}
       </Button>
       {/* Closing loses nothing: a reply can still follow, so it is not a destructive action. */}
       <ConfirmDialog
