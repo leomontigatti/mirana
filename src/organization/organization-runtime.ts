@@ -65,9 +65,9 @@ const afterFailureMs = 60_000;
  */
 export abstract class OrganizationRuntime extends DurableObject {
   protected readonly database: Database;
-  /** The Clerk users staff sign in as (`src/organization/accounts.ts`). */
+  /** The users staff sign in as (`src/organization/accounts.ts`). */
   protected readonly accounts: Accounts;
-  /** The emails whose Clerk user a call is creating right now (`src/organization/staff.ts`). */
+  /** The emails whose user a call is creating right now (`src/organization/staff.ts`). */
   protected readonly emailsInFlight: EmailsInFlight = new Set();
   /**
    * Meta's WhatsApp Cloud API (`src/organization/graph-api.ts`), through the
@@ -211,7 +211,7 @@ export abstract class OrganizationRuntime extends DurableObject {
    * Runs `work`, then sets the alarm if it opened a transaction, even one
    * rolled back or followed by a throw. Read as a count before and after, so
    * a call that only read is not taken for one that wrote while it waited on
-   * Clerk or Meta: at most, a read waiting on one arms after another's write.
+   * the accounts or Meta: at most, a read waiting on one arms after another's write.
    */
   protected async armingOnWrite<T>(work: () => T): Promise<Awaited<T>> {
     const before = this.#transactionsOpened;

@@ -34,10 +34,9 @@
     { "tag": "v2", "new_sqlite_classes": ["WhatsappDirectory"] },
   ],
   // Secrets, never here: BETTER_AUTH_SECRET, which signs Better Auth's cookies
-  // and picks its sign-in, or, until Clerk is removed, CLERK_SECRET_KEY and
-  // CLERK_PUBLISHABLE_KEY (`wrangler secret put`). With none, only the dev server
-  // or a build run with DEV_SIGN_IN=true serves; a deployed Worker refuses
-  // (src/server/caller.ts).
+  // and picks its sign-in (`wrangler secret put`). Without it, only the dev
+  // server or a build run with DEV_SIGN_IN=true serves; a deployed Worker
+  // refuses (src/server/caller.ts).
   // SETUP_SECRET, also a secret, lets `pnpm setup:organization` create an
   // organization; without it the setup endpoint answers 404.
   // Meta's WhatsApp webhook (/api/whatsapp): META_APP_SECRET (the app secret
@@ -62,7 +61,4 @@
   // ANTHROPIC_API_KEY, a secret, is the patient assistant's model's key
   // (src/organization/assistant-model.ts); without it, patients' messages are
   // stored unjudged and the assistant does not answer.
-  // In Clerk's dashboard, the session token's claims must carry the user's
-  // public metadata as `"org": "{{user.public_metadata.organizationId}}"` and
-  // `"roles": "{{user.public_metadata.roles}}"` (ADR-0009).
 }

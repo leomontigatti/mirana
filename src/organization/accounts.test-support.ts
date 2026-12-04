@@ -14,7 +14,7 @@ interface FakeUser {
 }
 
 /**
- * A stand-in for Clerk's accounts. It records every call, keeps one user per
+ * A stand-in for the sign-in accounts. It records every call, keeps one user per
  * email, and accepts a password only when it is the user's current one.
  */
 class FakeAccounts implements Accounts {
@@ -35,12 +35,12 @@ class FakeAccounts implements Accounts {
     this.#refusal = undefined;
   }
 
-  /** Makes the next `method` call throw, after it is recorded: Clerk unreachable. */
+  /** Makes the next `method` call throw, after it is recorded: the accounts unreachable. */
   failNext(method: keyof Accounts) {
     this.#failures.add(method);
   }
 
-  /** Refuses the next user created, as Clerk would. */
+  /** Refuses the next user created, as the accounts would. */
   refuseNext(reason: UserRefusal) {
     this.#refusal = reason;
   }
@@ -50,21 +50,21 @@ class FakeAccounts implements Accounts {
     this.#passwords.clear();
   }
 
-  /** A user Clerk already holds, as an earlier create that never became a member leaves it. */
+  /** A user the accounts already hold, as an earlier create that never became a member leaves it. */
   addUser(email: string, metadata: Partial<AccountMetadata>) {
     const userId = `user-${crypto.randomUUID()}`;
     this.#users.set(userId, { userId, email, metadata });
     return userId;
   }
 
-  /** Whether Clerk still holds `userId`. */
+  /** Whether the accounts still hold `userId`. */
   hasUser(userId: string) {
     return this.#users.has(userId);
   }
 
   /**
    * Makes the next `method` call wait, after it is recorded and has taken
-   * effect, until the returned function is called: Clerk answering slowly.
+   * effect, until the returned function is called: the accounts answering slowly.
    */
   hold(method: keyof Accounts) {
     let release = () => {};
@@ -82,7 +82,7 @@ class FakeAccounts implements Accounts {
     this.#holds.delete(method);
     await held;
     if (this.#failures.delete(method)) {
-      throw new Error(`Clerk is unreachable (${method})`);
+      throw new Error(`The accounts are unreachable (${method})`);
     }
     return value;
   }
@@ -157,7 +157,7 @@ class FakeAccounts implements Accounts {
 }
 
 /**
- * The accounts a test installs in place of Clerk's, with
+ * The accounts a test installs in place of the real ones, with
  * `vi.mock(import("#/organization/accounts.ts"), …)` returning it from
  * `accountsFor`. The object and the test share one isolate, so the test reads
  * the calls the object made.

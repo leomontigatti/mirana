@@ -7,7 +7,6 @@ import { OptionSelect } from "#/components/option-select.tsx";
 import { ErrorAlert } from "#/components/admin-form.tsx";
 import { PasswordInput } from "#/components/password-input.tsx";
 import { serverAnswer, shownPath } from "#/components/save-failure.ts";
-import { ClerkSignIn } from "#/components/sign-in-provider.tsx";
 import { Button } from "#/components/ui/button.tsx";
 import { Card, CardContent, CardHeader, CardTitle } from "#/components/ui/card.tsx";
 import { Field, FieldLabel } from "#/components/ui/field.tsx";
@@ -32,9 +31,8 @@ export const Route = createFileRoute("/ingresar")({
   head: () => ({ meta: [{ title: "Ingresar · underthing" }] }),
   validateSearch: searchSchema,
   // The page renders only once the server answered that no member is signed
-  // in: Clerk's sign-in then tells someone signed in to Clerk they have no
-  // access, and the email and password form signs in afresh. A failed check is
-  // an error to retry, never "no access".
+  // in, so the email and password form signs in afresh. A failed check is an
+  // error to retry, never "no access".
   beforeLoad: async ({ search }) => {
     const arrival = signInArrival(await getViewer());
     if (arrival === "signedIn") {
@@ -53,22 +51,18 @@ function SignIn() {
   const returnTo = Route.useSearch().volver ?? "/";
   return (
     <main className="flex min-h-svh items-center justify-center p-6">
-      {signIn.mode === "clerk" ? (
-        <ClerkSignIn returnTo={returnTo} />
-      ) : (
-        <Card className="w-full max-w-sm">
-          <CardHeader>
-            <CardTitle>Ingresar a underthing</CardTitle>
-          </CardHeader>
-          <CardContent>
-            {signIn.mode === "dev" ? (
-              <DevSignIn members={signIn.members} returnTo={returnTo} />
-            ) : (
-              <PasswordSignIn returnTo={returnTo} />
-            )}
-          </CardContent>
-        </Card>
-      )}
+      <Card className="w-full max-w-sm">
+        <CardHeader>
+          <CardTitle>Ingresar a underthing</CardTitle>
+        </CardHeader>
+        <CardContent>
+          {signIn.mode === "dev" ? (
+            <DevSignIn members={signIn.members} returnTo={returnTo} />
+          ) : (
+            <PasswordSignIn returnTo={returnTo} />
+          )}
+        </CardContent>
+      </Card>
     </main>
   );
 }
@@ -128,7 +122,7 @@ function PasswordSignIn(props: { returnTo: string }) {
 }
 
 /**
- * The dev sign-in, with no Clerk key (a fresh clone, the browser suite): pick
+ * The dev sign-in, with no Better Auth secret (a fresh clone, the browser suite): pick
  * one of the dev organization's members, no password.
  */
 function DevSignIn(props: {

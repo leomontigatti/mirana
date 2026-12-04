@@ -27,7 +27,7 @@ const memberId = z.string().min(1);
 /**
  * A new staff member's fields, shared by the form and the organization's
  * object. The form refuses an empty password; its length is checked where the
- * account is created (`src/organization/staff.ts`), and Clerk checks the rest.
+ * account is created (`src/organization/staff.ts`).
  */
 export const staffInputSchema = z.object({
   name: z.string().trim().min(1).max(200),

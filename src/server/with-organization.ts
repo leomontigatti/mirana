@@ -4,7 +4,7 @@ import { env } from "cloudflare:workers";
 import type { Caller } from "#/organization/members.ts";
 import type { Organization } from "#/organization/organization.ts";
 import { betterAuthSession } from "#/server/auth.ts";
-import { authMode, clerkSession, resolveCaller } from "#/server/caller.ts";
+import { authMode, resolveCaller } from "#/server/caller.ts";
 import type { VerifySession, WorkerEnv } from "#/server/caller.ts";
 
 export const workerEnv: WorkerEnv = env;
@@ -21,11 +21,9 @@ export function forwardCookies(cookies: string[]) {
   }
 }
 
-/** The verifier of this Worker's sessions: Better Auth's or Clerk's. */
+/** The verifier of this Worker's sessions: Better Auth's. */
 export function currentSessions(): VerifySession {
-  return currentAuthMode() === "betterAuth"
-    ? betterAuthSession(workerEnv, forwardCookies)
-    : clerkSession(workerEnv);
+  return betterAuthSession(workerEnv, forwardCookies);
 }
 
 /**

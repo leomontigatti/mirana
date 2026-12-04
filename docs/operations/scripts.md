@@ -11,7 +11,7 @@ Scripts that call `scripts/*.ts` run under `tsx`.
 - `dev`: `scripts/worktree-port.ts` (writes this worktree's own port to `.env.local` on
   first use; nothing in the main checkout), then `vp dev`, the dev server on `PORT`
   (default 3000): the Worker and the organization objects in Miniflare, with the dev
-  sign-in when no Clerk key is set. Strict port: if the port is taken, it fails rather
+  sign-in when no `BETTER_AUTH_SECRET` is set. Strict port: if the port is taken, it fails rather
   than moving.
 - `dev:url`: prints this checkout's dev URL, `http://localhost:<PORT>`, the port `pnpm dev`
   serves on (`scripts/worktree-port.ts --print`, writing it to `.env.local` first when
@@ -142,7 +142,7 @@ Scripts that call `scripts/*.ts` run under `tsx`.
   --office "<office name>" --address "<office address>" --name "<admin name>"
   --email <email> --password <starting password>`, and `SETUP_SECRET` in the environment,
   the Worker's secret of that name. It posts to the Worker's `/api/setup`, and the
-  organization's object creates the office, and the admin in Clerk and in its member
+  organization's object creates the office, and the admin in the auth database and in its member
   table, in one transaction. There is no
   public sign-up, so this is how a business comes to exist. A second run for the same
   organization name changes nothing and says so. The admin must replace the starting

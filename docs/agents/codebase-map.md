@@ -47,7 +47,7 @@ src/
 ├── server/            server-only modules that are not routes: `*.functions.ts` (server functions),
 │                      `whatsapp-directory.ts` (the one object shared across organizations,
 │                      mapping each WhatsApp number to its organization, ADR-0012),
-│                      `caller.ts` (the request-to-caller step: Better Auth's session, Clerk's token or the dev sign-in),
+│                      `caller.ts` (the request-to-caller step: Better Auth's session or the dev sign-in),
 │                      `auth.ts` (Better Auth, with its D1 schema `auth-schema.ts` and `auth-migrations/`),
 │                      `with-organization.ts` (the step in front of each server function)
 ├── router.tsx         the router factory; `routeTree.gen.ts` is generated and committed

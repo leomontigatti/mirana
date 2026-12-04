@@ -25,7 +25,7 @@ artifact.
 ## What knows the backend
 
 The specs know the app only through the browser and `world.test-support.ts`, the seeded data, so they prove the app
-the same before and after a change of backend (ADR-0008, ADR-0009). Two files know it,
+the same before and after a change of backend (ADR-0008, ADR-0017). Two files know it,
 and a port swaps those alone:
 
 - `prepare.ts`: clears the object storage. The build seeds the dev organization
@@ -34,9 +34,18 @@ and a port swaps those alone:
 - `auth.setup.ts`: the `setup` project signs each role in through the dev sign-in on
   `/ingresar` once and saves its browser state under `.auth/`, which every spec starts from.
 
+One spec is the exception: `real-sign-in.spec.ts`, the `real-sign-in` project, signs in
+with email and password through Better Auth. `playwright.config.ts` serves the same build a
+second time for it, on `PORT` plus 20000, with a made-up `BETTER_AUTH_SECRET` and
+`SETUP_SECRET` and its own storage (`.wrangler/e2e-real-state`, where the server applies the
+auth database's migrations before it starts). The spec creates its own organization through
+`/api/setup`, as `pnpm setup:organization` does, signs its admin in with the starting
+password, replaces it on `/cambiar-contrasena` and signs out. A new password is checked
+against Have I Been Pwned, so this spec needs the network.
+
 Meta's Graph API is answered inside the Worker (`src/dev/fake-meta.ts`): `playwright.config.ts`
 turns it on with `WHATSAPP_FAKE_META` and gives the dev organization a made-up test number, so a
-reply from the inbox goes out. It runs only with no Clerk secret, so never on a deployed Worker.
+reply from the inbox goes out. It runs only with no Better Auth secret, so never on a deployed Worker.
 
 No spec queries the database or calls the auth server.
 

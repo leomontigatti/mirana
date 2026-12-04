@@ -213,7 +213,7 @@ export class Organization extends OrganizationWhatsapp {
     return this.armingOnWrite(() => setUpOrganization(this.database, input));
   }
 
-  /** Sets the organization up with its first admin's Clerk user: the setup script's call. */
+  /** Sets the organization up with its first admin's user: the setup script's call. */
   setUpWithAccount(input: Parameters<typeof setUpWithAccount>[3]) {
     return this.armingOnWrite(() =>
       setUpWithAccount(this.database, this.accounts, this.emailsInFlight, input),

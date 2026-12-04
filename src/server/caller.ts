@@ -1,6 +1,3 @@
-import { createClerkClient } from "@clerk/backend";
-import type { RequestState } from "@clerk/backend/internal";
-
 import type { GraphApiSettings, SignupSettings } from "#/organization/graph-api.ts";
 import type { Caller } from "#/organization/members.ts";
 import type { Organization } from "#/organization/organization.ts";
@@ -8,8 +5,7 @@ import type { WhatsappDirectory } from "#/server/whatsapp-directory.ts";
 
 // The request-to-caller step (#131): the one place a request becomes a caller
 // and an organization's object. The organization comes from the verified
-// session (Better Auth's user, or Clerk's token's `org` claim), or in dev from
-// the fixed dev organization;
+// session (Better Auth's user), or in dev from the fixed dev organization;
 // nothing the browser sends (a header, a parameter, a body) can name another.
 
 /**
@@ -26,8 +22,6 @@ export interface WorkerEnv extends Omit<GraphApiSettings, "connectionFailed">, S
   AUTH_DB: D1Database;
   /** A secret: signs Better Auth's cookies; its presence picks the Better Auth sign-in (`authMode`). */
   BETTER_AUTH_SECRET?: string;
-  CLERK_SECRET_KEY?: string;
-  CLERK_PUBLISHABLE_KEY?: string;
   /**
    * `"true"` serves the dev sign-in from a build, for the browser suite, which
    * drives the production build with no keys. Never set on a deployed Worker.
@@ -57,11 +51,10 @@ export interface WorkerEnv extends Omit<GraphApiSettings, "connectionFailed">, S
 }
 
 /**
- * `betterAuth` with Better Auth's secret (`src/server/auth.ts`); `clerk` with a
- * Clerk secret, until Clerk is removed; `dev`, the sign-in that picks a seeded
- * member, otherwise.
+ * `betterAuth` with Better Auth's secret (`src/server/auth.ts`); `dev`, the
+ * sign-in that picks a seeded member, otherwise.
  */
-export type AuthMode = "betterAuth" | "clerk" | "dev";
+export type AuthMode = "betterAuth" | "dev";
 
 /**
  * Which sign-in the Worker uses. Without a secret it is the dev sign-in, on the
@@ -72,14 +65,11 @@ export function authMode(env: WorkerEnv, devServer: boolean): AuthMode {
   if (env.BETTER_AUTH_SECRET) {
     return "betterAuth";
   }
-  if (env.CLERK_SECRET_KEY) {
-    return "clerk";
-  }
   if (devServer || env.DEV_SIGN_IN === "true") {
     return "dev";
   }
   throw new Error(
-    "BETTER_AUTH_SECRET is required outside dev: set it with `wrangler secret put BETTER_AUTH_SECRET` (CLERK_SECRET_KEY still serves until Clerk is removed)",
+    "BETTER_AUTH_SECRET is required outside dev: set it with `wrangler secret put BETTER_AUTH_SECRET`",
   );
 }
 
@@ -93,123 +83,6 @@ export const devUserCookie = "underthing_dev_user";
 export type VerifySession = (
   request: Request,
 ) => Promise<{ userId: string; organizationClaim: unknown } | null>;
-
-/** What Clerk made of a request: who it is, and the headers of a redirect it asks for. */
-type ClerkRequestState = RequestState<"session_token">;
-
-/**
- * Each request is authenticated once: the page-load check in `src/server.ts`
- * and every server function a page's loaders call share the request object,
- * so they share the answer.
- */
-const authenticated = new WeakMap<Request, Promise<ClerkRequestState>>();
-
-function authenticate(env: WorkerEnv, request: Request): Promise<ClerkRequestState> {
-  let state = authenticated.get(request);
-  if (!state) {
-    const clerk = createClerkClient({
-      secretKey: env.CLERK_SECRET_KEY,
-      publishableKey: env.CLERK_PUBLISHABLE_KEY,
-    });
-    // Only tokens issued for this app's own origin are accepted.
-    state = clerk.authenticateRequest(request, {
-      acceptsToken: "session_token",
-      authorizedParties: [new URL(request.url).origin],
-    });
-    authenticated.set(request, state);
-  }
-  return state;
-}
-
-/**
- * Clerk's signed-out reasons that mean it could not check the token at all
- * (its signing keys did not load, or it failed unexpectedly), not that the
- * request has no valid session.
- */
-const verificationFailures = new Set<string>([
-  "jwk-remote-failed-to-load",
-  "jwk-failed-to-resolve",
-  "jwk-remote-invalid",
-  "jwk-remote-missing",
-  "unexpected-error",
-]);
-
-/**
- * A signed-out answer from Clerk: no session, or a throw when Clerk could not
- * verify the token, so the member sees an error to retry rather than being
- * told they have no access.
- */
-export function signedOutSession(reason: string | null): null {
-  if (reason && verificationFailures.has(reason)) {
-    throw new Error(`[clerk] could not verify the session token: ${reason}`);
-  }
-  return null;
-}
-
-/** Verifies the Clerk session token of a request (its `__session` cookie or `Authorization` header). */
-export function clerkSession(env: WorkerEnv): VerifySession {
-  return async (request) => {
-    const state = await authenticate(env, request);
-    if (!state.isAuthenticated) {
-      return signedOutSession(state.reason);
-    }
-    const auth = state.toAuth();
-    return { userId: auth.userId, organizationClaim: auth.sessionClaims.org };
-  };
-}
-
-/** Whether `request` is the browser loading a page, not a script's fetch. */
-function isPageLoad(request: Request): boolean {
-  if (request.method !== "GET") {
-    return false;
-  }
-  const destination = request.headers.get("sec-fetch-dest");
-  return destination
-    ? destination === "document"
-    : (request.headers.get("accept") ?? "").includes("text/html");
-}
-
-/**
- * Serves a page load past Clerk first. When Clerk asks for its handshake,
- * which refreshes an expired session token and comes back to the same page,
- * the browser is sent there instead of the page rendering signed out. When
- * Clerk refreshed the session cookies itself (a production instance does,
- * with no redirect), the rendered page carries them, or the browser would keep
- * the expired token and go through the handshake again. Anything else, a
- * script's request included, is rendered without asking Clerk.
- */
-export async function servePageLoad(
-  request: Request,
-  check: (request: Request) => Promise<{ headers: Headers }>,
-  render: (request: Request) => Response | Promise<Response>,
-): Promise<Response> {
-  if (!isPageLoad(request)) {
-    return render(request);
-  }
-  const { headers } = await check(request);
-  if (headers.get("location")) {
-    return new Response(null, { status: 307, headers });
-  }
-  const cookies = headers.getSetCookie();
-  const rendered = await render(request);
-  if (cookies.length === 0) {
-    return rendered;
-  }
-  const response = new Response(rendered.body, rendered);
-  for (const cookie of cookies) {
-    response.headers.append("set-cookie", cookie);
-  }
-  return response;
-}
-
-/** `servePageLoad` with Clerk's answer for the request. */
-export function serveClerkPageLoad(
-  request: Request,
-  env: WorkerEnv,
-  render: (request: Request) => Response | Promise<Response>,
-) {
-  return servePageLoad(request, (checked) => authenticate(env, checked), render);
-}
 
 function cookieOf(request: Request, name: string): string | undefined {
   for (const part of request.headers.get("cookie")?.split(";") ?? []) {
@@ -243,8 +116,8 @@ export type ResolvedCaller =
 
 /**
  * The caller of `request` and their organization's object: in `betterAuth`
- * and `clerk` mode from the verified session, in `dev` mode from the dev
- * sign-in's cookie. A request with neither, or a session with no
+ * mode from the verified session, in `dev` mode from the dev sign-in's
+ * cookie. A request with neither, or a session with no
  * organization, is refused.
  */
 export async function resolveCaller(

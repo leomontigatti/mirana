@@ -8,5 +8,7 @@ import { e2e } from "./environment.ts";
 // starts from a fresh seed. With `auth.setup.ts`, the only file of the suite
 // that knows the backend: a port swaps these and no spec.
 
-rmSync(e2e.stateDirectory, { recursive: true, force: true });
-console.log(`e2e storage cleared: ${e2e.stateDirectory}`);
+for (const directory of [e2e.stateDirectory, e2e.real.stateDirectory]) {
+  rmSync(directory, { recursive: true, force: true });
+  console.log(`e2e storage cleared: ${directory}`);
+}

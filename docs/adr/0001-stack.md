@@ -13,9 +13,13 @@ ever imported it: schedules are weekdays with times and validity dates, expanded
 Amended 2026-11-06 (#125): when the port lands, the app runs on Cloudflare Workers, with
 each organization's data in a SQLite Durable Object
 ([ADR-0008](./0008-cloudflare-workers-one-object-per-organization.md)), and staff sign in
-through Clerk ([ADR-0009](./0009-staff-sign-in-through-clerk.md)). Nitro, Postgres,
-pg-boss and Better Auth go, and with them the reasons below for Drizzle's RLS support,
-for pg-boss and for Better Auth over Clerk. Until then, the table describes the code.
+through Clerk (ADR-0009, since deleted). Nitro, Postgres, pg-boss and Better Auth go,
+and with them the reasons below for Drizzle's RLS support, for pg-boss and for Better
+Auth over Clerk. Until then, the table describes the code.
+
+Amended 2026-12-04 (LEO-68): staff sign in with Better Auth again, on a D1 database the
+Worker owns ([ADR-0017](./0017-staff-sign-in-with-better-auth-on-d1.md)), and Clerk is
+gone, so the reason below for Better Auth over Clerk holds again.
 
 Amended 2026-12-03 (LEO-63): TanStack DB is not adopted, now for a reason beyond its age. A spike put the
 calendar on it and found about twenty times the code for the same invalidation; screens read live data through

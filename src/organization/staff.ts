@@ -42,8 +42,8 @@ import { member, organization, practitioner } from "#/organization/schema.ts";
 // password). Nothing is deleted: a deactivated member keeps their rows and can
 // be reactivated.
 //
-// The member table is the truth the object authorizes from; the Clerk user
-// mirrors it (`src/organization/accounts.ts`). A change commits here first, in
+// The member table is the truth the object authorizes from; the sign-in
+// account mirrors it (`src/organization/accounts.ts`). A change commits here first, in
 // one transaction with no `await` inside, and is then mirrored: a mirror that
 // fails leaves the change in force, and repeating the change mirrors it again.
 
@@ -142,8 +142,7 @@ export function getStaffMember(database: Database, input: { memberId: string }) 
 }
 
 /**
- * Creates the member's Clerk user, with the organization, the roles and the
- * starting-password flag, then the member and, for a practitioner, the
+ * Creates the member's user, with the organization and the roles, then the member and, for a practitioner, the
  * practitioner row. A refusal creates neither. A create of an email another
  * call is still creating is refused (`emailsInFlight`).
  */
@@ -191,7 +190,7 @@ export async function createStaffMember(
       }),
     );
     if (!added.ok) {
-      // Another call took the email while Clerk answered.
+      // Another call took the email while the accounts answered.
       await deleteUnclaimedUser(database, accounts, created.userId);
       return { ok: false as const, reason: "emailTaken" as const };
     }
@@ -201,8 +200,8 @@ export async function createStaffMember(
 }
 
 /**
- * The emails whose Clerk user a call is creating or adopting right now, kept
- * on the object instance. The object takes other calls while Clerk answers,
+ * The emails whose user a call is creating or adopting right now, kept on
+ * the object instance. The object takes other calls while the accounts answer,
  * so without it a second create of the same email would find the first one's
  * fresh user without a member, adopt it and overwrite its password.
  */
@@ -228,7 +227,7 @@ function isMember(database: Writer, userId: string): boolean {
 }
 
 /**
- * Creates the user in Clerk. When Clerk already holds the email for a user
+ * Creates the user. When the accounts already hold the email for a user
  * this organization created but never made a member (an earlier create that
  * stopped before its insert committed), that user is adopted instead, with
  * the new password and roles, so a retry does not answer `emailTaken` forever.
@@ -254,7 +253,7 @@ async function createOrAdoptUser(database: Database, accounts: Accounts, user: N
   return { ok: true as const, userId: found.userId };
 }
 
-/** Deletes a Clerk user no member row claims: what a refused insert leaves behind. */
+/** Deletes a user no member row claims: what a refused insert leaves behind. */
 async function deleteUnclaimedUser(database: Database, accounts: Accounts, userId: string) {
   if (!isMember(database, userId)) {
     await accounts.deleteUser(userId);
@@ -265,7 +264,7 @@ async function deleteUnclaimedUser(database: Database, accounts: Accounts, userI
  * Replaces the member's roles, their practitioner settings, or both, in one
  * transaction: a refusal saves neither. Granting `practitioner` creates their
  * practitioner row; removing it keeps the row. New roles take effect on the
- * member's next call, and are then mirrored to Clerk.
+ * member's next call, and are then mirrored to the accounts.
  */
 export async function updateMember(
   database: Database,
@@ -393,7 +392,7 @@ function settingsOf(row: typeof practitioner.$inferSelect) {
 
 /**
  * Deactivates or reactivates a member. A deactivated member's next call is
- * refused by the object at once; the Clerk ban then ends their sessions, and
+ * refused by the object at once; the ban then ends their sessions, and
  * a reactivation lifts it.
  */
 export async function setMemberActive(
@@ -437,8 +436,8 @@ export async function setMemberActive(
 }
 
 /**
- * Bans or unbans the member's Clerk user to match `active`. Another admin's
- * change can commit while Clerk answers, so the flag is read again after the
+ * Bans or unbans the member's user to match `active`. Another admin's change
+ * can commit while the accounts answer, so the flag is read again after the
  * call and mirrored once more when it moved.
  */
 async function mirrorActive(
@@ -489,7 +488,7 @@ export async function setStartingPassword(
   if (refusal) {
     return { ok: false as const, reason: refusal };
   }
-  // Held before Clerk is asked: a call that fails or times out may still have
+  // Held before the accounts are asked: a call that fails or times out may still have
   // set the password the admin knows. Marked again after anything but a refusal,
   // over a change of their own the member made meanwhile.
   markPasswordChange(database, memberId, true);
@@ -515,8 +514,8 @@ function markPasswordChange(database: Database, memberId: string, mustChangePass
 }
 
 /**
- * A signed-in member replaces their own password, through Clerk's password
- * update, which lifts the hold of a starting password.
+ * A signed-in member replaces their own password, through the accounts'
+ * password update, which lifts the hold of a starting password.
  */
 export async function changeOwnPassword(
   database: Database,
@@ -544,7 +543,7 @@ export async function changeOwnPassword(
 }
 
 /**
- * Sets the organization up with its first admin's Clerk user, who must replace
+ * Sets the organization up with its first admin's user, who must replace
  * the starting password: what the setup script asks for. An organization
  * already set up is left as it is, and no user is created.
  */

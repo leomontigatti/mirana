@@ -3,9 +3,9 @@ import { describe, expect, it } from "vite-plus/test";
 import { fakeMetaFetch, fakesMeta } from "#/dev/fake-meta.ts";
 
 describe("the fake Meta of the browser suite", () => {
-  it("runs only when asked for and with no Clerk secret, so never on a deployed Worker", () => {
+  it("runs only when asked for and with no Better Auth secret, so never on a deployed Worker", () => {
     expect(fakesMeta({ WHATSAPP_FAKE_META: "true" })).toBe(true);
-    expect(fakesMeta({ WHATSAPP_FAKE_META: "true", CLERK_SECRET_KEY: "sk_live_x" })).toBe(false);
+    expect(fakesMeta({ WHATSAPP_FAKE_META: "true", BETTER_AUTH_SECRET: "s" })).toBe(false);
     expect(fakesMeta({})).toBe(false);
   });
 

@@ -22,7 +22,7 @@ of it was built, is gone the same way.
   rules in `0003-scheduling-and-clinical-records.md`
 - Hosting on Cloudflare Workers, the organization's Durable Object, jobs, encryption:
   `0008-cloudflare-workers-one-object-per-organization.md`
-- Staff sign-in: `0009-staff-sign-in-through-clerk.md`
+- Staff sign-in: `0017-staff-sign-in-with-better-auth-on-d1.md`
 - The product's name: `0011-product-named-underthing.md`
 - WhatsApp and the assistant: `0010-whatsapp-cloud-api-number-per-organization.md`
   (the channel), `0012-whatsapp-directory-durable-object.md` (finding a number's
@@ -36,7 +36,7 @@ of it was built, is gone the same way.
 
 - [ADR-0001: Application stack](./0001-stack.md) - TanStack Start on Vite+,
   Drizzle, shadcn/ui on Base UI; why each over its alternative. Its Postgres, pg-boss and
-  Better Auth are amended away by ADR-0008 and ADR-0009.
+  Better Auth were amended away by ADR-0008; Better Auth is back with ADR-0017.
 - [ADR-0003: Scheduling integrity and clinical records](./0003-scheduling-and-clinical-records.md) -
   exclusion constraints and schedules against double booking; audited clinical
   records readable by every practitioner who keeps them.
@@ -55,10 +55,6 @@ of it was built, is gone the same way.
   rules and jobs in the object, app-level encryption of clinical data; supersedes
   ADR-0002 and ADR-0004. Amended to run on Workers Paid, since signed-in pages take
   more than the free plan's 10 ms of CPU.
-- [ADR-0009: Staff sign in through Clerk, without Clerk Organizations](./0009-staff-sign-in-through-clerk.md) -
-  chosen because Better Auth's password check exceeded the free plan's CPU, and kept on
-  Workers Paid for the protections Clerk brings and to avoid a re-port; organization and
-  roles on the Clerk user, since Clerk's free plan caps an organization at 5 members.
 - [ADR-0010: Each organization gets a new number on Meta's WhatsApp Cloud API](./0010-whatsapp-cloud-api-number-per-organization.md) -
   owned and paid for by the practice, onboarded through Embedded Signup with Rubens as
   Tech Provider; approved templates without buttons and the 24-hour window; the webhook
@@ -82,3 +78,8 @@ of it was built, is gone the same way.
   carry buttons whose id code reads without a model call; the assistant's replies carry
   none, and free words still go to the model.
   Supersedes the no-buttons rule of ADR-0006 and ADR-0010.
+- [ADR-0017: Staff sign in with Better Auth, on a D1 database the Worker owns](./0017-staff-sign-in-with-better-auth-on-d1.md) -
+  email and password on underthing's own form; users, sessions and rate limits in one D1
+  database; the organization on the user, the roles on the member row; revocation
+  through our own code; a rate limit per address and a WAF rule, no lockout. Supersedes
+  ADR-0009 (Clerk), rejected beside a global Durable Object and per-organization accounts.

@@ -211,7 +211,7 @@ expected condition in the code or a one-line reason.
 ## underthing rules
 
 These come from [ADR-0008](../adr/0008-cloudflare-workers-one-object-per-organization.md),
-[ADR-0009](../adr/0009-staff-sign-in-through-clerk.md) and
+[ADR-0017](../adr/0017-staff-sign-in-with-better-auth-on-d1.md) and
 [ADR-0003](../adr/0003-scheduling-and-clinical-records.md). The ADRs say why.
 
 - **The organization's object is the tenant boundary.** A server function reaches
@@ -232,7 +232,7 @@ These come from [ADR-0008](../adr/0008-cloudflare-workers-one-object-per-organiz
   outside one is missed by the alarm; the lint rule `object/no-await-in-transaction`
   rejects an async callback, an `await` or a callback not written inline there): an object runs one event at a time,
   so a check and the write it guards cannot be raced (double booking, ADR-0003).
-  The one exception is a call to an outside service (Clerk, Meta), which cannot sit
+  The one exception is a call to an outside service (the sign-in accounts, Meta), which cannot sit
   inside a synchronous transaction: the area function checks, awaits the call, then
   makes the write and its audit entry in one transaction. While the call is awaited
   the object takes other events, so when what it checked depends on stored state, a

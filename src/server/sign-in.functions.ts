@@ -9,10 +9,9 @@ import { currentAuthMode, forwardCookies, workerEnv } from "#/server/with-organi
 
 // Signing in and out. With Better Auth's secret, the member signs in with
 // email and password on `/ingresar`, which posts to Better Auth's own route
-// (`src/lib/password-sign-in.ts`), and signs out here; with a Clerk
-// secret, Clerk's own components sign in and out (ADR-0009,
-// `src/components/sign-in-provider.tsx`); with neither, the dev sign-in picks a
-// member of the dev organization, seeded on its first use (`src/dev/seed.ts`).
+// (`src/lib/password-sign-in.ts`), and signs out here; without it, the dev
+// sign-in picks a member of the dev organization, seeded on its first use
+// (`src/dev/seed.ts`).
 
 function devOrganization() {
   return organizationObject(workerEnv, devOrganizationId);
@@ -29,22 +28,14 @@ async function seededDevMembers() {
   return organization.activeMembers();
 }
 
-/** Which sign-in every page runs under (`SignInProvider`), with Clerk's publishable key. */
-export const getSignInConfig = createServerFn({ method: "GET" }).handler(() => {
-  const mode = currentAuthMode();
-  if (mode !== "clerk") {
-    return { mode };
-  }
-  const publishableKey = workerEnv.CLERK_PUBLISHABLE_KEY;
-  if (!publishableKey) {
-    throw new Error("CLERK_PUBLISHABLE_KEY is required beside CLERK_SECRET_KEY");
-  }
-  return { mode, publishableKey };
-});
+/** Which sign-in every page runs under (`SignInProvider`). */
+export const getSignInConfig = createServerFn({ method: "GET" }).handler(() => ({
+  mode: currentAuthMode(),
+}));
 
 /**
- * The sign-in the page shows: the email and password form, Clerk's, or the
- * dev one with the members it offers. The dev server with Better Auth's secret
+ * The sign-in the page shows: the email and password form, or the dev
+ * one with the members it offers. The dev server with Better Auth's secret
  * seeds the dev organization and its members' accounts, so they sign in with
  * the dev password (`src/dev/world.ts`).
  */
@@ -55,9 +46,6 @@ export const getSignIn = createServerFn({ method: "GET" }).handler(async () => {
       await seededDevMembers();
       await seedDevAccounts(workerEnv);
     }
-    return { mode };
-  }
-  if (mode === "clerk") {
     return { mode };
   }
   return { mode, members: await seededDevMembers() };

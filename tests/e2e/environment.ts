@@ -16,9 +16,25 @@ for (const file of [".env.local", ".env"]) {
 // suite's server never takes another worktree's.
 const port = Number(process.env.PORT ?? 3000) + 10_000;
 
+// The real sign-in's server, 10000 above the suite's, so it never takes
+// another worktree's suite port either.
+const realPort = port + 10_000;
+
 export const e2e = {
   port,
   origin: `http://localhost:${port}`,
   /** Where the served build keeps its Durable Objects' storage, wiped by `prepare.ts`. */
   stateDirectory: ".wrangler/e2e-state",
+  /**
+   * The same build served with Better Auth (`real-sign-in.spec.ts`), on its own
+   * port and storage, its D1 database included. Its secrets are made up for
+   * the suite.
+   */
+  real: {
+    port: realPort,
+    origin: `http://localhost:${realPort}`,
+    stateDirectory: ".wrangler/e2e-real-state",
+    authSecret: "e2e-better-auth-secret-made-up-for-the-suite",
+    setupSecret: "e2e-setup-secret",
+  },
 };
