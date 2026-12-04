@@ -84,9 +84,9 @@ export const hashCommentRootFiles = [".env.example"];
 // Git hooks carry no extension, so every file in these directories is shell.
 export const gitHookDirectories = [".vite-hooks"];
 
-// SQL `--` comments: the organization object's migrations, which a hand edit
+// SQL `--` comments: the organization object's and Better Auth's migrations, which a hand edit
 // can annotate before they ship.
-export const scannedSqlDirectories = ["src/organization/migrations"];
+export const scannedSqlDirectories = ["src/organization/migrations", "src/server/auth-migrations"];
 const sqlFilePattern = /\.sql$/;
 
 // Spanish function words with no English homograph. Deliberately absent:
