@@ -75,7 +75,7 @@ describe("the setup endpoint", () => {
     ).toMatchObject({ ok: true, viewer: { organizationName: "Ruben's" } });
   });
 
-  it("refuses a given id that is not lowercase letters, digits and hyphens", async () => {
+  it("refuses a given id with capitals and an apostrophe", async () => {
     const response = await handleSetupRequest(
       setupRequest("Ruben's", undefined, undefined, "Ruben's"),
       bindings,
