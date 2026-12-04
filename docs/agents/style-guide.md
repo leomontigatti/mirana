@@ -125,17 +125,14 @@ beside it, as a rounded panel inset on the sidebar's background (`Sidebar`'s `va
 - **The sidebar is shadcn's stock one**: links in the sidebar's foreground at regular weight,
   filled grey on hover; the current page keeps that grey fill (`sidebar-accent`), in semibold
   for a link and medium for a folder's entry, and moves at once when the page changes. Opening a
-  folder, or clicking one on the collapsed menu, jumps the menu to its entries (no smooth
-  scroll: LEO-74), and the menu fades at an edge past which links are
-  hidden. A count beside a
-  link, `A reprogramar`'s, is a `destructive` `Badge` in `SidebarMenuBadge`.
+  folder jumps the menu to its entries, and the menu fades at an edge past which links are
+  hidden. A count beside a link, `A reprogramar`'s, is a `destructive` `Badge` in `SidebarMenuBadge`.
 - **A navigation that waits shows a thin bar across the top** (`NavigationProgress`), only once it
   has waited 160ms, so a quick one shows nothing. A page has no skeleton and no spinner of its own.
 - **A page has no title or subtitle**: the top bar's breadcrumbs name it, and a page never adds
   its own `<h1>` (`pnpm lint` enforces it). `PageHeader` takes what a page shows of itself:
-  `actions`, the buttons that act on the whole page, at the end of the top bar, each with an icon of
-  its own, no two alike on a page, since a phone shows the icon alone; and `status`, its
-  record's `Badge`, right after the breadcrumbs, wrapping onto a second line on a narrow phone. A state of the
+  `actions`, the buttons that act on the whole page, at the top bar's end (their own icon, alone on
+  a phone); and `status`, its record's `Badge`, right after the breadcrumbs. A state of the
   record to know about, such as why a conversation was handed off, is an alert (Alerts).
   A page that is one card holding one form,
   `/ingresar` and `/cambiar-contrasena`, is titled by its `CardTitle`.
