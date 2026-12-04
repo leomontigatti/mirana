@@ -50,6 +50,8 @@ export default defineConfig({
       "--var WHATSAPP_FAKE_META:true",
       "--var WHATSAPP_ACCESS_TOKEN:e2e-fake-token",
       "--var WHATSAPP_PHONE_NUMBER_ID:100000000000000",
+      // The secret the live-inbox spec signs a patient's message with.
+      "--var META_APP_SECRET:e2e-app-secret",
       // `devOrganizationId` in src/server/caller.ts.
       "--var WHATSAPP_ORGANIZATION_ID:dev-organization",
       `--persist-to ${e2e.stateDirectory}`,

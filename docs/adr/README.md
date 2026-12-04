@@ -30,6 +30,7 @@ of it was built, is gone the same way.
   `0013-reception-reads-every-conversation.md`
   (who reads a conversation), `0015-staff-answer-in-the-app-only.md` (no Telegram), `0014-reply-buttons-on-the-happy-path.md` (reply
   buttons read by code)
+- Live updates, and why TanStack DB is not adopted: `0016-live-updates-by-signal.md`
 
 ## Decisions
 
@@ -73,6 +74,9 @@ of it was built, is gone the same way.
 - [ADR-0015: Staff read and answer patients in the app only](./0015-staff-answer-in-the-app-only.md) -
   no Telegram: notifications, handoffs and people's replies live in the app; supersedes
   ADR-0007, none of which was built.
+- [ADR-0016: Live updates are signals from the organization's object; TanStack DB is not adopted](./0016-live-updates-by-signal.md) -
+  the object tells each signed-in browser which topic changed over a hibernating WebSocket, and the
+  browser reads its queries again; no rows travel.
 - [ADR-0014: Reply buttons on the happy path, read by code](./0014-reply-buttons-on-the-happy-path.md) -
   a reminder that asks to confirm, `turno_movido` and `reabrir_conversacion`
   carry buttons whose id code reads without a model call; the assistant's replies carry

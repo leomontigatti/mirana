@@ -24,8 +24,6 @@ function NewGuardian() {
   return (
     <GuardianForm
       patientId={patientId}
-      title="Agregar responsable"
-      description="Quien acompaña al paciente y puede recibir sus mensajes."
       initial={{ name: "", relationship: "", phone: "" }}
       submitLabel="Agregar responsable"
       creates

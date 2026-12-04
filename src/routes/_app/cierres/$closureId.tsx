@@ -38,8 +38,6 @@ function EditClosure() {
   return (
     <EntryForm
       back={{ to: "/cierres" }}
-      title={rangeEntryLabel(closure.entry)}
-      description="Los días u horas en que no se atiende."
       subject="closure"
       initial={closure.entry}
       submitLabel="Guardar"

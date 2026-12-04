@@ -1,5 +1,6 @@
 import { CalendarDaysIcon, PlusIcon } from "lucide-react";
 import { ClientOnly, Link, createFileRoute, useNavigate } from "@tanstack/react-router";
+import { useSuspenseQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import * as z from "zod";
 
@@ -14,7 +15,6 @@ import { visibleWeekHours } from "#/lib/calendar-layout.ts";
 import { practiceTimeZone } from "#/lib/dates.ts";
 import { formatLocalDate } from "#/lib/dates.ts";
 import { shiftDate, today, weekdayLabels, weekdayOf } from "#/lib/schedules.ts";
-import { getCalendarWeekView } from "#/server/appointments.functions.ts";
 import type { CalendarAppointment, CalendarWeek } from "#/organization/calendar-week.ts";
 
 import { AppointmentDialog } from "#/routes/_app/agenda/-appointment.tsx";
@@ -22,6 +22,7 @@ import type { PickedAppointment } from "#/routes/_app/agenda/-appointment.tsx";
 import { DayColumn, TimeAxis, WeekGridFrame } from "#/routes/_app/agenda/-calendar.tsx";
 import type { PickedCell } from "#/routes/_app/agenda/-calendar.tsx";
 import type { CalendarSearch } from "#/routes/_app/agenda/-filter-changes.ts";
+import { calendarWeekQuery } from "#/routes/_app/agenda/-calendar-query.ts";
 import { CalendarFilters } from "#/routes/_app/agenda/-filters.tsx";
 
 // The calendar (docs/domain/appointments.md § Calendar): one room's week,
@@ -56,24 +57,17 @@ export const Route = createFileRoute("/_app/agenda/")({
   head: () => ({ meta: [{ title: "Agenda · underthing" }] }),
   validateSearch: searchSchema,
   loaderDeps: ({ search }) => search,
-  loader: async ({ deps }) => {
+  loader: async ({ deps, context }) => {
     const date = deps.fecha ?? today(practiceTimeZone);
-    const calendar = await getCalendarWeekView({
-      data: {
-        roomId: deps.consultorio,
-        date,
-        practitionerId: deps.profesional,
-        medicalServiceId: deps.prestacion,
-        includeCancelledAndNoShow: deps.cancelados === true,
-      },
-    });
-    if (!calendar.ok) {
-      return calendar;
-    }
-    return {
-      ...calendar,
-      search: viewedSearch({ ...deps, fecha: mondayOf(date) }, calendar.week),
+    const params = {
+      roomId: deps.consultorio,
+      date,
+      practitionerId: deps.profesional,
+      medicalServiceId: deps.prestacion,
+      includeCancelledAndNoShow: deps.cancelados === true,
     };
+    await context.queryClient.fetchQuery(calendarWeekQuery(context.viewer, params));
+    return { params, search: { ...deps, fecha: mondayOf(date) } };
   },
   component: Agenda,
 });
@@ -87,18 +81,16 @@ const refusalMessages = {
 };
 
 function Agenda() {
-  const result = Route.useLoaderData();
-  const isAdmin = Route.useRouteContext().viewer.roles.includes("admin");
+  const { params, search } = Route.useLoaderData();
+  const { viewer } = Route.useRouteContext();
+  const { data: result } = useSuspenseQuery(calendarWeekQuery(viewer, params));
+  const isAdmin = viewer.roles.includes("admin");
   if (!result.ok) {
     return <RefusalMessage message={refusalMessages[result.reason]} />;
   }
   if (!result.week) {
     return (
       <div className="flex flex-col gap-6">
-        <PageHeader
-          title="Agenda"
-          description="Los turnos de la semana, consultorio por consultorio."
-        />
         <EmptyState
           icon={CalendarDaysIcon}
           title="Sin consultorios activos"
@@ -115,7 +107,13 @@ function Agenda() {
       </div>
     );
   }
-  return <Calendar week={result.week} roomChoices={result.roomChoices} search={result.search} />;
+  return (
+    <Calendar
+      week={result.week}
+      roomChoices={result.roomChoices}
+      search={viewedSearch(search, result.week)}
+    />
+  );
 }
 
 function Calendar(props: {
@@ -125,15 +123,24 @@ function Calendar(props: {
 }) {
   const { week, search } = props;
   const navigate = useNavigate();
-  const [picked, setPicked] = useState<PickedAppointment | null>(null);
+  const [pickedId, setPickedId] = useState<string | null>(null);
+  // The dialog shows the appointment as the week now has it, and closes when it left the week.
+  const current = week.days.flatMap((day) => day.cards).find((card) => card.id === pickedId);
+  if (pickedId && !current) {
+    setPickedId(null);
+  }
+  const picked: PickedAppointment | null = current
+    ? {
+        appointment: current,
+        practitioner: { id: current.practitionerId, displayName: current.practitionerName },
+      }
+    : null;
   // A booking's page opens on the room and week viewed.
   const viewed = { consultorio: week.room.id, fecha: search.fecha };
 
   return (
     <div className="flex flex-col gap-6">
       <PageHeader
-        title="Agenda"
-        description="Los turnos de la semana, consultorio por consultorio."
         actions={
           <>
             <Button
@@ -170,19 +177,11 @@ function Calendar(props: {
             },
           })
         }
-        onOpen={(appointment) =>
-          setPicked({
-            appointment,
-            practitioner: {
-              id: appointment.practitionerId,
-              displayName: appointment.practitionerName,
-            },
-          })
-        }
+        onOpen={(appointment) => setPickedId(appointment.id)}
       />
       <AppointmentDialog
         picked={picked}
-        onClose={() => setPicked(null)}
+        onClose={() => setPickedId(null)}
         viewed={{ roomId: week.room.id, date: search.fecha }}
       />
     </div>

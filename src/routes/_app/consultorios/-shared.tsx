@@ -1,5 +1,4 @@
 import { ErrorAlert, useFormAction } from "#/components/admin-form.tsx";
-import { PageHeader } from "#/components/page-header.tsx";
 
 // The refusal copy the `Consultorios` page, its room dialog and the office form share.
 
@@ -22,7 +21,6 @@ export function useAction() {
 export function RefusedPage(props: { title: string; reason: RefusalReason }) {
   return (
     <div className="flex flex-col gap-6">
-      <PageHeader title={props.title} />
       <ErrorAlert message={refusalMessages[props.reason]} />
     </div>
   );

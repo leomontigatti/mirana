@@ -13,11 +13,7 @@ import {
 } from "#/lib/appointments.ts";
 import { getAppointmentRecord, saveAppointment } from "#/server/appointments.functions.ts";
 
-import {
-  AppointmentPage,
-  appointmentBack,
-  appointmentSummary,
-} from "#/routes/_app/agenda/-appointment-page.tsx";
+import { AppointmentPage, appointmentBack } from "#/routes/_app/agenda/-appointment-page.tsx";
 import type { LoadedAppointment } from "#/routes/_app/agenda/-appointment-page.tsx";
 import { roomFullMessage } from "#/routes/_app/agenda/-booking.tsx";
 import { fixedCrumbs } from "#/components/app-breadcrumbs.tsx";
@@ -111,8 +107,6 @@ function AppointmentForm({ loaded }: { loaded: LoadedAppointment }) {
     <FormPage
       page={page}
       form={form}
-      title="Editar turno"
-      description={appointmentSummary(loaded)}
       submitLabel="Guardar"
       pending={pending}
       refusals={refusal ? [refusal] : undefined}

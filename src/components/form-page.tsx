@@ -1,4 +1,5 @@
 import { cn } from "cn";
+import { useQueryClient } from "@tanstack/react-query";
 import {
   useBlocker,
   useCanGoBack,
@@ -26,6 +27,8 @@ import { Card, CardContent, CardFooter } from "#/components/ui/card.tsx";
 import { Spinner } from "#/components/ui/spinner.tsx";
 import { useFocusProblem } from "#/hooks/use-focus-problem.ts";
 import { useMountedRef } from "#/hooks/use-mounted-ref.ts";
+import { useRefresh } from "#/hooks/use-refresh.ts";
+import { invalidateLiveQueries } from "#/lib/live-updates.ts";
 import { isSessionChanging } from "#/lib/session-change.ts";
 
 /**
@@ -36,6 +39,8 @@ import { isSessionChanging } from "#/lib/session-change.ts";
  */
 export function useFormPage(back: NavigateOptions) {
   const router = useRouter();
+  const queryClient = useQueryClient();
+  const refresh = useRefresh();
   const navigate = useNavigate();
   const canGoBack = useCanGoBack();
   // The page this render shows: a route reused across records renders each one.
@@ -90,9 +95,10 @@ export function useFormPage(back: NavigateOptions) {
    */
   function leave(to?: NavigateOptions) {
     if (userLeft()) {
-      void router.invalidate();
+      void refresh();
       return;
     }
+    void invalidateLiveQueries(queryClient);
     if (released.current) {
       return;
     }
@@ -132,7 +138,7 @@ export function useFormPage(back: NavigateOptions) {
 type FormPageControl = ReturnType<typeof useFormPage>;
 
 /**
- * What an edit page shows of its record beside its title, when the edit page
+ * What an edit page shows of its record in the top bar, when the edit page
  * is the record's only page: its status, its actions (deactivate, delete) and
  * their refusal.
  */
@@ -147,7 +153,7 @@ export interface RecordHeader {
 
 /**
  * The button that opens a create, for whoever may create: in the page
- * header's `actions`, and again in the list's `EmptyState`. `link` is the
+ * header's `actions`, at the end of the top bar, and again in the list's `EmptyState`. `link` is the
  * `Link` to its page; `onClick` opens its dialog instead (`FormDialog`).
  */
 export function CreateButton(
@@ -194,8 +200,6 @@ type PageForm = Pick<AnyFormApi, "store" | "handleSubmit" | "reset">;
 export function FormPage(props: {
   page: FormPageControl;
   form: PageForm;
-  title: string;
-  description?: string;
   submitLabel: string;
   /** What the submit does beyond saving, beside its button. */
   submitNote?: string;
@@ -212,7 +216,7 @@ export function FormPage(props: {
    */
   lead?: ReactNode;
   record?: RecordHeader;
-  /** What the form sits in below the title, such as a tab beside the record's other parts. */
+  /** What the form sits in, such as a tab beside the record's other parts. */
   frame?: (content: ReactNode) => ReactNode;
   /** The page's alerts, in its `AlertStack` under the header: why a field is locked, for one. */
   alerts?: ReactNode;
@@ -239,13 +243,7 @@ export function FormPage(props: {
 
   return (
     <div className="flex flex-col gap-6">
-      <FormPageHeader
-        title={props.title}
-        description={props.description}
-        record={record}
-        alerts={props.alerts}
-        pending={pending}
-      />
+      <FormPageHeader record={record} alerts={props.alerts} pending={pending} />
       <FormProblemsContext.Provider value={problems}>
         {/* A discard remounts the form: what its fields keep of their own goes too. */}
         {frame(
@@ -318,25 +316,12 @@ function useLeaveQuestion(page: FormPageControl, dirty: boolean) {
 
 const unframed = (content: ReactNode) => content;
 
-/** The page's title, with its record's status and actions, which wait while it saves or leaves. */
-function FormPageHeader(props: {
-  title: string;
-  description?: string;
-  record: RecordHeader;
-  alerts?: ReactNode;
-  pending: boolean;
-}) {
+/** The record's status and actions, which wait while it saves or leaves, and the page's alerts. */
+function FormPageHeader(props: { record: RecordHeader; alerts?: ReactNode; pending: boolean }) {
   const { record } = props;
   return (
     <>
-      <PageHeader
-        title={props.title}
-        status={record.status}
-        description={
-          props.description && <p className="text-muted-foreground text-sm">{props.description}</p>
-        }
-        actions={record.actions(props.pending)}
-      />
+      <PageHeader status={record.status} actions={record.actions(props.pending)} />
       <AlertStack>
         {record.error && <ErrorAlert message={record.error} />}
         {record.alert}
@@ -430,8 +415,6 @@ function FormPageActions(props: {
 export function ActionFormPage(props: {
   page: FormPageControl;
   form: PageForm;
-  title: string;
-  description?: string;
   submitLabel: string;
   creates?: boolean;
   record?: RecordHeader;

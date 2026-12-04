@@ -11,7 +11,7 @@ import type { getWhatsappSettings } from "#/server/whatsapp.functions.ts";
 
 type Settings = Extract<Awaited<ReturnType<typeof getWhatsappSettings>>, { ok: true }>;
 
-export const handoffContactsHint = "Quiénes reciben las derivaciones que no son de un turno.";
+const handoffContactsHint = "Quiénes reciben las derivaciones que no son de un turno.";
 
 export const keepsRecordsLabel = "Lleva historias clínicas";
 

@@ -1,3 +1,4 @@
+import { useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "@tanstack/react-router";
 import { ArchiveIcon, ArchiveRestoreIcon, EllipsisIcon } from "lucide-react";
 import { useState } from "react";
@@ -8,6 +9,8 @@ import type { Deactivation } from "#/components/confirm-dialog.tsx";
 import type { RecordHeader } from "#/components/form-page.tsx";
 import { serverAnswer, shownPath } from "#/components/save-failure.ts";
 import { Badge } from "#/components/ui/badge.tsx";
+import { useRefresh } from "#/hooks/use-refresh.ts";
+import { invalidateLiveQueries } from "#/lib/live-updates.ts";
 import { Alert, AlertAction, AlertDescription, AlertTitle } from "#/components/ui/alert.tsx";
 import { Button } from "#/components/ui/button.tsx";
 import {
@@ -34,6 +37,8 @@ export function useFormAction<R extends string>(
   refusalFields: Partial<Record<R, string>> = {},
 ) {
   const router = useRouter();
+  const queryClient = useQueryClient();
+  const refresh = useRefresh();
   const [error, setError] = useState<string | null>(null);
   const [errorField, setErrorField] = useState("");
   const [pending, setPending] = useState(false);
@@ -41,7 +46,7 @@ export function useFormAction<R extends string>(
   type Action = () => Promise<{ ok: true } | { ok: false; reason: R }>;
 
   /** What `run` and `save` share: whether it succeeded, with its refusal shown if not. */
-  async function attempt(action: Action, after?: () => Promise<void>): Promise<boolean> {
+  async function attempt(action: Action, after: () => Promise<void>): Promise<boolean> {
     setPending(true);
     setError(null);
     try {
@@ -54,7 +59,7 @@ export function useFormAction<R extends string>(
         setErrorField(refusalFields[result.reason] ?? "");
         return false;
       }
-      await after?.();
+      await after();
       return true;
     } finally {
       setPending(false);
@@ -66,13 +71,16 @@ export function useFormAction<R extends string>(
     errorField,
     setError,
     pending,
-    run: (action: Action) => attempt(action, () => router.invalidate()),
+    run: (action: Action) => attempt(action, refresh),
     /**
      * For a form page, which leaves once saved. Going back reloads what it goes
      * back to; reloading here would reload the form too, and what was saved can
      * take the form away (a schedule ended yesterday can no longer be changed).
      */
-    save: (action: Action) => attempt(action),
+    save: (action: Action) =>
+      attempt(action, async () => {
+        void invalidateLiveQueries(queryClient);
+      }),
   };
 }
 

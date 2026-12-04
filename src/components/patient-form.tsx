@@ -22,6 +22,7 @@ import type { RefusalState, SaveResult } from "#/components/patient-save.ts";
 import { Button } from "#/components/ui/button.tsx";
 import { useFocusProblem } from "#/hooks/use-focus-problem.ts";
 import { isOneOf } from "#/lib/is-one-of.ts";
+import { useRefresh } from "#/hooks/use-refresh.ts";
 import { documentTypeLabels, documentTypes, patientInputSchema } from "#/lib/patients.ts";
 import type { DocumentType, DuplicateConfirmation, PatientInput } from "#/lib/patients.ts";
 import { emptyPhoneEntry, splitPhone } from "#/lib/phones.ts";
@@ -42,6 +43,7 @@ export function usePatientSave<I extends object>(
 ) {
   const router = useRouter();
   const queryClient = useQueryClient();
+  const refresh = useRefresh();
   const [state, dispatch] = useReducer(saveReducer<I>, undefined, initialSaveState<I>);
 
   async function save(next: I, confirmDuplicates: boolean) {
@@ -53,7 +55,7 @@ export function usePatientSave<I extends object>(
       );
       if (result?.ok) {
         await Promise.all([
-          router.invalidate(),
+          refresh(),
           queryClient.invalidateQueries({ queryKey: patientSearchQueries }),
         ]);
       }
@@ -451,8 +453,6 @@ export function PatientRegistrationPage() {
     <FormPage
       page={page}
       form={form}
-      title="Nuevo paciente"
-      description="Alguien que se atiende en la organización: con nombre y teléfono alcanza para darle un turno."
       submitLabel="Registrar paciente"
       creates
       pending={save.pending}

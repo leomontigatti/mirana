@@ -172,8 +172,6 @@ export function offeredInsurers(insurers: Insurer[], coverage: Coverage): Insure
 
 export function CoverageForm(props: {
   patientId: string;
-  title: string;
-  description: string;
   initial: CoverageFields;
   insurers: Insurer[];
   submitLabel: string;
@@ -211,8 +209,6 @@ export function CoverageForm(props: {
     <ActionFormPage
       page={page}
       form={form}
-      title={props.title}
-      description={props.description}
       submitLabel={props.submitLabel}
       creates={props.creates}
       record={props.record}

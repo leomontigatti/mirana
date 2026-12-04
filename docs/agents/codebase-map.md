@@ -12,6 +12,7 @@ src/
 │   │                  `_app/whatsapp/` holds two pages, `configuracion/` (the settings and the
 │   │                  form page of each) and `plantillas/` (the templates and each one's edit page)
 │   └── api/           `setup.ts` (creates an organization, behind SETUP_SECRET),
+│                      `live.ts` (a member's live WebSocket, handed to the object by `src/server/live-socket.ts`),
 │                      `whatsapp.ts` (Meta's WhatsApp webhook, behind Meta's signature; its body is parsed
 │                      only in `src/server/whatsapp-webhook.ts`),
 │                      `conversaciones/…/mensajes/$messageId.ts` (a patient's media, streamed from Meta)
@@ -25,7 +26,7 @@ src/
 │   │                  `patient-coverages.tsx` (the patient page's coverage),
 │   │                  `patient-guardians.tsx` (the patient page's guardians and message contact),
 │   │                  `app-nav.ts` and `app-sidebar.tsx` (the shell's menu), `page-header.tsx`
-│   │                  (every page's title)
+│   │                  (a page's status and actions in the top bar)
 │   └── ui/            shadcn/ui components (see shadcn.md); add with the CLI, edit by hand
 ├── hooks/             every effect outside `ui/`, each in a named hook (coding-standards.md § React); shadcn's `use-mobile.ts`
 ├── organization/      the organization's Durable Object (ADR-0008): `organization.ts` (the class, one
@@ -33,7 +34,7 @@ src/
 │   │                  methods) over `organization-runtime.ts` (its storage, services, alarm and
 │   │                  `as()`, the authorization every method goes through), one module per area
 │   │                  (`members.ts`, `audit.ts`, …), `conversation-access.ts` (who reads a WhatsApp
-│   │                  conversation and who answers its handoffs, ADR-0013), `encryption.ts` (the organization's key),
+│   │                  conversation and who answers its handoffs, ADR-0013), `encryption.ts` (the organization's key), `live-channel.ts` and `live-topics.ts` (the members' WebSockets and the topics a write signals, ADR-0016),
 │   │                  the `*schema.ts` files `drizzle.organization.config.ts` lists (its SQLite schema) and `migrations/` (generated, applied on start)
 ├── dev/               the dev organization: `world.ts` (its made-up data), `seed.ts` (fills it);
 │                      `fake-meta.ts` (Meta answered inside the Worker, for the browser suite),

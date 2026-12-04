@@ -230,8 +230,6 @@ function MemberForm({ member }: { member: StaffMember }) {
     <ActionFormPage
       page={page}
       form={form}
-      title={member.name}
-      description="Los roles de la persona y, si atiende, sus datos como profesional."
       submitLabel="Guardar"
       action={action}
       record={record}

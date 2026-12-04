@@ -12,7 +12,7 @@ import { requiredMessage } from "#/components/form-problems.ts";
 import { ArchivedAlert, ArchivedBadge, activeRecord } from "#/components/admin-form.tsx";
 import { CreateButton, FormPage, useFormPage } from "#/components/form-page.tsx";
 import type { RecordHeader } from "#/components/form-page.tsx";
-import { PageHeader } from "#/components/page-header.tsx";
+import { TopBarSlotsContext } from "#/components/page-header.tsx";
 import { MorePatientMatches } from "#/components/patient-search-more.tsx";
 import { EntryForm } from "#/components/range-entry.tsx";
 import { Detail, RecordSection } from "#/components/record-section.tsx";
@@ -64,7 +64,8 @@ function Pattern(props: { title: string; wide?: boolean; children: ReactNode }) 
   return (
     <section className={`flex flex-col gap-4 ${props.wide ? "" : "max-w-xl"}`}>
       <h2 className="text-lg font-semibold">{props.title}</h2>
-      {props.children}
+      {/* Several forms share this page: each keeps its status and actions beside it. */}
+      <TopBarSlotsContext.Provider value="inline">{props.children}</TopBarSlotsContext.Provider>
     </section>
   );
 }
@@ -262,7 +263,7 @@ function PatternFilters() {
   );
 }
 
-function PatternFormPage(props: { title: string; record?: RecordHeader }) {
+function PatternFormPage(props: { record?: RecordHeader }) {
   const page = useFormPage({ to: "/dev/patrones" });
   const form = useAppForm({
     defaultValues: { service: "" },
@@ -272,7 +273,6 @@ function PatternFormPage(props: { title: string; record?: RecordHeader }) {
     <FormPage
       page={page}
       form={form}
-      title={props.title}
       submitLabel={props.record ? "Guardar" : "Crear prestación"}
       creates={!props.record}
       record={props.record}
@@ -289,7 +289,6 @@ function PatternRecordFormPage() {
   const [active, setActive] = useState(true);
   return (
     <PatternFormPage
-      title="Editar prestación"
       record={activeRecord({
         active,
         ending: "a",
@@ -309,7 +308,6 @@ function PatternDeletionFormPage() {
   return (
     <EntryForm
       back={{ to: "/dev/patrones" }}
-      title="Editar cierre"
       subject="closure"
       initial={{ kind: "days", firstDate: "2026-12-24", lastDate: "2026-12-25" }}
       submitLabel="Guardar"
@@ -329,7 +327,6 @@ function PatternQuestionFormPage() {
   return (
     <EntryForm
       back={{ to: "/dev/patrones" }}
-      title="Nuevo cierre"
       subject="closure"
       initial={{ kind: "days", firstDate: "2026-12-24", lastDate: "2026-12-25" }}
       submitLabel="Crear cierre"
@@ -349,9 +346,8 @@ function PatternQuestionFormPage() {
 function Patterns() {
   return (
     <div className="flex flex-col gap-8">
-      <PageHeader title="Patrones" description="Cómo se ve cada patrón de la guía de estilo." />
       <Pattern title="Página de formulario">
-        <PatternFormPage title="Nueva prestación" />
+        <PatternFormPage />
       </Pattern>
       <Pattern title="Edición de un registro sin página propia">
         <PatternRecordFormPage />

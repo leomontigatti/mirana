@@ -143,8 +143,6 @@ function PatientPage({ patient }: { patient: Patient }) {
     <FormPage
       page={page}
       form={form}
-      title={patientName(patient)}
-      description="Los datos del paciente, cómo contactarlo, sus coberturas, responsables y actividad."
       submitLabel="Guardar"
       pending={save.pending}
       refusals={patientRefusals(save)}

@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 
-import { scheduleChangeSchema, validityLabel } from "#/lib/schedules.ts";
+import { scheduleChangeSchema } from "#/lib/schedules.ts";
 import { editSchedule, getSchedules } from "#/server/schedules.functions.ts";
 
 import {
@@ -25,8 +25,6 @@ function ChangeSchedule() {
       {(schedule, state) => (
         <ScheduleForm
           practitionerId={practitionerId}
-          title="Cambiar horario"
-          description={validityLabel(schedule)}
           rooms={offeredRooms(result.ok ? result.rooms : [], schedule)}
           initial={{ ...schedule, date: state.changeFrom }}
           dateLabel="El cambio rige desde"

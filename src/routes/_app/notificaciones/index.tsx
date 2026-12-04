@@ -5,12 +5,12 @@ import { useState } from "react";
 
 import { RefusalMessage } from "#/components/admin-form.tsx";
 import { EmptyState } from "#/components/empty-state.tsx";
-import { PageHeader } from "#/components/page-header.tsx";
 import { serverAnswer, shownPath } from "#/components/save-failure.ts";
 import { Badge } from "#/components/ui/badge.tsx";
 import { Button } from "#/components/ui/button.tsx";
 import { Spinner } from "#/components/ui/spinner.tsx";
 import { toast } from "#/components/ui/toast.tsx";
+import { useRefresh } from "#/hooks/use-refresh.ts";
 import {
   getNotifications,
   markNotificationRead,
@@ -65,6 +65,7 @@ const markers = {
 /** Marks one notification read or unread, the one in progress shown on its row; a refusal is a toast, since no form holds it. */
 function useMarkRead() {
   const router = useRouter();
+  const refresh = useRefresh();
   const [marking, setMarking] = useState<string | null>(null);
 
   async function mark(notificationId: string, read: boolean) {
@@ -75,7 +76,7 @@ function useMarkRead() {
         marker.run({ data: { notificationId } }),
       );
       if (result?.ok) {
-        await router.invalidate();
+        await refresh();
       } else if (result) {
         toast.add({ title: refusalMessages[result.reason], type: "destructive" });
       }
@@ -96,10 +97,6 @@ function NotificationList() {
   }
   return (
     <div className="flex flex-col gap-6">
-      <PageHeader
-        title="Notificaciones"
-        description="Los avisos para vos: derivaciones, turnos cancelados por WhatsApp, pedidos de baja y avisos de Meta."
-      />
       {result.notifications.length === 0 ? (
         <EmptyState
           icon={BellIcon}
