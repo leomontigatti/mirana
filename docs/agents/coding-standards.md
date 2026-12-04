@@ -195,7 +195,12 @@ in code, double-quote UI copy and backtick a name; in markdown, backtick both.
 
 A source file under `src/` stays below about 5,500 tokens (22 KB), the size an
 agent reads whole; `pnpm check:file-tokens` fails one above it. Split at a module
-boundary, not by moving half the functions to a `-2` file.
+boundary, not by moving half the functions to a `-2` file. The shadcn components in
+`src/components/ui/` are exempt: their size is shadcn's.
+
+`AGENTS.md`, `GLOSSARY.md` and `docs/agents/*.md` stay under 20,000 bytes, since a tool
+result over about 20 KB comes back cut at its end; the same check fails one above it. A
+markdown table whose one long cell pads every row is a list instead.
 
 ## Errors and catches
 

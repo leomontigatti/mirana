@@ -66,8 +66,9 @@ Scripts that call `scripts/*.ts` run under `tsx`.
   `docs/adr/`, `docs/research/` and `docs/operations/whatsapp-templates.md` are
   exempt. CI runs it.
 - `check:file-tokens`: fails on a tracked `.ts`/`.tsx` file under `src/` above
-  5,500 estimated tokens (bytes / 4). Tests and generated files are exempt. CI
-  runs it.
+  5,500 estimated tokens (bytes / 4), with tests, generated files and
+  `src/components/ui/` exempt, and on `AGENTS.md`, `GLOSSARY.md` or a
+  `docs/agents/*.md` above 20,000 bytes or its allowance. CI runs it.
 - `check:type-assertions`: the ratchet on type assertions. Fails when a file's count
   differs from its entry in `scripts/type-assertion-allowlist.json`, when an entry is
   new or higher than on `origin/main`, when the lint override does not name exactly
