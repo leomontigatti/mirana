@@ -93,7 +93,8 @@ reports rather than fixing it on each.
 7. **`pnpm check:comment-language`**: no Spanish engineering prose anywhere in the
    tree ([coding-standards.md](../agents/coding-standards.md#code-language)).
 8. **`pnpm check:file-tokens`**: no source file under `src/` above the
-   estimated-token ceiling.
+   estimated-token ceiling (shadcn's `src/components/ui/` exempt), and no agent doc
+   above 20,000 bytes or the allowance its two oversized docs hold.
 9. **`pnpm check:type-assertions`**: the type-assertion ratchet, whose allowlist
    only falls ([coding-standards.md](../agents/coding-standards.md#type-assertions)).
 10. **`pnpm check:migrations`**: every migration on `origin/main` is unchanged and
