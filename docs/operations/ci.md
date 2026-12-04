@@ -11,7 +11,7 @@ are a repo setting, not a file here: renaming or adding a job does not update
 protection, so changing the list is a human step in the repo settings.
 
 - `checks` (`ci.yml`): secrets scan over the PR's commits, `pnpm check:worker-types`, `pnpm check`,
-  `pnpm check:labels`, `pnpm check:comment-language`, `pnpm check:file-tokens`,
+  `pnpm check:labels`, `pnpm check:verification-paths`, `pnpm check:comment-language`, `pnpm check:file-tokens`,
   `pnpm check:type-assertions`, `pnpm check:migrations`, `pnpm check:dependency-audit`, `pnpm check:fallow`, `pnpm check:dupes`, `pnpm test:unit`, `pnpm test:workers`
   and `pnpm build`. No database service: `test:workers` runs the organization object in
   Miniflare.
@@ -90,6 +90,8 @@ reports rather than fixing it on each.
 6. **`pnpm check:labels`**: every label a workflow, script or agent doc names in a
    `--label` flag, a workflow condition or a `priority:`/`wayfinder:` name is in
    `.github/labels.json` ([issue-tracker.md](../agents/issue-tracker.md#github-issues-during-the-pilot)).
+   Then **`pnpm check:verification-paths`**: every path the feature map of
+   [verification.md](../agents/verification.md#feature-map) names matches a file.
 7. **`pnpm check:comment-language`**: no Spanish engineering prose anywhere in the
    tree ([coding-standards.md](../agents/coding-standards.md#code-language)).
 8. **`pnpm check:file-tokens`**: no source file under `src/` above the

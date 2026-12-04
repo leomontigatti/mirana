@@ -709,7 +709,8 @@ const noIconStroke = {
     type: "suggestion",
     docs: { description: "An icon takes lucide's stroke." },
     messages: {
-      stroke: "An icon takes lucide's own stroke of 2: drop `{{name}}` (style guide).",
+      stroke:
+        "An icon takes the app's one stroke of 1.5, set in `src/styles.css`: drop `{{name}}` (style guide).",
     },
     schema: [],
   },

@@ -3,7 +3,7 @@
 `vite.config.ts` loads only `@nkzw/oxlint-config`'s `quality` plugin and picks each rule
 by hand. It never extends the package's base preset (`index.js`), so a dependency bump
 cannot add a rule nobody saw ([validation.md](./validation.md#ownership)). This page records
-the decision for each base-preset rule our config leaves out, checked against 3.0.2. Every other
+the decision for each base-preset rule our config leaves out, checked against 4.1.0. Every other
 base rule is in `vite.config.ts` under its Oxlint name: `typescript/` for `@typescript-eslint/`,
 `import/` for `import-x/`, and `react-hooks/` for the base's `react/rules-of-hooks` and
 `react/exhaustive-deps`. When a later version adds a rule, decide on it here before it goes into

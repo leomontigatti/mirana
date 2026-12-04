@@ -42,6 +42,7 @@ esac
 # origin/main's migrations; both fail closed without it.
 pnpm check:comment-language
 pnpm check:labels
+pnpm check:verification-paths
 pnpm check:file-tokens
 pnpm check:type-assertions
 pnpm check:migrations

@@ -60,6 +60,9 @@ Scripts that call `scripts/*.ts` run under `tsx`.
   flag (in a doc, inside code only), a workflow condition, a jq `==` and any
   `priority:` or `wayfinder:` name; a bare `bug` or `question` is prose to it. CI
   runs it.
+- `check:verification-paths`: fails when a `Paths:` line of `docs/agents/verification.md`
+  names a path that matches no file, read from the repo root or, for a route, from
+  `src/routes/`. CI runs it.
 - `check:comment-language`: fails on Spanish prose in comments, test names, thrown
   `Error` messages, shell stderr, `#` and SQL `--` comments, and markdown, over the whole tree.
   Spanish marked as data (double-quoted in code, backticked in markdown) passes;

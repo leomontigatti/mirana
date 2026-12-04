@@ -1,0 +1,116 @@
+import { readdirSync, readFileSync, statSync } from "node:fs";
+import path from "node:path";
+import process from "node:process";
+import { fileURLToPath } from "node:url";
+
+// Every path the feature map names is still there.
+//
+// Each section of `docs/agents/verification.md` § Feature map opens with a
+// `Paths:` line, the files whose change calls for that section's flow. A file
+// that is moved or renamed leaves its old name behind, and the section then
+// goes unread for the very change it was written for. This check moves that
+// failure to the commit that moves the file.
+//
+// A path is read from the repo root, and a route may be named from
+// `src/routes/`. A path ending in `/` is a directory, and a `*` stands for
+// part of one file name.
+
+const verificationDocPath = "docs/agents/verification.md";
+const routesDirectory = "src/routes";
+
+type PathReference = {
+  lineNumber: number;
+  path: string;
+};
+
+function isDirectory(directoryPath: string): boolean {
+  return statSync(directoryPath, { throwIfNoEntry: false })?.isDirectory() ?? false;
+}
+
+/** Whether a file name is the pattern, each `*` standing for any run of characters. */
+function matchesPattern(fileName: string, pattern: string): boolean {
+  const [start = "", ...rest] = pattern.split("*");
+  const end = rest.pop();
+
+  if (end === undefined) {
+    return fileName === start;
+  }
+
+  let matched = fileName.startsWith(start) ? start.length : -1;
+
+  for (const part of rest) {
+    const found = matched === -1 ? -1 : fileName.indexOf(part, matched);
+    matched = found === -1 ? -1 : found + part.length;
+  }
+
+  return matched !== -1 && fileName.length - end.length >= matched && fileName.endsWith(end);
+}
+
+function exists(rootDirectory: string, reference: string): boolean {
+  return ["", routesDirectory].some((base) => {
+    const referencePath = path.join(rootDirectory, base, reference);
+
+    if (reference.endsWith("/")) {
+      return isDirectory(referencePath);
+    }
+
+    const directoryPath = path.dirname(referencePath);
+    const pattern = path.basename(referencePath);
+
+    return (
+      isDirectory(directoryPath) &&
+      readdirSync(directoryPath, { withFileTypes: true }).some(
+        (entry) => entry.isFile() && matchesPattern(entry.name, pattern),
+      )
+    );
+  });
+}
+
+export function checkVerificationPaths(
+  options: { contents?: string; rootDirectory?: string } = {},
+): PathReference[] {
+  const rootDirectory = options.rootDirectory ?? process.cwd();
+  const contents =
+    options.contents ?? readFileSync(path.join(rootDirectory, verificationDocPath), "utf8");
+
+  return contents
+    .split("\n")
+    .flatMap((line, index) =>
+      line.startsWith("Paths:")
+        ? [...line.matchAll(/`([^`]+)`/g)]
+            .map((match) => match[1] ?? "")
+            .flatMap((reference) =>
+              exists(rootDirectory, reference) ? [] : [{ lineNumber: index + 1, path: reference }],
+            )
+        : [],
+    );
+}
+
+function runVerificationPathsCheck(): void {
+  const missing = checkVerificationPaths();
+
+  if (missing.length === 0) {
+    return;
+  }
+
+  throw new Error(
+    [
+      `Paths in ${verificationDocPath} that match no file:`,
+      ...missing.map(
+        (reference) => `- ${verificationDocPath}:${reference.lineNumber} ${reference.path}`,
+      ),
+      "",
+      "Name the file where it is now, or drop the path when the file is gone.",
+    ].join("\n"),
+  );
+}
+
+if (fileURLToPath(import.meta.url) === path.resolve(process.argv[1] ?? "")) {
+  try {
+    runVerificationPathsCheck();
+  } catch (error: unknown) {
+    const message = error instanceof Error ? error.message : String(error);
+    console.error(message);
+    process.exitCode = 1;
+  }
+}
