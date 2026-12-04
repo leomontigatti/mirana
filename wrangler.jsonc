@@ -20,12 +20,12 @@
   "ai": { "binding": "AI", "remote": true },
   // Better Auth's users, accounts and sessions (src/server/auth.ts), with the
   // migrations `pnpm auth:generate` writes. Locally `pnpm auth:migrate` applies
-  // them; the database_id is a placeholder until the production database exists.
+  // them; the database_id is the production database.
   "d1_databases": [
     {
       "binding": "AUTH_DB",
       "database_name": "underthing-auth",
-      "database_id": "00000000-0000-0000-0000-000000000000",
+      "database_id": "0797a004-644a-40a6-aa15-026ddafc73f4",
       "migrations_dir": "src/server/auth-migrations",
     },
   ],
