@@ -1,3 +1,5 @@
+import { randomUUID } from "node:crypto";
+
 import { describe, expect, it } from "vite-plus/test";
 
 import { lintProbes, text } from "./lint.test-support.ts";
@@ -554,7 +556,7 @@ export const parts = [AlertDialog, AlertDialogTitle];
 
   // The folder whose override lifts the effect ban, which is the same rule.
   const alertDialogInUiProbe = probeAt(
-    `src/components/ui/probe-${process.pid}.tsx`,
+    `src/components/ui/lint-probe-${process.pid}-${randomUUID()}.tsx`,
     `import { AlertDialog } from "./alert-dialog.tsx";\n\nexport const Probe = AlertDialog;\n`,
   );
 
