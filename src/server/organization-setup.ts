@@ -15,6 +15,11 @@ import { sameSecret } from "#/server/same-secret.ts";
 
 const setupSchema = z.object({
   organizationName: z.string().trim().min(1).max(200),
+  organizationId: z
+    .string()
+    .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/)
+    .max(200)
+    .optional(),
   office: officeInputSchema,
   adminName: z.string().trim().min(1).max(200),
   adminEmail: z.email().trim(),
@@ -32,9 +37,9 @@ function slugify(name: string): string {
 }
 
 /**
- * Serves `POST /api/setup`. The organization's id is its name's slug, so a
- * second run for the same name reaches the same object, which changes nothing
- * and says so.
+ * Serves `POST /api/setup`. The organization's id is the one given, or its
+ * name's slug, so a second run for the same id reaches the same object, which
+ * changes nothing and says so.
  */
 export async function handleSetupRequest(request: Request, env: WorkerEnv): Promise<Response> {
   if (!env.SETUP_SECRET) {
@@ -49,7 +54,7 @@ export async function handleSetupRequest(request: Request, env: WorkerEnv): Prom
     return Response.json({ ok: false, reason: "invalidInput" }, { status: 400 });
   }
   const { organizationName, office, adminName, adminEmail, password } = parsed.data;
-  const organizationId = slugify(organizationName);
+  const organizationId = parsed.data.organizationId ?? slugify(organizationName);
   if (!organizationId) {
     return Response.json({ ok: false, reason: "invalidOrganizationName" }, { status: 400 });
   }

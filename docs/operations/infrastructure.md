@@ -158,7 +158,8 @@ From a clean checkout of the commit to deploy, with `pnpm install` done:
      --name "<admin name>" --email <admin email> --password <starting password>
    ```
 
-   The office is created with the organization. The admin is created in the auth database and in
+   The organization's id is its name's slug (`Ruben's` becomes `ruben-s`); pass
+   `--id <id>` for another. The office is created with the organization. The admin is created in the auth database and in
    the organization's member table, and must
    replace the starting password at first sign-in. A second run for the same
    organization changes nothing and says so. Then

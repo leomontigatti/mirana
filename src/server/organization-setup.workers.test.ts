@@ -17,12 +17,14 @@ function setupRequest(
   organizationName: string,
   authorization = "Bearer the-setup-secret",
   office: { name: string; address?: string } = { name: "Sede Belgrano", address: "Cabildo 2000" },
+  organizationId?: string,
 ) {
   return new Request("https://underthing.test/api/setup", {
     method: "POST",
     headers: { authorization, "content-type": "application/json" },
     body: JSON.stringify({
       organizationName,
+      organizationId,
       office,
       adminName: "Ana Gómez",
       adminEmail: "ana@example.com",
@@ -51,6 +53,37 @@ describe("the setup endpoint", () => {
         userId: fakeAccounts.lastUserId!,
       }),
     ).toMatchObject({ ok: true, viewer: { organizationName: name, roles: ["admin"] } });
+  });
+
+  it("sets the organization up in the object a given id names, keeping its name as written", async () => {
+    const organizationId = `rubens-${crypto.randomUUID()}`;
+
+    const response = await handleSetupRequest(
+      setupRequest("Ruben's", undefined, undefined, organizationId),
+      bindings,
+    );
+
+    expect(await response.json()).toEqual({
+      ok: true,
+      organizationId,
+      userId: fakeAccounts.lastUserId,
+    });
+    expect(
+      await organizationObject(bindings, organizationId).viewer({
+        userId: fakeAccounts.lastUserId!,
+      }),
+    ).toMatchObject({ ok: true, viewer: { organizationName: "Ruben's" } });
+  });
+
+  it("refuses a given id with capitals and an apostrophe", async () => {
+    const response = await handleSetupRequest(
+      setupRequest("Ruben's", undefined, undefined, "Ruben's"),
+      bindings,
+    );
+
+    expect(response.status).toBe(400);
+    expect(await response.json()).toEqual({ ok: false, reason: "invalidInput" });
+    expect(fakeAccounts.calls).toEqual([]);
   });
 
   it("refuses a request without the setup secret, and creates no user", async () => {

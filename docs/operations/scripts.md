@@ -144,13 +144,14 @@ Scripts that call `scripts/*.ts` run under `tsx`.
   `pnpm dev` with `BETTER_AUTH_SECRET` ([local-development.md](./local-development.md#signing-in-for-real)).
 - `setup:organization` ⚠️ runs `scripts/setup-organization.ts`: creates an organization,
   its office and its first admin, with `--url <worker url> --organization "<name>"
-  --office "<office name>" --address "<office address>" --name "<admin name>"
+  [--id <organization id>] --office "<office name>" --address "<office address>" --name "<admin name>"
   --email <email> --password <starting password>`, and `SETUP_SECRET` in the environment,
   the Worker's secret of that name. It posts to the Worker's `/api/setup`, and the
   organization's object creates the office, and the admin in the auth database and in its member
   table, in one transaction. There is no
-  public sign-up, so this is how a business comes to exist. A second run for the same
-  organization name changes nothing and says so. The admin must replace the starting
+  public sign-up, so this is how a business comes to exist. The organization's id is
+  `--id`, or the name's slug without it; a second run for the same id changes nothing and
+  says so. The admin must replace the starting
   password at first sign-in. Dev needs none of it: the dev sign-in seeds its own
   organization.
 
