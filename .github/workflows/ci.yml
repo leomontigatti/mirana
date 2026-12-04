@@ -133,6 +133,9 @@ jobs:
       # Labels match as exact strings, and a typo in an `--add-label` otherwise
       # surfaces only as a refused edit when the command runs.
       - run: pnpm check:labels
+      # Every path a `Paths:` line of docs/agents/verification.md names matches a file,
+      # so a moved file fails here instead of leaving its section unread.
+      - run: pnpm check:verification-paths
       # Engineering prose is English: comments, test names, error messages and docs
       # (docs/agents/coding-standards.md § Code language). Over the whole tree,
       # expecting zero.
