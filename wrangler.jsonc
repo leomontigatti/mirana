@@ -18,13 +18,26 @@
   // It has no local simulator: `remote` says so, which quiets Wrangler's warning;
   // the dev server and the tests still turn remote bindings off (vite.config.ts).
   "ai": { "binding": "AI", "remote": true },
+  // Better Auth's users, accounts and sessions (src/server/auth.ts), with the
+  // migrations `pnpm auth:generate` writes. Locally `pnpm auth:migrate` applies
+  // them; the database_id is a placeholder until the production database exists.
+  "d1_databases": [
+    {
+      "binding": "AUTH_DB",
+      "database_name": "underthing-auth",
+      "database_id": "00000000-0000-0000-0000-000000000000",
+      "migrations_dir": "src/server/auth-migrations",
+    },
+  ],
   "migrations": [
     { "tag": "v1", "new_sqlite_classes": ["Organization"] },
     { "tag": "v2", "new_sqlite_classes": ["WhatsappDirectory"] },
   ],
-  // Secrets, never here: CLERK_SECRET_KEY and CLERK_PUBLISHABLE_KEY
-  // (`wrangler secret put`). With neither, only the dev server or a build run
-  // with DEV_SIGN_IN=true serves; a deployed Worker refuses (src/server/caller.ts).
+  // Secrets, never here: BETTER_AUTH_SECRET, which signs Better Auth's cookies
+  // and picks its sign-in, or, until Clerk is removed, CLERK_SECRET_KEY and
+  // CLERK_PUBLISHABLE_KEY (`wrangler secret put`). With none, only the dev server
+  // or a build run with DEV_SIGN_IN=true serves; a deployed Worker refuses
+  // (src/server/caller.ts).
   // SETUP_SECRET, also a secret, lets `pnpm setup:organization` create an
   // organization; without it the setup endpoint answers 404.
   // Meta's WhatsApp webhook (/api/whatsapp): META_APP_SECRET (the app secret

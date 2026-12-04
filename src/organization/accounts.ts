@@ -3,10 +3,14 @@ import { isClerkAPIResponseError } from "@clerk/backend/errors";
 
 import type { Role } from "#/lib/access.ts";
 
+import { authFor, createCredentialUser, findAuthUser } from "#/server/auth.ts";
+import type { WorkerEnv } from "#/server/caller.ts";
+
 // The sign-in provider's side of staff management: the one small adapter over
-// Clerk's Backend API (ADR-0009). The organization's object calls it; its
-// tests fake it. Without a Clerk secret (a fresh clone, the browser suite)
-// the object uses the local accounts below, which keep no passwords.
+// Better Auth's users (`src/server/auth.ts`), or Clerk's Backend API
+// (ADR-0009) until Clerk is removed. The organization's object calls it; its
+// tests fake it. Without a secret (a fresh clone, the browser suite) the
+// object uses the local accounts below, which keep no passwords.
 
 /** What a member's Clerk user carries in its public metadata; the session token's claims. */
 export interface AccountMetadata {
@@ -53,9 +57,43 @@ export interface Accounts {
   unban(userId: string): Promise<void>;
 }
 
-/** The accounts the object's environment provides: Clerk's with a secret, the local ones otherwise. */
-export function accountsFor(env: { CLERK_SECRET_KEY?: string }): Accounts {
+/**
+ * The accounts the object's environment provides, by the same secrets as
+ * `authMode`: Better Auth's, Clerk's, or the local ones.
+ */
+export function accountsFor(env: WorkerEnv): Accounts {
+  if (env.BETTER_AUTH_SECRET) {
+    return betterAuthAccounts(env);
+  }
   return env.CLERK_SECRET_KEY ? clerkAccounts(env.CLERK_SECRET_KEY) : localAccounts;
+}
+
+/** A staff-management call Better Auth's accounts do not serve yet (LEO-70). */
+function notYetWithBetterAuth(call: string) {
+  return () => Promise.reject(new Error(`Better Auth's accounts cannot ${call} yet`));
+}
+
+/**
+ * Better Auth's users. Only what an organization's setup needs to create its
+ * first admin works for now; the staff screens' calls come with LEO-70.
+ */
+function betterAuthAccounts(env: WorkerEnv): Accounts {
+  return {
+    createUser: ({ name, email, password, metadata }) =>
+      createCredentialUser(env, { name, email, password, organizationId: metadata.organizationId }),
+    async findUserByEmail(email) {
+      const found = await findAuthUser(env, email);
+      return found && { userId: found.userId, metadata: { organizationId: found.organizationId } };
+    },
+    async deleteUser(userId) {
+      await (await authFor(env).$context).internalAdapter.deleteUser(userId);
+    },
+    updateMetadata: notYetWithBetterAuth("update a user's metadata"),
+    setPassword: notYetWithBetterAuth("set a password"),
+    verifyPassword: notYetWithBetterAuth("verify a password"),
+    ban: notYetWithBetterAuth("ban a user"),
+    unban: notYetWithBetterAuth("unban a user"),
+  };
 }
 
 const passwordErrors = new Map<string, PasswordRefusal>(

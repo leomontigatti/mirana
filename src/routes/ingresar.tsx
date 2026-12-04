@@ -5,17 +5,19 @@ import * as z from "zod";
 
 import { OptionSelect } from "#/components/option-select.tsx";
 import { ErrorAlert } from "#/components/admin-form.tsx";
+import { PasswordInput } from "#/components/password-input.tsx";
 import { serverAnswer, shownPath } from "#/components/save-failure.ts";
 import { ClerkSignIn } from "#/components/sign-in-provider.tsx";
 import { Button } from "#/components/ui/button.tsx";
 import { Card, CardContent, CardHeader, CardTitle } from "#/components/ui/card.tsx";
 import { Field, FieldLabel } from "#/components/ui/field.tsx";
+import { Input } from "#/components/ui/input.tsx";
 import { returnPath } from "#/lib/return-path.ts";
 import { signInArrival } from "#/lib/sign-in-arrival.ts";
 import { rolesLabel } from "#/lib/staff.ts";
 import { startNewSession } from "#/lib/session-change.ts";
 import { getViewer } from "#/server/account.functions.ts";
-import { getSignIn, signInAsDevMember } from "#/server/sign-in.functions.ts";
+import { getSignIn, signInAsDevMember, signInWithPassword } from "#/server/sign-in.functions.ts";
 
 /**
  * `volver` is the page asked for before signing in, which signing in lands on:
@@ -30,7 +32,8 @@ export const Route = createFileRoute("/ingresar")({
   validateSearch: searchSchema,
   // The page renders only once the server answered that no member is signed
   // in: Clerk's sign-in then tells someone signed in to Clerk they have no
-  // access. A failed check is an error to retry, never "no access".
+  // access, and the email and password form signs in afresh. A failed check is
+  // an error to retry, never "no access".
   beforeLoad: async ({ search }) => {
     const arrival = signInArrival(await getViewer());
     if (arrival === "signedIn") {
@@ -49,19 +52,78 @@ function SignIn() {
   const returnTo = Route.useSearch().volver ?? "/";
   return (
     <main className="flex min-h-svh items-center justify-center p-6">
-      {signIn.mode === "dev" ? (
+      {signIn.mode === "clerk" ? (
+        <ClerkSignIn returnTo={returnTo} />
+      ) : (
         <Card className="w-full max-w-sm">
           <CardHeader>
             <CardTitle>Ingresar a underthing</CardTitle>
           </CardHeader>
           <CardContent>
-            <DevSignIn members={signIn.members} returnTo={returnTo} />
+            {signIn.mode === "dev" ? (
+              <DevSignIn members={signIn.members} returnTo={returnTo} />
+            ) : (
+              <PasswordSignIn returnTo={returnTo} />
+            )}
           </CardContent>
         </Card>
-      ) : (
-        <ClerkSignIn returnTo={returnTo} />
       )}
     </main>
+  );
+}
+
+const refusals = {
+  wrongCredentials: "El correo o la contraseña no son correctos.",
+  notBetterAuth: "No pudimos iniciar sesión. Probá de nuevo.",
+};
+
+/** Email and password, with Better Auth (`src/server/auth.ts`). */
+function PasswordSignIn(props: { returnTo: string }) {
+  const router = useRouter();
+  const [error, setError] = useState<string | null>(null);
+  const [pending, setPending] = useState(false);
+
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const form = new FormData(event.currentTarget);
+    const email = form.get("email");
+    const password = form.get("password");
+    setPending(true);
+    setError(null);
+    const answer = await serverAnswer("sign-in", shownPath(router), () =>
+      signInWithPassword({
+        data: {
+          email: typeof email === "string" ? email : "",
+          password: typeof password === "string" ? password : "",
+        },
+      }),
+    );
+    setPending(false);
+    if (!answer) {
+      return;
+    }
+    if (!answer.ok) {
+      setError(refusals[answer.reason]);
+      return;
+    }
+    startNewSession(props.returnTo);
+  }
+
+  return (
+    <form method="post" className="flex flex-col gap-4" onSubmit={handleSubmit} noValidate>
+      <ErrorAlert message={error} />
+      <Field>
+        <FieldLabel htmlFor="email">Correo electrónico</FieldLabel>
+        <Input id="email" name="email" type="email" autoComplete="username" required />
+      </Field>
+      <Field>
+        <FieldLabel htmlFor="password">Contraseña</FieldLabel>
+        <PasswordInput id="password" name="password" autoComplete="current-password" required />
+      </Field>
+      <Button type="submit" disabled={pending}>
+        Ingresar
+      </Button>
+    </form>
   );
 }
 

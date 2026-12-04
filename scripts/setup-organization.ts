@@ -4,7 +4,7 @@ import { parseArgs } from "node:util";
 // Creates an organization, its office and its first admin: there is no public sign-up, so
 // this is how a business comes to exist. It posts to the Worker's setup
 // endpoint (`src/server/organization-setup.ts`) with SETUP_SECRET, and the
-// organization's object creates the admin in Clerk and in its member table.
+// organization's object creates the admin in the sign-in provider and in its member table.
 // A second run for the same organization name changes nothing and says so.
 //
 // The password is a starting one: the admin must replace it at first sign-in.

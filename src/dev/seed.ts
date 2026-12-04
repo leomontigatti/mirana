@@ -2,9 +2,13 @@ import { practiceTimeZone } from "#/lib/dates.ts";
 import { today } from "#/lib/schedules.ts";
 
 import type { Organization } from "#/organization/organization.ts";
+import { createCredentialUser } from "#/server/auth.ts";
+import { devOrganizationId } from "#/server/caller.ts";
+import type { WorkerEnv } from "#/server/caller.ts";
 
 import { accepted } from "#/dev/accepted.ts";
 import { seedQaData } from "#/dev/qa-seed.ts";
+import { qaPractitioner } from "#/dev/qa-world.ts";
 
 import {
   devIncomingMessages,
@@ -12,10 +16,28 @@ import {
   devOffice,
   devOrganizationName,
   devPatients,
+  devPassword,
   devPeople,
   devRoom,
   workingHours,
 } from "#/dev/world.ts";
+
+/**
+ * Gives each member `pnpm dev` seeds a Better Auth user with their user id,
+ * in the dev organization, who signs in with `devPassword`. A member who
+ * already has one keeps it.
+ */
+export async function seedDevAccounts(env: WorkerEnv): Promise<void> {
+  for (const person of [...Object.values(devPeople), qaPractitioner]) {
+    await createCredentialUser(env, {
+      id: person.userId,
+      name: person.name,
+      email: person.email,
+      password: devPassword,
+      organizationId: devOrganizationId,
+    });
+  }
+}
 
 /**
  * Fills a new dev organization's object with `src/dev/world.ts`, through the

@@ -1,5 +1,5 @@
 import { cloudflare } from "@cloudflare/vite-plugin";
-import { cloudflareTest } from "@cloudflare/vitest-plugin";
+import { cloudflareTest, readD1Migrations } from "@cloudflare/vitest-plugin";
 import tailwindcss from "@tailwindcss/vite";
 import { tanstackStart } from "@tanstack/react-start/plugin/vite";
 import viteReact from "@vitejs/plugin-react";
@@ -624,8 +624,15 @@ export default defineConfig({
             wrangler: { configPath: "./wrangler.jsonc" },
             // Workers AI is remote only: the tests fake transcription at its port, offline.
             remoteBindings: false,
-            // A made-up key, so the objects can seal what the app encrypts (ADR-0008).
-            miniflare: { bindings: { ORGANIZATION_ENCRYPTION_KEY: btoa("k".repeat(32)) } },
+            // A made-up key, so the objects can seal what the app encrypts (ADR-0008),
+            // and Better Auth's migrations, which a test applies to `AUTH_DB`
+            // (`src/server/auth.test-support.ts`).
+            miniflare: {
+              bindings: {
+                ORGANIZATION_ENCRYPTION_KEY: btoa("k".repeat(32)),
+                TEST_AUTH_MIGRATIONS: await readD1Migrations("./src/server/auth-migrations"),
+              },
+            },
           }),
         ],
         test: {

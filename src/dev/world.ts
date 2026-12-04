@@ -15,6 +15,9 @@ export const devRoles = [
 
 export type DevRole = (typeof devRoles)[number];
 
+/** The password each dev member signs in with on the dev server with Better Auth's secret. */
+export const devPassword = "underthing-dev";
+
 /** One member per role, each holding that role alone. */
 export const devPeople: Record<DevRole, { userId: string; name: string; email: string }> = {
   admin: { userId: "dev-admin", name: "Ana Prueba", email: "ana@prueba.example.com" },

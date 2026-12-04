@@ -130,6 +130,13 @@ Scripts that call `scripts/*.ts` run under `tsx`.
   snapshot and writes the migration and `migrations.js` index under
   `src/organization/migrations`, which the object applies on start. Offline. Commit what it
   writes, and never edit a migration that is already on `main`.
+- `auth:generate` runs `drizzle-kit generate` with `drizzle.auth.config.ts`: diffs Better
+  Auth's schema (`src/server/auth-schema.ts`) against its snapshot and writes the migration
+  under `src/server/auth-migrations`. Offline. Commit what it writes, and never edit a
+  migration that is already on `main`.
+- `auth:migrate` applies `src/server/auth-migrations` to the local `AUTH_DB` D1 database
+  in `.wrangler/state/` (`wrangler d1 migrations apply underthing-auth --local`), for
+  `pnpm dev` with `BETTER_AUTH_SECRET` ([local-development.md](./local-development.md#signing-in-for-real)).
 - `setup:organization` ⚠️ runs `scripts/setup-organization.ts`: creates an organization,
   its office and its first admin, with `--url <worker url> --organization "<name>"
   --office "<office name>" --address "<office address>" --name "<admin name>"

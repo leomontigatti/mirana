@@ -44,6 +44,7 @@ import { Route as AppPersonalMemberIdRouteImport } from './routes/_app/personal/
 import { Route as AppPersonalNuevaRouteImport } from './routes/_app/personal/nueva'
 import { Route as AppPrestacionesIndexRouteImport } from './routes/_app/prestaciones/index'
 import { Route as AppPrestacionesPractitionerIdRouteImport } from './routes/_app/prestaciones/$practitionerId'
+import { Route as ApiAuthSplatRouteImport } from './routes/api/auth/$'
 import { Route as AppAgendaSobreturnosNuevoRouteImport } from './routes/_app/agenda/sobreturnos/nuevo'
 import { Route as AppAgendaTurnosNuevoRouteImport } from './routes/_app/agenda/turnos/nuevo'
 import { Route as AppHorariosPractitionerIdNuevoRouteImport } from './routes/_app/horarios/$practitionerId_/nuevo'
@@ -246,6 +247,11 @@ const AppPrestacionesPractitionerIdRoute =
     path: '/prestaciones/$practitionerId',
     getParentRoute: () => AppRoute,
   } as any)
+const ApiAuthSplatRoute = ApiAuthSplatRouteImport.update({
+  id: '/api/auth/$',
+  path: '/api/auth/$',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const AppAgendaSobreturnosNuevoRoute =
   AppAgendaSobreturnosNuevoRouteImport.update({
     id: '/agenda/sobreturnos/nuevo',
@@ -406,6 +412,7 @@ export interface FileRoutesByFullPath {
   '/personal/$memberId': typeof AppPersonalMemberIdRoute
   '/personal/nueva': typeof AppPersonalNuevaRoute
   '/prestaciones/$practitionerId': typeof AppPrestacionesPractitionerIdRoute
+  '/api/auth/$': typeof ApiAuthSplatRoute
   '/a-reprogramar/': typeof AppAReprogramarIndexRoute
   '/agenda/': typeof AppAgendaIndexRoute
   '/cierres/': typeof AppCierresIndexRoute
@@ -465,6 +472,7 @@ export interface FileRoutesByTo {
   '/personal/$memberId': typeof AppPersonalMemberIdRoute
   '/personal/nueva': typeof AppPersonalNuevaRoute
   '/prestaciones/$practitionerId': typeof AppPrestacionesPractitionerIdRoute
+  '/api/auth/$': typeof ApiAuthSplatRoute
   '/a-reprogramar': typeof AppAReprogramarIndexRoute
   '/agenda': typeof AppAgendaIndexRoute
   '/cierres': typeof AppCierresIndexRoute
@@ -526,6 +534,7 @@ export interface FileRoutesById {
   '/_app/personal/$memberId': typeof AppPersonalMemberIdRoute
   '/_app/personal/nueva': typeof AppPersonalNuevaRoute
   '/_app/prestaciones/$practitionerId': typeof AppPrestacionesPractitionerIdRoute
+  '/api/auth/$': typeof ApiAuthSplatRoute
   '/_app/a-reprogramar/': typeof AppAReprogramarIndexRoute
   '/_app/agenda/': typeof AppAgendaIndexRoute
   '/_app/cierres/': typeof AppCierresIndexRoute
@@ -587,6 +596,7 @@ export interface FileRouteTypes {
     | '/personal/$memberId'
     | '/personal/nueva'
     | '/prestaciones/$practitionerId'
+    | '/api/auth/$'
     | '/a-reprogramar/'
     | '/agenda/'
     | '/cierres/'
@@ -646,6 +656,7 @@ export interface FileRouteTypes {
     | '/personal/$memberId'
     | '/personal/nueva'
     | '/prestaciones/$practitionerId'
+    | '/api/auth/$'
     | '/a-reprogramar'
     | '/agenda'
     | '/cierres'
@@ -706,6 +717,7 @@ export interface FileRouteTypes {
     | '/_app/personal/$memberId'
     | '/_app/personal/nueva'
     | '/_app/prestaciones/$practitionerId'
+    | '/api/auth/$'
     | '/_app/a-reprogramar/'
     | '/_app/agenda/'
     | '/_app/cierres/'
@@ -750,6 +762,7 @@ export interface RootRouteChildren {
   ApiLiveRoute: typeof ApiLiveRoute
   ApiSetupRoute: typeof ApiSetupRoute
   ApiWhatsappRoute: typeof ApiWhatsappRoute
+  ApiAuthSplatRoute: typeof ApiAuthSplatRoute
   ApiConversacionesConversationIdMensajesMessageIdRoute: typeof ApiConversacionesConversationIdMensajesMessageIdRoute
 }
 
@@ -999,6 +1012,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/prestaciones/$practitionerId'
       preLoaderRoute: typeof AppPrestacionesPractitionerIdRouteImport
       parentRoute: typeof AppRoute
+    }
+    '/api/auth/$': {
+      id: '/api/auth/$'
+      path: '/api/auth/$'
+      fullPath: '/api/auth/$'
+      preLoaderRoute: typeof ApiAuthSplatRouteImport
+      parentRoute: typeof rootRouteImport
     }
     '/_app/agenda/sobreturnos/nuevo': {
       id: '/_app/agenda/sobreturnos/nuevo'
@@ -1295,6 +1315,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiLiveRoute: ApiLiveRoute,
   ApiSetupRoute: ApiSetupRoute,
   ApiWhatsappRoute: ApiWhatsappRoute,
+  ApiAuthSplatRoute: ApiAuthSplatRoute,
   ApiConversacionesConversationIdMensajesMessageIdRoute:
     ApiConversacionesConversationIdMensajesMessageIdRoute,
 }

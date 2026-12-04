@@ -25,7 +25,7 @@ pnpm install                       # runs `prepare`, which installs the git hook
 pnpm dev                           # http://localhost:3000, or this worktree's port
 ```
 
-With no Clerk key, the app signs in through the **dev sign-in**: `/ingresar` lists the
+With no auth secret, the app signs in through the **dev sign-in**: `/ingresar` lists the
 dev organization's seeded members (`src/dev/world.ts`), and picking one signs in as
 them. The dev organization is seeded on the sign-in page's first load
 (`src/dev/seed.ts`). `pnpm dev` adds the QA world on top (`src/dev/qa-world.ts`), for going
@@ -40,8 +40,24 @@ reached, and a voice note waits untranscribed as it would while Workers AI is do
 The object's tests fake transcription at its port.
 
 `.env` is optional and gitignored. `.env.example` lists every variable the app reads:
-the port, and the Clerk keys to sign in through Clerk locally instead of the dev
+the port, and the secret to sign in through Better Auth locally instead of the dev
 sign-in.
+
+## Signing in for real
+
+With `BETTER_AUTH_SECRET` in `.env.local` (any long random string, from
+`openssl rand -base64 32`), `pnpm dev` signs in through Better Auth on `/ingresar`, with
+email and password, against a local D1 database in `.wrangler/state/`
+(`src/server/auth.ts`). Create its tables once, and again after a migration:
+
+```sh
+pnpm auth:migrate                  # applies src/server/auth-migrations/ to the local D1
+```
+
+The sign-in page's first load seeds the dev organization as above and gives each of its
+members an account with the password `underthing-dev` (`devPassword` in `src/dev/world.ts`),
+for example `ana@prueba.example.com`, the admin. Better Auth's schema is
+`src/server/auth-schema.ts`: after changing it, `pnpm auth:generate` writes the migration.
 
 `pnpm install` installs the git hook dispatcher through `prepare`. To install without
 hooks (for example in CI or a container), set `VP_GIT_HOOKS=0`.
@@ -112,7 +128,7 @@ pnpm build
 pnpm exec wrangler dev --local --var DEV_SIGN_IN:true   # the built Worker, with the dev sign-in
 ```
 
-A build has no dev server, so without a Clerk key it refuses to serve unless
+A build has no dev server, so without an auth secret it refuses to serve unless
 `DEV_SIGN_IN` is `true`; the browser suite runs it that way. A deployed Worker never
 sets it ([infrastructure.md](./infrastructure.md)).
 

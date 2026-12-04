@@ -1,5 +1,15 @@
 import { env } from "cloudflare:test";
-import { describe, expect, it } from "vite-plus/test";
+import { beforeAll, describe, expect, it, vi } from "vite-plus/test";
+
+import { betterAuthSession } from "#/server/auth.ts";
+import {
+  addUser,
+  appRequest,
+  applyAuthMigrations,
+  authEnv,
+  postToAuth,
+  signIn,
+} from "#/server/auth.test-support.ts";
 
 import {
   authMode,
@@ -96,6 +106,53 @@ describe("the request-to-caller step, with Clerk", () => {
   });
 });
 
+describe("the request-to-caller step, with Better Auth", () => {
+  const verify = betterAuthSession(authEnv);
+  const resolve = (request: Request) => resolveCaller(request, authEnv, "betterAuth", verify);
+
+  beforeAll(() => applyAuthMigrations());
+
+  it("takes the caller and the organization from the signed-in session", async () => {
+    const user = await addUser("org-a");
+
+    const resolved = await resolve(appRequest(await signIn(user)));
+
+    expect(resolved.ok).toBe(true);
+    if (resolved.ok) {
+      expect(resolved.caller).toEqual({ userId: user.userId });
+      expect(resolved.organizationId).toBe("org-a");
+      expect(resolved.organization.id.toString()).toBe(idOf("org-a"));
+    }
+  });
+
+  it("refuses a request with no session", async () => {
+    expect(await resolve(request())).toEqual({ ok: false, reason: "unauthenticated" });
+  });
+
+  it("refuses a session whose user has no organization", async () => {
+    const user = await addUser("");
+
+    expect(await resolve(appRequest(await signIn(user)))).toEqual({
+      ok: false,
+      reason: "unauthenticated",
+    });
+  });
+
+  it("refuses a signed-out session once its cookie cache has expired", async () => {
+    const user = await addUser("org-a");
+    const cookie = await signIn(user);
+    await postToAuth("sign-out", {}, cookie);
+    vi.useFakeTimers({ toFake: ["Date"] });
+    try {
+      vi.setSystemTime(Date.now() + 61_000);
+
+      expect(await resolve(appRequest(cookie))).toEqual({ ok: false, reason: "unauthenticated" });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+});
+
 describe("the request-to-caller step, in dev", () => {
   it("takes the caller from the dev cookie, in the dev organization", async () => {
     const resolved = await resolveCaller(
@@ -128,6 +185,7 @@ describe("the sign-in mode", () => {
   const base = {
     ORGANIZATION: bindings.ORGANIZATION,
     WHATSAPP_DIRECTORY: bindings.WHATSAPP_DIRECTORY,
+    AUTH_DB: bindings.AUTH_DB,
   };
 
   it("is Clerk's with a Clerk secret, even on the dev server", () => {
@@ -141,6 +199,17 @@ describe("the sign-in mode", () => {
 
   it("refuses to run a build with no Clerk secret and no DEV_SIGN_IN", () => {
     expect(() => authMode(base, false)).toThrow(/CLERK_SECRET_KEY/);
+  });
+
+  it("is Better Auth's with its secret, even on the dev server or beside a Clerk secret", () => {
+    expect(authMode({ ...base, BETTER_AUTH_SECRET: "s" }, true)).toBe("betterAuth");
+    expect(
+      authMode({ ...base, BETTER_AUTH_SECRET: "s", CLERK_SECRET_KEY: "sk_test_x" }, false),
+    ).toBe("betterAuth");
+  });
+
+  it("names Better Auth's secret when a build has no secret and no DEV_SIGN_IN", () => {
+    expect(() => authMode(base, false)).toThrow(/BETTER_AUTH_SECRET/);
   });
 });
 

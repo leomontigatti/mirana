@@ -6,19 +6,27 @@ import type { ReactNode } from "react";
 import { Button } from "#/components/ui/button.tsx";
 import { Card, CardContent, CardHeader, CardTitle } from "#/components/ui/card.tsx";
 import { startNewSession } from "#/lib/session-change.ts";
-import { signOutOfDev } from "#/server/sign-in.functions.ts";
+import { signOutOfBetterAuth, signOutOfDev } from "#/server/sign-in.functions.ts";
 
-// The sign-in the Worker serves (`src/server/caller.ts`): Clerk's, with its
-// publishable key, or the dev sign-in. Every page sits under this provider:
-// with Clerk, its script keeps the session token fresh in the browser.
+// The sign-in the Worker serves (`src/server/caller.ts`): Better Auth's,
+// Clerk's, with its publishable key, or the dev sign-in. Every page sits under
+// this provider: with Clerk, its script keeps the session token fresh in the
+// browser.
 
-export type SignInConfig = { mode: "clerk"; publishableKey: string } | { mode: "dev" };
+export type SignInConfig =
+  | { mode: "betterAuth" }
+  | { mode: "clerk"; publishableKey: string }
+  | { mode: "dev" };
+
+async function signOutOfSession() {
+  await signOutOfBetterAuth();
+}
 
 const SignOutContext = createContext<() => Promise<void>>(async () => {
   await signOutOfDev();
 });
 
-/** Ends the signed-in member's session, Clerk's or the dev sign-in's. */
+/** Ends the signed-in member's session: Better Auth's, Clerk's or the dev sign-in's. */
 export function useSignOut() {
   return useContext(SignOutContext);
 }
@@ -26,6 +34,9 @@ export function useSignOut() {
 export function SignInProvider(props: { config: SignInConfig; children: ReactNode }) {
   if (props.config.mode === "dev") {
     return props.children;
+  }
+  if (props.config.mode === "betterAuth") {
+    return <SignOutContext value={signOutOfSession}>{props.children}</SignOutContext>;
   }
   return (
     <ClerkProvider publishableKey={props.config.publishableKey} localization={esUY}>

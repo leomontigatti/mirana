@@ -8,7 +8,8 @@ import type { WhatsappDirectory } from "#/server/whatsapp-directory.ts";
 
 // The request-to-caller step (#131): the one place a request becomes a caller
 // and an organization's object. The organization comes from the verified
-// session token's `org` claim, or in dev from the fixed dev organization;
+// session (Better Auth's user, or Clerk's token's `org` claim), or in dev from
+// the fixed dev organization;
 // nothing the browser sends (a header, a parameter, a body) can name another.
 
 /**
@@ -21,6 +22,10 @@ export interface WorkerEnv extends Omit<GraphApiSettings, "connectionFailed">, S
   ORGANIZATION: DurableObjectNamespace<Organization>;
   /** The one object mapping each connected WhatsApp number to its organization (ADR-0012). */
   WHATSAPP_DIRECTORY: DurableObjectNamespace<WhatsappDirectory>;
+  /** Better Auth's users, accounts and sessions (`src/server/auth.ts`). */
+  AUTH_DB: D1Database;
+  /** A secret: signs Better Auth's cookies; its presence picks the Better Auth sign-in (`authMode`). */
+  BETTER_AUTH_SECRET?: string;
   CLERK_SECRET_KEY?: string;
   CLERK_PUBLISHABLE_KEY?: string;
   /**
@@ -51,15 +56,22 @@ export interface WorkerEnv extends Omit<GraphApiSettings, "connectionFailed">, S
   ASSISTANT_FAKE_MODEL?: string;
 }
 
-/** `clerk` with a Clerk secret; `dev`, the sign-in that picks a seeded member, otherwise. */
-export type AuthMode = "clerk" | "dev";
+/**
+ * `betterAuth` with Better Auth's secret (`src/server/auth.ts`); `clerk` with a
+ * Clerk secret, until Clerk is removed; `dev`, the sign-in that picks a seeded
+ * member, otherwise.
+ */
+export type AuthMode = "betterAuth" | "clerk" | "dev";
 
 /**
- * Which sign-in the Worker uses. Without a Clerk secret it is the dev sign-in,
- * on the dev server or with `DEV_SIGN_IN`; anywhere else, a deployed Worker
- * among them, it throws, so production refuses to run in dev mode.
+ * Which sign-in the Worker uses. Without a secret it is the dev sign-in, on the
+ * dev server or with `DEV_SIGN_IN`; anywhere else, a deployed Worker among
+ * them, it throws, so production refuses to run in dev mode.
  */
 export function authMode(env: WorkerEnv, devServer: boolean): AuthMode {
+  if (env.BETTER_AUTH_SECRET) {
+    return "betterAuth";
+  }
   if (env.CLERK_SECRET_KEY) {
     return "clerk";
   }
@@ -67,7 +79,7 @@ export function authMode(env: WorkerEnv, devServer: boolean): AuthMode {
     return "dev";
   }
   throw new Error(
-    "CLERK_SECRET_KEY is required outside dev: set it with `wrangler secret put CLERK_SECRET_KEY`",
+    "BETTER_AUTH_SECRET is required outside dev: set it with `wrangler secret put BETTER_AUTH_SECRET` (CLERK_SECRET_KEY still serves until Clerk is removed)",
   );
 }
 
@@ -77,7 +89,7 @@ export const devOrganizationId = "dev-organization";
 /** The dev sign-in's cookie: the signed-in member's user id. */
 export const devUserCookie = "underthing_dev_user";
 
-/** A verified session's user and its `org` claim, as the token carries it; null when signed out. */
+/** A verified session's user and its organization, as the session carries it; null when signed out. */
 export type VerifySession = (
   request: Request,
 ) => Promise<{ userId: string; organizationClaim: unknown } | null>;
@@ -230,10 +242,10 @@ export type ResolvedCaller =
   | { ok: false; reason: "unauthenticated" };
 
 /**
- * The caller of `request` and their organization's object: in `clerk` mode
- * from the verified session token, in `dev` mode from the dev sign-in's
- * cookie. A request with neither, or a token with no organization, is
- * refused.
+ * The caller of `request` and their organization's object: in `betterAuth`
+ * and `clerk` mode from the verified session, in `dev` mode from the dev
+ * sign-in's cookie. A request with neither, or a session with no
+ * organization, is refused.
  */
 export async function resolveCaller(
   request: Request,
@@ -243,7 +255,7 @@ export async function resolveCaller(
 ): Promise<ResolvedCaller> {
   let userId: string | undefined;
   let organizationId: string | undefined;
-  if (mode === "clerk") {
+  if (mode !== "dev") {
     const session = await verifySession(request);
     userId = session?.userId;
     const claim = session?.organizationClaim;
