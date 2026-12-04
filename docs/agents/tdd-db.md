@@ -21,8 +21,9 @@ organization's data: the organization object's methods and the area modules in
   time and an area function writes in one synchronous transaction, so a check and its write
   cannot interleave. A browser-only race (a save and a navigation) belongs to the browser suite
   ([tests/e2e/README.md](../../tests/e2e/README.md)).
-- **Clerk is faked**: `fakeAccounts` (with `vi.mock` of `#/organization/accounts.ts`) stands in
-  for Clerk's Backend API; a test asserts on the users and metadata it holds.
+- **Clerk is faked**: `fakeAccounts` (`src/organization/accounts.test-support.ts`, re-exported by
+  the fixtures below, with `vi.mock` of `#/organization/accounts.ts`) stands in for Clerk's
+  Backend API; a test asserts on the users and metadata it holds.
 - **Meta is faked at its HTTP boundary**: `fakeMeta`, with `vi.mock` of
   `#/organization/graph-api.ts` passing its `fetch` to the real `whatsappCloudFor` and
   `metaSignupFor`, its `settings` in place of the Worker's configured test number and its
