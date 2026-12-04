@@ -133,11 +133,15 @@ the next line. Lint and formatting are the tools' job, not a review comment.
 
 ## Screen readers
 
-Screen readers are out of scope: underthing is used at a front desk and in a practice, by people
-who see the screen. Don't add work that only a screen reader uses (`sr-only` text, an
-`aria-live` region of our own, an announcement fix), and don't test for it. What Base UI and the
-existing code already carry stays as it is: don't strip it either. Keyboard use, visible focus and
-contrast are still in scope, since people who see the screen rely on them.
+Accessibility markup the code already carries stays: an `aria-live` region, `sr-only` text, an
+`aria-label`, whatever Base UI renders. A change that moves or restyles a piece of UI carries
+its markup along, and only removing the feature itself removes it; "we don't build for screen
+readers" is never a reason to strip it.
+
+What is out of scope is new work that only a screen reader uses: underthing is used at a front
+desk and in a practice, by people who see the screen, so don't add `sr-only` text, an
+`aria-live` region or an announcement fix of our own, and don't test for them. Keyboard use,
+visible focus and contrast are in scope, since people who see the screen rely on them.
 
 Roles, labels and accessible names stay in scope for another reason: they're how the browser
 suite (`tests/e2e/README.md`, "Locate by role and accessible name or label") and an agent's
