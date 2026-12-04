@@ -13,6 +13,7 @@ import { expect } from "vite-plus/test";
 // A probe that breaks a rule cannot be committed (it would fail every lint run),
 // and `--no-ignore` does not lift the config's own ignore patterns. So the probes
 // are written under `tests/lint/` for that one run, and removed straight after.
+// A probe of an override that names a folder is written in that folder instead.
 
 const root = fileURLToPath(new URL("../..", import.meta.url));
 
@@ -31,6 +32,7 @@ export const text = (d: Diagnostic) => `${d.message} ${d.help ?? ""}`;
 export function lintProbes(name: string) {
   const probeDir = path.join("tests", "lint", `.probes-${name}-${process.pid}`);
   const probes = new Map<string, string>();
+  const placed: string[] = [];
   const committed: string[] = [];
   let diagnostics: Diagnostic[] | undefined;
 
@@ -43,6 +45,7 @@ export function lintProbes(name: string) {
       return runLint([...probes.keys(), ...committed]);
     } finally {
       rmSync(path.join(root, probeDir), { recursive: true, force: true });
+      for (const file of placed) rmSync(path.join(root, file), { force: true });
     }
   }
 
@@ -52,6 +55,12 @@ export function lintProbes(name: string) {
       const relative = path.join(probeDir, file);
       probes.set(relative, source);
       return relative;
+    },
+    /** Declares a file holding `source` at `file`, a path of the repository no file holds. */
+    probeAt: (file: string, source: string): string => {
+      probes.set(file, source);
+      placed.push(file);
+      return file;
     },
     /** Declares a file of the repository for the same run. */
     existing: (file: string): string => {

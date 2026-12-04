@@ -142,7 +142,7 @@ const noNativeDateInput = {
   create(context) {
     return {
       JSXOpeningElement(node) {
-        if (node.name.name !== "input" && node.name.name !== "Input") return;
+        if (!/^input$|Input$/.test(node.name.name)) return;
         const type = stringAttribute(node, "type");
         if (!NATIVE_DATE_TYPES.has(type)) return;
         context.report({ node, messageId: "native", data: { type } });

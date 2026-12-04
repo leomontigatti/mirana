@@ -5,7 +5,7 @@ import { lintProbes, text } from "./lint.test-support.ts";
 // The style guide's rules that a machine can judge: `@shadcn/lint`'s rules and
 // the repo's own `ui` plugin (scripts/oxlint-ui-plugin.mjs).
 
-const { probe, existing, lint } = lintProbes("ui");
+const { probe, probeAt, existing, lint } = lintProbes("ui");
 
 const codes = (...files: string[]) => lint(...files).map((d) => d.code);
 
@@ -502,7 +502,8 @@ export const hyphen = "lunes-viernes";
 
   const nativeDateProbe = probe(
     "native-date.tsx",
-    `import { Input } from "#/components/ui/input.tsx";
+    `import { InputGroupInput } from "#/components/ui/input-group.tsx";
+import { Input } from "#/components/ui/input.tsx";
 
 const Report = (props: { type: string }) => <p>{props.type}</p>;
 
@@ -512,19 +513,21 @@ export const Fields = (props: { value: string; onChange: () => void }) => (
     <input type={"time"} {...props} />
     <Input type="datetime-local" {...props} />
     <Input type="text" {...props} />
+    <InputGroupInput type="week" {...props} />
     <Report type="date" />
   </>
 );
 `,
   );
 
-  it("reject a native date or time input, raw or the ui Input, naming DateField and TimeField", () => {
+  it("reject a native date or time input, raw or a ui input, naming DateField and TimeField", () => {
     const found = lint(nativeDateProbe);
 
     expect(found.map((d) => [d.code, d.labels[0]?.span.line])).toEqual([
-      ["ui(no-native-date-input)", 7],
       ["ui(no-native-date-input)", 8],
       ["ui(no-native-date-input)", 9],
+      ["ui(no-native-date-input)", 10],
+      ["ui(no-native-date-input)", 12],
     ]);
     expect(found.map(text).join("\n")).toMatch(/DateField[^]*TimeField/);
     expect(found.map(text).join("\n")).not.toContain("#/components/ui");
@@ -547,6 +550,16 @@ export const parts = [AlertDialog, AlertDialogTitle];
       "eslint(no-restricted-imports)",
     ]);
     expect(found.map(text).join()).toContain("ConfirmDialog");
+  });
+
+  // The folder whose override lifts the effect ban, which is the same rule.
+  const alertDialogInUiProbe = probeAt(
+    `src/components/ui/probe-${process.pid}.tsx`,
+    `import { AlertDialog } from "./alert-dialog.tsx";\n\nexport const Probe = AlertDialog;\n`,
+  );
+
+  it("reject the ui AlertDialog from a ui component beside it", () => {
+    expect(codes(alertDialogInUiProbe)).toEqual(["eslint(no-restricted-imports)"]);
   });
 
   it("allow the ui AlertDialog in ConfirmDialog", () => {
