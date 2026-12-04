@@ -101,8 +101,8 @@ add beyond them reads as generated and buries the rest.
   practitioner or `vos`. `No le llega al paciente.` says who does not get the message; a bare
   `se envía` leaves the reader asking who sends it. An impersonal `se` stays where the actor does
   not matter (`Todavía no se envió a Meta`).
-- **No em dash in a sentence**: a period or a comma instead. A lone `—` stands for an empty value
-  (`Detail`, `src/components/record-section.tsx`).
+- **No em dash in copy** (`ui/no-em-dash`): a period or a comma instead, and an empty
+  value shows nothing unless its screen's rule says otherwise.
 
 ## Page shell
 
@@ -417,7 +417,8 @@ carried over from en-escena.
   `FieldGroup data-slot="checkbox-group"`.
 - **A date is a `DateField` and a time a `TimeField`**, two fields side by side, never
   `type="date"`, `type="time"` or `datetime-local`: the browser draws those in its own language
-  and clock. They are typed as `dd/mm/aaaa` and `HH:mm` (`src/components/date-time-input.tsx`).
+  and clock (`ui/no-native-date-input`). Typed as `dd/mm/aaaa` and `HH:mm`
+  (`date-time-input.tsx`).
   A date or a time shown to a person is written by `src/lib/dates.ts`: day first, on a
   24-hour clock, with Spanish names, in the zone the caller passes, never the process's
   or the browser's. `pnpm lint` keeps

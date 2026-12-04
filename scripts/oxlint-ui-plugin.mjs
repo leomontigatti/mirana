@@ -3,6 +3,8 @@
 // files it runs on; its tests are tests/lint/ui-rules.test.ts.
 //
 // - `no-raw-form-element`: a raw form element where a ui component exists.
+// - `no-native-date-input`: an input the browser draws as a date or a time.
+// - `no-em-dash`: an em dash in copy.
 // - `require-no-validate`: a `<form>` without `noValidate`.
 // - `require-post-method`: a `<form>` without `method="post"`.
 // - `alert-structure`: an `Alert` without its title and description.
@@ -47,13 +49,17 @@ function stringAttribute(openingElement, name) {
   return literal?.type === "Literal" ? literal.value : undefined;
 }
 
+// The input types the browser draws in its own language and clock.
+const NATIVE_DATE_TYPES = new Set(["date", "time", "datetime-local", "month", "week"]);
+
 // The ui component to use instead of the element, or none when it is not a form
-// element or is a hidden input, which has no look.
+// element, is a hidden input, which has no look, or is `no-native-date-input`'s to report.
 function replacementFor(openingElement) {
   const element = openingElement.name.name;
   if (element !== "input") return REPLACEMENTS.get(element);
   const type = stringAttribute(openingElement, "type");
-  return type === "hidden" ? undefined : (INPUT_REPLACEMENTS.get(type) ?? "Input");
+  if (type === "hidden" || NATIVE_DATE_TYPES.has(type)) return undefined;
+  return INPUT_REPLACEMENTS.get(type) ?? "Input";
 }
 
 // What lies between a value and the attribute it is: `{…}`, and a callback that
@@ -119,6 +125,53 @@ const noRawFormElement = {
         const data = { element: node.name.name, replacement };
         context.report({ node, messageId: "raw", data });
       },
+    };
+  },
+};
+
+const noNativeDateInput = {
+  meta: {
+    type: "suggestion",
+    docs: { description: "A date is a DateField and a time a TimeField." },
+    messages: {
+      native:
+        'Use `DateField` for a date and `TimeField` for a time (the form kit; `DateInput` and `TimeInput` in src/components/date-time-input.tsx outside a form) instead of `type="{{type}}"`: the browser draws that input in its own language and clock (style guide, Forms).',
+    },
+    schema: [],
+  },
+  create(context) {
+    return {
+      JSXOpeningElement(node) {
+        const type = stringAttribute(node, "type");
+        if (!NATIVE_DATE_TYPES.has(type)) return;
+        context.report({ node, messageId: "native", data: { type } });
+      },
+    };
+  },
+};
+
+const EM_DASH = /\u2014|&mdash;|&#8212;|&#x2014;/i;
+
+const noEmDash = {
+  meta: {
+    type: "suggestion",
+    docs: { description: "No em dash in copy." },
+    messages: {
+      emDash:
+        "An em dash in copy: write a period or a comma in a sentence, and show nothing for an empty value unless the screen's rule names what stands for it (docs/agents/style-guide.md, Copy).",
+    },
+    schema: [],
+  },
+  create(context) {
+    const check = (node, text) => {
+      if (typeof text === "string" && EM_DASH.test(text)) {
+        context.report({ node, messageId: "emDash" });
+      }
+    };
+    return {
+      Literal: (node) => check(node, node.value),
+      TemplateElement: (node) => check(node, node.value.cooked),
+      JSXText: (node) => check(node, node.raw ?? node.value),
     };
   },
 };
@@ -773,6 +826,8 @@ export default {
     "no-icon-stroke": noIconStroke,
     "no-key-handler": noKeyHandler,
     "no-bare-label": noBareLabel,
+    "no-em-dash": noEmDash,
+    "no-native-date-input": noNativeDateInput,
     "no-raw-date-format": noRawDateFormat,
     "no-raw-form": noRawForm,
     "no-raw-empty": noRawEmpty,

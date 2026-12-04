@@ -172,6 +172,13 @@ const generated = [
 // to them: theirs, kept as published.
 const vendoredSkills = [".agents/skills/**", ".claude/skills/**"];
 
+// An effect lives in a named hook: the ban every file but the hooks and shadcn's components keeps.
+const effectImports = {
+  name: "react",
+  importNames: ["useEffect", "useLayoutEffect", "useInsertionEffect", "default"],
+  message:
+    "An effect hides a transition: put it in an event handler, in derived state, in a loader, or in a named hook in src/hooks (docs/agents/coding-standards.md#react).",
+};
 // Where a network call belongs, for the ban on the global `fetch` below.
 const fetchBan =
   "A network call goes through the module that owns its boundary, where tests inject a fetcher: Meta's Graph API through src/organization/graph-api.ts (whatsappCloudFor, metaSignupFor), typed with its Fetcher. A new external service gets a module of its own, added to this rule's override in vite.config.ts.";
@@ -283,6 +290,8 @@ export default defineConfig({
       "ui/no-key-handler": "error",
       "ui/create-names-thing": "error",
       "ui/no-bare-label": "error",
+      "ui/no-em-dash": "error",
+      "ui/no-native-date-input": "error",
       "ui/no-raw-date-format": "error",
       "ui/no-raw-empty": "error",
       "ui/no-raw-form": "error",
@@ -299,12 +308,12 @@ export default defineConfig({
       "no-restricted-imports": [
         "error",
         {
-          paths: [
+          paths: [effectImports],
+          patterns: [
             {
-              name: "react",
-              importNames: ["useEffect", "useLayoutEffect", "useInsertionEffect", "default"],
+              group: ["**/ui/alert-dialog.tsx"],
               message:
-                "An effect hides a transition: put it in an event handler, in derived state, in a loader, or in a named hook in src/hooks (docs/agents/coding-standards.md#react).",
+                "A confirmation is a ConfirmDialog (src/components/confirm-dialog.tsx), which holds its question, its description and its buttons in one shape (docs/agents/style-guide.md, Confirming an action).",
             },
           ],
         },
@@ -464,6 +473,7 @@ export default defineConfig({
           "ui/edge-tokens": "off",
           "ui/motion-tokens": "off",
           "ui/no-cursor-class": "off",
+          "ui/no-em-dash": "off",
           "ui/state-colours": "off",
         },
       },
@@ -525,6 +535,13 @@ export default defineConfig({
         files: ["src/components/option-select.tsx"],
         rules: {
           "ui/no-uncontrolled-input": "off",
+        },
+      },
+      {
+        // The one place a confirmation is drawn, on the ui AlertDialog.
+        files: ["src/components/confirm-dialog.tsx"],
+        rules: {
+          "no-restricted-imports": ["error", { paths: [effectImports] }],
         },
       },
       {
