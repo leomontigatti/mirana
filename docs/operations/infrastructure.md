@@ -33,11 +33,11 @@ consent are still to be done before real patient data goes in.
 ## The auth database
 
 One D1 database per environment, `underthing-auth`, holds Better Auth's users,
-accounts, sessions and rate-limit counters (`src/server/auth.ts`). Create it once with
-`pnpm exec wrangler d1 create underthing-auth`, put the `database_id` it prints in
-`wrangler.jsonc` in place of the placeholder, and apply its migrations
-(`src/server/auth-migrations/`) before the deploy that needs them:
-`pnpm exec wrangler d1 migrations apply underthing-auth --remote`.
+accounts, sessions and rate-limit counters (`src/server/auth.ts`). Production's exists,
+and its id is the `database_id` in `wrangler.jsonc`. A new account or environment
+creates its own with `pnpm exec wrangler d1 create underthing-auth` and puts the id it
+prints there. Apply the migrations (`src/server/auth-migrations/`) before the deploy
+that needs them: `pnpm exec wrangler d1 migrations apply underthing-auth --remote`.
 
 Passwords: underthing's own checks (`src/lib/password-change.ts`) and Better Auth's
 limits are both 8 to 72; change them together. A password in a known breach is refused
