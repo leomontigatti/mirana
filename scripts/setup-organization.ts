@@ -5,17 +5,19 @@ import { parseArgs } from "node:util";
 // this is how a business comes to exist. It posts to the Worker's setup
 // endpoint (`src/server/organization-setup.ts`) with SETUP_SECRET, and the
 // organization's object creates the admin in the sign-in provider and in its member table.
-// A second run for the same organization name changes nothing and says so.
+// The organization's id is --id when given, or its name's slug (`Ruben's` becomes
+// `ruben-s`). A second run for the same id changes nothing and says so.
 //
 // The password is a starting one: the admin must replace it at first sign-in.
 
 const usage =
-  'usage: pnpm setup:organization --url <worker url> --organization "<name>" --office "<office name>" --address "<office address>" --name "<admin name>" --email <admin email> --password <starting password>';
+  'usage: pnpm setup:organization --url <worker url> --organization "<name>" [--id <organization id>] --office "<office name>" --address "<office address>" --name "<admin name>" --email <admin email> --password <starting password>';
 
 const { values } = parseArgs({
   options: {
     url: { type: "string" },
     organization: { type: "string" },
+    id: { type: "string" },
     office: { type: "string" },
     address: { type: "string" },
     name: { type: "string" },
@@ -24,7 +26,7 @@ const { values } = parseArgs({
   },
 });
 
-const { url, organization, office, address, name, email, password } = values;
+const { url, organization, id, office, address, name, email, password } = values;
 if (!url || !organization || !office || !address || !name || !email || !password) {
   console.error(usage);
   process.exit(1);
@@ -41,6 +43,7 @@ const response = await fetch(new URL("/api/setup", url), {
   headers: { authorization: `Bearer ${secret}`, "content-type": "application/json" },
   body: JSON.stringify({
     organizationName: organization,
+    organizationId: id,
     office: { name: office, address },
     adminName: name,
     adminEmail: email,
@@ -60,7 +63,7 @@ const result = await response.json<
 if (result.ok) {
   console.log(`created organization ${result.organizationId} with admin ${result.userId}`);
 } else if (result.reason === "alreadySetUp") {
-  console.log(`organization "${organization}" already exists; nothing changed`);
+  console.log(`organization "${id ?? organization}" already exists; nothing changed`);
 } else if (result.reason === "invalidOrganizationName") {
   console.error(`setup refused: "${organization}" needs a letter or digit for its id`);
   process.exitCode = 1;
