@@ -7,9 +7,9 @@ import type { AssistantModel } from "#/organization/assistant-model.ts";
 // assistant turn: a turn it is given fails, as the real model's would when
 // unreachable. It records no usage, since no model ran.
 
-/** Whether the Worker fakes the assistant's model: only with `ASSISTANT_FAKE_MODEL` and no Clerk secret, which every deployed Worker has. */
-export function fakesModel(env: { ASSISTANT_FAKE_MODEL?: string; CLERK_SECRET_KEY?: string }) {
-  return env.ASSISTANT_FAKE_MODEL === "true" && !env.CLERK_SECRET_KEY;
+/** Whether the Worker fakes the assistant's model: only with `ASSISTANT_FAKE_MODEL` and no Better Auth secret, which every deployed Worker has. */
+export function fakesModel(env: { ASSISTANT_FAKE_MODEL?: string; BETTER_AUTH_SECRET?: string }) {
+  return env.ASSISTANT_FAKE_MODEL === "true" && !env.BETTER_AUTH_SECRET;
 }
 
 /** How long a fake review takes, so the page's running state shows. */

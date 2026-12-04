@@ -7,7 +7,7 @@ practitioners, several offices, shared or exclusive rooms.
 
 It runs on Cloudflare Workers, each organization's data in a Durable Object of its
 own ([ADR-0008](docs/adr/0008-cloudflare-workers-one-object-per-organization.md)),
-with staff signing in through Clerk ([ADR-0009](docs/adr/0009-staff-sign-in-through-clerk.md)).
+with staff signing in through Better Auth ([ADR-0017](docs/adr/0017-staff-sign-in-with-better-auth-on-d1.md)).
 The rest of the stack: [ADR-0001](docs/adr/0001-stack.md).
 
 ## Start

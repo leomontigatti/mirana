@@ -1,14 +1,17 @@
 import { env } from "cloudflare:test";
-import { describe, expect, it } from "vite-plus/test";
+import { beforeAll, describe, expect, it, vi } from "vite-plus/test";
 
+import { betterAuthSession, endOtherSessions } from "#/server/auth.ts";
 import {
-  authMode,
-  devOrganizationId,
-  devUserCookie,
-  servePageLoad,
-  signedOutSession,
-  resolveCaller,
-} from "#/server/caller.ts";
+  addUser,
+  appRequest,
+  applyAuthMigrations,
+  authEnv,
+  postToAuth,
+  signIn,
+} from "#/test-support/better-auth.ts";
+
+import { authMode, devOrganizationId, devUserCookie, resolveCaller } from "#/server/caller.ts";
 import type { VerifySession, WorkerEnv } from "#/server/caller.ts";
 
 const bindings: WorkerEnv = env;
@@ -16,7 +19,7 @@ const bindings: WorkerEnv = env;
 const idOf = (organizationId: string) =>
   bindings.ORGANIZATION.idFromName(organizationId).toString();
 
-/** A Clerk session verifier that accepts one token, as Clerk would after checking it. */
+/** A session verifier that accepts one token, as a provider would after checking it. */
 function verifierFor(token: string, session: { userId: string; organizationClaim: unknown }) {
   const verify: VerifySession = (request) =>
     Promise.resolve(request.headers.get("authorization") === `Bearer ${token}` ? session : null);
@@ -29,14 +32,14 @@ function request(headers: Record<string, string> = {}, url = "https://underthing
   return new Request(url, { headers });
 }
 
-describe("the request-to-caller step, with Clerk", () => {
+describe("the request-to-caller step, with a verified session", () => {
   const verify = verifierFor("good-token", { userId: "user-1", organizationClaim: "org-a" });
 
   it("takes the caller and the organization from the verified session", async () => {
     const resolved = await resolveCaller(
       request({ authorization: "Bearer good-token" }),
       bindings,
-      "clerk",
+      "betterAuth",
       verify,
     );
 
@@ -55,7 +58,7 @@ describe("the request-to-caller step, with Clerk", () => {
         "https://underthing.test/agenda?organizationId=org-b",
       ),
       bindings,
-      "clerk",
+      "betterAuth",
       verify,
     );
 
@@ -66,7 +69,7 @@ describe("the request-to-caller step, with Clerk", () => {
     const resolved = await resolveCaller(
       request({ authorization: "Bearer forged-token" }),
       bindings,
-      "clerk",
+      "betterAuth",
       verify,
     );
 
@@ -77,7 +80,7 @@ describe("the request-to-caller step, with Clerk", () => {
     const resolved = await resolveCaller(
       request({ authorization: "Bearer good-token" }),
       bindings,
-      "clerk",
+      "betterAuth",
       verifierFor("good-token", { userId: "user-1", organizationClaim: "" }),
     );
 
@@ -88,11 +91,78 @@ describe("the request-to-caller step, with Clerk", () => {
     const resolved = await resolveCaller(
       request({ cookie: `${devUserCookie}=user-1` }),
       bindings,
-      "clerk",
+      "betterAuth",
       noSession,
     );
 
     expect(resolved).toEqual({ ok: false, reason: "unauthenticated" });
+  });
+});
+
+describe("the request-to-caller step, with Better Auth", () => {
+  const verify = betterAuthSession(authEnv);
+  const resolve = (request: Request) => resolveCaller(request, authEnv, "betterAuth", verify);
+
+  beforeAll(() => applyAuthMigrations());
+
+  it("takes the caller and the organization from the signed-in session", async () => {
+    const user = await addUser("org-a");
+
+    const resolved = await resolve(appRequest(await signIn(user)));
+
+    expect(resolved.ok).toBe(true);
+    if (resolved.ok) {
+      expect(resolved.caller).toEqual({ userId: user.userId });
+      expect(resolved.organizationId).toBe("org-a");
+      expect(resolved.organization.id.toString()).toBe(idOf("org-a"));
+    }
+  });
+
+  it("refuses a request with no session", async () => {
+    expect(await resolve(request())).toEqual({ ok: false, reason: "unauthenticated" });
+  });
+
+  it("refuses a session whose user has no organization", async () => {
+    const user = await addUser("");
+
+    expect(await resolve(appRequest(await signIn(user)))).toEqual({
+      ok: false,
+      reason: "unauthenticated",
+    });
+  });
+
+  it("refuses a signed-out session once its cookie cache has expired", async () => {
+    const user = await addUser("org-a");
+    const cookie = await signIn(user);
+    await postToAuth("sign-out", {}, { cookie });
+    vi.useFakeTimers({ toFake: ["Date"] });
+    try {
+      vi.setSystemTime(Date.now() + 61_000);
+
+      expect(await resolve(appRequest(cookie))).toEqual({ ok: false, reason: "unauthenticated" });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("refuses the user's other sessions once theirs ends them and the cookie cache expires, and keeps theirs", async () => {
+    const user = await addUser("org-a");
+    const current = await signIn(user);
+    const otherBrowser = await signIn(user);
+
+    await endOtherSessions(authEnv, appRequest(current));
+    vi.useFakeTimers({ toFake: ["Date"] });
+    try {
+      vi.setSystemTime(Date.now() + 61_000);
+
+      expect(await resolve(appRequest(otherBrowser))).toEqual({
+        ok: false,
+        reason: "unauthenticated",
+      });
+      expect((await resolve(appRequest(current))).ok).toBe(true);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
 
@@ -128,117 +198,20 @@ describe("the sign-in mode", () => {
   const base = {
     ORGANIZATION: bindings.ORGANIZATION,
     WHATSAPP_DIRECTORY: bindings.WHATSAPP_DIRECTORY,
+    AUTH_DB: bindings.AUTH_DB,
   };
 
-  it("is Clerk's with a Clerk secret, even on the dev server", () => {
-    expect(authMode({ ...base, CLERK_SECRET_KEY: "sk_test_x" }, true)).toBe("clerk");
-  });
-
-  it("is the dev sign-in with no Clerk secret on the dev server, or with DEV_SIGN_IN", () => {
+  it("is the dev sign-in with no Better Auth secret on the dev server, or with DEV_SIGN_IN", () => {
     expect(authMode(base, true)).toBe("dev");
     expect(authMode({ ...base, DEV_SIGN_IN: "true" }, false)).toBe("dev");
   });
 
-  it("refuses to run a build with no Clerk secret and no DEV_SIGN_IN", () => {
-    expect(() => authMode(base, false)).toThrow(/CLERK_SECRET_KEY/);
-  });
-});
-
-describe("a page load whose session token Clerk must refresh", () => {
-  const handshake = new Headers({
-    location:
-      "https://clerk.underthing.test/v1/client/handshake?redirect_url=https%3A%2F%2Funderthing.test%2Fagenda",
-    "set-cookie": "__clerk_handshake_nonce=n; Path=/",
-  });
-  const asksForHandshake = () => Promise.resolve({ headers: handshake });
-  const asksForNothing = () => Promise.resolve({ headers: new Headers() });
-  const render = () =>
-    Promise.resolve(
-      new Response("<html>agenda</html>", { headers: { "content-type": "text/html" } }),
-    );
-
-  it("is sent through Clerk's handshake before it renders, with Clerk's headers", async () => {
-    const response = await servePageLoad(
-      request({ "sec-fetch-dest": "document" }),
-      asksForHandshake,
-      render,
-    );
-
-    expect(response.status).toBe(307);
-    expect(response.headers.get("location")).toBe(handshake.get("location"));
-    expect(response.headers.get("set-cookie")).toBe(handshake.get("set-cookie"));
+  it("is Better Auth's with its secret, on the dev server or in a build", () => {
+    expect(authMode({ ...base, BETTER_AUTH_SECRET: "s" }, true)).toBe("betterAuth");
+    expect(authMode({ ...base, BETTER_AUTH_SECRET: "s" }, false)).toBe("betterAuth");
   });
 
-  it("counts a request asking for HTML as a page load when the browser names no destination", async () => {
-    const response = await servePageLoad(
-      request({ accept: "text/html,application/xhtml+xml" }),
-      asksForHandshake,
-      render,
-    );
-
-    expect(response.status).toBe(307);
-  });
-
-  it("renders a page load with a valid token as it is", async () => {
-    const response = await servePageLoad(
-      request({ "sec-fetch-dest": "document" }),
-      asksForNothing,
-      render,
-    );
-
-    expect(response.status).toBe(200);
-    expect(await response.text()).toBe("<html>agenda</html>");
-    expect(response.headers.get("set-cookie")).toBeNull();
-  });
-
-  it("renders the page with the session cookies Clerk refreshed without a redirect", async () => {
-    // A production instance answers the handshake with the new cookies and no Location.
-    const refreshed = new Headers();
-    refreshed.append("set-cookie", "__session=fresh; Path=/; Secure");
-    refreshed.append("set-cookie", "__client_uat=1; Path=/; Secure");
-
-    const response = await servePageLoad(
-      request({ "sec-fetch-dest": "document" }),
-      () => Promise.resolve({ headers: refreshed }),
-      render,
-    );
-
-    expect(response.status).toBe(200);
-    expect(await response.text()).toBe("<html>agenda</html>");
-    expect(response.headers.getSetCookie()).toEqual([
-      "__session=fresh; Path=/; Secure",
-      "__client_uat=1; Path=/; Secure",
-    ]);
-  });
-
-  it("leaves a script's request to the server functions, without asking Clerk", async () => {
-    let asked = false;
-    const response = await servePageLoad(
-      request({ "sec-fetch-dest": "empty", accept: "application/json" }),
-      () => {
-        asked = true;
-        return asksForHandshake();
-      },
-      render,
-    );
-
-    expect(response.status).toBe(200);
-    expect(asked).toBe(false);
-  });
-});
-
-describe("a request Clerk answers as signed out", () => {
-  it("has no session when Clerk found no valid token", () => {
-    expect(signedOutSession("session-token-and-uat-missing")).toBeNull();
-    expect(signedOutSession("token-expired")).toBeNull();
-    expect(signedOutSession("token-invalid-signature")).toBeNull();
-  });
-
-  // Clerk reports its own failures as signed out too: a member must then see
-  // an error to retry, not "no access" with a sign-out.
-  it("fails when Clerk could not check the token", () => {
-    expect(() => signedOutSession("jwk-remote-failed-to-load")).toThrow(/could not verify/);
-    expect(() => signedOutSession("jwk-failed-to-resolve")).toThrow(/could not verify/);
-    expect(() => signedOutSession("unexpected-error")).toThrow(/could not verify/);
+  it("names Better Auth's secret when a build has no secret and no DEV_SIGN_IN", () => {
+    expect(() => authMode(base, false)).toThrow(/BETTER_AUTH_SECRET/);
   });
 });

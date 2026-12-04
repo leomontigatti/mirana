@@ -1,15 +1,18 @@
 import { createFileRoute, redirect, useRouter } from "@tanstack/react-router";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import type { FormEvent } from "react";
 import * as z from "zod";
 
 import { OptionSelect } from "#/components/option-select.tsx";
 import { ErrorAlert } from "#/components/admin-form.tsx";
+import { PasswordInput } from "#/components/password-input.tsx";
 import { serverAnswer, shownPath } from "#/components/save-failure.ts";
-import { ClerkSignIn } from "#/components/sign-in-provider.tsx";
 import { Button } from "#/components/ui/button.tsx";
 import { Card, CardContent, CardHeader, CardTitle } from "#/components/ui/card.tsx";
 import { Field, FieldLabel } from "#/components/ui/field.tsx";
+import { Input } from "#/components/ui/input.tsx";
+import { useFocusProblem } from "#/hooks/use-focus-problem.ts";
+import { signInWithPassword } from "#/lib/password-sign-in.ts";
 import { returnPath } from "#/lib/return-path.ts";
 import { signInArrival } from "#/lib/sign-in-arrival.ts";
 import { rolesLabel } from "#/lib/staff.ts";
@@ -29,8 +32,8 @@ export const Route = createFileRoute("/ingresar")({
   head: () => ({ meta: [{ title: "Ingresar · underthing" }] }),
   validateSearch: searchSchema,
   // The page renders only once the server answered that no member is signed
-  // in: Clerk's sign-in then tells someone signed in to Clerk they have no
-  // access. A failed check is an error to retry, never "no access".
+  // in, so the email and password form signs in afresh. A failed check is an
+  // error to retry, never "no access".
   beforeLoad: async ({ search }) => {
     const arrival = signInArrival(await getViewer());
     if (arrival === "signedIn") {
@@ -49,24 +52,95 @@ function SignIn() {
   const returnTo = Route.useSearch().volver ?? "/";
   return (
     <main className="flex min-h-svh items-center justify-center p-6">
-      {signIn.mode === "dev" ? (
-        <Card className="w-full max-w-sm">
-          <CardHeader>
-            <CardTitle>Ingresar a underthing</CardTitle>
-          </CardHeader>
-          <CardContent>
+      <Card className="w-full max-w-sm">
+        <CardHeader>
+          <CardTitle>Ingresar a underthing</CardTitle>
+        </CardHeader>
+        <CardContent>
+          {signIn.mode === "dev" ? (
             <DevSignIn members={signIn.members} returnTo={returnTo} />
-          </CardContent>
-        </Card>
-      ) : (
-        <ClerkSignIn returnTo={returnTo} />
-      )}
+          ) : (
+            <PasswordSignIn returnTo={returnTo} />
+          )}
+        </CardContent>
+      </Card>
     </main>
   );
 }
 
+const refusals = {
+  missingCredentials: "Ingresá tu correo y tu contraseña.",
+  wrongCredentials: "El correo o la contraseña no son correctos.",
+  deactivated: "Tu cuenta está desactivada. Hablá con un administrador.",
+  throttled: "Demasiados intentos. Esperá un minuto y probá de nuevo.",
+};
+
+/** Email and password, with Better Auth (`src/lib/password-sign-in.ts`). */
+function PasswordSignIn(props: { returnTo: string }) {
+  const router = useRouter();
+  const [error, setError] = useState<string | null>(null);
+  const [refused, setRefused] = useState(0);
+  const [pending, setPending] = useState(false);
+  const content = useRef<HTMLFormElement>(null);
+  const alert = useRef<HTMLDivElement>(null);
+
+  useFocusProblem(content, alert, [refused]);
+
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const form = new FormData(event.currentTarget);
+    const email = form.get("email");
+    const password = form.get("password");
+    setPending(true);
+    setError(null);
+    const answer = await serverAnswer("sign-in", shownPath(router), () =>
+      signInWithPassword({
+        email: typeof email === "string" ? email : "",
+        password: typeof password === "string" ? password : "",
+      }),
+    );
+    setPending(false);
+    if (!answer) {
+      return;
+    }
+    if (!answer.ok) {
+      setError(refusals[answer.reason]);
+      setRefused((count) => count + 1);
+      return;
+    }
+    startNewSession(props.returnTo);
+  }
+
+  return (
+    <form
+      ref={content}
+      method="post"
+      className="flex flex-col gap-4"
+      onSubmit={handleSubmit}
+      noValidate
+    >
+      {error && (
+        <div ref={alert} tabIndex={-1} className="outline-none">
+          <ErrorAlert message={error} />
+        </div>
+      )}
+      <Field>
+        <FieldLabel htmlFor="email">Correo electrónico</FieldLabel>
+        <Input id="email" name="email" type="email" autoComplete="username" required />
+      </Field>
+      <Field>
+        <FieldLabel htmlFor="password">Contraseña</FieldLabel>
+        <PasswordInput id="password" name="password" autoComplete="current-password" required />
+      </Field>
+      <Button type="submit" disabled={pending}>
+        Ingresar
+      </Button>
+    </form>
+  );
+}
+
 /**
- * The dev sign-in, with no Clerk key (a fresh clone, the browser suite): pick
+ * The dev sign-in, with no Better Auth secret (a fresh clone, the browser suite): pick
  * one of the dev organization's members, no password.
  */
 function DevSignIn(props: {

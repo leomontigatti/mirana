@@ -9,7 +9,8 @@ import { sameSecret } from "#/server/same-secret.ts";
 // How an organization comes to exist: there is no public sign-up. The setup
 // script (`scripts/setup-organization.ts`) posts here with the Worker's
 // SETUP_SECRET; the organization's object creates its office and its first
-// admin, in Clerk and in its member table. A Worker with no SETUP_SECRET does
+// admin, in the sign-in provider (`src/organization/accounts.ts`) and in its
+// member table. A Worker with no SETUP_SECRET does
 // not serve it.
 
 const setupSchema = z.object({

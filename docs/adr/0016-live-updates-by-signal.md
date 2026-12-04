@@ -58,6 +58,16 @@ server functions it already uses.
   change that breaks one of these needs the verification again
   ([review.md](../agents/review.md#formal-verification)).
 
+## Amended 2026-12-04: Better Auth's sessions
+
+Clerk is gone ([ADR-0017](./0017-staff-sign-in-with-better-auth-on-d1.md)): the upgrade
+checks the member's Better Auth session, and the socket outlives that session as it
+outlived Clerk's token. A deactivation and an admin's reset of the starting password also
+end every session of the member, so nothing re-checks an open socket on a timer. An
+upgrade whose `Origin` is not the app's own is refused, since the browser sends the
+member's cookies with another site's socket too. The upgrade passes on no renewed session
+cookie, which a socket's response cannot carry; the next server function call renews it.
+
 ## Considered options
 
 - **TanStack DB** (collections and live queries over the calendar). The spike found about twenty times

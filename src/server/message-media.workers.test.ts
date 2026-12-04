@@ -50,7 +50,7 @@ async function served(
   const request = new Request("https://underthing.test/api/media", { headers });
   return serveMessageMedia(
     request,
-    await resolveCaller(request, bindings, "clerk", verify),
+    await resolveCaller(request, bindings, "betterAuth", verify),
     reference,
   );
 }

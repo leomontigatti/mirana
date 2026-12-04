@@ -11,7 +11,7 @@ Scripts that call `scripts/*.ts` run under `tsx`.
 - `dev`: `scripts/worktree-port.ts` (writes this worktree's own port to `.env.local` on
   first use; nothing in the main checkout), then `vp dev`, the dev server on `PORT`
   (default 3000): the Worker and the organization objects in Miniflare, with the dev
-  sign-in when no Clerk key is set. Strict port: if the port is taken, it fails rather
+  sign-in when no `BETTER_AUTH_SECRET` is set. Strict port: if the port is taken, it fails rather
   than moving.
 - `dev:url`: prints this checkout's dev URL, `http://localhost:<PORT>`, the port `pnpm dev`
   serves on (`scripts/worktree-port.ts --print`, writing it to `.env.local` first when
@@ -103,9 +103,11 @@ Scripts that call `scripts/*.ts` run under `tsx`.
 
 - `test`: `test:unit` then `test:workers`.
 - `test:unit`: `vp test --run --project unit`, the `*.test.ts(x)` files.
-- `test:workers`: `vp test --run --project workers`, the `*.workers.test.ts` files in the
-  Workers runtime (Cloudflare's Vitest plugin): the organization object's methods on real
-  SQLite storage, and the request-to-caller step. No service or account needed.
+- `test:workers`: `vp test --run --project workers --project workers-auth`, the
+  `*.workers.test.ts` files in the Workers runtime (Cloudflare's Vitest plugin): the
+  organization object's methods on real SQLite storage, and the request-to-caller step.
+  `workers-auth` runs the files `vite.config.ts` names with Better Auth's secret set, so
+  the object uses Better Auth's accounts. No service or account needed.
 - `test:e2e` ⚠️ `pnpm build`, then `tests/e2e/prepare.ts`, which deletes the suite's own
   object storage (`.wrangler/e2e-state`), then `playwright test`: the browser suite against
   the production Worker, served by `wrangler dev` with the dev sign-in on `PORT` plus 10000.
@@ -133,12 +135,19 @@ Scripts that call `scripts/*.ts` run under `tsx`.
   snapshot and writes the migration and `migrations.js` index under
   `src/organization/migrations`, which the object applies on start. Offline. Commit what it
   writes, and never edit a migration that is already on `main`.
+- `auth:generate` runs `drizzle-kit generate` with `drizzle.auth.config.ts`: diffs Better
+  Auth's schema (`src/server/auth-schema.ts`) against its snapshot and writes the migration
+  under `src/server/auth-migrations`. Offline. Commit what it writes, and never edit a
+  migration that is already on `main`.
+- `auth:migrate` applies `src/server/auth-migrations` to the local `AUTH_DB` D1 database
+  in `.wrangler/state/` (`wrangler d1 migrations apply underthing-auth --local`), for
+  `pnpm dev` with `BETTER_AUTH_SECRET` ([local-development.md](./local-development.md#signing-in-for-real)).
 - `setup:organization` ⚠️ runs `scripts/setup-organization.ts`: creates an organization,
   its office and its first admin, with `--url <worker url> --organization "<name>"
   --office "<office name>" --address "<office address>" --name "<admin name>"
   --email <email> --password <starting password>`, and `SETUP_SECRET` in the environment,
   the Worker's secret of that name. It posts to the Worker's `/api/setup`, and the
-  organization's object creates the office, and the admin in Clerk and in its member
+  organization's object creates the office, and the admin in the auth database and in its member
   table, in one transaction. There is no
   public sign-up, so this is how a business comes to exist. A second run for the same
   organization name changes nothing and says so. The admin must replace the starting

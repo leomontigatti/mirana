@@ -8,9 +8,9 @@ import type { Fetcher } from "#/organization/graph-api.ts";
 // Meta refuses an unknown call. Nothing leaves the Worker, the access token
 // included.
 
-/** Whether the Worker answers Meta's calls itself: only with `WHATSAPP_FAKE_META` and no Clerk secret, which every deployed Worker has. */
-export function fakesMeta(env: { WHATSAPP_FAKE_META?: string; CLERK_SECRET_KEY?: string }) {
-  return env.WHATSAPP_FAKE_META === "true" && !env.CLERK_SECRET_KEY;
+/** Whether the Worker answers Meta's calls itself: only with `WHATSAPP_FAKE_META` and no Better Auth secret, which every deployed Worker has. */
+export function fakesMeta(env: { WHATSAPP_FAKE_META?: string; BETTER_AUTH_SECRET?: string }) {
+  return env.WHATSAPP_FAKE_META === "true" && !env.BETTER_AUTH_SECRET;
 }
 
 export const fakeMetaFetch: Fetcher = async (input, init) => {

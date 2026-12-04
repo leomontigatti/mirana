@@ -10,9 +10,10 @@ One Cloudflare Worker, `underthing` (`wrangler.jsonc`), at
 ([ADR-0008](../adr/0008-cloudflare-workers-one-object-per-organization.md)). It serves
 the app and holds one SQLite-backed Durable Object per organization (`ORGANIZATION`,
 class `Organization`), which keeps all of that organization's data and applies its own
-migrations when it starts. Staff sign in through Clerk
-([ADR-0009](../adr/0009-staff-sign-in-through-clerk.md)); the Worker only verifies
-Clerk's session token. There is no server, database or container to run.
+migrations when it starts. Staff sign in with Better Auth on the Worker, with their
+accounts and sessions in the `underthing-auth` D1 database (binding `AUTH_DB`)
+([ADR-0017](../adr/0017-staff-sign-in-with-better-auth-on-d1.md)). There is no Clerk
+application or other sign-in vendor, and no server or container to run.
 
 Deploys are manual: a person runs them from a checkout of `main`. Pushing to `main`
 deploys nothing.
@@ -29,33 +30,18 @@ Counsel confirmed on 2026-11-05 that the data may be stored in the United States
 Cloudflare creates the objects today (ADR-0008). The AAIP registration and patient
 consent are still to be done before real patient data goes in.
 
-## The Clerk application
+## The auth database
 
-One Clerk application per environment, created in Clerk's dashboard:
+One D1 database per environment, `underthing-auth`, holds Better Auth's users,
+accounts, sessions and rate-limit counters (`src/server/auth.ts`). Create it once with
+`pnpm exec wrangler d1 create underthing-auth`, put the `database_id` it prints in
+`wrangler.jsonc` in place of the placeholder, and apply its migrations
+(`src/server/auth-migrations/`) before the deploy that needs them:
+`pnpm exec wrangler d1 migrations apply underthing-auth --remote`.
 
-- **Sign-in**: email and password. No public sign-up: members are created by underthing
-  (the setup script, then the staff screens).
-- **Session token claims** (Configure → Sessions → Customize session token):
-
-  ```json
-  {
-    "org": "{{user.public_metadata.organizationId}}",
-    "roles": "{{user.public_metadata.roles}}"
-  }
-  ```
-
-  Without `org` every signed-in user is refused. underthing writes both fields of the public
-  metadata when it creates a member.
-
-- **Passwords** (the password settings in Clerk's dashboard):
-  - minimum length 8 (Clerk recommends 15; Clerk's maximum is 72 bytes, so a letter with an accent takes two and an emoji four);
-  - reject compromised passwords: on;
-  - enforce minimum password strength: off.
-
-  underthing's own length check (`src/lib/password-change.ts`) uses the same 8 and 72: change
-  them together.
-
-- **Keys**: the publishable key (`pk_…`) and the secret key (`sk_…`), from API keys.
+Passwords: underthing's own checks (`src/lib/password-change.ts`) and Better Auth's
+limits are both 8 to 72; change them together. A password in a known breach is refused
+(Have I Been Pwned).
 
 ## Worker secrets
 
@@ -65,8 +51,7 @@ that is committed.
 
 | Secret                        | What it does                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
 | ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `CLERK_SECRET_KEY`            | Verifies session tokens and calls Clerk's Backend API. Without it a deployed Worker refuses every request (`src/server/caller.ts`).                                                                                                                                                                                                                                                                                                                                                                                                              |
-| `CLERK_PUBLISHABLE_KEY`       | Served to the browser for Clerk's sign-in. Required beside the secret key.                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
+| `BETTER_AUTH_SECRET`          | Signs Better Auth's session cookies and picks its sign-in, with staff accounts in the `underthing-auth` D1 database (`src/server/auth.ts`). Without it a deployed Worker refuses every request (`src/server/caller.ts`).                                                                                                                                                                                                                                                                                                                         |
 | `SETUP_SECRET`                | Lets `pnpm setup:organization` create an organization. Without it `/api/setup` answers 404. Remove it when no setup is pending.                                                                                                                                                                                                                                                                                                                                                                                                                  |
 | `META_APP_SECRET`             | Meta's app secret, which signs each call to the WhatsApp webhook (`/api/whatsapp`). Without it the webhook answers 404.                                                                                                                                                                                                                                                                                                                                                                                                                          |
 | `WHATSAPP_VERIFY_TOKEN`       | The verify token entered in Meta's app dashboard when the webhook is set up. Without it the verification answers 404.                                                                                                                                                                                                                                                                                                                                                                                                                            |
@@ -109,6 +94,50 @@ the minute of audio. Workers AI needs the account's Workers Paid plan.
 `DEV_SIGN_IN` is never set on a deployed Worker: it would let anyone sign in as any
 member.
 
+## Brute-force limits on sign-in
+
+Two layers stand against password guessing at `/ingresar`, and there is no per-account
+lockout: anyone who knew a receptionist's email could otherwise lock her out.
+
+- **The app's own limit.** Better Auth counts sign-in attempts per client address,
+  10 a minute (`signInRateLimit` in `src/server/auth.ts`), in the `rate_limit` table of the
+  `underthing-auth` D1 database: Worker isolates share no memory. The address is
+  Cloudflare's `CF-Connecting-IP` only; `X-Forwarded-For` is whatever the client sent. An
+  attempt over the limit is answered 429 and the form says
+  `Demasiados intentos. Esperá un minuto y probá de nuevo.` A clinic's staff behind one
+  router share an address, and so share the 10.
+- **Cloudflare's rate-limiting rule**, which stops a flood before it reaches the Worker. It
+  is set by hand in the dashboard, and only works once the Worker is served on a custom
+  domain in a zone of the account (**TBD**, above): rules belong to a zone, and none run on
+  `workers.dev`. Once the domain serves the app, turn the `workers.dev` address off
+  (`workers_dev: false` in `wrangler.jsonc`), or it is a way around the rule.
+
+To set the rule, in the zone that serves the app:
+
+1. **Security → WAF → Rate limiting rules → Create rule**, named `Sign-in flood`.
+2. **If incoming requests match**: _URI Path_ _equals_ `/api/auth/sign-in/email`, the one
+   path every sign-in posts to (`src/lib/password-sign-in.ts`). The expression reads
+   `(http.request.uri.path eq "/api/auth/sign-in/email")`.
+3. **With the same characteristics**: _IP_, the only one the Free and Pro plans offer.
+4. **When rate exceeds**: 20 requests per 10 seconds, the Free plan's only period. That is
+   well above the app's own 10 a minute, so the rule only meets floods.
+5. **Then take action**: _Block_, for 10 seconds on Free, or 10 minutes where the plan
+   allows it.
+6. **Deploy**.
+
+Check it from a shell, against the app's domain, with thirty bad sign-ins in a row:
+
+```sh
+for attempt in $(seq 30); do
+  curl -s -o /dev/null -w '%{http_code}\n' -X POST https://<domain>/api/auth/sign-in/email \
+    -H 'content-type: application/json' -H 'origin: https://<domain>' \
+    -d '{"email":"nobody@example.com","password":"x"}'
+done
+```
+
+The first ten are answered 401 and the rest 429, and **Security → Events** lists the
+rule's blocks.
+
 ## Deploy
 
 From a clean checkout of the commit to deploy, with `pnpm install` done:
@@ -119,7 +148,7 @@ From a clean checkout of the commit to deploy, with `pnpm install` done:
    the deploy config wrangler picks up. The first deploy creates the Worker, the
    `ORGANIZATION` binding and the object class (the `v1` migration in `wrangler.jsonc`),
    and prints the Worker's URL.
-3. **Set the secrets** (above): `CLERK_SECRET_KEY` and `CLERK_PUBLISHABLE_KEY` on the
+3. **Set the secrets** (above): `BETTER_AUTH_SECRET` (`openssl rand -base64 32`) on the
    first deploy, and `SETUP_SECRET` when an organization is to be created.
 4. **Create the organization**, its office and its first admin:
 
@@ -129,7 +158,7 @@ From a clean checkout of the commit to deploy, with `pnpm install` done:
      --name "<admin name>" --email <admin email> --password <starting password>
    ```
 
-   The office is created with the organization. The admin is created in Clerk and in
+   The office is created with the organization. The admin is created in the auth database and in
    the organization's member table, and must
    replace the starting password at first sign-in. A second run for the same
    organization changes nothing and says so. Then
@@ -137,8 +166,11 @@ From a clean checkout of the commit to deploy, with `pnpm install` done:
 
 5. **Check it**: sign in at `https://<worker url>/ingresar` as the admin.
 
-A later deploy is steps 2 and 5. A schema change ships with its migration, which each
-object applies on its next start; a migration on `main` is never edited.
+A later deploy applies the auth database's migrations first, which nothing applies on
+its own (it does nothing when none is new):
+`pnpm exec wrangler d1 migrations apply underthing-auth --remote`; then steps 2 and 5. An
+object's schema change ships with its migration, which each object applies on its next
+start; a migration on `main` is never edited.
 
 Rollback: `pnpm exec wrangler rollback` returns to the previous version. An object
 that already ran a newer migration keeps its schema, so a rollback is only safe when
@@ -146,7 +178,7 @@ the migration was additive.
 
 To remove a deployed copy (a test or measurement deploy):
 `pnpm exec wrangler delete`. Check in Cloudflare's dashboard that the Worker and its
-Durable Object namespace are gone, and delete that copy's Clerk application if it had its own.
+Durable Object namespace are gone, and delete that copy's D1 database if it had its own.
 
 ## CPU
 
@@ -178,5 +210,5 @@ appointment times, notes and anything else identifying. Concretely:
 - Workers logs (`observability` in `wrangler.jsonc`) are kept by Cloudflare: treat them
   as containing no patient data by construction, not by filtering.
 
-Staff identities (names, emails, passwords) live in Clerk; patients have no accounts,
-so no patient data is in Clerk.
+Staff identities (names, emails, password hashes) live in the `underthing-auth` D1
+database; patients have no accounts, so no patient data is in it.

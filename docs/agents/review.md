@@ -13,8 +13,8 @@ terms and destructive scripts the shared skill always sends there:
   data or a clinical note (ADR-0003, ADR-0005).
 - **Tenancy**: the step that picks the organization's object from the verified session, the
   object's authorization from its member table, its storage and schema (ADR-0008).
-- **Auth**: the session token check and the dev sign-in, Clerk's accounts, the setup and seed
-  endpoints behind their secrets, and who may call a server function (ADR-0009).
+- **Auth**: the session token check and the dev sign-in, the Better Auth accounts, the setup and seed
+  endpoints behind their secrets, and who may call a server function (ADR-0017).
 - **The Worker's deploy config**: `wrangler.jsonc`, its bindings and object migrations, which
   apply at every deploy.
 

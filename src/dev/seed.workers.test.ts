@@ -1,9 +1,12 @@
-import { describe, expect, it } from "vite-plus/test";
+import { beforeAll, describe, expect, it } from "vite-plus/test";
 
-import { seedDevOrganization } from "#/dev/seed.ts";
-import { devPatients, devPeople } from "#/dev/world.ts";
-import { qaPatients } from "#/dev/qa-world.ts";
+import { seedDevAccounts, seedDevOrganization } from "#/dev/seed.ts";
+import { devPassword, devPatients, devPeople } from "#/dev/world.ts";
+import { qaPatients, qaPractitioner } from "#/dev/qa-world.ts";
 import { expectOk, freshOrganization } from "#/organization/organization.test-support.ts";
+import { betterAuthSession } from "#/server/auth.ts";
+import { appRequest, applyAuthMigrations, authEnv, signIn } from "#/test-support/better-auth.ts";
+import { devOrganizationId, resolveCaller } from "#/server/caller.ts";
 
 // The dev seed runs every step through the object's methods and throws on a
 // refusal, so seeding a fresh object is the test that the data obeys the rules.
@@ -44,5 +47,28 @@ describe("seedDevOrganization", () => {
 
     const members = await organization.activeMembers();
     expect(members.map((member) => member.name)).toContain("Laura Prueba");
+  });
+});
+
+describe("seedDevAccounts", () => {
+  beforeAll(() => applyAuthMigrations());
+
+  it("lets each dev member sign in with the dev password, into the dev organization, when seeded twice", async () => {
+    await seedDevAccounts(authEnv);
+    await seedDevAccounts(authEnv);
+
+    for (const person of [devPeople.admin, devPeople.receptionist, qaPractitioner]) {
+      const cookie = await signIn({ email: person.email, password: devPassword });
+      const resolved = await resolveCaller(
+        appRequest(cookie),
+        authEnv,
+        "betterAuth",
+        betterAuthSession(authEnv),
+      );
+      expect(resolved.ok && resolved).toMatchObject({
+        caller: { userId: person.userId },
+        organizationId: devOrganizationId,
+      });
+    }
   });
 });

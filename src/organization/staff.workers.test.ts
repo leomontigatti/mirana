@@ -14,7 +14,7 @@ import {
 import type { OrganizationStub } from "#/organization/organization.test-support.ts";
 import { auditLog } from "#/organization/schema.ts";
 
-// The object reaches Clerk only through its accounts adapter, faked here: each
+// The object reaches the sign-in accounts only through its accounts adapter, faked here: each
 // test reads what the adapter was asked to do.
 vi.mock(import("#/organization/accounts.ts"), async (original) => ({
   ...(await original()),
@@ -62,7 +62,7 @@ const settings = {
 } as const;
 
 describe("creating a staff member", () => {
-  it("asks Clerk for the user, with the organization and the roles", async () => {
+  it("asks the accounts for the user, with the organization and the roles", async () => {
     const created = await newMember(["receptionist", "practitioner"]);
 
     expect(fakeAccounts.calls).toEqual([
@@ -119,7 +119,7 @@ describe("creating a staff member", () => {
     expect(created.practitioner).toBeNull();
   });
 
-  it("refuses a taken email and a short password, and asks Clerk for nothing", async () => {
+  it("refuses a taken email and a short password, and asks the accounts for nothing", async () => {
     await newMember(["receptionist"], "juan@example.com");
     fakeAccounts.reset();
     const base = { name: "Otro", email: "otro@example.com", password: startingPassword };
@@ -144,7 +144,7 @@ describe("creating a staff member", () => {
     expect(fakeAccounts.calls).toEqual([]);
   });
 
-  it("creates no member when Clerk refuses the user", async () => {
+  it("creates no member when the accounts refuse the user", async () => {
     fakeAccounts.refuseNext("emailTaken");
 
     expect(
@@ -159,7 +159,7 @@ describe("creating a staff member", () => {
     expect(staff.ok && staff.staff).toHaveLength(1);
   });
 
-  it("deletes the Clerk user when the email is taken while Clerk answers", async () => {
+  it("deletes the user when the email is taken while the accounts answer", async () => {
     const release = fakeAccounts.hold("createUser");
     const creating = organization.createStaffMember(adminCaller, {
       name: "Otro",
@@ -182,7 +182,7 @@ describe("creating a staff member", () => {
     expect(fakeAccounts.hasUser(orphan)).toBe(false);
   });
 
-  it("adopts the Clerk user an earlier create of this organization left without a member", async () => {
+  it("adopts the user an earlier create of this organization left without a member", async () => {
     const orphan = fakeAccounts.addUser("otro@example.com", { organizationId, roles: ["admin"] });
 
     const created = await organization.createStaffMember(adminCaller, {
@@ -203,7 +203,7 @@ describe("creating a staff member", () => {
     ]);
   });
 
-  it("refuses a second create of an email still being created, and asks Clerk nothing for it", async () => {
+  it("refuses a second create of an email still being created, and asks the accounts nothing for it", async () => {
     const release = fakeAccounts.hold("createUser");
     const first = organization.createStaffMember(adminCaller, {
       name: "Otro",
@@ -237,7 +237,7 @@ describe("creating a staff member", () => {
           password: startingPassword,
           roles: ["receptionist"],
         }),
-      ).rejects.toThrow("Clerk is unreachable"),
+      ).rejects.toThrow("The accounts are unreachable"),
     );
 
     expect(
@@ -250,7 +250,7 @@ describe("creating a staff member", () => {
     ).toMatchObject({ ok: true });
   });
 
-  it("does not adopt a Clerk user of another organization", async () => {
+  it("does not adopt a user of another organization", async () => {
     fakeAccounts.addUser("otro@example.com", { organizationId: "other", roles: ["admin"] });
 
     expect(
@@ -266,7 +266,7 @@ describe("creating a staff member", () => {
 });
 
 describe("changing roles", () => {
-  it("takes effect on the member's next call, and is mirrored to Clerk", async () => {
+  it("takes effect on the member's next call, and is mirrored to the accounts", async () => {
     const created = await newMember(["receptionist"]);
     await replaceStartingPassword(created.userId);
     expect(await organization.listStaff(created)).toEqual({ ok: false, reason: "forbidden" });
@@ -364,7 +364,7 @@ describe("changing roles", () => {
     });
   });
 
-  it("leaves the roles as they are when a save carries none, so a stale form cannot restore them, and asks Clerk for nothing", async () => {
+  it("leaves the roles as they are when a save carries none, so a stale form cannot restore them, and asks the accounts for nothing", async () => {
     const created = await newMember(["practitioner", "receptionist"]);
     fakeAccounts.reset();
 
@@ -569,7 +569,7 @@ describe("the last handoff contact who keeps clinical records", () => {
 });
 
 describe("deactivating a member", () => {
-  it("refuses their next call, asks Clerk to ban them, and deletes nothing", async () => {
+  it("refuses their next call, asks the accounts to ban them, and deletes nothing", async () => {
     const created = await newMember(["receptionist"]);
     await replaceStartingPassword(created.userId);
     fakeAccounts.reset();
@@ -587,7 +587,7 @@ describe("deactivating a member", () => {
     ).toMatchObject({ ok: true, member: { email: created.email, active: false } });
   });
 
-  it("lets a reactivated member back in, and asks Clerk to lift the ban", async () => {
+  it("lets a reactivated member back in, and asks the accounts to lift the ban", async () => {
     const created = await newMember(["receptionist"]);
     await organization.setMemberActive(adminCaller, { memberId: created.memberId, active: false });
     fakeAccounts.reset();
@@ -602,7 +602,7 @@ describe("deactivating a member", () => {
     expect(entries.slice(-2).map((entry) => entry.action)).toEqual(["deactivate", "reactivate"]);
   });
 
-  it("leaves the Clerk user unbanned when another admin reactivates while Clerk bans", async () => {
+  it("leaves the user unbanned when another admin reactivates while the accounts ban", async () => {
     const created = await newMember(["receptionist"]);
     fakeAccounts.reset();
     const release = fakeAccounts.hold("ban");
@@ -633,14 +633,17 @@ describe("passwords", () => {
     });
 
     expect(result).toEqual({ ok: true });
-    expect(fakeAccounts.calls).toEqual([["setPassword", created.userId, "another-start"]]);
+    expect(fakeAccounts.calls).toEqual([
+      ["setPassword", created.userId, "another-start"],
+      ["endSessions", created.userId],
+    ]);
     expect(await organization.listStaff(created)).toEqual({
       ok: false,
       reason: "mustChangePassword",
     });
   });
 
-  it("still holds a member whose starting password Clerk may have set though the call failed", async () => {
+  it("still holds a member whose starting password the accounts may have set though the call failed", async () => {
     const created = await newMember(["receptionist"]);
     await replaceStartingPassword(created.userId);
     fakeAccounts.failNext("setPassword");
@@ -651,12 +654,58 @@ describe("passwords", () => {
           memberId: created.memberId,
           password: "another-start",
         }),
-      ).rejects.toThrow("Clerk is unreachable"),
+      ).rejects.toThrow("The accounts are unreachable"),
     );
 
     expect(await organization.listStaff(created)).toEqual({
       ok: false,
       reason: "mustChangePassword",
+    });
+  });
+
+  it("leaves the member unheld when the accounts refuse the starting password", async () => {
+    const created = await newMember(["receptionist"]);
+    await replaceStartingPassword(created.userId);
+    fakeAccounts.reset();
+    fakeAccounts.refuseNextPassword("passwordRejected");
+
+    const result = await organization.setStartingPassword(adminCaller, {
+      memberId: created.memberId,
+      password: "another-start",
+    });
+
+    expect(result).toEqual({ ok: false, reason: "passwordRejected" });
+    expect(fakeAccounts.calls).toEqual([["setPassword", created.userId, "another-start"]]);
+    expect(await organization.viewer(created)).toMatchObject({
+      ok: true,
+      viewer: { mustChangePassword: false },
+    });
+  });
+
+  it("keeps the hold another reset set while the accounts refused an earlier one", async () => {
+    const created = await newMember(["receptionist"]);
+    await replaceStartingPassword(created.userId);
+    fakeAccounts.reset();
+    fakeAccounts.refuseNextPassword("passwordRejected");
+    const release = fakeAccounts.hold("setPassword");
+    const refused = organization.setStartingPassword(adminCaller, {
+      memberId: created.memberId,
+      password: "a-breached-start",
+    });
+    await vi.waitUntil(() => fakeAccounts.calls.length > 0);
+
+    expect(
+      await organization.setStartingPassword(adminCaller, {
+        memberId: created.memberId,
+        password: "another-start",
+      }),
+    ).toEqual({ ok: true });
+    release();
+
+    expect(await refused).toEqual({ ok: false, reason: "passwordRejected" });
+    expect(await organization.viewer(created)).toMatchObject({
+      ok: true,
+      viewer: { mustChangePassword: true },
     });
   });
 
@@ -706,10 +755,13 @@ describe("passwords", () => {
       { ok: false, reason: "passwordCharacters" },
       { ok: true },
     ]);
-    expect(fakeAccounts.calls).toEqual([["setPassword", created.userId, "Clave-segura-1!"]]);
+    expect(fakeAccounts.calls).toEqual([
+      ["setPassword", created.userId, "Clave-segura-1!"],
+      ["endSessions", created.userId],
+    ]);
   });
 
-  it("refuses a starting password longer than Clerk's 72 bytes", async () => {
+  it("refuses a starting password longer than 72 bytes", async () => {
     const created = await newMember(["receptionist"]);
 
     const results = [
@@ -717,7 +769,7 @@ describe("passwords", () => {
         memberId: created.memberId,
         password: "a".repeat(73),
       }),
-      // Clerk counts bytes: 37 "ñ" are 74 bytes in UTF-8.
+      // The limit counts bytes: 37 "ñ" are 74 bytes in UTF-8.
       await organization.setStartingPassword(adminCaller, {
         memberId: created.memberId,
         password: "ñ".repeat(37),
@@ -833,7 +885,7 @@ describe("refusals", () => {
 });
 
 describe("setting an organization up", () => {
-  it("creates its first admin's Clerk user and member, who must replace the starting password", async () => {
+  it("creates its first admin's user and member, who must replace the starting password", async () => {
     const { organization: fresh } = freshOrganization();
     fakeAccounts.reset();
 

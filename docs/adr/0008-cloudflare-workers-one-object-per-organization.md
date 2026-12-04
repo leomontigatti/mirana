@@ -20,7 +20,7 @@ Rubens moves from one VPS (Node, Postgres, Coolify) to Cloudflare Workers on the
 plan (Workers Paid since the 2026-11-07 amendment). An organization's data (offices,
 rooms, practitioners, schedules, patients, appointments, clinical records, the audit
 log) lives in one Durable Object of its own, with SQLite storage. Staff sign in through
-Clerk ([ADR-0009](./0009-staff-sign-in-through-clerk.md)). The point is to run no
+Clerk (ADR-0009). The point is to run no
 servers for the app, at no cost while the number of organizations is small (US$5/month
 since the 2026-11-07 amendment). Counsel confirmed on 2026-11-05 that the data may be
 stored in the United States.
@@ -124,5 +124,14 @@ Patient search's near-miss matching, which Postgres's `pg_trgm` did, is code in 
 object (`src/lib/search-text.ts`, #135): it pads each word's trigrams as `pg_trgm` pads
 them and matches a query word to a stored word on a trigram threshold, so a near miss
 still matches.
+
+## Amended 2026-12-04: Better Auth replaces Clerk
+
+Staff sign in with Better Auth, on a D1 database the Worker owns
+([ADR-0017](./0017-staff-sign-in-with-better-auth-on-d1.md)), which supersedes ADR-0009:
+where this record says Clerk, the sign-in is now Better Auth's, and dev's sign-in with no
+keys is the one with no Better Auth secret. The organization's data stays in its object;
+D1 holds only the users, sessions and rate-limit counters sign-in needs before it knows
+the organization.
 
 Governs: `wrangler.jsonc`, `src/organization/organization.ts`, `src/organization/organization-runtime.ts`, `src/organization/jobs.ts`, `src/organization/encryption.ts`, `src/lib/search-text.ts`

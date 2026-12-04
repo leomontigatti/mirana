@@ -1,5 +1,5 @@
 import { cloudflare } from "@cloudflare/vite-plugin";
-import { cloudflareTest } from "@cloudflare/vitest-plugin";
+import { cloudflareTest, readD1Migrations } from "@cloudflare/vitest-plugin";
 import tailwindcss from "@tailwindcss/vite";
 import { tanstackStart } from "@tanstack/react-start/plugin/vite";
 import viteReact from "@vitejs/plugin-react";
@@ -207,6 +207,43 @@ const sqlAsText: Plugin = {
       : null;
   },
 };
+
+/** The Workers tests whose object runs with Better Auth's secret (the `workers-auth` project). */
+const betterAuthWorkerTests = [
+  "src/server/auth.workers.test.ts",
+  "src/server/live-socket.workers.test.ts",
+];
+
+/** Better Auth's secret in the Workers tests (`src/test-support/better-auth.ts`). */
+const testAuthSecret = "a-test-secret-of-at-least-32-chars";
+
+const testAuthMigrations = await readD1Migrations("./src/server/auth-migrations");
+
+/**
+ * The Workers runtime of the organization object's tests: each test file gets
+ * real SQLite storage of its own (#131).
+ */
+function workersRuntime(bindings: Record<string, string> = {}) {
+  return [
+    sqlAsText,
+    cloudflareTest({
+      main: "./src/organization/test-worker.ts",
+      wrangler: { configPath: "./wrangler.jsonc" },
+      // Workers AI is remote only: the tests fake transcription at its port, offline.
+      remoteBindings: false,
+      // A made-up key, so the objects can seal what the app encrypts (ADR-0008),
+      // and Better Auth's migrations, which a test applies to `AUTH_DB`
+      // (`src/test-support/better-auth.ts`).
+      miniflare: {
+        bindings: {
+          ORGANIZATION_ENCRYPTION_KEY: btoa("k".repeat(32)),
+          TEST_AUTH_MIGRATIONS: testAuthMigrations,
+          ...bindings,
+        },
+      },
+    }),
+  ];
+}
 
 export default defineConfig({
   resolve: { tsconfigPaths: true },
@@ -443,7 +480,7 @@ export default defineConfig({
       },
       {
         // The modules that own a network boundary, and the operator's scripts.
-        files: ["src/organization/graph-api.ts", "scripts/**"],
+        files: ["src/organization/graph-api.ts", "src/lib/password-sign-in.ts", "scripts/**"],
         rules: {
           "no-restricted-globals": "off",
           "no-restricted-properties": ["error", ...sendProperties],
@@ -614,23 +651,23 @@ export default defineConfig({
         },
       },
       {
-        // The organization object's tests, in the Workers runtime: each test
-        // file gets real SQLite storage of its own (#131).
         extends: true,
-        plugins: [
-          sqlAsText,
-          cloudflareTest({
-            main: "./src/organization/test-worker.ts",
-            wrangler: { configPath: "./wrangler.jsonc" },
-            // Workers AI is remote only: the tests fake transcription at its port, offline.
-            remoteBindings: false,
-            // A made-up key, so the objects can seal what the app encrypts (ADR-0008).
-            miniflare: { bindings: { ORGANIZATION_ENCRYPTION_KEY: btoa("k".repeat(32)) } },
-          }),
-        ],
+        plugins: workersRuntime(),
         test: {
           name: "workers",
           include: ["src/**/*.workers.test.ts"],
+          exclude: ["node_modules/**", ...betterAuthWorkerTests],
+          setupFiles: ["./src/organization/typing-pause.test-support.ts"],
+        },
+      },
+      {
+        // As a deployed Worker with Better Auth's secret: the organization's
+        // object on Better Auth's accounts, behind Better Auth's own routes.
+        extends: true,
+        plugins: workersRuntime({ BETTER_AUTH_SECRET: testAuthSecret }),
+        test: {
+          name: "workers-auth",
+          include: betterAuthWorkerTests,
           setupFiles: ["./src/organization/typing-pause.test-support.ts"],
         },
       },

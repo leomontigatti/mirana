@@ -1,43 +1,64 @@
 import { createServerFn } from "@tanstack/react-start";
-import { deleteCookie, setCookie } from "@tanstack/react-start/server";
+import { deleteCookie, getRequest, setCookie } from "@tanstack/react-start/server";
 import * as z from "zod";
 
-import { seedDevOrganization } from "#/dev/seed.ts";
+import { seedDevAccounts, seedDevOrganization } from "#/dev/seed.ts";
+import { authFor } from "#/server/auth.ts";
 import { devOrganizationId, devUserCookie, organizationObject } from "#/server/caller.ts";
-import { currentAuthMode, workerEnv } from "#/server/with-organization.ts";
+import { currentAuthMode, forwardCookies, workerEnv } from "#/server/with-organization.ts";
 
-// Signing in and out. With a Clerk secret, Clerk's own components sign in and
-// out (ADR-0009, `src/components/sign-in-provider.tsx`); without one, the dev sign-in picks a member of the dev
-// organization, seeded on its first use (`src/dev/seed.ts`).
+// Signing in and out. With Better Auth's secret, the member signs in with
+// email and password on `/ingresar`, which posts to Better Auth's own route
+// (`src/lib/password-sign-in.ts`), and signs out here; without it, the dev
+// sign-in picks a member of the dev organization, seeded on its first use
+// (`src/dev/seed.ts`).
 
 function devOrganization() {
   return organizationObject(workerEnv, devOrganizationId);
 }
 
-/** Which sign-in every page runs under (`SignInProvider`), with Clerk's publishable key. */
-export const getSignInConfig = createServerFn({ method: "GET" }).handler(() => {
-  if (currentAuthMode() === "dev") {
-    return { mode: "dev" as const };
+/** The dev organization's active members, seeding it on its first use. */
+async function seededDevMembers() {
+  const organization = devOrganization();
+  const members = await organization.activeMembers();
+  if (members.length > 0) {
+    return members;
   }
-  const publishableKey = workerEnv.CLERK_PUBLISHABLE_KEY;
-  if (!publishableKey) {
-    throw new Error("CLERK_PUBLISHABLE_KEY is required beside CLERK_SECRET_KEY");
+  await seedDevOrganization(organization, devOrganizationId, { qa: import.meta.env.DEV });
+  return organization.activeMembers();
+}
+
+/** Which sign-in every page runs under (`SignInProvider`). */
+export const getSignInConfig = createServerFn({ method: "GET" }).handler(() => ({
+  mode: currentAuthMode(),
+}));
+
+/**
+ * The sign-in the page shows: the email and password form, or the dev
+ * one with the members it offers. The dev server with Better Auth's secret
+ * seeds the dev organization and its members' accounts, so they sign in with
+ * the dev password (`src/dev/world.ts`).
+ */
+export const getSignIn = createServerFn({ method: "GET" }).handler(async () => {
+  const mode = currentAuthMode();
+  if (mode === "betterAuth") {
+    if (import.meta.env.DEV) {
+      await seededDevMembers();
+      await seedDevAccounts(workerEnv);
+    }
+    return { mode };
   }
-  return { mode: "clerk" as const, publishableKey };
+  return { mode, members: await seededDevMembers() };
 });
 
-/** The sign-in the page shows: Clerk's, or the dev one with the members it offers. */
-export const getSignIn = createServerFn({ method: "GET" }).handler(async () => {
-  if (currentAuthMode() === "clerk") {
-    return { mode: "clerk" as const };
-  }
-  const organization = devOrganization();
-  let members = await organization.activeMembers();
-  if (members.length === 0) {
-    await seedDevOrganization(organization, devOrganizationId, { qa: import.meta.env.DEV });
-    members = await organization.activeMembers();
-  }
-  return { mode: "dev" as const, members };
+/** Ends the Better Auth session on the server, and its cookies in the browser. */
+export const signOutOfBetterAuth = createServerFn({ method: "POST" }).handler(async () => {
+  const { headers } = await authFor(workerEnv).api.signOut({
+    headers: getRequest().headers,
+    returnHeaders: true,
+  });
+  forwardCookies(headers.getSetCookie());
+  return { ok: true as const };
 });
 
 /** Signs in as an active member of the dev organization; refused outside dev mode. */
