@@ -190,7 +190,8 @@ function ChangeLine(props: { entry: HistoryEntry; names: Record<string, string> 
         <ul className="text-sm">
           {historyChanges(entry, props.names).map((change) => (
             <li key={change.field}>
-              {change.field}: {change.before} → {change.after}
+              {change.field}: {change.before === null ? "" : `${change.before} → `}
+              {change.after}
             </li>
           ))}
         </ul>
