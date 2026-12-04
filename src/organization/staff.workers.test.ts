@@ -682,6 +682,33 @@ describe("passwords", () => {
     });
   });
 
+  it("keeps the hold another reset set while the accounts refused an earlier one", async () => {
+    const created = await newMember(["receptionist"]);
+    await replaceStartingPassword(created.userId);
+    fakeAccounts.reset();
+    fakeAccounts.refuseNextPassword("passwordRejected");
+    const release = fakeAccounts.hold("setPassword");
+    const refused = organization.setStartingPassword(adminCaller, {
+      memberId: created.memberId,
+      password: "a-breached-start",
+    });
+    await vi.waitUntil(() => fakeAccounts.calls.length > 0);
+
+    expect(
+      await organization.setStartingPassword(adminCaller, {
+        memberId: created.memberId,
+        password: "another-start",
+      }),
+    ).toEqual({ ok: true });
+    release();
+
+    expect(await refused).toEqual({ ok: false, reason: "passwordRejected" });
+    expect(await organization.viewer(created)).toMatchObject({
+      ok: true,
+      viewer: { mustChangePassword: true },
+    });
+  });
+
   it("refuses an admin's starting password for their own account, and asks for no password change", async () => {
     const result = await organization.setStartingPassword(adminCaller, {
       memberId: adminCaller.userId,

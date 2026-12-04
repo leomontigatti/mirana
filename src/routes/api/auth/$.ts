@@ -14,8 +14,8 @@ function serve(request: Request) {
 export const Route = createFileRoute("/api/auth/$")({
   server: {
     handlers: {
-      GET: ({ request }) => serve(request),
-      POST: ({ request }) => serve(request),
+      // Every method, so `handleAuthRequest` answers all of them.
+      ANY: ({ request }) => serve(request),
     },
   },
 });

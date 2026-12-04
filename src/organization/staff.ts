@@ -488,12 +488,8 @@ export async function setStartingPassword(
   if (refusal) {
     return { ok: false as const, reason: refusal };
   }
-  // Held before the accounts are asked: a call that fails or times out may still have
-  // set the password the admin knows. A refusal wrote nothing, so the member's hold
-  // goes back to what it was; anything else marks it again, over a change of their
-  // own the member made meanwhile.
-  const held = isHeldToChangePassword(database, memberId);
-  markPasswordChange(database, memberId, true);
+  // A refusal wrote nothing, so it changes nothing here either. A call that fails
+  // may still have set the password the admin knows, so it holds the member too.
   let set: Awaited<ReturnType<Accounts["setPassword"]>>;
   try {
     set = await accounts.setPassword(memberId, password);
@@ -502,21 +498,11 @@ export async function setStartingPassword(
     throw error;
   }
   if (!set.ok) {
-    markPasswordChange(database, memberId, held);
     return set;
   }
   markPasswordChange(database, memberId, true);
   await accounts.endSessions(memberId);
   return { ok: true as const };
-}
-
-function isHeldToChangePassword(database: Database, memberId: string) {
-  const found = database
-    .select({ mustChangePassword: member.mustChangePassword })
-    .from(member)
-    .where(eq(member.userId, memberId))
-    .get();
-  return present(found, "A staff member just found has a row").mustChangePassword;
 }
 
 function markPasswordChange(database: Database, memberId: string, mustChangePassword: boolean) {
