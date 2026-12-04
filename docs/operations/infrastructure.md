@@ -110,6 +110,50 @@ the minute of audio. Workers AI needs the account's Workers Paid plan.
 `DEV_SIGN_IN` is never set on a deployed Worker: it would let anyone sign in as any
 member.
 
+## Brute-force limits on sign-in
+
+Two layers stand against password guessing at `/ingresar`, and there is no per-account
+lockout: anyone who knew a receptionist's email could otherwise lock her out.
+
+- **The app's own limit.** Better Auth counts sign-in attempts per client address,
+  10 a minute (`signInRateLimit` in `src/server/auth.ts`), in the `rate_limit` table of the
+  `underthing-auth` D1 database: Worker isolates share no memory. The address is
+  Cloudflare's `CF-Connecting-IP` only; `X-Forwarded-For` is whatever the client sent. An
+  attempt over the limit is answered 429 and the form says
+  `Demasiados intentos. Esperá un minuto y probá de nuevo.` A clinic's staff behind one
+  router share an address, and so share the 10.
+- **Cloudflare's rate-limiting rule**, which stops a flood before it reaches the Worker. It
+  is set by hand in the dashboard, and only works once the Worker is served on a custom
+  domain in a zone of the account (**TBD**, above): rules belong to a zone, and none run on
+  `workers.dev`. Once the domain serves the app, turn the `workers.dev` address off
+  (`workers_dev: false` in `wrangler.jsonc`), or it is a way around the rule.
+
+To set the rule, in the zone that serves the app:
+
+1. **Security → WAF → Rate limiting rules → Create rule**, named `Sign-in flood`.
+2. **If incoming requests match**: _URI Path_ _equals_ `/api/auth/sign-in/email`, the one
+   path every sign-in posts to (`src/lib/password-sign-in.ts`). The expression reads
+   `(http.request.uri.path eq "/api/auth/sign-in/email")`.
+3. **With the same characteristics**: _IP_, the only one the Free and Pro plans offer.
+4. **When rate exceeds**: 20 requests per 10 seconds, the Free plan's only period. That is
+   well above the app's own 10 a minute, so the rule only meets floods.
+5. **Then take action**: _Block_, for 10 seconds on Free, or 10 minutes where the plan
+   allows it.
+6. **Deploy**.
+
+Check it from a shell, against the app's domain, with thirty bad sign-ins in a row:
+
+```sh
+for attempt in $(seq 30); do
+  curl -s -o /dev/null -w '%{http_code}\n' -X POST https://<domain>/api/auth/sign-in/email \
+    -H 'content-type: application/json' -H 'origin: https://<domain>' \
+    -d '{"email":"nobody@example.com","password":"x"}'
+done
+```
+
+The first ten are answered 401 and the rest 429, and **Security → Events** lists the
+rule's blocks.
+
 ## Deploy
 
 From a clean checkout of the commit to deploy, with `pnpm install` done:

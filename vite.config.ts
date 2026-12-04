@@ -443,7 +443,7 @@ export default defineConfig({
       },
       {
         // The modules that own a network boundary, and the operator's scripts.
-        files: ["src/organization/graph-api.ts", "scripts/**"],
+        files: ["src/organization/graph-api.ts", "src/lib/password-sign-in.ts", "scripts/**"],
         rules: {
           "no-restricted-globals": "off",
           "no-restricted-properties": ["error", ...sendProperties],

@@ -74,16 +74,31 @@ export async function addUser(
   return { userId: created.userId, email, password };
 }
 
-/** `POST /api/auth/<path>` with a JSON body, as the browser sends it from the app's own origin. */
-export function postToAuth(path: string, body: Record<string, string>, cookie?: string) {
-  const headers = new Headers({ "content-type": "application/json", origin });
-  if (cookie) {
-    headers.set("cookie", cookie);
-  }
+function randomAddress() {
+  const [a, b, c] = crypto.getRandomValues(new Uint8Array(3));
+  return `10.${a}.${b}.${c}`;
+}
+
+/**
+ * `POST /api/auth/<path>` with a JSON body, as the browser sends it from the
+ * app's own origin through Cloudflare. It comes from an address of its own
+ * unless `headers` names one in `cf-connecting-ip`, so no test spends another's
+ * sign-in attempts.
+ */
+export function postToAuth(
+  path: string,
+  body: Record<string, string>,
+  headers: Record<string, string> = {},
+) {
   return handleAuthRequest(
     new Request(`${origin}/api/auth/${path}`, {
       method: "POST",
-      headers,
+      headers: {
+        "content-type": "application/json",
+        origin,
+        "cf-connecting-ip": randomAddress(),
+        ...headers,
+      },
       body: JSON.stringify(body),
     }),
     authEnv,

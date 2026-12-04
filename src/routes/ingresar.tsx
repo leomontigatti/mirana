@@ -12,12 +12,13 @@ import { Button } from "#/components/ui/button.tsx";
 import { Card, CardContent, CardHeader, CardTitle } from "#/components/ui/card.tsx";
 import { Field, FieldLabel } from "#/components/ui/field.tsx";
 import { Input } from "#/components/ui/input.tsx";
+import { signInWithPassword } from "#/lib/password-sign-in.ts";
 import { returnPath } from "#/lib/return-path.ts";
 import { signInArrival } from "#/lib/sign-in-arrival.ts";
 import { rolesLabel } from "#/lib/staff.ts";
 import { startNewSession } from "#/lib/session-change.ts";
 import { getViewer } from "#/server/account.functions.ts";
-import { getSignIn, signInAsDevMember, signInWithPassword } from "#/server/sign-in.functions.ts";
+import { getSignIn, signInAsDevMember } from "#/server/sign-in.functions.ts";
 
 /**
  * `volver` is the page asked for before signing in, which signing in lands on:
@@ -75,10 +76,10 @@ function SignIn() {
 const refusals = {
   wrongCredentials: "El correo o la contraseña no son correctos.",
   deactivated: "Tu cuenta está desactivada. Hablá con un administrador.",
-  notBetterAuth: "No pudimos iniciar sesión. Probá de nuevo.",
+  throttled: "Demasiados intentos. Esperá un minuto y probá de nuevo.",
 };
 
-/** Email and password, with Better Auth (`src/server/auth.ts`). */
+/** Email and password, with Better Auth (`src/lib/password-sign-in.ts`). */
 function PasswordSignIn(props: { returnTo: string }) {
   const router = useRouter();
   const [error, setError] = useState<string | null>(null);
@@ -93,10 +94,8 @@ function PasswordSignIn(props: { returnTo: string }) {
     setError(null);
     const answer = await serverAnswer("sign-in", shownPath(router), () =>
       signInWithPassword({
-        data: {
-          email: typeof email === "string" ? email : "",
-          password: typeof password === "string" ? password : "",
-        },
+        email: typeof email === "string" ? email : "",
+        password: typeof password === "string" ? password : "",
       }),
     );
     setPending(false);

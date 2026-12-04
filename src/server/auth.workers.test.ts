@@ -2,7 +2,7 @@ import { env } from "cloudflare:test";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
 import { accountsFor } from "#/organization/accounts.ts";
-import { betterAuthSession } from "#/server/auth.ts";
+import { betterAuthSession, signInRateLimit } from "#/server/auth.ts";
 import {
   addUser,
   appRequest,
@@ -132,7 +132,7 @@ describe("signing in at /api/auth", () => {
     const user = await addUser("org-a");
     const cookie = await signIn(user);
 
-    const response = await postToAuth("sign-out", {}, cookie);
+    const response = await postToAuth("sign-out", {}, { cookie });
 
     expect(response.status).toBe(200);
     expect(
@@ -140,5 +140,50 @@ describe("signing in at /api/auth", () => {
         .bind(user.userId)
         .first(),
     ).toBeNull();
+  });
+});
+
+describe("the sign-in rate limit", () => {
+  async function spendAttempts(
+    email: string,
+    headers: (attempt: number) => Record<string, string>,
+  ) {
+    for (let attempt = 0; attempt < signInRateLimit.max; attempt++) {
+      const response = await postToAuth(
+        "sign-in/email",
+        { email, password: "not-the-password" },
+        headers(attempt),
+      );
+      expect(response.status).toBe(401);
+    }
+  }
+
+  it("refuses an address over the limit, the right password too, while another address gets in", async () => {
+    const user = await addUser("org-a");
+    await spendAttempts(user.email, () => ({ "cf-connecting-ip": "203.0.113.7" }));
+
+    const refused = await postToAuth("sign-in/email", user, { "cf-connecting-ip": "203.0.113.7" });
+
+    expect(refused.status).toBe(429);
+    expect(refused.headers.getSetCookie()).toEqual([]);
+    const elsewhere = await postToAuth("sign-in/email", user, {
+      "cf-connecting-ip": "203.0.113.8",
+    });
+    expect(elsewhere.status).toBe(200);
+  });
+
+  it("counts by CF-Connecting-IP, whatever X-Forwarded-For says", async () => {
+    const user = await addUser("org-a");
+    await spendAttempts(user.email, (attempt) => ({
+      "cf-connecting-ip": "203.0.113.9",
+      "x-forwarded-for": `198.51.100.${attempt}`,
+    }));
+
+    const refused = await postToAuth("sign-in/email", user, {
+      "cf-connecting-ip": "203.0.113.9",
+      "x-forwarded-for": "198.51.100.200",
+    });
+
+    expect(refused.status).toBe(429);
   });
 });
