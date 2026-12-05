@@ -5,7 +5,7 @@ import { describe, expect, it } from "vite-plus/test";
 import { openDatabase } from "#/organization/database.ts";
 import type { Database } from "#/organization/database.ts";
 import { setUpTestOrganization } from "#/organization/organization.test-support.ts";
-import { office } from "#/organization/schema.ts";
+import { insurer, office } from "#/organization/schema.ts";
 
 // The tables a committed transaction reports come from the SQL Drizzle logs,
 // read by a pattern (`writeTarget`): these fail if a Drizzle upgrade changes its shape.
@@ -72,13 +72,13 @@ describe("the tables a transaction reports", () => {
     const reports = await reportedBy((database) => {
       database.transaction((tx) => {
         database.transaction((inner) => {
-          inner.insert(office).values({ name: "Sede Norte", address: "Calle 1" }).run();
+          inner.insert(insurer).values({ name: "OSDE", kind: "prepaga" }).run();
         });
         tx.update(office).set({ name: "Sede Sur" }).where(eq(office.name, "Sede Norte")).run();
       });
     });
 
-    expect(reports).toEqual([["office"]]);
+    expect(reports).toEqual([["insurer", "office"]]);
   });
 
   it("leave a nested transaction that rolled back out of the report", async () => {

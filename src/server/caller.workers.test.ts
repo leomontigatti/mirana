@@ -134,7 +134,7 @@ describe("the request-to-caller step, with Better Auth", () => {
   it("refuses a signed-out session once its cookie cache has expired", async () => {
     const user = await addUser("org-a");
     const cookie = await signIn(user);
-    await postToAuth("sign-out", {}, { cookie });
+    expect((await postToAuth("sign-out", {}, { cookie })).status).toBe(200);
     vi.useFakeTimers({ toFake: ["Date"] });
     try {
       vi.setSystemTime(Date.now() + 61_000);

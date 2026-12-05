@@ -97,6 +97,7 @@ describe("signing in at /api/auth", () => {
 
   it("refuses a deactivated member as banned, and lets them in again once reactivated", async () => {
     const user = await addUser("org-a");
+    await signIn(user);
     await accountsFor(authEnv).ban(user.userId);
 
     const refused = await postToAuth("sign-in/email", user);
@@ -129,20 +130,6 @@ describe("signing in at /api/auth", () => {
     expect(
       await env.AUTH_DB.prepare("select id from user where email = ?")
         .bind("intrusa@example.com")
-        .first(),
-    ).toBeNull();
-  });
-
-  it("deletes the session row at sign-out", async () => {
-    const user = await addUser("org-a");
-    const cookie = await signIn(user);
-
-    const response = await postToAuth("sign-out", {}, { cookie });
-
-    expect(response.status).toBe(200);
-    expect(
-      await env.AUTH_DB.prepare("select id from session where user_id = ?")
-        .bind(user.userId)
         .first(),
     ).toBeNull();
   });

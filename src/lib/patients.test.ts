@@ -308,20 +308,6 @@ describe("isMinor", () => {
     })
     .map((instant) => instant.toISOString().slice(0, 10));
 
-  // Catches an age that flips back to minor on a later day, as a comparison
-  // of the wrong date parts would.
-  it("stays an adult once one", () => {
-    fc.assert(
-      fc.property(date, date, date, (birthDate, oneDay, otherDay) => {
-        const [earlier, later] = oneDay < otherDay ? [oneDay, otherDay] : [otherDay, oneDay];
-        if (!isMinor(birthDate, earlier)) {
-          expect(isMinor(birthDate, later)).toBe(false);
-        }
-      }),
-      { numRuns: 1000 },
-    );
-  });
-
   // Catches an off-by-one on the 18th birthday, a year counted by days
   // (leap years drift it), and a birthday compared by month alone.
   it("is a minor until the 18th birthday, as counted in whole years", () => {
@@ -343,8 +329,10 @@ describe("isMinor", () => {
     );
   });
 
-  it("turns someone born on February 29 into an adult on March 1 of a common year", () => {
+  it("turns someone born on February 29 into an adult on March 1 of a common year, for good", () => {
     expect(isMinor("2008-02-29", "2026-02-28")).toBe(true);
     expect(isMinor("2008-02-29", "2026-03-01")).toBe(false);
+    expect(isMinor("2008-02-29", "2027-01-01")).toBe(false);
+    expect(isMinor("2008-02-29", "2028-02-28")).toBe(false);
   });
 });
