@@ -402,7 +402,7 @@ describe("Meta's WhatsApp webhook", () => {
     const unreadable = { value: { metadata: { phone_number_id: phoneNumberId } } };
     const body = JSON.stringify({
       ...payload,
-      entry: [{ ...payload.entry[0], changes: [unreadable, ...payload.entry[0]!.changes] }],
+      entry: [{ changes: [unreadable, ...payload.entry[0]!.changes] }],
     });
 
     const response = await handleWhatsappWebhook(post(body), bindingsFor(organizationId));

@@ -97,6 +97,7 @@ describe("signing in at /api/auth", () => {
 
   it("refuses a deactivated member as banned, and lets them in again once reactivated", async () => {
     const user = await addUser("org-a");
+    await signIn(user);
     await accountsFor(authEnv).ban(user.userId);
 
     const refused = await postToAuth("sign-in/email", user);

@@ -329,8 +329,10 @@ describe("isMinor", () => {
     );
   });
 
-  it("turns someone born on February 29 into an adult on March 1 of a common year", () => {
+  it("turns someone born on February 29 into an adult on March 1 of a common year, for good", () => {
     expect(isMinor("2008-02-29", "2026-02-28")).toBe(true);
     expect(isMinor("2008-02-29", "2026-03-01")).toBe(false);
+    expect(isMinor("2008-02-29", "2027-01-01")).toBe(false);
+    expect(isMinor("2008-02-29", "2028-02-28")).toBe(false);
   });
 });
