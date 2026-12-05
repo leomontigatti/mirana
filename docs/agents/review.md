@@ -62,8 +62,8 @@ still change their password); a clinical note edited without keeping its earlier
 numbers, appointment times, clinical text) that reaches a log, an error message, an alert or a
 Worker log line.
 
-**Who acts concurrently**, for weighing a race (the `implement` skill, step 2). underthing is not
-deployed, so these actors are expected, not measured. Inside one `organization`: `receptionist`s at
+**Who acts concurrently**, for weighing a race (the `implement` skill, step 2). No clinic uses
+underthing yet, so these actors are expected, not measured. Inside one `organization`: `receptionist`s at
 a front desk booking, rescheduling and cancelling into the same rooms and hours; `practitioner`s and
 `admin`s editing the `schedule`s, `timeOff` and `closure`s those `appointment`s sit in; and the
 object's alarm sending the outbox (a `reminder`) about the same appointments, which awaits Meta
@@ -72,7 +72,7 @@ mid-send and so lets a booking change in between; and `admin`s retiming a `templ
 share no rows, so organizations never race each other. Two receptionists taking the same free slot
 is the everyday race, and the object turns it into a refusal the second one sees: it runs one
 event at a time and checks and writes a booking in one synchronous transaction
-([ADR-0008](../adr/0008-cloudflare-workers-one-object-per-organization.md), ADR-0003). The expected peaks are the start of the clinic day and an agenda opening. Once deployed,
+([ADR-0008](../adr/0008-cloudflare-workers-one-object-per-organization.md), ADR-0003). The expected peaks are the start of the clinic day and an agenda opening. Once a clinic uses it,
 measure appointments created per minute per `office`.
 
 ## Formal verification

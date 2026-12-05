@@ -5,8 +5,8 @@ have no value and must not be guessed at.
 
 ## Shape
 
-One Cloudflare Worker, `underthing` (`wrangler.jsonc`), at
-<https://underthing.leomontigatti.workers.dev>, on Workers Paid, US$5/month
+One Cloudflare Worker, `underthing` (`wrangler.jsonc`), at <https://app.underthing.dev>,
+a custom domain in the `underthing.dev` zone with no `workers.dev` address, on Workers Paid, US$5/month
 ([ADR-0008](../adr/0008-cloudflare-workers-one-object-per-organization.md)). It serves
 the app and holds one SQLite-backed Durable Object per organization (`ORGANIZATION`,
 class `Organization`), which keeps all of that organization's data and applies its own
@@ -20,9 +20,9 @@ deploys nothing.
 
 ## Status
 
-Not deployed for a real organization. Still TBD:
+Deployed with one organization, `rubens` ("Ruben's"), and no real patient data yet. Still
+TBD:
 
-- The Cloudflare account that owns production, the domain and the DNS record for the app.
 - Backups of the objects' storage beyond Cloudflare's own (below).
 - Alerting channel and who receives it.
 
@@ -66,7 +66,8 @@ expects and messages to patients go out from);
 to, which the templates page submits templates to and whose template status events
 the webhook stores; and `WHATSAPP_ORGANIZATION_ID`, the organization its messages
 and templates are stored in. Without the account id the templates page shows
-submitting disabled, and the Worker logs which setting is missing. In Meta's app dashboard, subscribe the webhook to every field
+submitting disabled, and the Worker logs which setting is missing. In Meta's app dashboard, the webhook's callback URL is
+`https://app.underthing.dev/api/whatsapp`; subscribe it to every field
 it reads (`src/server/whatsapp-webhook.ts`): `messages` (patients' messages and
 delivery statuses), `message_template_status_update` (a template's review),
 `template_category_update` (Meta moving a template to another category),
@@ -107,10 +108,10 @@ lockout: anyone who knew a receptionist's email could otherwise lock her out.
   `Demasiados intentos. Esperá un minuto y probá de nuevo.` A clinic's staff behind one
   router share an address, and so share the 10.
 - **Cloudflare's rate-limiting rule**, which stops a flood before it reaches the Worker. It
-  is set by hand in the dashboard, and only works once the Worker is served on a custom
-  domain in a zone of the account (**TBD**, above): rules belong to a zone, and none run on
-  `workers.dev`. Once the domain serves the app, turn the `workers.dev` address off
-  (`workers_dev: false` in `wrangler.jsonc`), or it is a way around the rule.
+  is set by hand in the dashboard of the `underthing.dev` zone, where it is in place:
+  rules belong to a zone, and none run on `workers.dev`. So `wrangler.jsonc` serves the
+  Worker on its custom domain only (`workers_dev: false`), or that address would be a way
+  around the rule.
 
 To set the rule, in the zone that serves the app:
 
@@ -125,12 +126,12 @@ To set the rule, in the zone that serves the app:
    allows it.
 6. **Deploy**.
 
-Check it from a shell, against the app's domain, with thirty bad sign-ins in a row:
+Check it from a shell, with thirty bad sign-ins in a row:
 
 ```sh
 for attempt in $(seq 30); do
-  curl -s -o /dev/null -w '%{http_code}\n' -X POST https://<domain>/api/auth/sign-in/email \
-    -H 'content-type: application/json' -H 'origin: https://<domain>' \
+  curl -s -o /dev/null -w '%{http_code}\n' -X POST https://app.underthing.dev/api/auth/sign-in/email \
+    -H 'content-type: application/json' -H 'origin: https://app.underthing.dev' \
     -d '{"email":"nobody@example.com","password":"x"}'
 done
 ```
