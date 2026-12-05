@@ -96,6 +96,21 @@ describe("a socket opened as an active member", () => {
     expect(await admin.next()).toEqual(expect.arrayContaining(["calendar", "toReschedule"]));
   });
 
+  it("hears calendar and toReschedule after another member changes an appointment's status", async () => {
+    const booking = await aBookableWorld();
+    const booked = await bookMartina(booking);
+    const admin = await openLiveSocket(world.organization, adminCaller);
+
+    expectOk(
+      await world.organization.changeAppointmentStatus(world.receptionist, {
+        appointmentId: booked.id,
+        status: "confirmed",
+      }),
+    );
+
+    expect(await admin.next()).toEqual(expect.arrayContaining(["calendar", "toReschedule"]));
+  });
+
   it("hears inbox when another member takes a conversation over", async () => {
     expectOk(await patientWrites("Hola"));
     const [conversation] = expectOk(
