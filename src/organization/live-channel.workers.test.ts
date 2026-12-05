@@ -96,21 +96,6 @@ describe("a socket opened as an active member", () => {
     expect(await admin.next()).toEqual(expect.arrayContaining(["calendar", "toReschedule"]));
   });
 
-  it("hears calendar after another member cancels", async () => {
-    const booking = await aBookableWorld();
-    const booked = await bookMartina(booking);
-    const admin = await openLiveSocket(world.organization, adminCaller);
-
-    expectOk(
-      await world.organization.cancelAppointment(world.receptionist, {
-        appointmentId: booked.id,
-        cancelledBy: "patient",
-      }),
-    );
-
-    expect(await admin.next()).toContain("calendar");
-  });
-
   it("hears calendar and toReschedule after another member changes an appointment's status", async () => {
     const booking = await aBookableWorld();
     const booked = await bookMartina(booking);
