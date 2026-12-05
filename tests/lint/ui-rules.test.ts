@@ -478,10 +478,6 @@ export const Without = (props: { onKeyDown?: () => void; onBlur?: () => void }) 
     expect(found.map(text).join()).toContain("coding-standards.md");
   });
 
-  it("leave shadcn's sidebar its shortcut", () => {
-    expect(codes(existing("src/components/ui/sidebar.tsx"))).toEqual([]);
-  });
-
   // "\u2014" is the em dash, written as its escape so this file holds none.
   const emDashProbe = probe(
     "em-dash.tsx",
@@ -571,6 +567,7 @@ export const parts = [AlertDialog, AlertDialogTitle];
   const uiComponents = [
     existing("src/components/ui/input.tsx"),
     existing("src/components/ui/select.tsx"),
+    existing("src/components/ui/sidebar.tsx"),
     existing("src/components/ui/trace.tsx"),
   ];
 
