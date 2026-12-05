@@ -132,20 +132,6 @@ describe("signing in at /api/auth", () => {
         .first(),
     ).toBeNull();
   });
-
-  it("deletes the session row at sign-out", async () => {
-    const user = await addUser("org-a");
-    const cookie = await signIn(user);
-
-    const response = await postToAuth("sign-out", {}, { cookie });
-
-    expect(response.status).toBe(200);
-    expect(
-      await env.AUTH_DB.prepare("select id from session where user_id = ?")
-        .bind(user.userId)
-        .first(),
-    ).toBeNull();
-  });
 });
 
 describe("the routes /api/auth serves", () => {

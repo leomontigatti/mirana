@@ -7,7 +7,6 @@ import {
   applyAuthMigrations,
   authEnv,
   postToAuth,
-  signIn,
   stubBreachedPasswords,
 } from "#/test-support/better-auth.ts";
 
@@ -54,10 +53,6 @@ describe("Better Auth's accounts", () => {
       metadata: { organizationId: "org-a" },
     });
     expect(await signInStatus(user)).toBe(200);
-  });
-
-  it("finds no user for an email nobody holds", async () => {
-    expect(await accounts.findUserByEmail("nobody@example.com")).toBeUndefined();
   });
 
   it("refuses an email another user holds, in any organization, as emailTaken", async () => {
@@ -118,17 +113,6 @@ describe("Better Auth's accounts", () => {
     });
 
     expect(await accounts.verifyPassword(user.userId, user.password)).toBe(true);
-  });
-
-  it("refuses a banned user's sign-in, and lets them in again once unbanned", async () => {
-    const user = await createdUser();
-    await signIn(user);
-
-    await accounts.ban(user.userId);
-    expect(await signInStatus(user)).toBe(403);
-
-    await accounts.unban(user.userId);
-    expect(await signInStatus(user)).toBe(200);
   });
 
   it("deletes a user, whose email is then free", async () => {

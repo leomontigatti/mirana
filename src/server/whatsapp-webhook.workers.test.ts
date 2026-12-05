@@ -399,10 +399,7 @@ describe("Meta's WhatsApp webhook", () => {
   it("stores a call's other changes when one does not read at all, keeping it apart for its number", async () => {
     const { organizationId, organization } = await setUpTestOrganization();
     const payload = metaPayload();
-    const unreadable = {
-      field: "messages",
-      value: { metadata: { phone_number_id: phoneNumberId }, statuses: "not a list" },
-    };
+    const unreadable = { value: { metadata: { phone_number_id: phoneNumberId } } };
     const body = JSON.stringify({
       ...payload,
       entry: [{ ...payload.entry[0], changes: [unreadable, ...payload.entry[0]!.changes] }],
@@ -414,7 +411,7 @@ describe("Meta's WhatsApp webhook", () => {
     expect(await storedMessages(organization)).toEqual([
       expect.objectContaining({ whatsappId: "wamid.HBgNNTQ5MzUxNDQ0MDAwMBUCABIYFjNFQjBDMEE" }),
     ]);
-    expect(await rejectedIssues(organization)).toEqual([{ issues: ["statuses"] }]);
+    expect(await rejectedIssues(organization)).toEqual([{ issues: ["field"] }]);
   });
 
   it("stores a change's messages beside its statuses when those are not a list, keeping them apart", async () => {
