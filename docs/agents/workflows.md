@@ -43,8 +43,7 @@ PR is ready to merge. Stop only if the seams are unclear.
 ## Worktrees here
 
 Beyond `THREADS.md`: the `t3.json` setup script installs dependencies before the
-agent starts, and copies the main checkout's `.env` into a new worktree that has none. The
-`.env` is optional and `.env.local` is never copied: it holds the worktree's own port
+agent starts; a worktree needs no `.env`
 ([local-development.md](../operations/local-development.md)). A worktree's own dev port
 comes on its first `pnpm dev`
 ([local-development.md](../operations/local-development.md#one-port-per-worktree)); its state stays
