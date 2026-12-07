@@ -1,4 +1,4 @@
-import { and, desc, eq, inArray, isNotNull, ne, sql } from "drizzle-orm";
+import { and, desc, eq, isNotNull, ne, sql } from "drizzle-orm";
 import type { SQLWrapper } from "drizzle-orm";
 
 import { reactionType } from "#/lib/reactions.ts";
@@ -12,6 +12,7 @@ import type {
 import type { MediaType } from "#/lib/whatsapp-messages.ts";
 
 import { recordAudit } from "#/organization/audit.ts";
+import { inList } from "#/organization/database.ts";
 import type { Database, Writer } from "#/organization/database.ts";
 import {
   addsToOpen,
@@ -78,7 +79,7 @@ function lastPatientMessages(database: Database, conversationIds: SQLWrapper) {
     .from(whatsappMessage)
     .where(
       and(
-        inArray(whatsappMessage.conversationId, conversationIds),
+        inList(whatsappMessage.conversationId, conversationIds),
         eq(whatsappMessage.direction, "incoming"),
         // A reaction says nothing of what the handoff is about.
         ne(whatsappMessage.type, reactionType),

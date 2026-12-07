@@ -1,6 +1,6 @@
 import { tz } from "@date-fns/tz";
 import { format } from "date-fns";
-import { and, count, eq, inArray, isNotNull, ne } from "drizzle-orm";
+import { and, count, eq, isNotNull, ne } from "drizzle-orm";
 
 import { activeAppointmentStatuses } from "#/lib/appointments.ts";
 import { moveRefusal } from "#/lib/proposals.ts";
@@ -10,6 +10,7 @@ import { present } from "#/lib/present.ts";
 
 import { rescheduleAppointment } from "#/organization/appointment-changes.ts";
 import { asRange, findFreeTimes, meets } from "#/organization/availability.ts";
+import { inList } from "#/organization/database.ts";
 import type { Database, Writer } from "#/organization/database.ts";
 import type { Acting } from "#/organization/members.ts";
 import { appointment, medicalService, practitioner } from "#/organization/schema.ts";
@@ -91,7 +92,7 @@ function patientBusyAt(writer: Writer, moving: MoveFacts, window: { start: Date;
       and(
         eq(appointment.patientId, moving.patientId),
         ne(appointment.id, moving.id),
-        inArray(appointment.status, [...activeAppointmentStatuses]),
+        inList(appointment.status, [...activeAppointmentStatuses]),
         meets(appointment, window),
       ),
     )

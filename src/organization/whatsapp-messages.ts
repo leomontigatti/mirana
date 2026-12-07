@@ -1,4 +1,4 @@
-import { and, eq, exists, gt, inArray, isNull, lte, max, not, or } from "drizzle-orm";
+import { and, eq, exists, gt, isNull, lte, max, not, or } from "drizzle-orm";
 
 import { whatsappMessageStatuses } from "#/lib/whatsapp-messages.ts";
 import type {
@@ -13,6 +13,7 @@ import { phoneSpellings } from "#/lib/phones.ts";
 import { present } from "#/lib/present.ts";
 import { reactionType, takesBack } from "#/lib/reactions.ts";
 
+import { inList } from "#/organization/database.ts";
 import type { Database, Writer } from "#/organization/database.ts";
 import { guardian, patient } from "#/organization/schema.ts";
 import {
@@ -58,7 +59,7 @@ function conversationWith(tx: Writer, phone: string): string {
 /**
  * The patients whose messages go to `phone`: through the guardian who is
  * their message contact, or to their own phone when no guardian is. A query,
- * to run with `.all()` or to pass to an `inArray` as a subquery: a number may
+ * to run with `.all()` or to pass to an `inList` as a subquery: a number may
  * reach more patients than one statement binds.
  */
 export function patientsReachedAt(tx: Writer, phone: string) {
@@ -71,7 +72,7 @@ export function patientsReachedAt(tx: Writer, phone: string) {
         and(
           eq(guardian.patientId, patient.id),
           eq(guardian.messageContact, true),
-          withPhone ? inArray(guardian.phone, spellings) : undefined,
+          withPhone ? inList(guardian.phone, spellings) : undefined,
         ),
       );
   return tx
@@ -80,7 +81,7 @@ export function patientsReachedAt(tx: Writer, phone: string) {
     .where(
       or(
         exists(contactGuardian(true)),
-        and(inArray(patient.phone, spellings), not(exists(contactGuardian(false)))),
+        and(inList(patient.phone, spellings), not(exists(contactGuardian(false)))),
       ),
     );
 }
@@ -124,7 +125,7 @@ export function relinkPatient(tx: Writer, patientId: string) {
   const conversations = tx
     .select({ id: conversation.id, phone: conversation.phone })
     .from(conversation)
-    .where(or(inArray(conversation.id, linked), inArray(conversation.phone, phones)))
+    .where(or(inList(conversation.id, linked), inList(conversation.phone, phones)))
     .all();
   for (const { id, phone } of conversations) {
     linkPatients(tx, id, phone);

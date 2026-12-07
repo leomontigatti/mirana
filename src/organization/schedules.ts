@@ -1,7 +1,7 @@
 import { practiceTimeZone } from "#/lib/dates.ts";
 import { tz } from "@date-fns/tz";
 import { format } from "date-fns";
-import { and, asc, eq, gt, inArray, ne, or } from "drizzle-orm";
+import { and, asc, eq, gt, ne, or } from "drizzle-orm";
 
 import { changedFields, createdFields } from "#/lib/audit-fields.ts";
 import { activeAppointmentStatuses } from "#/lib/appointments.ts";
@@ -26,6 +26,7 @@ import type {
 
 import { recordAudit } from "#/organization/audit.ts";
 import { settlingToReschedule } from "#/organization/change-messages.ts";
+import { inList } from "#/organization/database.ts";
 import type { Database, Writer } from "#/organization/database.ts";
 import type { Acting } from "#/organization/members.ts";
 import { findPractitioner } from "#/organization/practitioners.ts";
@@ -277,7 +278,7 @@ function findHoldingAppointment(
       and(
         eq(appointment.roomId, candidate.roomId),
         ne(appointment.practitionerId, candidate.practitionerId),
-        inArray(appointment.status, [...activeAppointmentStatuses]),
+        inList(appointment.status, [...activeAppointmentStatuses]),
         gt(appointment.endsAt, Date.now()),
       ),
     )

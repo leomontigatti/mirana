@@ -1,4 +1,4 @@
-import { and, asc, eq, inArray, isNull } from "drizzle-orm";
+import { and, asc, eq, isNull } from "drizzle-orm";
 import * as z from "zod";
 import { errorClass, log } from "#/lib/log.ts";
 
@@ -7,7 +7,7 @@ import { withoutWhisperCredits } from "#/lib/whisper-credits.ts";
 
 import { recordTranscription } from "#/organization/assistant-usage.ts";
 import type { CommunicationRules } from "#/organization/communication-rules.ts";
-import { boundAsOne } from "#/organization/database.ts";
+import { inList } from "#/organization/database.ts";
 import type { Database } from "#/organization/database.ts";
 import type { WhatsappCloud } from "#/organization/graph-api.ts";
 import type { Transcriber } from "#/organization/transcription.ts";
@@ -55,7 +55,7 @@ function untranscribed(database: Database, messageIds: string[]) {
     .from(whatsappMessage)
     .where(
       and(
-        inArray(whatsappMessage.id, boundAsOne(messageIds)),
+        inList(whatsappMessage.id, messageIds),
         eq(whatsappMessage.direction, "incoming"),
         eq(whatsappMessage.type, "audio"),
         isNull(whatsappMessage.text),

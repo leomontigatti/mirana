@@ -1,6 +1,7 @@
-import { and, eq, gte, inArray, or } from "drizzle-orm";
+import { and, eq, gte, or } from "drizzle-orm";
 import { alias } from "drizzle-orm/sqlite-core";
 
+import { inList } from "#/organization/database.ts";
 import type { Database } from "#/organization/database.ts";
 import { lateReply } from "#/organization/late-reply-schema.ts";
 import { outboxMessage, whatsappMessage } from "#/organization/whatsapp-schema.ts";
@@ -23,7 +24,7 @@ export function reopensWithdrawn(database: Database, messageIds: string[]): Set<
     .select({ messageId: outboxMessage.whatsappMessageId, state: lateReply.state })
     .from(outboxMessage)
     .innerJoin(lateReply, eq(lateReply.reopenId, outboxMessage.id))
-    .where(inArray(outboxMessage.whatsappMessageId, messageIds))
+    .where(inList(outboxMessage.whatsappMessageId, messageIds))
     .all();
   const kept = new Set(rows.filter((row) => row.state !== "withdrawn").map((row) => row.messageId));
   return new Set(

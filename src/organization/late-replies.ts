@@ -1,4 +1,4 @@
-import { and, asc, eq, gte, inArray, isNull, ne, or, sql } from "drizzle-orm";
+import { and, asc, eq, gte, isNull, ne, or, sql } from "drizzle-orm";
 
 import { lateReplyChanceMs, lateReplyReferenceSchema } from "#/lib/conversation-holds.ts";
 import type { LateReplyReference } from "#/lib/conversation-holds.ts";
@@ -11,6 +11,7 @@ import type { OutboxDropReason } from "#/lib/outbox.ts";
 import { recordAudit } from "#/organization/audit.ts";
 import type { Answerer } from "#/organization/conversation-access.ts";
 import { organizationName } from "#/organization/members.ts";
+import { inList } from "#/organization/database.ts";
 import type { Database, Writer } from "#/organization/database.ts";
 import type { WhatsappCloud } from "#/organization/graph-api.ts";
 import type { Acting } from "#/organization/members.ts";
@@ -43,9 +44,7 @@ function greetedAt(tx: Writer, phone: string) {
   const names = tx
     .select({ firstName: patient.firstName, chosenName: patient.chosenName })
     .from(patient)
-    .where(
-      and(inArray(patient.id, patientsReachedAt(tx, phone)), eq(patient.whatsappConsent, true)),
-    )
+    .where(and(inList(patient.id, patientsReachedAt(tx, phone)), eq(patient.whatsappConsent, true)))
     .orderBy(asc(patient.firstName))
     .all()
     .map((one) => one.chosenName ?? one.firstName);
@@ -106,7 +105,7 @@ function reopenFor(tx: Writer, conversationId: string) {
       and(
         eq(lateReply.conversationId, conversationId),
         eq(lateReply.state, "waiting"),
-        inArray(outboxMessage.state, ["queued", "sent"]),
+        inList(outboxMessage.state, ["queued", "sent"]),
         gte(outboxMessage.createdAt, since),
         or(isNull(whatsappMessage.status), ne(whatsappMessage.status, "failed")),
       ),

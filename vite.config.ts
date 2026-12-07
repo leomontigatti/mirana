@@ -183,6 +183,13 @@ const alertDialogImports = {
   message:
     "A confirmation is a ConfirmDialog (src/components/confirm-dialog.tsx), which holds its question, its description and its buttons in one shape (docs/agents/style-guide.md, Confirming an action).",
 };
+// drizzle-orm and every module of it, since each dialect's expressions re-export both.
+const drizzleListImports = {
+  group: ["drizzle-orm", "drizzle-orm/**"],
+  importNames: ["inArray", "notInArray"],
+  message:
+    "inArray binds a parameter per value, past the 100 the object's SQLite allows a query: use inList or notInList from src/organization/database.ts (docs/agents/coding-standards.md#underthing-rules).",
+};
 // Where a network call belongs, for the ban on the global `fetch` below.
 const fetchBan =
   "A network call goes through the module that owns its boundary, where tests inject a fetcher: Meta's Graph API through src/organization/graph-api.ts (whatsappCloudFor, metaSignupFor), typed with its Fetcher. A new external service gets a module of its own, added to this rule's override in vite.config.ts.";
@@ -350,7 +357,7 @@ export default defineConfig({
         "error",
         {
           paths: [effectImports],
-          patterns: [alertDialogImports],
+          patterns: [alertDialogImports, drizzleListImports],
         },
       ],
       "typescript/consistent-type-assertions": ["error", { assertionStyle: "never" }],
@@ -561,7 +568,10 @@ export default defineConfig({
         // The one home of an effect: a hook with a name. shadcn's own components keep theirs.
         files: ["src/hooks/**", "src/components/ui/**"],
         rules: {
-          "no-restricted-imports": ["error", { patterns: [alertDialogImports] }],
+          "no-restricted-imports": [
+            "error",
+            { patterns: [alertDialogImports, drizzleListImports] },
+          ],
         },
       },
       {
@@ -576,7 +586,10 @@ export default defineConfig({
         // The one place a confirmation is drawn, on the ui AlertDialog.
         files: ["src/components/confirm-dialog.tsx"],
         rules: {
-          "no-restricted-imports": ["error", { paths: [effectImports] }],
+          "no-restricted-imports": [
+            "error",
+            { paths: [effectImports], patterns: [drizzleListImports] },
+          ],
         },
       },
       {

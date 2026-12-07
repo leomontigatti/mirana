@@ -246,10 +246,12 @@ These come from [ADR-0008](../adr/0008-cloudflare-workers-one-object-per-organiz
 - **A query binds at most 100 parameters** in the object's SQLite, and throws past
   that. A list that grows with the organization's data (members, patients, messages,
   templates) is inserted a row per statement, as `notify()` in
-  `src/organization/notifications.ts` does, and reaches an `inArray` as a subquery,
-  never as an array of ids: the query that reads it, as `patientsReachedAt` in
-  `src/organization/whatsapp-messages.ts` is, or, for a list only held in memory (a
-  turn's messages, a webhook's statuses), `boundAsOne` in `src/organization/database.ts`.
+  `src/organization/notifications.ts` does. A query matches a column against a list
+  with `inList` or `notInList` in `src/organization/database.ts`: an array binds as one
+  JSON parameter however long it is, and a query that reads the list, as
+  `patientsReachedAt` in `src/organization/whatsapp-messages.ts` does, runs as a
+  subquery. Lint (`no-restricted-imports` in `vite.config.ts`) rejects Drizzle's
+  `inArray` and `notInArray`, which bind a parameter per value.
 - **Instants are integers**, Unix milliseconds in UTC; a span is `[start, end)`.
   Local times are derived from the practice's zone, `practiceTimeZone` in
   `src/lib/dates.ts`, never stored bare.

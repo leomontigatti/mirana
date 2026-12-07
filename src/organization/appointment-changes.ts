@@ -1,5 +1,5 @@
 import { practiceTimeZone } from "#/lib/dates.ts";
-import { and, asc, eq, inArray, ne, or } from "drizzle-orm";
+import { and, asc, eq, ne, or } from "drizzle-orm";
 
 import { actsForEveryone } from "#/lib/access.ts";
 import { decideStatusChange, decideUndo } from "#/lib/appointment-statuses.ts";
@@ -36,6 +36,7 @@ import type { DayAppointment } from "#/organization/appointments.ts";
 import { recordAudit } from "#/organization/audit.ts";
 import { dropChangeMessages, queueChangeMessage } from "#/organization/change-messages.ts";
 import { asRange, meets } from "#/organization/availability.ts";
+import { inList } from "#/organization/database.ts";
 import type { Database, Writer } from "#/organization/database.ts";
 import type { Acting } from "#/organization/members.ts";
 import { withdrawCancellation } from "#/organization/notifications.ts";
@@ -344,7 +345,7 @@ function practitionerTimeTaken(writer: Writer, placed: Placed): boolean {
         eq(appointment.practitionerId, placed.practitionerId),
         ne(appointment.id, placed.id),
         eq(appointment.overbooking, false),
-        inArray(appointment.status, [...activeAppointmentStatuses]),
+        inList(appointment.status, [...activeAppointmentStatuses]),
         meets(appointment, placed.during),
       ),
     )

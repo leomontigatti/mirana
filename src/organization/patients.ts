@@ -1,4 +1,4 @@
-import { and, asc, count, desc, eq, inArray, max, ne, or } from "drizzle-orm";
+import { and, asc, count, desc, eq, max, ne, or } from "drizzle-orm";
 import * as z from "zod";
 
 import { changedFields, createdFields } from "#/lib/audit-fields.ts";
@@ -25,6 +25,7 @@ import type {
 } from "#/lib/patients.ts";
 
 import { recordAudit } from "#/organization/audit.ts";
+import { inList } from "#/organization/database.ts";
 import type { Database, Writer } from "#/organization/database.ts";
 import type { Acting } from "#/organization/members.ts";
 import { isHeldUnder, liftOptOutHold, optOutPendingSince } from "#/organization/opt-out-holds.ts";
@@ -319,7 +320,7 @@ function conversationOf(database: Database, acting: Acting, found: { id: string;
     .leftJoin(whatsappMessage, eq(whatsappMessage.conversationId, conversation.id))
     .where(
       and(
-        inArray(conversation.phone, phoneSpellings(contact?.phone ?? found.phone)),
+        inList(conversation.phone, phoneSpellings(contact?.phone ?? found.phone)),
         readerOf(database, acting).visible,
       ),
     )

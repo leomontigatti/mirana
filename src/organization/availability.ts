@@ -1,6 +1,6 @@
 import { tz } from "@date-fns/tz";
 import { format } from "date-fns";
-import { and, asc, eq, gt, gte, inArray, isNull, lt, lte, ne, or } from "drizzle-orm";
+import { and, asc, eq, gt, gte, isNull, lt, lte, ne, or } from "drizzle-orm";
 
 import { actsForEveryone } from "#/lib/access.ts";
 import { activeAppointmentStatuses } from "#/lib/appointments.ts";
@@ -11,6 +11,7 @@ import { present } from "#/lib/present.ts";
 import { toTimeRange } from "#/lib/time-ranges.ts";
 import type { TimeRange } from "#/lib/time-ranges.ts";
 
+import { inList } from "#/organization/database.ts";
 import type { Writer } from "#/organization/database.ts";
 import type { Acting } from "#/organization/members.ts";
 import { findPractitioner } from "#/organization/practitioners.ts";
@@ -121,7 +122,7 @@ function findBusy(
   excludeAppointmentId: string | undefined,
 ) {
   const holding = and(
-    inArray(appointment.status, [...activeAppointmentStatuses]),
+    inList(appointment.status, [...activeAppointmentStatuses]),
     meets(appointment, range),
   );
   const busy = writer
@@ -148,7 +149,7 @@ function findBusy(
           .from(appointment)
           .where(
             and(
-              inArray(appointment.roomId, [...roomIds]),
+              inList(appointment.roomId, [...roomIds]),
               ne(appointment.practitionerId, practitionerId),
               holding,
             ),

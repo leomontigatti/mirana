@@ -1,4 +1,4 @@
-import { and, asc, eq, gt, gte, inArray, isNull, or } from "drizzle-orm";
+import { and, asc, eq, gt, gte, isNull, or } from "drizzle-orm";
 import type { SQL } from "drizzle-orm";
 
 import { actsForEveryone } from "#/lib/access.ts";
@@ -17,7 +17,7 @@ import type { MemberReference } from "#/lib/staff.ts";
 import type { TimeRange } from "#/lib/time-ranges.ts";
 
 import { asRange, meets } from "#/organization/availability.ts";
-import { boundAsOne } from "#/organization/database.ts";
+import { inList } from "#/organization/database.ts";
 import type { Writer } from "#/organization/database.ts";
 import type { Acting } from "#/organization/members.ts";
 import {
@@ -106,7 +106,7 @@ function upcomingAppointments(writer: Writer, acting: Acting) {
     .innerJoin(office, eq(office.id, room.officeId))
     .where(
       and(
-        inArray(appointment.status, ["booked", "confirmed"]),
+        inList(appointment.status, ["booked", "confirmed"]),
         gt(appointment.startsAt, Date.now()),
         actsForEveryone(acting) ? undefined : eq(member.userId, acting.userId),
       ),
@@ -139,7 +139,7 @@ function workingTimeOf(writer: Writer, practitionerIds: string[], reach: TimeRan
     .innerJoin(office, and(eq(office.id, room.officeId), eq(office.active, true)))
     .where(
       and(
-        inArray(schedule.practitionerId, boundAsOne(practitionerIds)),
+        inList(schedule.practitionerId, practitionerIds),
         or(isNull(schedule.lastDate), gte(schedule.lastDate, today(practiceTimeZone))),
       ),
     )
@@ -151,7 +151,7 @@ function workingTimeOf(writer: Writer, practitionerIds: string[], reach: TimeRan
       endsAt: timeOff.endsAt,
     })
     .from(timeOff)
-    .where(and(inArray(timeOff.practitionerId, boundAsOne(practitionerIds)), meets(timeOff, reach)))
+    .where(and(inList(timeOff.practitionerId, practitionerIds), meets(timeOff, reach)))
     .all();
   const closures = writer
     .select({ startsAt: closure.startsAt, endsAt: closure.endsAt })
@@ -208,7 +208,7 @@ function upcomingWhere(writer: Writer, which: SQL | undefined) {
       and(
         which,
         gt(appointment.startsAt, Date.now()),
-        inArray(appointment.status, ["booked", "confirmed"]),
+        inList(appointment.status, ["booked", "confirmed"]),
       ),
     )
     .all()
@@ -236,7 +236,7 @@ function listedAmong(writer: Writer, which: SQL | undefined) {
  */
 export function listedIds(writer: Writer, practitionerIds: string[] | null): Set<string> {
   const which =
-    practitionerIds === null ? undefined : inArray(appointment.practitionerId, practitionerIds);
+    practitionerIds === null ? undefined : inList(appointment.practitionerId, practitionerIds);
   return new Set(listedAmong(writer, which).map((row) => row.id));
 }
 
@@ -326,7 +326,7 @@ export function countToReschedule(writer: Writer, acting: Acting): ToRescheduleC
     .select({ id: practitioner.id })
     .from(practitioner)
     .where(actsForEveryone(acting) ? undefined : eq(practitioner.memberId, acting.userId));
-  const listed = listedAmong(writer, inArray(appointment.practitionerId, practitionerIds));
+  const listed = listedAmong(writer, inList(appointment.practitionerId, practitionerIds));
   return { ok: true, count: listed.length };
 }
 

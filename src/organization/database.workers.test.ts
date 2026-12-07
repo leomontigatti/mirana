@@ -1,10 +1,11 @@
 import { eq } from "drizzle-orm";
+import type { SQL } from "drizzle-orm";
 import { runInDurableObject } from "cloudflare:test";
 import { describe, expect, it } from "vite-plus/test";
 
-import { openDatabase } from "#/organization/database.ts";
+import { inList, notInList, openDatabase } from "#/organization/database.ts";
 import type { Database } from "#/organization/database.ts";
-import { setUpTestOrganization } from "#/organization/organization.test-support.ts";
+import { inStorage, setUpTestOrganization } from "#/organization/organization.test-support.ts";
 import { insurer, office } from "#/organization/schema.ts";
 
 // The tables a committed transaction reports come from the SQL Drizzle logs,
@@ -117,5 +118,67 @@ describe("the tables a transaction reports", () => {
     });
 
     expect(reports).toEqual([[]]);
+  });
+});
+
+// The object's SQLite binds at most 100 parameters a query; a list reaches a query
+// through `inList` as one, whatever its length and its column's type.
+
+async function inOffices(read: (database: Database) => string[]) {
+  const { organization } = await setUpTestOrganization();
+  return inStorage(organization, (database) => {
+    database
+      .insert(office)
+      .values([
+        { id: "north", name: "Sede Norte", address: "Calle 1", active: true, createdAt: 1_000 },
+        { id: "south", name: "Sede Sur", address: "Calle 2", active: false, createdAt: 2_000 },
+      ])
+      .run();
+    return read(database).sort();
+  });
+}
+
+const names = (database: Database, where: SQL | undefined) =>
+  database
+    .select({ name: office.name })
+    .from(office)
+    .where(where)
+    .all()
+    .map((row) => row.name);
+
+describe("a list a query reads with inList", () => {
+  it("matches text values in a list of more than 100", async () => {
+    const ids = [...Array.from({ length: 150 }, (_, index) => `missing-${index}`), "south"];
+
+    expect(await inOffices((database) => names(database, inList(office.id, ids)))).toEqual([
+      "Sede Sur",
+    ]);
+  });
+
+  it("matches integer and boolean columns by their stored value", async () => {
+    const instants = [...Array.from({ length: 150 }, (_, index) => index), 1_000];
+
+    expect(
+      await inOffices((database) => names(database, inList(office.createdAt, instants))),
+    ).toEqual(["Sede Norte"]);
+    expect(await inOffices((database) => names(database, inList(office.active, [false])))).toEqual([
+      "Sede Sur",
+    ]);
+  });
+
+  it("matches nothing for an empty list, and everything outside it with notInList", async () => {
+    expect(await inOffices((database) => names(database, inList(office.id, [])))).toEqual([]);
+    expect(await inOffices((database) => names(database, notInList(office.id, ["north"])))).toEqual(
+      ["Sede Centro", "Sede Sur"],
+    );
+  });
+
+  it("reads a subquery as it is", async () => {
+    const south = (database: Database) =>
+      database.select({ id: office.id }).from(office).where(eq(office.active, false));
+
+    expect(
+      await inOffices((database) => names(database, notInList(office.id, south(database)))),
+    ).toEqual(["Sede Centro", "Sede Norte"]);
   });
 });

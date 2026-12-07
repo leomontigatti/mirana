@@ -1,4 +1,4 @@
-import { and, count, eq, inArray, ne, sql } from "drizzle-orm";
+import { and, count, eq, ne, sql } from "drizzle-orm";
 
 import { changedFields } from "#/lib/audit-fields.ts";
 import type { FormOfAddress } from "#/lib/communication-rules.ts";
@@ -24,6 +24,7 @@ import type {
 } from "#/lib/whatsapp-templates.ts";
 
 import { recordAudit } from "#/organization/audit.ts";
+import { inList } from "#/organization/database.ts";
 import type { Database, Writer } from "#/organization/database.ts";
 import type { WhatsappCloud } from "#/organization/graph-api.ts";
 import type { Acting } from "#/organization/members.ts";
@@ -241,7 +242,7 @@ function makesTooManyReminders(database: Database, templateId: string, timing: T
     .innerJoin(template, eq(template.id, medicalServiceTemplate.templateId))
     .where(
       and(
-        inArray(medicalServiceTemplate.medicalServiceId, picking),
+        inList(medicalServiceTemplate.medicalServiceId, picking),
         eq(template.timing, "before"),
         ne(template.id, templateId),
       ),

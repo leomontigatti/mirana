@@ -1,7 +1,7 @@
 import { practiceTimeZone } from "#/lib/dates.ts";
 import { tz } from "@date-fns/tz";
 import { format } from "date-fns";
-import { and, asc, eq, gte, inArray, isNull, lte, or } from "drizzle-orm";
+import { and, asc, eq, gte, isNull, lte, or } from "drizzle-orm";
 import type * as z from "zod";
 
 import { actsForEveryone } from "#/lib/access.ts";
@@ -22,6 +22,7 @@ import { selectDayAppointments, toDayAppointment } from "#/organization/appointm
 import type { DayAppointment } from "#/organization/appointments.ts";
 import { findFreeTimes, meets } from "#/organization/availability.ts";
 import { findCalendarOpening } from "#/organization/calendar-opening.ts";
+import { inList } from "#/organization/database.ts";
 import type { Writer } from "#/organization/database.ts";
 import type { Acting } from "#/organization/members.ts";
 import {
@@ -88,7 +89,7 @@ const daysInWeek = 7;
 function shownOnCalendar(includeCancelledAndNoShow: boolean) {
   return includeCancelledAndNoShow
     ? undefined
-    : inArray(appointment.status, [...activeAppointmentStatuses]);
+    : inList(appointment.status, [...activeAppointmentStatuses]);
 }
 
 function listRoomChoices(writer: Writer): RoomChoice[] {
@@ -253,7 +254,7 @@ function listServices(writer: Writer, practitionerIds: string[]): CalendarWeek["
     })
     .from(medicalService)
     .where(
-      and(inArray(medicalService.practitionerId, practitionerIds), eq(medicalService.active, true)),
+      and(inList(medicalService.practitionerId, practitionerIds), eq(medicalService.active, true)),
     )
     .orderBy(asc(medicalService.name), asc(medicalService.id))
     .all();

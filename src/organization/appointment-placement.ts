@@ -1,7 +1,7 @@
 import { practiceTimeZone } from "#/lib/dates.ts";
 import { tz } from "@date-fns/tz";
 import { format } from "date-fns";
-import { and, asc, eq, inArray, ne } from "drizzle-orm";
+import { and, asc, eq, ne } from "drizzle-orm";
 
 import { activeAppointmentStatuses } from "#/lib/appointments.ts";
 import { coveringSchedule, occurrencesDuring } from "#/lib/availability.ts";
@@ -17,6 +17,7 @@ import {
   meets,
 } from "#/organization/availability.ts";
 import type { AvailableStart } from "#/organization/availability.ts";
+import { inList } from "#/organization/database.ts";
 import type { Writer } from "#/organization/database.ts";
 import { appointment, office, practitioner, room, schedule } from "#/organization/schema.ts";
 
@@ -99,7 +100,7 @@ function findPresences(writer: Writer, roomId: string, span: TimeRange) {
     .where(
       and(
         eq(appointment.roomId, roomId),
-        inArray(appointment.status, [...activeAppointmentStatuses]),
+        inList(appointment.status, [...activeAppointmentStatuses]),
         meets(appointment, span),
       ),
     )
@@ -185,7 +186,7 @@ export function findPatientWarnings(
     .where(
       and(
         eq(appointment.patientId, patientId),
-        inArray(appointment.status, [...activeAppointmentStatuses]),
+        inList(appointment.status, [...activeAppointmentStatuses]),
         meets(appointment, localDay(span.start)),
         excludeId === undefined ? undefined : ne(appointment.id, excludeId),
       ),

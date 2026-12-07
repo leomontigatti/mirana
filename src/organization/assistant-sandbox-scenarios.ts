@@ -1,9 +1,10 @@
-import { and, asc, desc, eq, gt, inArray } from "drizzle-orm";
+import { and, asc, desc, eq, gt } from "drizzle-orm";
 
 import { sandboxStartSchema } from "#/lib/assistant-sandbox.ts";
 import type { SandboxStart, SandboxState } from "#/lib/assistant-sandbox.ts";
 import { fillTemplate, templateValues } from "#/lib/template-filling.ts";
 
+import { inList } from "#/organization/database.ts";
 import type { Database } from "#/organization/database.ts";
 import { organizationName } from "#/organization/members.ts";
 import { upcomingStatuses } from "#/organization/template-messages.ts";
@@ -54,7 +55,7 @@ function scenarioRows(database: Database) {
 
 /** An appointment a scenario can start from or go on with: booked or confirmed, and not begun. */
 function isUpcoming() {
-  return and(inArray(appointment.status, upcomingStatuses), gt(appointment.startsAt, Date.now()));
+  return and(inList(appointment.status, upcomingStatuses), gt(appointment.startsAt, Date.now()));
 }
 
 /** The upcoming appointment `appointmentId` with the number its patient is reached at, or `null`. */
@@ -69,7 +70,7 @@ export function scenarioOf(database: Database, appointmentId: string) {
 /** The upcoming appointments a sandbox can start from: those whose patient WhatsApp reaches. */
 export function listSandboxScenarios(database: Database) {
   const rows = scenarioRows(database)
-    .where(and(inArray(appointment.status, upcomingStatuses), gt(appointment.startsAt, Date.now())))
+    .where(and(inList(appointment.status, upcomingStatuses), gt(appointment.startsAt, Date.now())))
     .orderBy(asc(appointment.startsAt), asc(appointment.id))
     .limit(scenarioCount)
     .all();

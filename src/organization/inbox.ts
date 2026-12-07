@@ -1,4 +1,4 @@
-import { and, asc, count, desc, eq, exists, inArray, like, or, sql } from "drizzle-orm";
+import { and, asc, count, desc, eq, exists, like, or, sql } from "drizzle-orm";
 import type { SQL, SQLWrapper } from "drizzle-orm";
 import { alias } from "drizzle-orm/sqlite-core";
 
@@ -23,6 +23,7 @@ import type {
 } from "#/lib/whatsapp-messages.ts";
 import type { HandoffReason } from "#/lib/handoffs.ts";
 
+import { inList } from "#/organization/database.ts";
 import type { Database } from "#/organization/database.ts";
 import { readerOf } from "#/organization/conversation-access.ts";
 import { recipientsByHandoff } from "#/organization/handoffs.ts";
@@ -104,7 +105,7 @@ function openHandoffsByConversation(database: Database, conversationIds: string[
             detail: handoff.detail,
           })
           .from(handoff)
-          .where(and(inArray(handoff.conversationId, conversationIds), eq(handoff.state, "open")))
+          .where(and(inList(handoff.conversationId, conversationIds), eq(handoff.state, "open")))
           .orderBy(asc(handoff.createdAt), asc(sql`${handoff}.rowid`))
           .all();
   const recipients = recipientsByHandoff(
@@ -174,7 +175,7 @@ export function patientsOf(database: Database, conversationIds: string[] | SQLWr
     })
     .from(conversationPatient)
     .innerJoin(patient, eq(patient.id, conversationPatient.patientId))
-    .where(inArray(conversationPatient.conversationId, conversationIds))
+    .where(inList(conversationPatient.conversationId, conversationIds))
     .orderBy(...byName(patient.lastName, patient.firstName), asc(patient.id))
     .all();
   const byConversation = new Map<string, { id: string; name: string }[]>();

@@ -1,7 +1,8 @@
-import { and, asc, eq, inArray, lte, min } from "drizzle-orm";
+import { and, asc, eq, lte, min } from "drizzle-orm";
 
 import { patientName } from "#/lib/patients.ts";
 
+import { inList } from "#/organization/database.ts";
 import type { Database, Writer } from "#/organization/database.ts";
 import type { Acting } from "#/organization/members.ts";
 import { notifyOptOut, remindOptOut, resolveOptOut } from "#/organization/notifications.ts";
@@ -33,9 +34,7 @@ export function holdForOptOut(tx: Writer, phone: string, messageId: string) {
   const consenting = tx
     .select({ id: patient.id })
     .from(patient)
-    .where(
-      and(inArray(patient.id, patientsReachedAt(tx, phone)), eq(patient.whatsappConsent, true)),
-    )
+    .where(and(inList(patient.id, patientsReachedAt(tx, phone)), eq(patient.whatsappConsent, true)))
     .orderBy(asc(patient.id))
     .all();
   const remindAt = Date.now() + dayMs;
@@ -158,10 +157,7 @@ export function heldAppointmentIds(database: Writer) {
     .select({ id: appointment.id })
     .from(appointment)
     .where(
-      inArray(
-        appointment.patientId,
-        database.select({ id: optOutHold.patientId }).from(optOutHold),
-      ),
+      inList(appointment.patientId, database.select({ id: optOutHold.patientId }).from(optOutHold)),
     );
 }
 

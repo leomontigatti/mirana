@@ -1,4 +1,4 @@
-import { and, count, eq, inArray } from "drizzle-orm";
+import { and, count, eq } from "drizzle-orm";
 
 import { actsForEveryone } from "#/lib/access.ts";
 import { activeAppointmentStatuses, mondayOf } from "#/lib/appointments.ts";
@@ -9,7 +9,7 @@ import { toTimeRange } from "#/lib/time-ranges.ts";
 import type { TimeRange } from "#/lib/time-ranges.ts";
 
 import { meets } from "#/organization/availability.ts";
-import { boundAsOne } from "#/organization/database.ts";
+import { inList } from "#/organization/database.ts";
 import type { Writer } from "#/organization/database.ts";
 import type { Acting } from "#/organization/members.ts";
 import { appointment, practitioner, schedule } from "#/organization/schema.ts";
@@ -34,8 +34,8 @@ function countByRoom(
     .where(
       and(
         eq(appointment.practitionerId, practitionerId),
-        inArray(appointment.roomId, boundAsOne([...roomIds])),
-        inArray(appointment.status, [...activeAppointmentStatuses]),
+        inList(appointment.roomId, [...roomIds]),
+        inList(appointment.status, [...activeAppointmentStatuses]),
         meets(appointment, week),
       ),
     )
@@ -61,12 +61,7 @@ function scheduledRooms(
       lastDate: schedule.lastDate,
     })
     .from(schedule)
-    .where(
-      and(
-        eq(schedule.practitionerId, practitionerId),
-        inArray(schedule.roomId, boundAsOne([...roomIds])),
-      ),
-    )
+    .where(and(eq(schedule.practitionerId, practitionerId), inList(schedule.roomId, [...roomIds])))
     .all();
   const held = rows.filter((row) => occurrencesDuring(row, week).length > 0);
   return new Set(held.map((row) => row.roomId));

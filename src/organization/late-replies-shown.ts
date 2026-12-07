@@ -1,7 +1,8 @@
-import { and, asc, eq, inArray, sql } from "drizzle-orm";
+import { and, asc, eq, sql } from "drizzle-orm";
 
 import { isOneOf } from "#/lib/is-one-of.ts";
 
+import { inList } from "#/organization/database.ts";
 import type { Database } from "#/organization/database.ts";
 import { lateReply } from "#/organization/late-reply-schema.ts";
 import { member } from "#/organization/schema.ts";
@@ -73,7 +74,7 @@ export function lateRepliesShown(
     .where(
       and(
         eq(lateReply.conversationId, conversationId),
-        inArray(lateReply.state, [...shownLateReplyStates]),
+        inList(lateReply.state, [...shownLateReplyStates]),
       ),
     )
     .orderBy(asc(lateReply.createdAt), asc(sql`${lateReply}.rowid`))

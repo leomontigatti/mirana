@@ -1,4 +1,4 @@
-import { and, desc, eq, gte, inArray, isNotNull, lt, notInArray } from "drizzle-orm";
+import { and, desc, eq, gte, isNotNull, lt } from "drizzle-orm";
 import type { SQLWrapper } from "drizzle-orm";
 
 import { isOneOf } from "#/lib/is-one-of.ts";
@@ -10,6 +10,7 @@ import type { HandoffDetail, HandoffReason, HeldReplyCheck } from "#/lib/handoff
 import { attendedTimings } from "#/lib/template-timing.ts";
 import type { TimingKind } from "#/lib/template-timing.ts";
 
+import { inList, notInList } from "#/organization/database.ts";
 import type { Database, Writer } from "#/organization/database.ts";
 import { keepsRecords } from "#/organization/conversation-access.ts";
 import { notify } from "#/organization/notifications.ts";
@@ -223,7 +224,7 @@ export function answeredMessage(
         isNotNull(whatsappMessage.judgement),
         gte(whatsappMessage.sentAt, latest.sentAt),
         // A photo is reception's and a reaction no answer: the words after either are still the answer.
-        notInArray(whatsappMessage.type, [...mediaTypes, reactionType]),
+        notInList(whatsappMessage.type, [...mediaTypes, reactionType]),
       ),
     )
     .get();
@@ -236,7 +237,7 @@ export function recipientsByHandoff(database: Database, handoffIds: string[] | S
     .select({ handoffId: handoffRecipient.handoffId, name: member.name })
     .from(handoffRecipient)
     .innerJoin(member, eq(member.userId, handoffRecipient.memberId))
-    .where(inArray(handoffRecipient.handoffId, handoffIds))
+    .where(inList(handoffRecipient.handoffId, handoffIds))
     .orderBy(member.name)
     .all();
   const byHandoff = new Map<string, string[]>();
