@@ -17,6 +17,18 @@
         "description": "Needs a human: a decision to settle or work an agent cannot do"
       }
     ],
+    "status": [
+      {
+        "name": "status:in-progress",
+        "color": "1d76db",
+        "description": "Someone is working on it now"
+      },
+      {
+        "name": "status:backlog",
+        "color": "ededed",
+        "description": "Worth keeping, but nobody has planned it"
+      }
+    ],
     "priority": [
       {
         "name": "priority:urgent",
