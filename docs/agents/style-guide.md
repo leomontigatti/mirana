@@ -573,10 +573,10 @@ repeating the action's name. It carries no `destructive` `Alert`: the dialog is 
 warning, and `destructive` means something went wrong. A `warning` `Alert` joins it only when
 the loss goes beyond the record being deleted.
 
-| Action                                     | Treatment                                                                                                               |
-| ------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------- |
-| `Eliminar`                                 | Always confirmed: `¿Eliminar este horario?`. A record that must stay is archived, never deleted.                        |
-| `Archivar` with consequences               | Confirmed with the count of future appointments (`useDeactivation`); from a form dialog, in its place.                  |
-| `Archivar` with none, `Restaurar`          | At once: it can be reversed the same way.                                                                               |
-| A save that sends appointments to the list | Asked with the count and two answers, neither destructive: `Avisar por WhatsApp`, `Guardar sin avisar` (`alternative`). |
-| A hand-over that loses nothing             | Asked once, its button not destructive: a handoff's `Pasar al profesional` (`ConfirmDialog`'s `destructive={false}`).   |
+| Action                                     | Treatment                                                                                                                              |
+| ------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------- |
+| `Eliminar`                                 | Always confirmed: `¿Eliminar este horario?`. A record that must stay is archived, never deleted.                                       |
+| `Archivar` with consequences               | Confirmed, saying what happens, such as the count of future appointments (`useDeactivation`); from a form dialog, in its place.        |
+| `Archivar` with none, `Restaurar`          | At once: it can be reversed the same way.                                                                                              |
+| A save that sends appointments to the list | Asked with the count and two answers, neither destructive: `Avisar por WhatsApp`, `Guardar sin avisar` (`alternative`).                |
+| A hand-over that loses nothing             | Asked once, its button the default one, not destructive: a handoff's `Pasar al profesional` (`ConfirmDialog`'s `destructive={false}`). |
