@@ -124,8 +124,7 @@ there are no seams to test first, only the steps below.
     - Open the PR titled `build(deps): update <package> to <version>`, written by the `pr` skill.
       Above `## Review`, a `## Release notes` section lists each breaking change, and where it
       touches this repo (`file:line`, and the fix) or that it does not. The body ends with the
-      issue's closing line (`Closes LEO-N`). Link the PR on the issue and move the issue to
-      `In review`.
+      issue's closing line (`Closes #N`), which links the PR on the issue.
     - When the run cannot make the tree pass, it opens no PR: it comments on the issue with what
       breaks and where, and leaves the issue open.
 
