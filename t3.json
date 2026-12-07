@@ -4,7 +4,7 @@
   "scripts": [
     {
       "name": "Setup worktree",
-      "command": "pnpm install --frozen-lockfile && main=\"$(dirname \"$(git rev-parse --path-format=absolute --git-common-dir)\")\" && if [ -f \"$main/.env\" ] && [ ! -e .env ]; then cp \"$main/.env\" .env; fi",
+      "command": "pnpm install --frozen-lockfile && main=\"$(git worktree list --porcelain | sed -n '1s/^worktree //p')\" && if [ -n \"$main\" ] && [ \"$main\" != \"$(pwd -P)\" ] && [ -f \"$main/.env\" ] && [ ! -L \"$main/.env\" ] && [ ! -e .env ]; then cp \"$main/.env\" .env; fi",
       "icon": "configure",
       "runOnWorktreeCreate": true,
       "async": false
