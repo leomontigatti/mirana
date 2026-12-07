@@ -14,8 +14,10 @@ import {
   expectOk,
   inStorage,
   setUpBookingWorld,
+  templateNamed,
 } from "#/organization/organization.test-support.ts";
 import { appointment, member } from "#/organization/schema.ts";
+import { conversation, outboxMessage, whatsappMessage } from "#/organization/whatsapp-schema.ts";
 
 // The office is in Buenos Aires (UTC-3), so 09:00 there is 12:00Z. 2099-01-05
 // is a Monday; Juan works there from 09:00 to 11:00 in "Consultorio 1",
@@ -657,6 +659,110 @@ describe("a patient's appointments", () => {
     expect({ upcoming: ids(listed.upcoming), past: ids(listed.past) }).toEqual({
       upcoming: [withJuan],
       past: [],
+    });
+  });
+
+  describe("whether its reminder went out", () => {
+    type Seeded = {
+      kind?: "timed" | "appointmentMoved";
+      timing?: "before" | "booking" | null;
+      state: "queued" | "sent" | "dropped" | "failed";
+      delivery?: "delivered" | "failed";
+    };
+
+    /** Puts outbox messages for the appointment, as the outbox leaves them, each sent one with its WhatsApp message. */
+    async function seed(
+      w: Awaited<ReturnType<typeof patientWorld>>,
+      appointmentId: string,
+      messages: Seeded[],
+    ) {
+      const templateId = await templateNamed(w.organization, "Recordatorio");
+      await inStorage(w.organization, (database) => {
+        const chat = database
+          .insert(conversation)
+          .values({ phone: "+5493515551234" })
+          .returning()
+          .get();
+        for (const message of messages) {
+          const sent =
+            message.state === "sent"
+              ? database
+                  .insert(whatsappMessage)
+                  .values({
+                    conversationId: chat.id,
+                    whatsappId: `wamid.${crypto.randomUUID()}`,
+                    direction: "outgoing",
+                    type: "template",
+                    payload: "{}",
+                    sentAt: Date.now(),
+                    status: message.delivery ?? "delivered",
+                    statusAt: Date.now(),
+                  })
+                  .returning()
+                  .get()
+              : undefined;
+          database
+            .insert(outboxMessage)
+            .values({
+              kind: message.kind ?? "timed",
+              appointmentId,
+              state: message.state,
+              dueAt: Date.now(),
+              templateId,
+              timing: message.timing === undefined ? "before" : message.timing,
+              whatsappMessageId: sent?.id,
+            })
+            .run();
+        }
+      });
+    }
+
+    async function reminderOf(w: Awaited<ReturnType<typeof patientWorld>>, appointmentId: string) {
+      const listed = await w.listOf(w.receptionist);
+      return [...listed.upcoming, ...listed.past].find((row) => row.id === appointmentId)?.reminder;
+    }
+
+    it.each<[string, Seeded[], "sent" | "queued" | "failed" | null]>([
+      ["none without a reminder", [], null],
+      ["queued while it waits", [{ state: "queued" }], "queued"],
+      ["sent once it went", [{ state: "sent" }], "sent"],
+      ["sent when one went and another waits", [{ state: "queued" }, { state: "sent" }], "sent"],
+      ["failed when it could not go", [{ state: "failed" }], "failed"],
+      [
+        "failed when it went but WhatsApp did not deliver it",
+        [{ state: "sent", delivery: "failed" }],
+        "failed",
+      ],
+      [
+        "queued when one failed and another waits",
+        [{ state: "failed" }, { state: "queued" }],
+        "queued",
+      ],
+      ["sent when one went and another failed", [{ state: "failed" }, { state: "sent" }], "sent"],
+      ["none when it was dropped", [{ state: "dropped" }], null],
+      [
+        "none for a message of another timing or kind",
+        [
+          { state: "sent", timing: "booking" },
+          { state: "sent", kind: "appointmentMoved", timing: "before" },
+        ],
+        null,
+      ],
+    ])("is %s", async (_case, messages, expected) => {
+      const w = await patientWorld();
+      const booked = await w.bookFor("juan", at("12:00"));
+      await seed(w, booked, messages);
+
+      expect(await reminderOf(w, booked)).toBe(expected);
+    });
+
+    it("reads each appointment's own reminder", async () => {
+      const w = await patientWorld();
+      const reminded = await w.bookFor("juan", at("12:00"));
+      const other = await w.bookFor("lucia", at("13:00"));
+      await seed(w, reminded, [{ state: "sent" }]);
+
+      expect(await reminderOf(w, other)).toBeNull();
     });
   });
 

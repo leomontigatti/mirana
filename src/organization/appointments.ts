@@ -31,6 +31,7 @@ import {
   practitioner,
   room,
 } from "#/organization/schema.ts";
+import { outboxMessage, whatsappMessage } from "#/organization/whatsapp-schema.ts";
 
 // Appointments (ui: "Turno"). Every staff role books (the object's
 // requirement): reception and admins for any practitioner, a practitioner for
@@ -345,6 +346,49 @@ export interface PatientAppointment {
   roomName: string;
   cancelledBy: "patient" | "business" | null;
   cancellationReason: string | null;
+  reminder: ReminderState | null;
+}
+
+/**
+ * Whether an appointment's reminder went out: `sent` once one did, `queued`
+ * while one still waits, `failed` when none could go or WhatsApp did not
+ * deliver it; none without a reminder, or when each was dropped.
+ */
+type ReminderState = "sent" | "queued" | "failed";
+
+const reminderPrecedence: ReminderState[] = ["sent", "queued", "failed"];
+
+/** The reminder state of each of a patient's appointments that has one. */
+function remindersOf(writer: Writer, patientId: string) {
+  const messages = writer
+    .select({
+      appointmentId: outboxMessage.appointmentId,
+      state: outboxMessage.state,
+      delivery: whatsappMessage.status,
+    })
+    .from(outboxMessage)
+    .innerJoin(appointment, eq(appointment.id, outboxMessage.appointmentId))
+    .leftJoin(whatsappMessage, eq(whatsappMessage.id, outboxMessage.whatsappMessageId))
+    .where(
+      and(
+        eq(appointment.patientId, patientId),
+        eq(outboxMessage.kind, "timed"),
+        eq(outboxMessage.timing, "before"),
+      ),
+    )
+    .all();
+  const reminders = new Map<string, ReminderState>();
+  for (const { appointmentId, state, delivery } of messages) {
+    if (!appointmentId || state === "dropped") {
+      continue;
+    }
+    const reminder = state === "sent" && delivery === "failed" ? "failed" : state;
+    const current = reminders.get(appointmentId);
+    if (!current || reminderPrecedence.indexOf(reminder) < reminderPrecedence.indexOf(current)) {
+      reminders.set(appointmentId, reminder);
+    }
+  }
+  return reminders;
 }
 
 /**
@@ -390,10 +434,12 @@ export function listPatientAppointments(
     .orderBy(asc(appointment.startsAt), asc(appointment.id))
     .all();
   const now = Date.now();
+  const reminders = remindersOf(writer, patientId.data);
   const appointments = rows.map(({ startsAt, endsAt, ...row }) => ({
     ...row,
     start: new Date(startsAt),
     end: new Date(endsAt),
+    reminder: reminders.get(row.id) ?? null,
   }));
   const isPast = (row: PatientAppointment) => row.status === "cancelled" || +row.end <= now;
   return {
