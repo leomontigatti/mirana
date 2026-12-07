@@ -13,7 +13,8 @@ import { expect } from "vite-plus/test";
 // A probe that breaks a rule cannot be committed (it would fail every lint run),
 // and `--no-ignore` does not lift the config's own ignore patterns. So the probes
 // are written under `tests/lint/` for that one run, and removed straight after.
-// A probe of an override that names a folder is written in that folder instead.
+// A probe of an override that names a folder is written in that folder instead, or,
+// where the override matches `**/src/…`, under the same path inside its probe folder.
 
 const root = fileURLToPath(new URL("../..", import.meta.url));
 
@@ -42,6 +43,7 @@ export function lintProbes(name: string) {
       mkdirSync(path.join(root, probeDir), { recursive: true });
       for (const [file, source] of probes) {
         // A placed probe never replaces a file: `wx` fails on a path that holds one.
+        mkdirSync(path.dirname(path.join(root, file)), { recursive: true });
         writeFileSync(path.join(root, file), source, { flag: placed.has(file) ? "wx" : "w" });
         if (placed.has(file)) created.push(file);
       }

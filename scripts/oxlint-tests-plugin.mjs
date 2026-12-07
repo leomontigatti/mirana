@@ -3,6 +3,8 @@
 // tests are tests/lint/test-rules.test.ts.
 //
 // - `no-sleep-poll`: a timer awaited in a loop, polling a state the test could await.
+// - `mock-only-boundaries`: `vi.mock` or `vi.doMock` of a module its `modules` option
+//   does not list as a system boundary.
 
 const TIMER_MODULES = new Set(["node:timers/promises", "timers/promises"]);
 
@@ -125,9 +127,57 @@ const noSleepPoll = {
   },
 };
 
+const MOCKS = new Set(["mock", "doMock"]);
+
+// The module a mock names: `"…"` or `import("…")`, else undefined.
+function mockedModule(node) {
+  const target = node?.type === "ImportExpression" ? node.source : node;
+  return target?.type === "Literal" && typeof target.value === "string" ? target.value : undefined;
+}
+
+const mockOnlyBoundaries = {
+  meta: {
+    type: "problem",
+    docs: {
+      description: "A test mocks only a system boundary, never our own modules.",
+    },
+    messages: {
+      internal:
+        "Mock at a system boundary only: an external API, time or randomness (docs/agents/coding-standards.md#testing). Run our own modules for real; if one is hard to test without a mock, change its interface so the test injects the boundary. A new boundary module is added to this rule's `modules` list in vite.config.ts.",
+    },
+    schema: [
+      {
+        type: "object",
+        properties: { modules: { type: "array", items: { type: "string" } } },
+        additionalProperties: false,
+      },
+    ],
+  },
+  create(context) {
+    const boundaries = new Set(context.options[0]?.modules ?? []);
+    return {
+      CallExpression(node) {
+        const { callee } = node;
+        if (
+          callee.type !== "MemberExpression" ||
+          !isNamed(callee.object, "vi") ||
+          callee.computed ||
+          !MOCKS.has(callee.property.name)
+        ) {
+          return;
+        }
+        if (!boundaries.has(mockedModule(node.arguments[0]))) {
+          context.report({ node, messageId: "internal" });
+        }
+      },
+    };
+  },
+};
+
 export default {
   meta: { name: "tests" },
   rules: {
+    "mock-only-boundaries": mockOnlyBoundaries,
     "no-sleep-poll": noSleepPoll,
   },
 };

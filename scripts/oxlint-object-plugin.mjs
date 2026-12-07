@@ -4,6 +4,8 @@
 //
 // - `no-await-in-transaction`: an async function or an `await` inside a `.transaction(` callback,
 //   which is written inline so the rule can read it.
+// - `authorized-methods`: a public method of the object that is not one
+//   `return this.as(…)`, outside the entry points its `unauthorized` option names.
 
 const FUNCTIONS = new Set(["FunctionDeclaration", "FunctionExpression", "ArrowFunctionExpression"]);
 
@@ -63,9 +65,100 @@ const noAwaitInTransaction = {
   },
 };
 
+// What `as` may take before its callback: a name, a literal or a list of them,
+// never a call, so nothing runs before the caller is authorized.
+const isPlain = (node) =>
+  node?.type === "Identifier" ||
+  node?.type === "Literal" ||
+  (node?.type === "ArrayExpression" && node.elements.every(isPlain));
+
+// `this.as(caller, requirement, (acting) => …)`, or awaited: the work inline.
+function isAs(node) {
+  const call = node?.type === "AwaitExpression" ? node.argument : node;
+  if (
+    call?.type !== "CallExpression" ||
+    call.callee.type !== "MemberExpression" ||
+    call.callee.object.type !== "ThisExpression" ||
+    call.callee.computed ||
+    call.callee.property.name !== "as"
+  ) {
+    return false;
+  }
+  const [caller, requirement, work, ...rest] = call.arguments;
+  return isPlain(caller) && isPlain(requirement) && FUNCTIONS.has(work?.type) && rest.length === 0;
+}
+
+// A member RPC reaches: not `#private`, `protected`, `private` nor `static`.
+const isPublic = (member) =>
+  member.key.type !== "PrivateIdentifier" &&
+  !member.static &&
+  (member.accessibility ?? "public") === "public";
+
+const authorizedMethods = {
+  meta: {
+    type: "problem",
+    docs: {
+      description: "Every public method of the organization object authorizes its caller first.",
+    },
+    messages: {
+      unauthorized:
+        "A public method of the organization object is one `return this.as(caller, requirement, (acting) => …)`, so the member table authorizes the caller before anything runs (docs/agents/coding-standards.md#underthing-rules). An entry point that takes no caller (a platform handler, or a call the Worker makes before anyone signs in) is named in this rule's `unauthorized` list in vite.config.ts, with why.",
+    },
+    schema: [
+      {
+        type: "object",
+        properties: { unauthorized: { type: "array", items: { type: "string" } } },
+        additionalProperties: false,
+      },
+    ],
+  },
+  create(context) {
+    const names = new Set(context.options[0]?.unauthorized ?? []);
+    // A computed key's runtime name is not its source text, so the list never exempts it.
+    const isExempt = (member) => !member.computed && names.has(member.key.name);
+    const isOneAs = (body) =>
+      body?.type === "BlockStatement" &&
+      body.body.length === 1 &&
+      body.body[0].type === "ReturnStatement" &&
+      isAs(body.body[0].argument);
+    // `constructor(public field)` declares a public field too.
+    const checkParameterProperties = (params) => {
+      for (const param of params) {
+        if (param.type !== "TSParameterProperty") continue;
+        if ((param.accessibility ?? "public") !== "public") continue;
+        context.report({ node: param, messageId: "unauthorized" });
+      }
+    };
+    return {
+      "ClassBody > MethodDefinition"(node) {
+        // An overload signature has no body: its implementation is checked.
+        if (!isPublic(node) || !node.value.body) return;
+        if (node.kind === "constructor") {
+          checkParameterProperties(node.value.params);
+          return;
+        }
+        // A default or a destructured parameter runs before `as` authorizes.
+        const plainParameters = node.value.params.every((param) => param.type === "Identifier");
+        if (isExempt(node) || (plainParameters && isOneAs(node.value.body))) return;
+        context.report({ node: node.key, messageId: "unauthorized" });
+      },
+      // A public field RPC can reach holds no state of the object's and no work.
+      "ClassBody > PropertyDefinition"(node) {
+        if (!isPublic(node) || isExempt(node)) return;
+        context.report({ node: node.key, messageId: "unauthorized" });
+      },
+      "ClassBody > AccessorProperty"(node) {
+        if (!isPublic(node) || isExempt(node)) return;
+        context.report({ node: node.key, messageId: "unauthorized" });
+      },
+    };
+  },
+};
+
 export default {
   meta: { name: "object" },
   rules: {
+    "authorized-methods": authorizedMethods,
     "no-await-in-transaction": noAwaitInTransaction,
   },
 };
