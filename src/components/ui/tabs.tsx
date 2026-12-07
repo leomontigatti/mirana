@@ -1,6 +1,3 @@
-// Local edits: the list takes the sidebar's background, not shadcn's `bg-muted`,
-// and the tabs sit `gap-4` from their content, not `gap-2`, so a form or a list
-// under them has room.
 import { Tabs as TabsPrimitive } from "@base-ui/react/tabs";
 import { cva, type VariantProps } from "class-variance-authority";
 import { cn } from "cn";
@@ -10,7 +7,7 @@ function Tabs({ className, orientation = "horizontal", ...props }: TabsPrimitive
     <TabsPrimitive.Root
       data-slot="tabs"
       data-orientation={orientation}
-      className={cn("group/tabs flex gap-4 data-horizontal:flex-col", className)}
+      className={cn("group/tabs flex gap-2 data-horizontal:flex-col", className)}
       {...props}
     />
   );
@@ -21,7 +18,7 @@ const tabsListVariants = cva(
   {
     variants: {
       variant: {
-        default: "bg-sidebar",
+        default: "bg-muted",
         line: "gap-1 bg-transparent",
       },
     },

@@ -1,4 +1,4 @@
-import { PlusIcon } from "lucide-react";
+import { PencilIcon, PlusIcon } from "lucide-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { Link, createFileRoute } from "@tanstack/react-router";
 import { useState } from "react";
@@ -43,6 +43,11 @@ import {
   DropdownMenuSeparator,
 } from "#/components/ui/dropdown-menu.tsx";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "#/components/ui/tabs.tsx";
+import { AlertStack } from "#/components/alert-stack.tsx";
+import { ErrorAlert } from "#/components/admin-form.tsx";
+import { PageHeader } from "#/components/page-header.tsx";
+import { Button } from "#/components/ui/button.tsx";
+import { getInsurers } from "#/server/insurers.functions.ts";
 import { useRevealProblem } from "#/hooks/use-reveal-problem.ts";
 import { patientBadges, patientName, patientUpdateSchema } from "#/lib/patients.ts";
 import type { DuplicateConfirmation, PatientUpdate } from "#/lib/patients.ts";
@@ -61,6 +66,7 @@ import {
 import type { Patient } from "#/organization/patients.ts";
 
 import { ActivityTab } from "#/routes/_app/pacientes/-patient-activity.tsx";
+import { PrototypeSwitcher, ProposedSummary } from "#/routes/_app/pacientes/-patient-prototype.tsx";
 import {
   ConversationButton,
   useWhatsappConsent,
@@ -79,17 +85,20 @@ type Section = (typeof sections)[number];
 export const Route = createFileRoute("/_app/pacientes/$patientId")({
   validateSearch: z.object({
     seccion: z.enum(sections).optional().catch(undefined),
+    variant: z.enum(["propuesta"]).optional().catch(undefined),
+    editar: z.boolean().optional().catch(undefined),
   }),
   loader: async ({ params, context }) => {
     const data = { patientId: params.patientId };
-    const [details, coverages, guardians, history, appointments] = await Promise.all([
+    const [details, coverages, guardians, history, appointments, insurers] = await Promise.all([
       getPatientDetails({ data }),
       getCoverages({ data }),
       getGuardians({ data }),
       context.viewer.roles.includes("admin") ? getPatientChanges({ data }) : null,
       getPatientAppointments({ data }),
+      getInsurers({ data: { includeInactive: false } }),
     ]);
-    return { details, coverages, guardians, history, appointments };
+    return { details, coverages, guardians, history, appointments, insurers };
   },
   head: ({ loaderData }) => ({
     meta: [
@@ -106,12 +115,24 @@ export const Route = createFileRoute("/_app/pacientes/$patientId")({
 
 function PatientScreen() {
   const { details } = Route.useLoaderData();
+  const { variant } = Route.useSearch();
   if (!details.ok) {
     return <RefusalMessage message={patientRefusalMessages[details.reason]} />;
   }
   // Keyed by patient: a link to another patient stays on this route, and must
   // not carry one patient's form or messages over.
-  return <PatientPage key={details.patient.id} patient={details.patient} />;
+  return (
+    <>
+      {variant === "propuesta" ? (
+        <ProposedPatientPage key={details.patient.id} patient={details.patient} />
+      ) : (
+        <PatientPage key={details.patient.id} patient={details.patient} />
+      )}
+      {import.meta.env.DEV && (
+        <PrototypeSwitcher patientId={details.patient.id} variant={variant} />
+      )}
+    </>
+  );
 }
 
 /**
@@ -423,4 +444,132 @@ function GuardiansTab(props: { patient: Patient; guardians: Guardian[] }) {
 function Crumbs() {
   const { details } = Route.useLoaderData();
   return <PageCrumbs items={[{ label: details.ok ? patientName(details.patient) : "Paciente" }]} />;
+}
+
+// PROTOTYPE (LEO-43): the patient's page as a read view, `?variant=propuesta`.
+// Throwaway: it lives on the prototype branch, never in main.
+
+function ProposedPatientPage({ patient }: { patient: Patient }) {
+  const [tab, setTab] = useState("resumen");
+  const { viewer } = Route.useRouteContext();
+  const loaded = Route.useLoaderData();
+  const { editar } = Route.useSearch();
+  const consent = useWhatsappConsent(patient.id);
+  const coverages = loaded.coverages.ok ? loaded.coverages.coverages : [];
+  const guardians = loaded.guardians.ok ? loaded.guardians.guardians : [];
+  const record = usePatientRecord(
+    patient,
+    viewer.roles.includes("admin"),
+    consent,
+    coverages.length > 0,
+  );
+  const details = loaded.details.ok ? loaded.details : null;
+  const conversation = details?.conversationId && (
+    <ConversationButton conversationId={details.conversationId} />
+  );
+  if (editar) {
+    return <ProposedEdit patient={patient} status={record.status} phoneAction={conversation} />;
+  }
+  const appointments = loaded.appointments.ok ? loaded.appointments : null;
+  return (
+    <div className="flex flex-col gap-6">
+      <PageHeader
+        status={record.status}
+        actions={
+          <>
+            <Button
+              variant="outline"
+              nativeButton={false}
+              render={
+                <Link
+                  to="/pacientes/$patientId"
+                  params={{ patientId: patient.id }}
+                  search={{ variant: "propuesta", editar: true }}
+                />
+              }
+            >
+              <PencilIcon data-icon="inline-start" aria-hidden />
+              Editar
+            </Button>
+            {record.actions(false)}
+          </>
+        }
+      />
+      <AlertStack>
+        {record.error && <ErrorAlert message={record.error} />}
+        {record.alert}
+        {patient.incompletePatient && <IncompleteAlert />}
+        <MinorPrompt patient={patient} guardians={guardians} />
+        <WhatsappAlert
+          patient={patient}
+          optOutPendingSince={details?.optOutPendingSince ?? null}
+          consent={consent}
+        />
+      </AlertStack>
+      <Tabs value={tab} onValueChange={(value: string) => setTab(value)}>
+        <TabsList className="w-full">
+          <TabsTrigger value="resumen">Resumen</TabsTrigger>
+          <TabsTrigger value="actividad">Actividad</TabsTrigger>
+        </TabsList>
+        <TabsContent value="resumen">
+          <ProposedSummary
+            patient={patient}
+            conversation={conversation}
+            coverage={coverages[0] ?? null}
+            insurers={loaded.insurers.ok ? loaded.insurers.insurers : []}
+            guardians={guardians}
+            upcoming={appointments?.upcoming ?? []}
+          />
+        </TabsContent>
+        <TabsContent value="actividad">
+          <ActivityTab
+            appointments={appointments}
+            history={loaded.history?.ok ? loaded.history : null}
+          />
+        </TabsContent>
+      </Tabs>
+    </div>
+  );
+}
+
+/** The edit, from the read view's `Editar`: every field in one card, saved together, back to the read view. */
+function ProposedEdit(props: { patient: Patient; status: ReactNode; phoneAction: ReactNode }) {
+  const { patient } = props;
+  const page = useFormPage({
+    to: "/pacientes/$patientId",
+    params: { patientId: patient.id },
+    search: { variant: "propuesta" },
+  });
+  const { save, form } = usePatientEdit(patient, page);
+  const loaded = Route.useLoaderData();
+  const consent = useWhatsappConsent(patient.id);
+  return (
+    <FormPage
+      page={page}
+      form={form}
+      submitLabel="Guardar"
+      pending={save.pending}
+      refusals={patientRefusals(save)}
+      onClear={save.dismiss}
+      record={{ status: props.status, actions: () => null, error: null }}
+      alerts={
+        <PatientAlerts
+          patient={patient}
+          form={form}
+          consent={consent}
+          guardians={null}
+          optOutPendingSince={loaded.details.ok ? loaded.details.optOutPendingSince : null}
+        />
+      }
+    >
+      <PatientSaveFeedback
+        save={save}
+        confirmLabel="Guardar igual"
+        onUse={(other) =>
+          page.leave({ to: "/pacientes/$patientId", params: { patientId: other.id } })
+        }
+      />
+      <PatientFields form={form} full phoneAction={props.phoneAction} />
+    </FormPage>
+  );
 }
