@@ -14,7 +14,8 @@ python3 -I ~/.agents/workflow/skills/domain-modeling/scripts/anchors.py   # ever
 ```
 
 Run this once, after your edits, with `origin/main` fetched. `pnpm check:pre-push` picks
-the test files by vitest's import graph; to run one file while you work, use
+the test files by vitest's import graph, or runs them all on the changes
+[scripts.md](../operations/scripts.md) names; to run one file while you work, use
 `pnpm test:unit <path>` or `pnpm test:workers <path>` (§ As you go). Do not run `pnpm test` in a session: it runs
 both suites in series, and CI runs them again. `pnpm check` prints only the
 failures, each at its file and line; fix them and rerun it. Never pipe its output
