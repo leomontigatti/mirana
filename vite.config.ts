@@ -325,12 +325,17 @@ export default defineConfig({
       "object/no-await-in-transaction": "error",
       "ui/alert-structure": "error",
       "ui/edge-tokens": "error",
+      "ui/focus-visible": "error",
+      "ui/hit-slop": "error",
       "ui/motion-tokens": "error",
       "ui/no-cursor-class": "error",
       "ui/no-icon-stroke": "error",
       "ui/no-key-handler": "error",
       "ui/create-names-thing": "error",
       "ui/no-bare-label": "error",
+      "ui/no-conditional-exit-content": "error",
+      "ui/no-conditional-overlay": "error",
+      "ui/no-tabular-nums": "error",
       "ui/no-em-dash": "error",
       "ui/no-native-date-input": "error",
       "ui/no-raw-date-format": "error",
@@ -506,9 +511,11 @@ export default defineConfig({
         files: ["scripts/**", "tests/lint/*.ts"],
         rules: {
           "ui/edge-tokens": "off",
+          "ui/focus-visible": "off",
           "ui/motion-tokens": "off",
           "ui/no-cursor-class": "off",
           "ui/no-em-dash": "off",
+          "ui/no-tabular-nums": "off",
           "ui/state-colours": "off",
         },
       },
@@ -521,11 +528,16 @@ export default defineConfig({
       },
       {
         // The components own their look, so they style themselves (base-nova
-        // writes arbitrary values and sets its own cursors) and wrap the raw elements.
+        // writes arbitrary values and sets its own cursors, and a menu's item, which
+        // holds the focus while the pointer is on it, styles it with `focus:`, and shadcn sets
+        // `tabular-nums` on a count) and
+        // wrap the raw elements.
         files: ["src/components/ui/**"],
         rules: {
           "ui/no-cursor-class": "off",
+          "ui/focus-visible": "off",
           "ui/no-key-handler": "off",
+          "ui/no-tabular-nums": "off",
           "ui/state-colours": "off",
           "shadcn/no-restyle": "off",
           "shadcn/no-arbitrary-values": "off",

@@ -1,4 +1,5 @@
 import { Link } from "@tanstack/react-router";
+import { useState } from "react";
 
 import { Button } from "#/components/ui/button.tsx";
 import {
@@ -35,14 +36,19 @@ export function AppointmentDialog(props: {
   viewed: ViewedCalendar;
 }) {
   const { picked } = props;
+  // Closing clears `picked`: the dialog keeps showing the last one while it fades out.
+  const [shown, setShown] = useState(picked);
+  if (picked && picked !== shown) {
+    setShown(picked);
+  }
   return (
     <Dialog open={picked !== null} onOpenChange={(open) => !open && props.onClose()}>
       <DialogContent className="sm:max-w-md">
-        {picked && (
+        {shown && (
           <AppointmentDetails
             // A new appointment starts the dialog over.
-            key={picked.appointment.id}
-            picked={picked}
+            key={shown.appointment.id}
+            picked={shown}
             viewed={props.viewed}
             onClose={props.onClose}
           />
