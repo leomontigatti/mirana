@@ -25,9 +25,10 @@ closed Capy issue, which is history only: link a GitHub issue, never a `LEO-N`.
   of the `pr` skill.
 - **Labels**: `gh issue edit <n> --add-label "..."` and `--remove-label "..."`.
 - **Start**, for a single issue and for a PRD alike:
-  `gh issue edit <n> --add-assignee @me --add-label status:in-progress`. Check first that
-  `gh issue view <n> --json assignees` lists nobody else; an issue already assigned to the user
-  you run as takes the label alone.
+  `gh issue edit <n> --add-assignee @me --add-label status:in-progress`. Read
+  `gh issue view <n> --json assignees,labels` first: an issue that already carries
+  `status:in-progress` is another session's, so stop and say so. Every session runs as the same
+  GitHub user, so the label, not the assignee, is what marks an issue as taken.
 - **Open the PR**: its body ends with the issue's closing line ([Closing an issue](#closing-an-issue)),
   which links the PR on the issue. Leave `status:in-progress` on: the merge closes the issue.
 - **Close**: see [Closing an issue](#closing-an-issue).
@@ -119,8 +120,8 @@ or the fix's cost overrides:
 
 ### The dispatch queue
 
-The queue is `priority:next` plus `ready-for-agent`:
-`gh issue list --label priority:next --label ready-for-agent`. Skip an issue whose
+The queue is `priority:next` plus `ready-for-agent`, without what a session has started:
+`gh issue list --label priority:next --label ready-for-agent --search "-label:status:in-progress"`. Skip an issue whose
 `gh issue view <n> --json blockedBy --jq '[.blockedBy.nodes[] | select(.state == "OPEN") | .number]'`
 still lists an open blocker: blocking is GitHub's native relation
 ([Ticket operations](#ticket-operations)), and no label tracks it. `blockedBy` and `subIssues`
