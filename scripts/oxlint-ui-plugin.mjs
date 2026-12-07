@@ -25,6 +25,11 @@
 // - `no-cursor-class`: a pointer or default cursor set by a screen.
 // - `state-colours`: a state's tint or its text on the tint drawn by a screen.
 // - `no-key-handler`: a key handler or a key listener of our own (coding-standards.md § Keyboard).
+// - `focus-visible`: a focus style drawn on every click, where the keyboard's belongs.
+// - `hit-slop`: a control smaller than 24 px a side (WCAG 2.5.8).
+// - `no-conditional-exit-content`: an overlay's content gone the moment it starts closing.
+// - `no-conditional-overlay`: an overlay mounted on a condition instead of opened with `open`.
+// - `no-tabular-nums`: digits all one width, where numbers are proportional.
 
 const REPLACEMENTS = new Map([
   ["button", "Button"],
@@ -660,24 +665,29 @@ const useOptionSelect = {
 // `ArchiveIcon`, `Lucide…`: what lucide-react names its icons.
 const isIconName = (name) => typeof name === "string" && /^[A-Z]\w*Icon$/.test(name);
 
-// A class list's words, each with its variants (`hover:`, `data-open:`…) dropped:
-// the colon of a variant sits outside brackets, a colon inside them is the value's.
-function classBases(text) {
+// A class list's words, each split into its variants (`hover:`, `data-open:`…) and
+// its base: the colon of a variant sits outside brackets, a colon inside them is the value's.
+function classWords(text) {
   return text.split(/\s+/).flatMap((word) => {
     let depth = 0;
     let start = 0;
+    const variants = [];
     for (let index = 0; index < word.length; index++) {
       const char = word[index];
       if (char === "[" || char === "(") depth++;
       else if (char === "]" || char === ")") depth--;
-      else if (char === ":" && depth === 0) start = index + 1;
+      else if (char === ":" && depth === 0) {
+        variants.push(word.slice(start, index));
+        start = index + 1;
+      }
     }
     const base = word.slice(start).replace(/^!|!$/g, "");
-    return base ? [base] : [];
+    return base ? [{ word, variants, base }] : [];
   });
 }
 
-// Reports each class word of the file's strings that `offends` names.
+// Reports each class word of the file's strings that `offends` names, by its base
+// (`{{base}}` in the message) or, given its variants, as the whole word (`{{word}}`).
 function classRule({ description, message, offends }) {
   return {
     meta: {
@@ -688,8 +698,10 @@ function classRule({ description, message, offends }) {
     },
     create(context) {
       function check(node, text) {
-        for (const base of classBases(text)) {
-          if (offends(base)) context.report({ node, messageId: "offending", data: { base } });
+        for (const { word, variants, base } of classWords(text)) {
+          if (offends(base, variants)) {
+            context.report({ node, messageId: "offending", data: { base, word } });
+          }
         }
       }
       return {
@@ -816,17 +828,327 @@ const noKeyHandler = {
   },
 };
 
+// `focus:`, `group-focus:`, `peer-focus/name:`: drawn whenever the element has
+// focus, a click included. `focus-visible:` and `focus-within:` are other variants.
+const CLICK_FOCUS = /^(group-|peer-)?focus(\/.+)?$/;
+
+const focusVisible = classRule({
+  description: "A focus style shows for the keyboard only.",
+  message:
+    "`{{word}}` draws on every click, since a click focuses too: style the keyboard's focus with `focus-visible:` (style guide, focus is a grey ring).",
+  offends: (_base, variants) => variants.some((variant) => CLICK_FOCUS.test(variant)),
+});
+
+// The smallest target, a side in px (WCAG 2.5.8), and Tailwind's spacing step.
+const MIN_TARGET = 24;
+const SPACING = 4;
+
+// What a person clicks: a button or a link, raw or ours, or an element given a
+// click handler or a control's role.
+const CONTROLS = new Set(["button", "a", "Button", "Link"]);
+const CONTROL_ROLES = new Set(["button", "link", "checkbox", "radio", "switch", "tab", "menuitem"]);
+
+const hasAttribute = (openingElement, name) =>
+  openingElement.attributes.some((item) => item.name?.name === name);
+
+const attributeValue = (openingElement, name) =>
+  unwrap(openingElement.attributes.find((item) => item.name?.name === name)?.value);
+
+function isControl(openingElement) {
+  if (openingElement.name.type !== "JSXIdentifier") return false;
+  return (
+    CONTROLS.has(openingElement.name.name) ||
+    hasAttribute(openingElement, "onClick") ||
+    CONTROL_ROLES.has(stringAttribute(openingElement, "role"))
+  );
+}
+
+// A length in px: a step of the spacing scale (`5`, `2.5`) or `[20px]`.
+function lengthPx(value) {
+  if (/^\d+(\.\d+)?$/.test(value)) return Number(value) * SPACING;
+  const px = /^\[(\d+(?:\.\d+)?)px\]$/.exec(value);
+  return px ? Number(px[1]) : undefined;
+}
+
+// A size holds from its breakpoint up (`md:`) or below it (`max-md:`): either way
+// it is a size the control has at some width.
+const BREAKPOINTS = new Set(
+  ["sm", "md", "lg", "xl", "2xl"].flatMap((name) => [name, `max-${name}`]),
+);
+
+// The sides a size class sets, and the sides an inset widens.
+const AXES = { size: ["x", "y"], w: ["x"], h: ["y"], "": ["x", "y"], "x-": ["x"], "y-": ["y"] };
+
+const axisLengths = (axes, px) =>
+  px === undefined ? [] : AXES[axes].map((axis) => ({ axis, px }));
+
+// The px a word sets a side to at some width: `size-4`, `h-5`, `sm:w-[20px]`.
+function sideLengths({ variants, base }) {
+  const length =
+    variants.every((variant) => BREAKPOINTS.has(variant)) && /^(size|w|h)-(.+)$/.exec(base);
+  return length ? axisLengths(length[1], lengthPx(length[2])) : [];
+}
+
+const PSEUDO = new Set(["after", "before"]);
+
+// An `after:` or `before:` word, at any width (`md:after:hidden`).
+const isPseudo = ({ variants }) =>
+  PSEUDO.has(variants.at(-1)) && variants.slice(0, -1).every((one) => BREAKPOINTS.has(one));
+
+// The area a pseudo-element word is about.
+const areaOf = (word) => word.variants.at(-1);
+
+// An inset counts only at every width: one from a breakpoint up leaves the phone's size.
+const atEveryWidth = (word) => word.variants.length === 1;
+
+const insetCounts = (word, catching) => atEveryWidth(word) && catching.has(areaOf(word));
+
+function insetPx(word, catching) {
+  const inset = insetCounts(word, catching) && /^-inset-(x-|y-)?(.+)$/.exec(word.base);
+  return inset ? axisLengths(inset[1] ?? "", lengthPx(inset[2])) : [];
+}
+
+// What takes a pseudo-element out of the hit area, at any width.
+const NOT_CATCHING = new Set(["hidden", "pointer-events-none"]);
+
+// The pseudo-elements that catch a click: absolute at every width, never hidden
+// nor `pointer-events-none`.
+function catchingAreas(pseudo) {
+  const areas = (keep) => new Set(pseudo.flatMap((word) => (keep(word) ? [areaOf(word)] : [])));
+  const lost = areas((word) => NOT_CATCHING.has(word.base));
+  const positioned = areas((word) => atEveryWidth(word) && word.base === "absolute");
+  return new Set([...positioned].filter((area) => !lost.has(area)));
+}
+
+const onAxis = (lengths, axis) => lengths.flatMap((one) => (one.axis === axis ? [one.px] : []));
+
+// The smallest side a click lands on: each side's size plus what an `after:` or
+// `before:` area that catches clicks adds to it, on both ends.
+function targetPx(words) {
+  const pseudo = words.filter(isPseudo);
+  const catching = catchingAreas(pseudo);
+  const sides = words.flatMap(sideLengths);
+  const insets = pseudo.flatMap((word) => insetPx(word, catching));
+  const side = (axis) =>
+    Math.min(...onAxis(sides, axis)) + 2 * Math.max(0, ...onAxis(insets, axis));
+  return Math.min(side("x"), side("y"));
+}
+
+const hitSlop = {
+  meta: {
+    type: "problem",
+    docs: { description: "A control is at least 24 px a side." },
+    messages: {
+      small:
+        "This control is {{px}} px a side, under the 24 px a finger or a shaky hand needs (WCAG 2.5.8): make it larger, or widen what it catches with `relative after:absolute after:-inset-N`, as the sidebar's actions do.",
+    },
+    schema: [],
+  },
+  create(context) {
+    return {
+      JSXOpeningElement(node) {
+        if (!isControl(node)) return;
+        // Each class list the className can be; one built at run time is not judged.
+        for (const { text } of patternsOf(attributeValue(node, "className"))) {
+          const px = targetPx(classWords(text));
+          if (px < MIN_TARGET) context.report({ node, messageId: "small", data: { px } });
+        }
+      },
+    };
+  },
+};
+
+// What closes with an exit animation, by the name its component has.
+const OVERLAY = /(Dialog|Sheet|Popover|Drawer|Collapsible)$/;
+
+const isNode = (value) => typeof value?.type === "string";
+
+// A node's children, without its parent, nor a call's callee, which is not a value read.
+const SKIPPED_KEYS = new Set(["parent", "callee"]);
+
+const childNodes = (node) =>
+  Object.entries(node).flatMap(([key, child]) =>
+    SKIPPED_KEYS.has(key) ? [] : [child].flat().filter(isNode),
+  );
+
+// The values an expression reads, each as its path (`picked`, `props.picked`):
+// a name or a chain of plain properties, taken whole.
+function readPaths(node, paths = new Set()) {
+  const path = pathOf(node);
+  if (path) paths.add(path);
+  // A path's run-time keys are values read too: `flags[picked]` reads `picked`.
+  (path ? keysRead(node) : childNodes(node)).forEach((child) => readPaths(child, paths));
+  return paths;
+}
+
+function keysRead(node) {
+  if (node.type !== "MemberExpression") return [];
+  const key = node.computed && node.property.type !== "Literal" ? [node.property] : [];
+  return [...keysRead(node.object), ...key];
+}
+
+const nameOf = (identifier) => (identifier.name === "undefined" ? undefined : identifier.name);
+
+function pathOf(node) {
+  if (node.type === "Identifier") return nameOf(node);
+  return node.type === "MemberExpression" ? memberPath(node) : undefined;
+}
+
+function memberPath(node) {
+  const object = pathOf(node.object);
+  return object && `${object}.${propertyName(node)}`;
+}
+
+// `flags.help`, `flags["help"]`, or `flags[]` for a key known only at run time.
+function propertyName(member) {
+  if (!member.computed) return member.property.name;
+  return member.property.type === "Literal" ? String(member.property.value) : "[]";
+}
+
+// The values an overlay's `open` reads.
+function openPaths(element) {
+  const open = attributeValue(element.openingElement, "open");
+  return open ? readPaths(open) : new Set();
+}
+
+// The condition a child of JSX is shown on: `{x && …}` or `{x ? … : …}`.
+const CONDITIONS = new Map([
+  ["LogicalExpression", (node) => (node.operator === "&&" ? node.left : undefined)],
+  ["ConditionalExpression", (node) => node.test],
+]);
+
+const JSX_PARENTS = new Set(["JSXElement", "JSXFragment"]);
+
+const shownOn = (container) =>
+  JSX_PARENTS.has(container.parent?.type)
+    ? CONDITIONS.get(container.expression.type)?.(container.expression)
+    : undefined;
+
+// `picked` and `picked.id` are the same value: clearing `picked` clears both.
+const within = (path, other) => path === other || path.startsWith(`${other}.`);
+
+const readsSame = (path, shown) => [...shown].some((one) => within(path, one) || within(one, path));
+
+const isOverlay = (node) =>
+  node.type === "JSXElement" && OVERLAY.test(node.openingElement.name.name ?? "");
+
+// The overlay around `node` whose `open` reads a value of `shown`, and that value.
+function overlayOpenedBy(node, shown) {
+  for (let at = node.parent; at; at = at.parent) {
+    const path = isOverlay(at)
+      ? [...openPaths(at)].find((one) => readsSame(one, shown))
+      : undefined;
+    if (path) return { path, overlay: at.openingElement.name.name };
+  }
+  return undefined;
+}
+
+const noConditionalExitContent = {
+  meta: {
+    type: "problem",
+    docs: { description: "An overlay keeps its content while it closes." },
+    messages: {
+      content:
+        "`{{path}}` both opens this {{overlay}} and shows its content, so clearing it to close empties the box on the first frame of its exit animation: keep the last value until it has closed, in state kept while the new one is unset, or cleared in `onOpenChangeComplete` (style guide, Motion).",
+    },
+    schema: [],
+  },
+  create(context) {
+    return {
+      JSXExpressionContainer(node) {
+        const condition = shownOn(node);
+        const found = condition && overlayOpenedBy(node, readPaths(condition));
+        if (found) context.report({ node, messageId: "content", data: found });
+      },
+    };
+  },
+};
+
+const unparenthesized = (node) =>
+  node?.type === "ParenthesizedExpression" ? unparenthesized(node.expression) : node;
+
+// What a JSX child shows only on a condition: `{x && …}`, or each branch of `{x ? … : …}`.
+const BRANCHES = new Map([
+  ["LogicalExpression", (node) => (node.operator === "&&" ? [node.right] : [])],
+  ["ConditionalExpression", (node) => [node.consequent, node.alternate]],
+]);
+
+const isJsxChild = (container) => JSX_PARENTS.has(container.parent?.type);
+
+const branchesOfExpression = (expression) =>
+  (BRANCHES.get(expression.type)?.(expression) ?? []).map(unparenthesized);
+
+const branchesOf = (container) =>
+  isJsxChild(container) ? branchesOfExpression(container.expression) : [];
+
+// An overlay whose opening is driven from outside. One without `open` keeps its own
+// trigger inside, so mounting it on a condition only gates the trigger.
+const isDrivenOverlay = (node) =>
+  node?.type === "JSXElement" &&
+  isOverlay(node) &&
+  ["open", "defaultOpen"].some((name) => hasAttribute(node.openingElement, name));
+
+// What a branch holds that shows on its condition too: a fragment's children, and
+// each branch of a condition nested in it (`ready && (canEdit ? <Dialog open /> : null)`).
+const innerBranches = (node) =>
+  node?.type === "JSXFragment" ? node.children : branchesOfExpression(node ?? {});
+
+// The driven overlays a branch shows, through fragments and nested conditions.
+const overlaysIn = (node) => {
+  const inner = innerBranches(node);
+  return inner.length > 0 ? inner.flatMap(overlaysIn) : [node].filter(isDrivenOverlay);
+};
+
+// `isMobile ? <Drawer open … /> : <Dialog open … />` swaps one overlay for another.
+const swapsOverlays = (shown) => shown.length === 2 && shown.every((one) => one.length > 0);
+
+const noConditionalOverlay = {
+  meta: {
+    type: "problem",
+    docs: { description: "An overlay stays mounted and opens through `open`." },
+    messages: {
+      mounted:
+        "Keep this {{overlay}} mounted and open it with `open`: mounted on a condition, it is gone the moment the condition clears, so it never plays its exit animation nor gives the focus back to what opened it.",
+    },
+    schema: [],
+  },
+  create(context) {
+    return {
+      JSXExpressionContainer(node) {
+        const shown = branchesOf(node).map(overlaysIn);
+        if (swapsOverlays(shown)) return;
+        for (const { openingElement } of shown.flat()) {
+          const data = { overlay: openingElement.name.name };
+          context.report({ node: openingElement, messageId: "mounted", data });
+        }
+      },
+    };
+  },
+};
+
+const noTabularNums = classRule({
+  description: "Numbers keep the font's own proportional digits.",
+  message:
+    "`{{base}}` gives every digit the same width: numbers here are proportional, the font's own (style guide, the type is Inter).",
+  offends: (base) => base === "tabular-nums",
+});
+
 export default {
   meta: { name: "ui" },
   rules: {
     "alert-structure": alertStructure,
     "create-names-thing": createNamesThing,
     "edge-tokens": edgeTokens,
+    "focus-visible": focusVisible,
+    "hit-slop": hitSlop,
     "motion-tokens": motionTokens,
     "no-cursor-class": noCursorClass,
     "no-icon-stroke": noIconStroke,
     "no-key-handler": noKeyHandler,
     "no-bare-label": noBareLabel,
+    "no-conditional-overlay": noConditionalOverlay,
+    "no-tabular-nums": noTabularNums,
+    "no-conditional-exit-content": noConditionalExitContent,
     "no-em-dash": noEmDash,
     "no-native-date-input": noNativeDateInput,
     "no-raw-date-format": noRawDateFormat,
