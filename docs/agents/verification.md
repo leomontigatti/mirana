@@ -32,8 +32,8 @@ When the launch fails, check in this order:
   browser suite (`pnpm test:e2e`) always runs on the dev sign-in.
 - **Port in use**: `pnpm dev:stop` stops this worktree's own server; a port held by another
   worktree's server is that thread's, so leave it.
-- **`node`, `pnpm` or `playwright-cli` not found**: the machine's setup is missing a tool; stop
-  and tell the user.
+- **`node`, `pnpm` or `playwright-cli` not found**: the `SessionStart` warning names it; the user
+  fixes [PATH](./agent-configuration.md#the-agent-shells-path).
 
 ## Drive
 
@@ -91,7 +91,8 @@ How the shared `prototype` skill's UI branch runs here.
 
 - `pnpm dev:stop` stops this worktree's dev server, found by its port and working directory.
   Never `pkill -f`.
-- Close every `playwright-cli` session with `playwright-cli -s=<name> close`, since a session left open holds a Chromium.
+- Close each T3 preview tab (`t3_preview_close`) and `playwright-cli` session
+  (`playwright-cli -s=<name> close`) you opened: each holds a Chromium.
 
 ## Feature map
 

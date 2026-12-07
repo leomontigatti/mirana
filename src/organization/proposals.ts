@@ -346,8 +346,11 @@ function acceptLatest(database: Database, turn: ProposalTurn) {
 
 /** A booking refused after its patient was registered: thrown to roll the registration back. */
 class RefusedBooking extends Error {
-  constructor(readonly refusal: Extract<ReturnType<typeof book>, { ok: false }>) {
+  readonly refusal: Extract<ReturnType<typeof book>, { ok: false }>;
+
+  constructor(refusal: Extract<ReturnType<typeof book>, { ok: false }>) {
     super(`The booking was refused: ${refusal.reason}`);
+    this.refusal = refusal;
   }
 }
 

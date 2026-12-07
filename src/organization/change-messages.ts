@@ -62,8 +62,11 @@ export function queueChangeMessage(tx: Writer, appointmentId: string, kind: Chan
 
 /** Thrown to roll back a save whose patients nobody has decided about yet. */
 class Unasked extends Error {
-  constructor(readonly affected: number) {
+  readonly affected: number;
+
+  constructor(affected: number) {
     super("affectsAppointments");
+    this.affected = affected;
   }
 }
 

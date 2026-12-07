@@ -115,11 +115,15 @@ class SandboxRun {
     say: (text, { whole }) => Promise.resolve({ said: splitReply(text, { whole }), all: true }),
   };
 
-  constructor(
-    readonly database: Database,
-    public state: SandboxState,
-    private readonly phone: string,
-  ) {}
+  readonly database: Database;
+  state: SandboxState;
+  private readonly phone: string;
+
+  constructor(database: Database, state: SandboxState, phone: string) {
+    this.database = database;
+    this.state = state;
+    this.phone = phone;
+  }
 
   /**
    * Runs `work` on the object's storage with the sandbox conversation in it,

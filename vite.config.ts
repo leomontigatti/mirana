@@ -650,6 +650,13 @@ export default defineConfig({
   },
 
   test: {
+    // Vitest's defaults, plus Better Auth's migrations: the tests read them from disk
+    // (`testAuthMigrations`), so `--changed` cannot reach them through imports.
+    forceRerunTriggers: [
+      "**/package.json",
+      "**/{vitest,vite}.config.*",
+      "**/src/server/auth-migrations/**",
+    ],
     projects: [
       {
         extends: true,

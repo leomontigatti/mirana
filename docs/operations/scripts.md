@@ -49,6 +49,13 @@ Scripts that call `scripts/*.ts` run under `tsx`.
 - `check:dupes`: `fallow dupes --quiet`, failing when duplicated lines pass
   `duplicates.threshold` (3%) of the whole codebase ([fallow.md](../agents/fallow.md)).
   The agent `Stop` hook, the pre-commit hook and CI run it.
+- `check:pre-push`: CI's fast whole-tree checks (`check:worker-types`, `check:labels`,
+  `check:verification-paths`, `check:comment-language`, `check:file-tokens`,
+  `check:type-assertions`, `check:migrations`), then the unit and Workers test files
+  `vitest --changed origin/main` picks: the ones a change since `origin/main` reaches, and
+  every one when `package.json`, the Vite config or a Better Auth migration changed
+  (`forceRerunTriggers` in `vite.config.ts`). Run before a push
+  ([validation.md](../agents/validation.md#before-committing)); fetch `origin/main` first.
 - `model-check`: `everystate`, a TLA+ model checker with TLC's flags and exit codes, run on
   demand on one spec: `pnpm model-check -config <Other>.cfg <path>/<Spec>.tla` (the `.cfg`
   beside the spec by default). Nothing runs it on its own; when a change needs it:

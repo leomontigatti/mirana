@@ -135,7 +135,7 @@ non-zero when one failed. After a force-push, check the run id it reports agains
 ## Pins
 
 Every external tool is pinned to an exact version, and every action to a commit SHA
-with its tag in a comment. A weekly Capy automation bumps the npm packages, minor and
+with its tag in a comment. A weekly T3 scheduled task bumps the npm packages, minor and
 patch within each package's major, with the `vite` and `vitest` overrides moved beside
 `vite-plus` and the dependency skills copied again, and gitleaks, actionlint, zizmor,
 Node and pnpm within their major, by § How to bump. It opens a PR for each npm package's
@@ -168,7 +168,7 @@ issue, bumped by hand.
    the job before anything is scanned.
 3. zizmor: change `zizmor==<version>` in `ci.yml`.
 4. Node: change `.nvmrc` and `engines.node` in `package.json`. Both must name the same
-   version. CI and the Capy Setup read `.nvmrc`.
+   version. CI reads `.nvmrc`.
    pnpm: change `packageManager` in `package.json`, then run `pnpm install`.
 5. Push, and read the `actions-gate` result: its online audits (`impostor-commit`,
    `ref-version-mismatch`, `known-vulnerable-actions`) are the only check that a
