@@ -25,6 +25,15 @@ Amended 2026-12-03 (LEO-63): TanStack DB is not adopted, now for a reason beyond
 calendar on it and found about twenty times the code for the same invalidation; screens read live data through
 TanStack Query and the organization's object signals changes ([ADR-0016](./0016-live-updates-by-signal.md)).
 
+Amended 2026-12-07: Vercel's UI SDK (`@ui-sdk/core` and `@ui-sdk/react`, github.com/vercel-labs/ui),
+evaluated on 2026-11-13 at 0.1.0-beta, is not adopted. It does Base UI's job (headless behaviours, focus,
+popups, selection, ARIA), and switching gives up shadcn's registry and CLI and `@shadcn/lint`, and rewrites
+`src/components/ui/`. Its agent bridge (`createAgent`, WebMCP) lets a model drive components without
+clicking, which nothing here needs: there is no assistant in the app, patients do not sign in, and UI
+verification clicks in a real browser. Revisit at 1.0, or when the calendar needs an interaction Base UI
+lacks, such as drag to reschedule with a keyboard alternative or arrow keys across the appointment grid;
+then `@ui-sdk/core` serves that one component beside Base UI.
+
 Amended 2026-11-02: TanStack Virtual is dropped. Nothing imported it, and no list needs it: the
 patient registry is paged and the calendar is a fixed grid. A list that grows past paging adds it back.
 
