@@ -8,13 +8,14 @@ reproduce CI.
 
 ```sh
 pnpm check                      # formatting check, lint and type check (`vp check`)
-pnpm test:unit <path>...        # the unit test files your change touches
-pnpm test:workers <path>...     # the Workers test files your change touches: the organization object, the request-to-caller step
+pnpm check:pre-push             # CI's fast check:* steps, and the unit and Workers tests a change since origin/main reaches
 pnpm test:e2e                   # the whole browser suite: CI's `e2e` job runs it (§ Heavy)
 python3 -I ~/.agents/workflow/skills/domain-modeling/scripts/anchors.py   # every ADR anchor and glossary term is still in the code
 ```
 
-Run this once, after your edits. Do not run `pnpm test` in a session: it runs
+Run this once, after your edits, with `origin/main` fetched. `pnpm check:pre-push` picks
+the test files by vitest's import graph; to run one file while you work, use
+`pnpm test:unit <path>` or `pnpm test:workers <path>` (§ As you go). Do not run `pnpm test` in a session: it runs
 both suites in series, and CI runs them again. `pnpm check` prints only the
 failures, each at its file and line; fix them and rerun it. Never pipe its output
 into `tail` or `head`, which hides the failure.

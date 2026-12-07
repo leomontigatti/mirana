@@ -41,6 +41,7 @@
     "check:test-edits": "node --import tsx scripts/check-test-edits.ts",
     "check:fallow": "fallow audit --quiet --gate-marker agent --base origin/main",
     "check:dupes": "fallow dupes --quiet",
+    "check:pre-push": "pnpm check:labels && pnpm check:verification-paths && pnpm check:comment-language && pnpm check:file-tokens && pnpm check:type-assertions && pnpm check:migrations && vp test --run --project unit --changed origin/main && vp test --run --project workers --project workers-auth --changed origin/main",
     "model-check": "everystate",
     "labels:sync": "node --import tsx scripts/sync-labels.ts",
     "setup:organization": "node --env-file-if-exists=.env --env-file-if-exists=.env.local --import tsx scripts/setup-organization.ts",
