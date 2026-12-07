@@ -183,3 +183,8 @@ needs to know when booking. A cancelled appointment is listed as past even
 before its date, with its badge and who cancelled, the patient or the business,
 whether staff or the assistant recorded it: it no longer holds a time for the
 patient. A practitioner sees only the appointments with themselves.
+
+Each appointment also says whether its reminder went out: sent once one did,
+programmed while one still waits, not sent when none could go or WhatsApp did
+not deliver it, in that order when it has several; nothing without a reminder,
+or when each was dropped ([messages.md](./messages.md)).
