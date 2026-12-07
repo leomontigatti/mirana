@@ -16,30 +16,30 @@ What is settled already:
 
 - The base is shadcn/ui on Tailwind 4, in the `base-nova` style, on Base UI (see [shadcn.md](./shadcn.md)).
 - **The palette is neutral greys with a near-black `primary`** (`src/styles.css`). Colour carries a
-  meaning and nothing else: focus is a grey ring (`ring`), and the semantic tokens (`destructive`,
-  `warning`, `info`, `success`) are states. A state's token fills a dot, and its look on a tint
-  is one per state, shared by `Badge`, `Alert` and the toast (`alertTones`, Alerts): a screen
-  never draws a state's tint or its `-foreground` text itself (`ui/state-colours`). shadcn's own components keep their `text-destructive`: a menu's `Archivar`, a field's
-  error, a `destructive` button, and an error line of ours beside a form. A brand colour, if one comes, is never one of them.
+  meaning and nothing else: focus is a grey ring (`ring`), for the keyboard only, since a
+  click focuses too (`ui/focus-visible`), and the semantic tokens (`destructive`, `warning`,
+  `info`, `success`) are states. A state's token fills a dot, and its look on a tint is one per
+  state, shared by `Badge`, `Alert` and the toast (`alertTones`, Alerts): a screen never draws them
+  itself (`ui/state-colours`). A brand colour, if one comes, is never one of them.
 - **The type is Inter on Tailwind's scale, with `text-sm` at 13px** on a 20px line (`src/styles.css`). Rows stay 40px. Numbers are
-  proportional, the font's own.
+  proportional, the font's own (`ui/no-tabular-nums`).
 - **Icons are `lucide` at a stroke of 1.5**, set once for every icon in `src/styles.css`, and sized by
-  the component that holds them (`size-4`): an icon never sets its own `strokeWidth` (`ui/no-icon-stroke`).
-- **Whatever a click acts on shows the pointer**: a link, a button, a tab, a checkbox, a select or
-  combobox trigger, and a menu item or an option, by one rule in `src/styles.css`; a disabled
-  one keeps the arrow, and a text box its caret.
-  A screen never sets `cursor-pointer` or `cursor-default` (`ui/no-cursor-class`).
+  the component that holds them (`size-4`; `ui/no-icon-stroke`).
+- **Whatever a click acts on shows the pointer**, by one rule in `src/styles.css`
+  (`ui/no-cursor-class`).
+- **A control is at least 24px a side** (WCAG 2.5.8, `ui/hit-slop`): a small icon button widens
+  what it catches rather than what it shows, as the sidebar's actions do.
 - The UI is Spanish; the copy is written with the user's terms from `GLOSSARY.md`
   (the `ui:` values), not with code identifiers.
 - **Tokens and variants before classes.** A colour, radius or state comes from a token or a
   component variant, and `className` is for layout. A component in `src/components/ui` keeps
-  its look: pick a `variant` or `size`, never restyle it from a screen. A case with no token
+  its look: pick a `variant` or `size` (`shadcn/no-restyle`). A case with no token
   gets a one-off class; a second case gets a variant or a component. A new token, variant or
   typeface is a product decision: ask before adding one.
 - **A badge only shows a state out of the ordinary**: an archived record (`ArchivedBadge`), an
   incomplete patient, a minor, a patient without WhatsApp. The regular state has none: no `Activo`
   badge, no `Estado` filter, since a list already shows only active records. A state is a `Badge`
-  beside the name, never ` · Archivado` in the text, and a table has no `Estado` column. Every list looks alike unless a screen says otherwise: its first cell is
+  beside the name, never ` · Archivado` in the text (`ui/no-status-column`). Every list looks alike unless a screen says otherwise: its first cell is
   `RowName` (`data-table.tsx`), the only way a list links a row: its name or link and its states
   beside the name. An avatar with up to two initials (`avatar`) and a `detail` line under the name
   (a template's timing) are each a deliberate choice, off by default. A badge's colour means what an
@@ -62,9 +62,9 @@ What is settled already:
   archivado` (GLOSSARY.md, `inactive`). A list shows only active records; its `Archivados` (or
   `Archivadas`) filter, off by default, adds the archived ones (`archivedFilter`,
   `src/components/filter-groups.ts`). An archived record's page says so in an `info` alert
-  above the form (`Paciente archivado`, `ArchivedAlert`), with `Restaurar` as its action for whoever may restore
-  it, its action (Alerts), and what someone else can do instead
-  for the rest. Every record page has it, through `activeRecord`'s `archived` (its title and what
+  above the form (`Paciente archivado`, `ArchivedAlert`), with `Restaurar` as its action for whoever
+  may restore it, and what someone else can do instead for the rest. Every record page has it,
+  through `activeRecord`'s `archived` (its title and what
   archiving it changes); a form dialog's record shows `Restaurar` in its footer instead.
 
 - **An existing component before new markup.** Look in `src/components/ui` and the shared
@@ -129,8 +129,8 @@ beside it, as a rounded panel inset on the sidebar's background (`Sidebar`'s `va
   hidden. A count beside a link, `A reprogramar`'s, is a `destructive` `Badge` in `SidebarMenuBadge`.
 - **A navigation that waits shows a thin bar across the top** (`NavigationProgress`), only once it
   has waited 160ms, so a quick one shows nothing. A page has no skeleton and no spinner of its own.
-- **A page has no title or subtitle**: the top bar's breadcrumbs name it, and a page never adds
-  its own `<h1>` (`pnpm lint` enforces it). `PageHeader` takes what a page shows of itself:
+- **A page has no title or subtitle**: the top bar's breadcrumbs name it (`ui/no-raw-page-title`).
+  `PageHeader` takes what a page shows of itself:
   `actions`, the buttons that act on the whole page, at the top bar's end (their own icon, alone on
   a phone); and `status`, its record's `Badge`, right after the breadcrumbs. A state of the
   record to know about, such as why a conversation was handed off, is an alert (Alerts).
@@ -162,9 +162,7 @@ beside it, as a rounded panel inset on the sidebar's background (`Sidebar`'s `va
 
 ## Edges
 
-The edges are shadcn's own, as its components write them (`ui/edge-tokens` rejects `shadow-2xs`, a
-shadow past `shadow-lg`, an arbitrary shadow other than the sidebar `outline` button's stock edge,
-`shadow-[0_0_0_1px_var(--sidebar-border)]` and its hover's `--sidebar-accent`, and a `ring-foreground` other than `/10`):
+The edges are shadcn's own, as its components write them (`ui/edge-tokens`):
 
 | Edge                                    | For                                                           |
 | --------------------------------------- | ------------------------------------------------------------- |
@@ -194,14 +192,17 @@ duration is a step of shadcn's scale, on Tailwind's easings and `tw-animate-css`
 - **What opens zooms in from what opened it and fades**; what closes fades. A folder opens at once.
   Nothing else moves: rows, counts
   and a record's name between pages stay still.
+- **An overlay stays mounted and keeps its content while it closes**, so its exit plays and focus
+  goes back to what opened it: a dialog, sheet or popover opens through `open`, never on a
+  condition (`ui/no-conditional-overlay`), and what it shows is kept until it has closed
+  (`ui/no-conditional-exit-content`).
 - **Under the system's reduced-motion setting, nothing moves**: every animation and transition
   ends at once.
 
 ## Empty states
 
-- **A page or a list with nothing to show is `EmptyState`** (`src/components/empty-state.tsx`;
-  `pnpm lint` rejects the ui `Empty` anywhere else, `ui/no-raw-empty`), with the icon the sidebar
-  gives its concept, in a dashed outline centred in the space the page leaves. Inside a form, a
+- **A page or a list with nothing to show is `EmptyState`** (`ui/no-raw-empty`), with the icon
+  the sidebar gives its concept, in a dashed outline centred in the space the page leaves. Inside a form, a
   dialog, a menu or a section of a page, a sentence is enough.
 - **Its title is short, `Sin consultorios`; its description says there are none yet, then how to
   start**: `Todavía no hay consultorios. Empezá creando el primero.` Without the permission to
@@ -219,9 +220,9 @@ duration is a step of shadcn's scale, on Tailwind's easings and `tw-animate-css`
 
 ## Tables
 
-- **A list of records is `DataTable`** (`src/components/data-table.tsx`): `useClientDataTable` when
-  the loader sends the whole list, `useServerDataTable` when a list can grow without limit, so the
-  server searches and pages it. The `ui/no-raw-table` lint rule rejects any other table.
+- **A list of records is `DataTable`** (`ui/no-raw-table`): `useClientDataTable` when the loader
+  sends the whole list, `useServerDataTable` when a list can grow without limit, so the server
+  searches and pages it.
 - **Rows are 40 px, with no actions column.** The cell that names the record holds its `RowLink`,
   and only that link opens it, so the rest of a row can be selected and copied. Every action lives
   on the record.
@@ -239,15 +240,13 @@ duration is a step of shadcn's scale, on Tailwind's easings and `tw-animate-css`
 
 ## Form pages
 
-- **By default, a create or an edit is a page of its own**, `FormPage`
-  (`src/components/form-page.tsx`), never in a list, a card or a side panel. The exceptions are
-  [Form dialogs](#form-dialogs), each named there. `pnpm lint` rejects any other `<form>`
-  (`ui/no-raw-form`). `CreateButton` opens a create, with a leading plus: in the `PageHeader`'s
+- **By default, a create or an edit is a page of its own**, `FormPage` (`ui/no-raw-form`), never
+  in a list, a card or a side panel. The exceptions are [Form dialogs](#form-dialogs).
+  `CreateButton` opens a create, with a leading plus: in the `PageHeader`'s
   `actions`, at the end of the top bar, and again in the list's `EmptyState`.
 - **A form that holds a form of its own goes in `lead`**, above the form element: booking's patient
   picker, whose quick registration submits apart. Its problems still show under its field.
-- **A create's submit button names the thing**: `Crear prestación`, `Agregar cobertura`, never
-  a bare `Crear`.
+- **A create's submit button names the thing**: `Crear prestación` (`ui/create-names-thing`).
 - **A form is one `Card`** (`FormPage` draws it): the fields in rows by their size in its
   content ([Forms](#forms)), and the actions in its footer, which sticks to the bottom of the window
   so a long form never hides them. The actions sit in one row: `Volver` on the left,
@@ -343,25 +342,21 @@ What a form checks and when, after GOV.UK's
 [validation pattern](https://design-system.service.gov.uk/patterns/validation/) and the rules
 carried over from en-escena.
 
-- **A form's values live in `useAppForm`** (`src/components/app-form.tsx`, on TanStack Form): each
-  field is a `form.AppField` with one of its field components, and a form needing a new kind adds
-  one there. `pnpm lint` rejects an uncontrolled input (`ui/no-uncontrolled-input`). The pages
+- **A form's values live in `useAppForm`** (`ui/no-uncontrolled-input`): each field is a
+  `form.AppField` with one of its field components, and a form needing a new kind adds one
+  there. The pages
   that are only their form (`/ingresar`, `/cambiar-contrasena`, `/disponibilidad`) are the
   exception: they read the form's `FormData` on submit and show one problem in an `ErrorAlert`,
   with no per-field errors or unsaved changes for the form kit to hold. Their inputs stay
   uncontrolled, so what the browser autofills or a user types before hydration is what submits,
-  save `/disponibilidad`'s `Fecha`: a controlled `DateInput` that submits through a hidden input,
-  so a date typed before the page hydrates is not what submits: the date the page opened with,
-  today's unless the address names one, is.
-- **A field is `Field` with a `FieldLabel`, never a hand-made wrapper** (`pnpm lint` enforces it:
-  `ui/no-bare-label`). The label sits above the input. A placeholder shows an example, never the
-  label.
+  save `/disponibilidad`'s `Fecha`, a controlled `DateInput`: before hydration, the date the page
+  opened with submits.
+- **A field is `Field` with a `FieldLabel`** (`ui/no-bare-label`), the label above the input.
 - **A value the form shows but cannot change is a read-only field**, `TextField`'s `readOnly`,
   never a disabled input or plain text: it keeps the field's place and label, on the sidebar's
   background (`bg-sidebar`), its label and value muted, with a small lock (`size-3`) at its end;
   a read-only select (`SelectField`'s `readOnly`) or combobox shows the lock in place of its
-  chevron (local edits in `src/components/ui/field.tsx`, `input-group.tsx`, `select.tsx` and
-  `combobox.tsx`; `/dev/patrones`, `Campos de solo lectura`). The lock says only that
+  chevron (`/dev/patrones`, `Campos de solo lectura`). The lock says only that
   it is locked; why, and what unlocks it, is an `Alert` above the form (Alerts), never the
   field's hint.
 - **A rule the user needs while typing is a hint under the field**: a `FieldDescription`, with
@@ -370,13 +365,11 @@ carried over from en-escena.
   options, `🇦🇷 +54` (the default) and `Otro`, joined to the number. With `🇦🇷 +54` the number is
   10 digits, the area code without its `0` and the number without its `15`, with the placeholder
   `3515551234` and the hint `Código de área sin 0 y número sin 15.`; with `Otro` it is the whole
-  international number, checked only as E.164 (a `+` and 8 to 15 digits). The number takes only
-  the characters its option allows, digits and `Otro`'s leading `+`. In this project `Otro` has
-  the hint `Con el código de país, como en WhatsApp: +59899123456.`, since every phone is reached
+  international number, checked only as E.164 (a `+` and 8 to 15 digits). In this project
+  `Otro` has the hint `Con el código de país, como en WhatsApp: +59899123456.`, since every phone is reached
   by WhatsApp. Only the hint and the refusal of a wrong Argentine number name the `0` and the
-  `15`; everywhere else a phone shows as stored, in E.164 with no spaces (`+5493515551234`). Picking an option
-  moves the focus to the number, and a refused number marks the option's button too. The form holds the country and the number apart, and `phoneSchema`
-  (`src/lib/patients.ts`) reads them into E.164. Every phone a person is reached at takes it: a
+  `15`; everywhere else a phone shows as stored, in E.164 with no spaces (`+5493515551234`).
+  Every phone a person is reached at takes it: a
   patient's, a guardian's and the organization's `Teléfono para urgencias`; only a search box
   reads a phone typed as text. In a patient's `Contacto` it is a `half` on a row of its own, with
   `Ver conversación` after the number once their number has a conversation the reader may open.
@@ -407,22 +400,17 @@ carried over from en-escena.
   patient with no birth date (`IncompleteAlert`).
 - **An option that needs a mark, such as a colour's swatch, is a `MarkedSelectField`**, which
   shows the mark beside each option and inside the box; any other choice from a list is a
-  `SelectField`, shadcn's `Select` (`OptionSelect`, `src/components/option-select.tsx`), its
-  options as data, its list opening below the box (never over it, aligned on the picked option).
-  A native select is not used: `pnpm lint` rejects a raw `<select>`, and shadcn's `Select`
-  outside `OptionSelect` (`ui/use-option-select`), where it would open over the box.
+  `SelectField` (`ui/use-option-select`), its options as data, its list opening below the box,
+  never over it.
 - **A checkbox is a horizontal `Field` with `className="w-fit"`**, the box before its label:
   without `w-fit` the label fills the row, and a click on the empty space ticks the box.
   A group of them is a `FieldSet` with a `FieldLegend variant="label"`, and its boxes in a
   `FieldGroup data-slot="checkbox-group"`.
-- **A date is a `DateField` and a time a `TimeField`**, two fields side by side, never
-  `type="date"`, `type="time"` or `datetime-local`: the browser draws those in its own language
-  and clock (`ui/no-native-date-input`). Typed as `dd/mm/aaaa` and `HH:mm`
-  (`date-time-input.tsx`).
-  A date or a time shown to a person is written by `src/lib/dates.ts`: day first, on a
-  24-hour clock, with Spanish names, in the zone the caller passes, never the process's
-  or the browser's. `pnpm lint` keeps
-  hand-written formats out (`ui/no-raw-date-format`).
+- **A date is a `DateField` and a time a `TimeField`**, two fields side by side, never the
+  browser's own, drawn in its language and clock (`ui/no-native-date-input`), typed as `dd/mm/aaaa`
+  and `HH:mm`. A date or a time shown to a person is written by `src/lib/dates.ts`
+  (`ui/no-raw-date-format`): day first, on a 24-hour clock, with Spanish names, in the zone the
+  caller passes, never the process's or the browser's.
 - **An optional field says so; a required one is unmarked.** Every form-kit field a user may leave
   empty takes `optional`, which puts an `info` `Opcional` badge at the end of its label (`FormFieldLabel`,
   `src/components/form-fields.tsx`), never `(opcional)` typed into the label and never an
@@ -432,13 +420,10 @@ carried over from en-escena.
   and no strength meter. A password takes only what a keyboard types without accents
   (`hasPlainCharacters`, `src/lib/password-change.ts`): no space, accented letter, `ñ` or emoji,
   refused with `Usá solo letras sin tilde ni eñe, números y signos, sin espacios.`
-- **Every `<form>` takes `method="post"`.** Submitted before the page hydrates, the browser sends
-  the form on its own, and a GET puts every field, a password included, in the URL, the history and
-  any access log. `pnpm lint` enforces it (`ui/require-post-method`).
-- **Every `<form>` takes `noValidate`.** The browser's own `required` and `type="email"` popups
-  speak the browser's language and style, and run before the form's own check. `required` stays
-  on the input for what it tells a screen reader. `pnpm lint` enforces it
-  (`ui/require-no-validate`).
+- **Every `<form>` takes `method="post"` and `noValidate`** (`ui/require-post-method`,
+  `ui/require-no-validate`). Submitted before hydration, a GET puts every field, a password
+  included, in the URL and the logs; the browser's own popups speak its language and run before
+  the form's check. `required` stays on the input for what it tells a screen reader.
 - **Validate on submit, never as a field loses focus or while typing.** A check on blur
   interrupts someone still filling the form in, and catches people who type slowly the most. The
   form's Zod schema is the check, with `safeParse` on submit and never a thrown `parse`; the
@@ -523,9 +508,8 @@ draws that variant's one icon itself.
 | `info`        | A state to know about, including a lock and what unlocks it       | `No se puede reprogramar`       |
 | `success`     | An outcome that stays on screen, when the screen does not show it | The starting password's `Listo` |
 
-- **A title and a description, always**: the title says what is going on in a few words, the
-  description the detail and what to do, never repeating the title. `pnpm lint` enforces it
-  (`ui/alert-structure`).
+- **A title and a description, always** (`ui/alert-structure`), the description never repeating
+  the title.
 - **An alert is for what the screen does not already say.** A tinted box loses its meaning when
   every screen has one.
 - **A page's alerts stack under its header, above what it holds** (`AlertStack`,
@@ -533,40 +517,33 @@ draws that variant's one icon itself.
   (`ErrorAlert`), then the record's own state (`ArchivedAlert`, `RecordHeader`'s `alert`), then
   the page's own (`FormPage`'s `alerts`: why a field is locked, `IncompleteAlert`). An alert is
   never inside the form or between its fields, and a page with none shows no gap.
-- **One look per state**, in `alertTones` (`src/components/ui/alert.tsx`): a border at 15% of
-  the state's colour, a tint at 10%, the title in its `-foreground`, the description at 80% of
-  that, and the icon in the state's own colour; in dark mode the border is 25%, the tint 15%,
-  and the `-foreground` a light shade (300). Every title and description keeps 4.5:1 on its tint,
-  on the light page and on the dark page and card. The `Badge` of a state and the toast of its
-  `type` take the same look (`/dev/patrones`, `Estados: insignias, alertas y avisos`).
+- **One look per state**, in `alertTones` (`src/components/ui/alert.tsx`), shared by the `Badge`
+  of a state and the toast of its `type`: every title and description keeps 4.5:1 on its tint,
+  light and dark.
 - **An alert's actions sit in `AlertAction`**: one, or the two answers to the alert's question
   (`Dejar de enviar` and `Seguir enviando`), each a `link` `Button` in the title's colour, on
   the alert's right, under the text on a narrow screen (`Restaurar`, `Ver paciente`,
   `Dar turno igual`). It is a `<button>` when it does something and a `Link` through `render`
   when it goes somewhere, so a new tab still works. Nothing in the description is clickable, and
   an alert holds no other button.
-- **The semantic colours are not the brand's.** `success`, `info` and `warning` are tokens of
-  their own, apart from the neutral palette.
 - **A toast is an alert's kind of message too.** `toast.add` takes the alert variant as its
-  `type` (`type: "destructive"` for an error), and the toast draws in that variant's colours
-  and icon, from the same `alertTones` and `alertIcons` the `Alert` uses
-  (`src/components/ui/alert.tsx`). A new kind of toast picks one of the variants above, never
-  colours of its own.
+  `type` (`type: "destructive"` for an error); a new kind of toast picks one of the variants
+  above, never colours of its own.
 
 ## After a submit
 
 Which channel carries a message, and where the user lands.
 
-| What happened                                         | Channel                                                                                                                                                                                |
-| ----------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| The form's own check failed                           | The error display above ([Forms](#forms)).                                                                                                                                             |
-| The server refused the submit                         | The same display, with copy that says what to fix and names and links what blocks it: `DocumentTakenAlert`.                                                                            |
-| A likely duplicate, which may be legitimate           | A confirmation that lists the matches and saves only when confirmed: `DuplicateWarning` (`src/components/patient-duplicates.tsx`).                                                     |
-| Saved, and the change shows on the screen             | No message: the page it goes back to, with the updated row or value, is the answer.                                                                                                    |
-| Saved, and nothing on the screen shows it             | An `Alert` that stays: the starting password's `Listo.` (`src/routes/_app/personal/$memberId_/contrasena.tsx`).                                                                        |
-| A field locked by the record's state                  | An `Alert` above the form listing every reason and what unlocks it, or saying nothing does; a lock icon alone explains nothing.                                                        |
-| A condition to know before acting, found by the app   | A `warning` `Alert` on the page.                                                                                                                                                       |
-| An action with no form failed, or the network dropped | A toast (`toast.add` from `#/components/ui/toast.tsx`; a submit's thrown call goes through `serverAnswer`); it disappears on its own, so it never carries something the user must fix. |
+| What happened                                         | Channel                                                                                                     |
+| ----------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
+| The form's own check failed                           | The error display above ([Forms](#forms)).                                                                  |
+| The server refused the submit                         | The same display, with copy that says what to fix and names and links what blocks it: `DocumentTakenAlert`. |
+| A likely duplicate, which may be legitimate           | A confirmation that lists the matches and saves only when confirmed: `DuplicateWarning`.                    |
+| Saved, and the change shows on the screen             | No message: the page it goes back to, with the updated row or value, is the answer.                         |
+| Saved, and nothing on the screen shows it             | An `Alert` that stays: the starting password's `Listo.`                                                     |
+| A field locked by the record's state                  | An `Alert` above the form with every reason and what unlocks it; a lock icon alone explains nothing.        |
+| A condition to know before acting, found by the app   | A `warning` `Alert` on the page.                                                                            |
+| An action with no form failed, or the network dropped | A toast (`toast.add`, or `serverAnswer` for a submit's throw): it goes on its own, so never what to fix.    |
 
 - **After a save, a form page goes back**, and the screen's data reloads (`useFormAction`). A
   create whose next step is on the new record goes there: a registered patient opens their page.
@@ -596,10 +573,10 @@ repeating the action's name. It carries no `destructive` `Alert`: the dialog is 
 warning, and `destructive` means something went wrong. A `warning` `Alert` joins it only when
 the loss goes beyond the record being deleted.
 
-| Action                                     | Treatment                                                                                                                                                                 |
-| ------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `Eliminar`                                 | Always confirmed: `¿Eliminar este horario?`. A record that must stay is deactivated, never deleted.                                                                       |
-| `Archivar` with consequences               | Confirmed, saying what happens: `useDeactivation` gives the count of future appointments; from a form dialog, in its place.                                               |
-| `Archivar` with none, `Restaurar`          | At once: it can be reversed the same way.                                                                                                                                 |
-| A save that sends appointments to the list | Asked with the count, two answers and no destructive button: a time off's or a closure's `Avisar por WhatsApp` or `Guardar sin avisar` (`ConfirmDialog`'s `alternative`). |
-| A hand-over that loses nothing             | Asked once, its button the default one, not destructive: a handoff's `Pasar al profesional`, which changes who answers it (`ConfirmDialog`'s `destructive={false}`).      |
+| Action                                     | Treatment                                                                                                               |
+| ------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------- |
+| `Eliminar`                                 | Always confirmed: `¿Eliminar este horario?`. A record that must stay is archived, never deleted.                        |
+| `Archivar` with consequences               | Confirmed with the count of future appointments (`useDeactivation`); from a form dialog, in its place.                  |
+| `Archivar` with none, `Restaurar`          | At once: it can be reversed the same way.                                                                               |
+| A save that sends appointments to the list | Asked with the count and two answers, neither destructive: `Avisar por WhatsApp`, `Guardar sin avisar` (`alternative`). |
+| A hand-over that loses nothing             | Asked once, its button not destructive: a handoff's `Pasar al profesional` (`ConfirmDialog`'s `destructive={false}`).   |
