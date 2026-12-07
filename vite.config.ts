@@ -693,7 +693,7 @@ export default defineConfig({
         // before anyone signs in (src/server/organization-setup.ts,
         // src/server/sign-in.functions.ts); and Meta's webhook, which the Worker
         // verified by its signature (src/server/whatsapp-webhook.ts).
-        files: ["**/src/organization/organization*.ts"],
+        files: ["src/organization/organization*.ts"],
         rules: {
           "object/authorized-methods": [
             "error",
@@ -730,7 +730,7 @@ export default defineConfig({
       {
         // The tests' shared support files (docs/agents/coding-standards.md#test-support-files):
         // the mock rule, and the type rules of source code kept.
-        files: ["**/src/test-support/**"],
+        files: ["src/test-support/**"],
         rules: {
           "tests/mock-only-boundaries": ["error", boundaryModules],
         },

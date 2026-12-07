@@ -244,7 +244,10 @@ describe("Organization object lint rules", { timeout: 30_000 }, () => {
     expect(awaits(object)).toEqual([]);
   });
 
-  const methodsProbe = probes.probe("src/organization/organization-probe.ts", objectMethods);
+  const methodsProbe = probes.probeAt(
+    `src/organization/organization-lint-probe-${process.pid}.ts`,
+    objectMethods,
+  );
 
   it("reject a public method of the object that is not one call to this.as, unless the rule names it", () => {
     const found = unauthorized(methodsProbe);
@@ -279,7 +282,8 @@ export const probe = [eq, drizzle, patient, conversation, migrations, appointmen
 export type Probe = Database | Writer;
 `;
   const outside = ["src/routes/_app", "src/server", "src/components", "src/lib"].map((folder) =>
-    probes.probe(`${folder}/storage-probe.ts`, storageReads),
+    // `-` keeps the probe out of TanStack Router's route tree under src/routes.
+    probes.probeAt(`${folder}/-storage-lint-probe-${process.pid}.ts`, storageReads),
   );
 
   it("reject the object's storage and drizzle outside the object, in routes, server functions, components and lib", () => {

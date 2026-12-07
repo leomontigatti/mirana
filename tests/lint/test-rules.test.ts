@@ -124,7 +124,10 @@ describe("Test lint rules", { timeout: 30_000 }, () => {
 
   const mockProbe = probes.probe("mocks.test.ts", mocks);
 
-  const sharedSupportProbe = probes.probe("src/test-support/mocks.ts", mocks);
+  const sharedSupportProbe = probes.probeAt(
+    `src/test-support/mocks-lint-probe-${process.pid}.ts`,
+    mocks,
+  );
 
   it("reject a mock of anything but a listed boundary module, in tests and shared test support, and say where a boundary is listed", () => {
     for (const file of [mockProbe, sharedSupportProbe]) {
