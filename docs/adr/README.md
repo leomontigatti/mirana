@@ -36,7 +36,8 @@ of it was built, is gone the same way.
 
 - [ADR-0001: Application stack](./0001-stack.md) - TanStack Start on Vite+,
   Drizzle, shadcn/ui on Base UI; why each over its alternative. Its Postgres, pg-boss and
-  Better Auth were amended away by ADR-0008; Better Auth is back with ADR-0017.
+  Better Auth were amended away by ADR-0008; Better Auth is back with ADR-0017. Vercel's UI
+  SDK is not adopted in place of Base UI.
 - [ADR-0003: Scheduling integrity and clinical records](./0003-scheduling-and-clinical-records.md) -
   exclusion constraints and schedules against double booking; audited clinical
   records readable by every practitioner who keeps them.
