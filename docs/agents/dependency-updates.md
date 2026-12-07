@@ -1,29 +1,30 @@
 # Dependency updates
 
 The npm packages, and the tools pinned by hand in [ci.md](../operations/ci.md#pins), are bumped
-by a weekly Capy automation, not by Dependabot: a bump often needs an edit beside it (an override,
+by a weekly T3 scheduled task, not by Dependabot: a bump often needs an edit beside it (an override,
 a skill copy, a checksum, a code fix), and Dependabot can only bump. This file
-is the automation's procedure; its prompt only points here, so the procedure is reviewed like
+is the task's procedure; the T3 task's prompt only points here, so the procedure is reviewed like
 code. Dependabot still bumps the action pins ([ci.md](../operations/ci.md#pins)).
 
-## The automation
+## The scheduled task
 
-- **Where:** the Capy automation "Dependency update" in project `rubens`, every Wednesday at
-  09:00 America/Cordoba. A missed week is caught up by the next run, since every run updates to
-  the newest versions.
-- **What it does:** each run starts a new Capy thread on a cloud machine, set up by the project's
-  Setup. That thread is the run. Its prompt:
+- **Where:** T3 on the user's laptop, project `rubens`, every Wednesday at 09:00 local time. It
+  runs only while the laptop and T3 are up; a missed week is caught up by the next run, since
+  every run updates to the newest versions.
+- **What it does:** the task is bound to no thread, so T3 starts each run in a new thread, and
+  `t3.json`'s `defaultThreadEnvMode: worktree` gives that thread its own worktree and branch,
+  set up by the `t3.json` setup script. That thread is the run. Its prompt in T3:
 
   > Update the npm dependencies by docs/agents/dependency-updates.md § The run. This run is
   > unattended: there is no user to ask, so make every call yourself.
 
 ## The run
 
-The thread runs these in its own checkout. It does not call the `implement` skill as a whole:
+The thread runs these in its own worktree. It does not call the `implement` skill as a whole:
 there are no seams to test first, only the steps below.
 
 0. **Start from `origin/main`**: `git fetch origin && git merge --ff-only origin/main`, then
-   `pnpm install --frozen-lockfile`. The machine's checkout can start from a commit behind
+   `pnpm install --frozen-lockfile`. The worktree T3 makes can start from a commit behind
    `origin/main`; the install brings `node_modules` level with the lockfile the merge brought in.
 1. **Update within each range**: `pnpm update`. That moves every caret range and every transitive
    dependency, and never crosses a major (on `0.x`, never a minor). `minimumReleaseAge` in
@@ -62,10 +63,10 @@ there are no seams to test first, only the steps below.
    with it, is ci.md § How to bump:
    - gitleaks and actionlint: the version and its checksum together, the checksum read from the
      release's `*_checksums.txt` for the asset `ci.yml` downloads (`linux_x64` for gitleaks,
-     `linux_amd64` for actionlint). The Setup installs gitleaks from the same two values.
+     `linux_amd64` for actionlint).
    - zizmor: `zizmor==<version>` in `ci.yml`.
-   - Node: `.nvmrc` and `engines.node` in `package.json`, the same version in both. CI and
-     the Setup read `.nvmrc`, so nothing else moves.
+   - Node: `.nvmrc` and `engines.node` in `package.json`, the same version in both. CI reads
+     `.nvmrc`, so nothing else moves.
    - pnpm: `packageManager` in `package.json`, then `pnpm install`.
 
    A new major of any of them is not bumped: it gets an issue, as step 10 says for a package.

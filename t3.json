@@ -1,0 +1,13 @@
+{
+  "$schema": "https://t3.codes/schema/t3.json",
+  "defaultThreadEnvMode": "worktree",
+  "scripts": [
+    {
+      "name": "Setup worktree",
+      "command": "pnpm install --frozen-lockfile && main=\"$(dirname \"$(git rev-parse --path-format=absolute --git-common-dir)\")\" && if [ -f \"$main/.env\" ] && [ ! -e .env ]; then cp \"$main/.env\" .env; fi",
+      "icon": "configure",
+      "runOnWorktreeCreate": true,
+      "async": false
+    }
+  ]
+}

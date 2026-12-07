@@ -21,11 +21,10 @@ into `tail` or `head`, which hides the failure.
 
 Run `pnpm typecheck` and `pnpm build` one after the other, never in parallel.
 
-A thread that commits needs a **medium** machine (8 GB) at least. The pre-commit hook
-(`.vite-hooks/pre-commit`: `vp staged`, a whole-project `pnpm typecheck`, fallow) does not
-run on a small 4 GB one: in RUBE-11 and RUBE-24 oxlint panicked in `oxc_allocator` and the
-type check was killed. Its lint and type check ran clean on medium (peaking at 2.8 GB) and on
-large (2.3 GB), where RUBE-11 also committed. Never commit with `--no-verify` to get past it; move to a larger machine instead.
+The pre-commit hook (`.vite-hooks/pre-commit`: `vp staged`, a whole-project `pnpm typecheck`,
+fallow) peaks near 3 GB. With 4 GB, oxlint panicked in `oxc_allocator` and the type check was
+killed (RUBE-11, RUBE-24). Never commit with `--no-verify` to get past it; free memory instead,
+for example by stopping another worktree's suite.
 
 ## Before review
 
@@ -92,7 +91,7 @@ pnpm test:unit <path>           # or `pnpm test:workers <path>`: the one test fi
 ## Ownership
 
 - **`pnpm check`**: Formatting check, lint and type check, in one pass. `pnpm check:fix` writes the fixes it can.
-- **`pnpm format` / `pnpm format:check`**: Oxfmt over the tree. Where the session hooks run, they format each file the agent writes (§ Hooks inside the session).
+- **`pnpm format` / `pnpm format:check`**: Oxfmt over the tree. The session hooks format each file the agent writes (§ Hooks inside the session).
 - **`pnpm lint`**: Oxlint, type-aware (`tsrs`), every rule an error: Oxlint's correctness rules for the enabled plugins (`oxc` and `promise` among them), pinned one by one in `vite.config.ts` so an upgrade adds none unseen; the bug patterns `@nkzw/oxlint-config`'s base adds beyond them (explicit `any`, switch fallthrough, self-comparison, dead assignments, a promise settled twice, an unsafe `target="_blank"`, a direct `hasOwnProperty` call, a `button` without a `type`, an `img` without `alt`, an inline type import that keeps its module loaded, `require`, an unawaited `expect.poll`), picked one by one rather than extended; `any` reaching typed code, unnecessary assertions, thrown non-errors, empty catches and leftover `TODO`s; `console` outside `src/lib/log.ts`, the scripts, the evals and the browser suite's setup; React hooks, import cycles, floating and misused promises, and the style guide's mechanical rules (`@shadcn/lint` and the `ui` plugin, [style-guide.md](./style-guide.md)), the ban on the global `fetch` outside a boundary module ([coding-standards.md](./coding-standards.md#interface-design)), the ban on type assertions outside the ratchet's allowlist ([coding-standards.md](./coding-standards.md#type-assertions)), the `quality` rules of `@nkzw/oxlint-config` (no explicit `unknown` or `Promise<unknown>` return type, no value widened and then asserted, no chained assertions outside `src/organization/transcription.ts`, no broad `object` parameter, no `Reflect.apply` or `Reflect.get`, no accumulator copied or spread on each `reduce` step, no alias of `unknown`, no dictionary of `unknown` values, no known value widened to an open dictionary or an anonymous type, no `filter` and `map` passes back to back, no conditional spread of an empty object; the base preset's rules we left out, and why, are in [declined-lint-rules.md](./declined-lint-rules.md)), the `object` plugin's `no-await-in-transaction` (no async callback or `await` inside a `.transaction(`) the ban on `sendText` and `sendTemplate` outside `src/organization/sending.ts` ([coding-standards.md](./coding-standards.md#underthing-rules)) and the ban on a bare `router.invalidate()` outside `useRefresh` (`src/hooks/use-refresh.ts`, ADR-0016), and in test code the `tests` plugin's testing rules. Its rules are in `vite.config.ts`; the custom ones are tested in `tests/lint/`.
 - **`pnpm typecheck`**: The TypeScript check on its own.
 - **`pnpm test:unit`**: Vitest, the `unit` project: `src/**/*.test.{ts,tsx}`, `scripts/**/*.test.ts` and `tests/lint/`.
@@ -118,15 +117,8 @@ exist in `package.json` or in that index; check before running a guessed one.
 ## Hooks inside the session
 
 The project's agent hooks ([agent-configuration.md](./agent-configuration.md#session-hooks))
-run only in the harnesses that wire them, Claude Code and Codex. A Capy thread runs none
-of them, so there the session does their work itself: format each file it writes with
-`pnpm exec vp fmt <file>...`, run `pnpm install --frozen-lockfile` when `pnpm-lock.yaml`
-changed, and before it ends run `pnpm check`, `pnpm check:fallow` and `pnpm check:dupes`,
-reading the last two by exit code as [fallow.md](./fallow.md) says. Like the `Stop` hook, it
-runs them only when the working tree changed a TypeScript or JavaScript file, a
-`package.json` or a `tsconfig`, and skips the two fallow gates on a `prototype/*` branch.
-
-Where they do run, they run three of these checks for you:
+run in every session here, since T3 starts each one in Claude Code or Codex. They run three
+of these checks for you:
 
 - every file the agent writes is formatted;
 - the end of a turn is blocked while `pnpm check`'s lint or type check is red, or
@@ -136,6 +128,10 @@ Where they do run, they run three of these checks for you:
 - before those, the end of a turn is blocked with one line when `pnpm-lock.yaml` is
   newer than the installed dependencies: run `pnpm install --frozen-lockfile`, not a
   lint fix.
+
+The shared workflow's hooks, installed at user level and run in the same harnesses, add one
+more: `pkill -f` is refused, in favour of `pnpm dev:stop`
+([verification.md](./verification.md#cleanup)).
 
 The `Stop` hook is a backstop, not a substitute for running `pnpm check` yourself.
 `SKIP_STOP_CHECKS=1` turns it off for local work, never to get a red branch

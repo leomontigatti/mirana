@@ -1,5 +1,5 @@
 {
-  "description": "The same hooks as .claude/settings.json; the scripts live in .agents/hooks and read either harness's payload.",
+  "description": "The same hooks as .claude/settings.json; the scripts live in .agents/hooks and read either harness's payload. The shared hooks are wired at user level by leomontigatti/agent-workflow's install.sh.",
   "hooks": {
     "PostToolUse": [
       {
