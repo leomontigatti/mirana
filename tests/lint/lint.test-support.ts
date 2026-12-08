@@ -5,6 +5,8 @@ import { fileURLToPath } from "node:url";
 
 import { expect } from "vite-plus/test";
 
+import { isLintProbe } from "../../scripts/source-files.ts";
+
 // Lint rules are tested through `vp lint` itself, so the rule, its message and
 // its file overrides are all exercised. A type-aware run costs about 2 s however
 // few files it reads, so a test file makes one: it declares its probes while it
@@ -13,7 +15,8 @@ import { expect } from "vite-plus/test";
 // A probe that breaks a rule cannot be committed (it would fail every lint run),
 // and `--no-ignore` does not lift the config's own ignore patterns. So the probes
 // are written under `tests/lint/` for that one run, and removed straight after.
-// A probe of an override that names a folder is written in that folder instead.
+// A probe of an override that names a folder is written in that folder instead,
+// named with `lint-probe` so the tree scans skip it (`isLintProbe`).
 
 const root = fileURLToPath(new URL("../..", import.meta.url));
 
@@ -61,6 +64,13 @@ export function lintProbes(name: string) {
     },
     /** Declares a file holding `source` at `file`, a path of the repository no file holds. */
     probeAt: (file: string, source: string): string => {
+      // The tree scans skip a probe by its name (`isLintProbe`), but list the
+      // repository root's own files without that skip: a probe sits in a folder.
+      if (!isLintProbe(path.basename(file)) || path.dirname(path.normalize(file)) === ".") {
+        throw new Error(
+          `A placed probe sits in a folder and its name carries "lint-probe", or a tree scan reads it: ${file}`,
+        );
+      }
       probes.set(file, source);
       placed.add(file);
       return file;

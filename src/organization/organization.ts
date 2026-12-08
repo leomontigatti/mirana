@@ -207,7 +207,7 @@ import {
 export class Organization extends OrganizationWhatsapp {
   // Setup and sign-in: called by the Worker before any member is signed in,
   // never with input from the browser (`src/server/organization-setup.ts`,
-  // `src/server/dev-sign-in.ts`).
+  // `src/server/sign-in.functions.ts`).
 
   setUp(input: Parameters<typeof setUpOrganization>[1]) {
     return this.armingOnWrite(() => setUpOrganization(this.database, input));

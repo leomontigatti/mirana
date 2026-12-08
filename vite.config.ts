@@ -183,6 +183,33 @@ const alertDialogImports = {
   message:
     "A confirmation is a ConfirmDialog (src/components/confirm-dialog.tsx), which holds its question, its description and its buttons in one shape (docs/agents/style-guide.md, Confirming an action).",
 };
+// The organization's data is reached only through the object's methods: outside the
+// object, nothing imports its database, its schema or drizzle, by alias or relative path.
+const objectStorageMessage =
+  "The organization's data is read and written only by the object's methods: a route, a server function or a component calls one through withOrganization() (src/server/with-organization.ts), and never imports the object's database, its schema or drizzle (docs/agents/coding-standards.md#underthing-rules).";
+const objectTables = [
+  "**/organization/database",
+  "**/organization/database.*",
+  "**/organization/*schema*",
+  "**/organization/migrations/*",
+];
+const objectStorageImports = {
+  group: ["drizzle-orm", "drizzle-orm/*", ...objectTables],
+  message: objectStorageMessage,
+};
+const objectTableImports = { group: objectTables, message: objectStorageMessage };
+// The modules that own a system boundary, the only ones a test mocks: Meta's Graph
+// API, the assistant's model, the sign-in accounts, Workers AI's transcription, and
+// the assistant's typing pause (a timer).
+const boundaryModules = {
+  modules: [
+    "#/organization/graph-api.ts",
+    "#/organization/assistant-model.ts",
+    "#/organization/accounts.ts",
+    "#/organization/transcription.ts",
+    "#/organization/typing-pause.ts",
+  ],
+};
 // Where a network call belongs, for the ban on the global `fetch` below.
 const fetchBan =
   "A network call goes through the module that owns its boundary, where tests inject a fetcher: Meta's Graph API through src/organization/graph-api.ts (whatsappCloudFor, metaSignupFor), typed with its Fetcher. A new external service gets a module of its own, added to this rule's override in vite.config.ts.";
@@ -355,7 +382,7 @@ export default defineConfig({
         "error",
         {
           paths: [effectImports],
-          patterns: [alertDialogImports],
+          patterns: [alertDialogImports, objectStorageImports],
         },
       ],
       "typescript/consistent-type-assertions": ["error", { assertionStyle: "never" }],
@@ -570,10 +597,39 @@ export default defineConfig({
         },
       },
       {
+        // Better Auth's own tables on D1 (ADR-0017): drizzle, but not the object's tables.
+        files: ["src/server/auth.ts", "src/server/auth-schema.ts"],
+        rules: {
+          "no-restricted-imports": [
+            "error",
+            { paths: [effectImports], patterns: [alertDialogImports, objectTableImports] },
+          ],
+        },
+      },
+      {
+        // Storage: the object itself, and test code, which builds and reads rows the
+        // way the object stores them.
+        files: [
+          "src/organization/**",
+          "**/*.test.{ts,tsx}",
+          "**/*.test-support.ts",
+          "src/test-support/**",
+        ],
+        rules: {
+          "no-restricted-imports": [
+            "error",
+            { paths: [effectImports], patterns: [alertDialogImports] },
+          ],
+        },
+      },
+      {
         // The one home of an effect: a hook with a name. shadcn's own components keep theirs.
         files: ["src/hooks/**", "src/components/ui/**"],
         rules: {
-          "no-restricted-imports": ["error", { patterns: [alertDialogImports] }],
+          "no-restricted-imports": [
+            "error",
+            { patterns: [alertDialogImports, objectStorageImports] },
+          ],
         },
       },
       {
@@ -588,7 +644,10 @@ export default defineConfig({
         // The one place a confirmation is drawn, on the ui AlertDialog.
         files: ["src/components/confirm-dialog.tsx"],
         rules: {
-          "no-restricted-imports": ["error", { paths: [effectImports] }],
+          "no-restricted-imports": [
+            "error",
+            { paths: [effectImports], patterns: [objectStorageImports] },
+          ],
         },
       },
       {
@@ -627,16 +686,53 @@ export default defineConfig({
         },
       },
       {
+        // The organization object's classes. The entry points that take no caller, so
+        // `this.as` cannot authorize them: the Durable Object's own handlers (the live
+        // channel's socket, whose member the Worker's step in front set, and the
+        // alarm); the setup and the dev sign-in's member list, which the Worker calls
+        // before anyone signs in (src/server/organization-setup.ts,
+        // src/server/sign-in.functions.ts); and Meta's webhook, which the Worker
+        // verified by its signature (src/server/whatsapp-webhook.ts).
+        files: ["src/organization/organization*.ts"],
+        rules: {
+          "object/authorized-methods": [
+            "error",
+            {
+              unauthorized: [
+                "fetch",
+                "webSocketMessage",
+                "alarm",
+                "setUp",
+                "setUpWithAccount",
+                "activeMembers",
+                "storeWhatsappEvents",
+                "storeRejectedWebhookEvents",
+              ],
+            },
+          ],
+        },
+      },
+      {
         // Test code: the tests, their support files and the browser suite.
         files: ["**/*.test.{ts,tsx}", "**/*.test-support.ts", "tests/e2e/**"],
         rules: {
           "tests/no-sleep-poll": "error",
+          "tests/mock-only-boundaries": ["error", boundaryModules],
+          "object/authorized-methods": "off",
           "vitest/require-awaited-expect-poll": "error",
           // Matchers such as `expect.any` are typed `any`.
           "typescript/no-unsafe-argument": "off",
           "typescript/no-unsafe-assignment": "off",
           "typescript/no-unsafe-member-access": "off",
           "typescript/no-non-null-assertion": "off",
+        },
+      },
+      {
+        // The tests' shared support files (docs/agents/coding-standards.md#test-support-files):
+        // the mock rule, and the type rules of source code kept.
+        files: ["src/test-support/**"],
+        rules: {
+          "tests/mock-only-boundaries": ["error", boundaryModules],
         },
       },
       {

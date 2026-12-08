@@ -17,6 +17,16 @@ const awaits = (...files: string[]) =>
 
 const inlines = (...files: string[]) => awaits(...files).filter((d) => text(d).includes("inline"));
 
+const unauthorized = (...files: string[]) =>
+  probes.lint(...files).filter((d) => d.code === "object(authorized-methods)");
+
+const storageImports = (...files: string[]) =>
+  probes
+    .lint(...files)
+    .filter(
+      (d) => d.code === "eslint(no-restricted-imports)" && text(d).includes("object's methods"),
+    );
+
 const sends = (...files: string[]) =>
   probes
     .lint(...files)
@@ -104,6 +114,104 @@ export const template = () => cloud.sendTemplate({ to: "1" }); // found
 export const { sendText } = cloud; // found
 `;
 
+const objectMethods = `const exempt = "setUp";
+
+abstract class Runtime {
+  protected as<T>(caller: string, requirement: string, work: (acting: string) => T) {
+    return requirement ? work(caller) : work("");
+  }
+  protected armingOnWrite<T>(work: () => T) {
+    return work();
+  }
+}
+
+export class Probe extends Runtime {
+  #count = 0;
+
+  constructor(
+    public exposed: string, // found
+    private readonly kept: string,
+  ) {
+    super();
+    void this.kept;
+  }
+
+  viewer(caller: string) {
+    return this.as(caller, "signedIn", (acting) => acting);
+  }
+
+  async awaited(caller: string) {
+    return await this.as(caller, "signedIn", (acting) => acting);
+  }
+
+  setUp(input: string) {
+    return this.armingOnWrite(() => input);
+  }
+
+  unchecked(input: string) { // found
+    return this.armingOnWrite(() => input);
+  }
+
+  checkedLate(caller: string) { // found
+    const input = caller.trim();
+    return this.as(input, "signedIn", (acting) => acting);
+  }
+
+  workBefore(caller: string) { // found
+    this.#count += 1;
+    return this.as(caller, "signedIn", () => this.#count);
+  }
+
+  get counted() { // found
+    return this.#count;
+  }
+
+  arrow = (input: string) => input; // found
+
+  bound = this.helper.bind(this); // found
+
+  eager(caller: string) { // found
+    return this.as(caller, "signedIn", this.helper());
+  }
+
+  sequenced(caller: string) { // found
+    return this.as((this.helper(), caller), "signedIn", (acting) => acting);
+  }
+
+  [exempt]() { // found
+    return this.#count;
+  }
+
+  defaulted(caller: string, late = this.helper()) { // found
+    return this.as(caller, "signedIn", late);
+  }
+
+  destructured({ caller }: { caller: string }) { // found
+    return this.as(caller, "signedIn", (acting) => acting);
+  }
+
+  accessor stored = 0; // found
+
+  overloaded(caller: string): string;
+  overloaded(caller: string, note: string): string;
+  overloaded(caller: string, note?: string) {
+    return this.as(caller, "signedIn", (acting) => note ?? acting);
+  }
+
+  protected helper() {
+    return () => this.#count;
+  }
+
+  #own() {
+    return this.#count;
+  }
+
+  static make() {
+    return 1;
+  }
+}
+`;
+
 describe("Organization object lint rules", { timeout: 30_000 }, () => {
   const awaitedProbe = probes.probe("awaited.ts", awaitedTransactions);
 
@@ -134,6 +242,67 @@ describe("Organization object lint rules", { timeout: 30_000 }, () => {
 
   it("accept the object's own transactions", () => {
     expect(awaits(object)).toEqual([]);
+  });
+
+  const methodsProbe = probes.probeAt(
+    `src/organization/organization-lint-probe-${process.pid}.ts`,
+    objectMethods,
+  );
+
+  it("reject a public method of the object that is not one call to this.as, unless the rule names it", () => {
+    const found = unauthorized(methodsProbe);
+
+    expect(found.map(line)).toEqual(markedLines(objectMethods));
+    expect(markedLines(objectMethods)).toHaveLength(13);
+    expect(found.map(text).join()).toContain("this.as");
+  });
+
+  const objectFiles = [
+    "src/organization/organization.ts",
+    "src/organization/organization-whatsapp.ts",
+    "src/organization/organization-runtime.ts",
+  ].map((file) => probes.existing(file));
+
+  it("accept the object's own methods", () => {
+    expect(unauthorized(...objectFiles)).toEqual([]);
+  });
+
+  const storageReads = `import { eq } from "drizzle-orm"; // found
+import { drizzle } from "drizzle-orm/durable-sqlite"; // found
+import type { Database } from "#/organization/database.ts"; // found
+import { patient } from "#/organization/schema.ts"; // found
+import { conversation } from "#/organization/whatsapp-schema.ts"; // found
+import migrations from "#/organization/migrations/migrations.js"; // found
+import { appointment } from "../organization/schema.ts"; // found
+import { room } from "./organization/schema"; // found
+import type { Writer } from "../../organization/database"; // found
+import { authorize } from "#/organization/members.ts";
+
+export const probe = [eq, drizzle, patient, conversation, migrations, appointment, room, authorize];
+export type Probe = Database | Writer;
+`;
+  const outside = ["src/routes/_app", "src/server", "src/components", "src/lib"].map((folder) =>
+    // `-` keeps the probe out of TanStack Router's route tree under src/routes.
+    probes.probeAt(`${folder}/-storage-lint-probe-${process.pid}.ts`, storageReads),
+  );
+
+  it("reject the object's storage and drizzle outside the object, in routes, server functions, components and lib", () => {
+    for (const file of outside) {
+      expect(storageImports(file).map(line)).toEqual(markedLines(storageReads));
+    }
+    expect(markedLines(storageReads)).toHaveLength(9);
+  });
+
+  const inside = [
+    "src/organization/appointments.ts",
+    "src/organization/database.ts",
+    "src/server/auth.ts",
+    "src/server/auth-schema.ts",
+    "src/server/whatsapp-webhook.workers.test.ts",
+  ].map((file) => probes.existing(file));
+
+  it("accept storage in the object, Better Auth's own D1 tables, and tests", () => {
+    expect(storageImports(...inside)).toEqual([]);
   });
 
   const sendsProbe = probes.probe("sends.ts", directSends);
