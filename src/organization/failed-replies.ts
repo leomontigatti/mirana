@@ -1,8 +1,8 @@
-import { and, desc, eq, inArray, isNotNull, sql } from "drizzle-orm";
+import { and, desc, eq, isNotNull, sql } from "drizzle-orm";
 
 import { present } from "#/lib/present.ts";
 
-import { boundAsOne } from "#/organization/database.ts";
+import { inList } from "#/organization/database.ts";
 import type { Writer } from "#/organization/database.ts";
 import { notifiedPatientOf, notify } from "#/organization/notifications.ts";
 import { handoff, whatsappMessage } from "#/organization/whatsapp-schema.ts";
@@ -43,7 +43,7 @@ export function settleFailedReplies(tx: Writer, whatsappIds: string[]) {
     .from(whatsappMessage)
     .where(
       and(
-        inArray(whatsappMessage.whatsappId, boundAsOne(whatsappIds)),
+        inList(whatsappMessage.whatsappId, whatsappIds),
         eq(whatsappMessage.direction, "outgoing"),
         eq(whatsappMessage.status, "failed"),
         isNotNull(whatsappMessage.sentBy),

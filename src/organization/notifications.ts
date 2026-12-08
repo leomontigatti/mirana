@@ -1,5 +1,5 @@
 import { practiceTimeZone } from "#/lib/dates.ts";
-import { and, asc, count, desc, eq, inArray, isNull, sql } from "drizzle-orm";
+import { and, asc, count, desc, eq, isNull, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/sqlite-core";
 
 import type { Role } from "#/lib/access.ts";
@@ -9,6 +9,7 @@ import { patientName } from "#/lib/patients.ts";
 import { today } from "#/lib/schedules.ts";
 
 import { readerOf } from "#/organization/conversation-access.ts";
+import { inList } from "#/organization/database.ts";
 import type { Database, Writer } from "#/organization/database.ts";
 import type { Acting } from "#/organization/members.ts";
 import { byName } from "#/organization/name-order.ts";
@@ -80,7 +81,7 @@ const optOutKinds = ["optOut", "optOutReminder"] as const;
 /** `patientId`'s opt-out notifications not resolved yet, the reminders' included. */
 function unresolvedOptOut(patientId: string) {
   return and(
-    inArray(notification.kind, optOutKinds),
+    inList(notification.kind, optOutKinds),
     eq(notification.patientId, patientId),
     isNull(notification.resolvedAt),
   );
@@ -194,7 +195,7 @@ function firstPatientOf(database: Writer, conversationIds: string[]) {
           })
           .from(conversationPatient)
           .innerJoin(patient, eq(patient.id, conversationPatient.patientId))
-          .where(inArray(conversationPatient.conversationId, conversationIds))
+          .where(inList(conversationPatient.conversationId, conversationIds))
           .orderBy(...byName(patient.lastName, patient.firstName), asc(patient.id))
           .all();
   const first = new Map<string, { id: string; name: string; phone: string; only: boolean }>();

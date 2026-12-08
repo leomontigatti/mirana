@@ -183,6 +183,14 @@ const alertDialogImports = {
   message:
     "A confirmation is a ConfirmDialog (src/components/confirm-dialog.tsx), which holds its question, its description and its buttons in one shape (docs/agents/style-guide.md, Confirming an action).",
 };
+// drizzle-orm and every module of it, since each dialect's expressions re-export both.
+// Outside the object, objectStorageImports rejects drizzle whole and says why.
+const drizzleListImports = {
+  group: ["drizzle-orm", "drizzle-orm/**"],
+  importNames: ["inArray", "notInArray"],
+  message:
+    "In the organization object, a list reaches a query through inList or notInList (src/organization/database.ts): inArray binds a parameter per value, past the 100 the object's SQLite allows a query (docs/agents/coding-standards.md#underthing-rules).",
+};
 // The organization's data is reached only through the object's methods: outside the
 // object, nothing imports its database, its schema or drizzle, by alias or relative path.
 const objectStorageMessage =
@@ -382,7 +390,7 @@ export default defineConfig({
         "error",
         {
           paths: [effectImports],
-          patterns: [alertDialogImports, objectStorageImports],
+          patterns: [alertDialogImports, objectStorageImports, drizzleListImports],
         },
       ],
       "typescript/consistent-type-assertions": ["error", { assertionStyle: "never" }],
@@ -618,7 +626,7 @@ export default defineConfig({
         rules: {
           "no-restricted-imports": [
             "error",
-            { paths: [effectImports], patterns: [alertDialogImports] },
+            { paths: [effectImports], patterns: [alertDialogImports, drizzleListImports] },
           ],
         },
       },
@@ -628,7 +636,7 @@ export default defineConfig({
         rules: {
           "no-restricted-imports": [
             "error",
-            { patterns: [alertDialogImports, objectStorageImports] },
+            { patterns: [alertDialogImports, objectStorageImports, drizzleListImports] },
           ],
         },
       },
@@ -646,7 +654,7 @@ export default defineConfig({
         rules: {
           "no-restricted-imports": [
             "error",
-            { paths: [effectImports], patterns: [objectStorageImports] },
+            { paths: [effectImports], patterns: [objectStorageImports, drizzleListImports] },
           ],
         },
       },

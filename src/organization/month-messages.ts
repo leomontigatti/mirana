@@ -1,10 +1,11 @@
 import { practiceTimeZone } from "#/lib/dates.ts";
-import { and, count, eq, gte, inArray, lt, sql } from "drizzle-orm";
+import { and, count, eq, gte, lt, sql } from "drizzle-orm";
 
 import { today } from "#/lib/schedules.ts";
 import { instantOf } from "#/lib/time-ranges.ts";
 import type { TemplateCategory } from "#/lib/whatsapp-templates.ts";
 
+import { inList } from "#/organization/database.ts";
 import type { Writer } from "#/organization/database.ts";
 import { whatsappMessage } from "#/organization/whatsapp-schema.ts";
 
@@ -40,7 +41,7 @@ export function monthMessages(database: Writer) {
     .where(
       and(
         eq(whatsappMessage.direction, "outgoing"),
-        inArray(whatsappMessage.status, ["delivered", "read"]),
+        inList(whatsappMessage.status, ["delivered", "read"]),
         gte(whatsappMessage.sentAt, from),
         lt(whatsappMessage.sentAt, until),
       ),

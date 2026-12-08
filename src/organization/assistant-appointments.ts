@@ -1,7 +1,8 @@
-import { and, asc, eq, gt, inArray } from "drizzle-orm";
+import { and, asc, eq, gt } from "drizzle-orm";
 
 import { practiceTimeZone, formatDay, formatTime } from "#/lib/dates.ts";
 
+import { inList } from "#/organization/database.ts";
 import type { Database } from "#/organization/database.ts";
 import { upcomingStatuses } from "#/organization/template-messages.ts";
 import { appointment, medicalService, office, practitioner, room } from "#/organization/schema.ts";
@@ -33,8 +34,8 @@ export function upcomingAppointments(database: Database, phone: string, now: num
     .innerJoin(office, eq(office.id, room.officeId))
     .where(
       and(
-        inArray(appointment.patientId, patientsReachedAt(database, phone)),
-        inArray(appointment.status, upcomingStatuses),
+        inList(appointment.patientId, patientsReachedAt(database, phone)),
+        inList(appointment.status, upcomingStatuses),
         gt(appointment.startsAt, now),
       ),
     )

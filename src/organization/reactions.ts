@@ -1,9 +1,10 @@
-import { and, asc, eq, inArray, sql } from "drizzle-orm";
+import { and, asc, eq, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/sqlite-core";
 
 import { present } from "#/lib/present.ts";
 import { liveReactions, reactionLine, reactionType, takesBack } from "#/lib/reactions.ts";
 
+import { inList } from "#/organization/database.ts";
 import type { Database } from "#/organization/database.ts";
 import { whatsappMessage } from "#/organization/whatsapp-schema.ts";
 
@@ -36,7 +37,7 @@ export function reactionsOf(database: Database, conversationId: string) {
     .where(
       and(
         eq(reacted.conversationId, conversationId),
-        inArray(
+        inList(
           reacted.whatsappId,
           database.select({ id: whatsappMessage.reactsTo }).from(whatsappMessage).where(isReaction),
         ),

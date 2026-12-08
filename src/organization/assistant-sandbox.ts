@@ -1,4 +1,4 @@
-import { and, asc, count, eq, gt, inArray } from "drizzle-orm";
+import { and, asc, count, eq, gt } from "drizzle-orm";
 
 import { isFull, sandboxModelCallsPerHour, sandboxTurnSchema } from "#/lib/assistant-sandbox.ts";
 import type { SandboxState, SandboxTurnInput } from "#/lib/assistant-sandbox.ts";
@@ -14,6 +14,7 @@ import type { TurnMode } from "#/organization/assistant.ts";
 import { upcomingAppointments } from "#/organization/assistant-appointments.ts";
 import { maxModelCalls } from "#/organization/assistant-model.ts";
 import type { AssistantModel, AssistantTool } from "#/organization/assistant-model.ts";
+import { inList } from "#/organization/database.ts";
 import type { Database } from "#/organization/database.ts";
 import { answeredMessage } from "#/organization/handoffs.ts";
 import { applyChange } from "#/organization/proposals.ts";
@@ -169,7 +170,7 @@ class SandboxRun {
     database
       .update(conversation)
       .set({ phone: `sandbox:${conversationId}` })
-      .where(inArray(conversation.phone, phoneSpellings(this.phone)))
+      .where(inList(conversation.phone, phoneSpellings(this.phone)))
       .run();
     database
       .insert(conversation)

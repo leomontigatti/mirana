@@ -1,4 +1,4 @@
-import { and, eq, inArray } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { alias } from "drizzle-orm/sqlite-core";
 
 import { tapConfirmedReply } from "#/lib/assistant-replies.ts";
@@ -7,6 +7,7 @@ import { readButtonPayload, tapLine } from "#/lib/button-payloads.ts";
 import { changeAppointmentStatus } from "#/organization/appointment-changes.ts";
 import { upcomingAppointments } from "#/organization/assistant-appointments.ts";
 import { currentCommunicationRules } from "#/organization/communication-rules.ts";
+import { inList } from "#/organization/database.ts";
 import type { Database } from "#/organization/database.ts";
 import type { WhatsappCloud } from "#/organization/graph-api.ts";
 import { hasRepliesBehind } from "#/organization/reopen-replies.ts";
@@ -49,7 +50,7 @@ export function tapLinesOf(database: Database, conversationId: string) {
     .where(
       and(
         eq(answered.conversationId, conversationId),
-        inArray(
+        inList(
           answered.whatsappId,
           database.select({ id: whatsappMessage.repliesTo }).from(whatsappMessage).where(isTap),
         ),

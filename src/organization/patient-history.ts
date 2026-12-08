@@ -1,9 +1,10 @@
-import { and, desc, eq, inArray, sql } from "drizzle-orm";
+import { and, desc, eq, sql } from "drizzle-orm";
 
 import type { AuditValues } from "#/lib/audit-fields.ts";
 
 import type { AuditAction } from "#/organization/audit.ts";
 import { selectDayAppointments } from "#/organization/appointments.ts";
+import { inList } from "#/organization/database.ts";
 import type { Database } from "#/organization/database.ts";
 import { findPatient, patientIdSchema } from "#/organization/patients.ts";
 import {
@@ -72,7 +73,7 @@ function appointmentContext(database: Database, patientId: string, entries: read
       ? []
       : selectDayAppointments(database)
           .where(
-            inArray(
+            inList(
               appointment.id,
               database
                 .select({ id: auditLog.entityId })
@@ -87,18 +88,18 @@ function appointmentContext(database: Database, patientId: string, entries: read
     database
       .select({ id: practitioner.id, name: practitioner.displayName })
       .from(practitioner)
-      .where(inArray(practitioner.id, ids))
+      .where(inList(practitioner.id, ids))
       .all(),
   );
   const services = whereIn(idsOf("medicalServiceId"), (ids) =>
     database
       .select({ id: medicalService.id, name: medicalService.name })
       .from(medicalService)
-      .where(inArray(medicalService.id, ids))
+      .where(inList(medicalService.id, ids))
       .all(),
   );
   const rooms = whereIn(idsOf("roomId"), (ids) =>
-    database.select({ id: room.id, name: room.name }).from(room).where(inArray(room.id, ids)).all(),
+    database.select({ id: room.id, name: room.name }).from(room).where(inList(room.id, ids)).all(),
   );
   const current = new Map(
     appointments.map((row) => [

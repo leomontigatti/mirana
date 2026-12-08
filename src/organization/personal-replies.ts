@@ -1,7 +1,8 @@
-import { and, eq, inArray, isNull, or } from "drizzle-orm";
+import { and, eq, isNull, or } from "drizzle-orm";
 
 import { defaultReturnAfterHours } from "#/lib/conversation-holds.ts";
 
+import { inList } from "#/organization/database.ts";
 import type { Writer } from "#/organization/database.ts";
 import { mayAnswer } from "#/organization/conversation-access.ts";
 import type { Answerer } from "#/organization/conversation-access.ts";
@@ -75,7 +76,7 @@ export function settleReply(
         answeredBy: stored.id,
       })
       .where(
-        inArray(
+        inList(
           handoff.id,
           answered.map((one) => one.id),
         ),

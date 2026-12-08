@@ -1,4 +1,4 @@
-import { and, asc, eq, inArray, notInArray } from "drizzle-orm";
+import { and, asc, eq } from "drizzle-orm";
 import type { SQLWrapper } from "drizzle-orm";
 
 import { changedFields, createdFields } from "#/lib/audit-fields.ts";
@@ -19,6 +19,7 @@ import type { Timing } from "#/lib/template-timing.ts";
 import { eventTemplateIds } from "#/lib/whatsapp-templates.ts";
 
 import { recordAudit } from "#/organization/audit.ts";
+import { inList, notInList } from "#/organization/database.ts";
 import type { Database } from "#/organization/database.ts";
 import type { Acting } from "#/organization/members.ts";
 import { findPractitioner } from "#/organization/practitioners.ts";
@@ -92,7 +93,7 @@ function withPicks<T extends { id: string }>(
       templateId: medicalServiceTemplate.templateId,
     })
     .from(medicalServiceTemplate)
-    .where(inArray(medicalServiceTemplate.medicalServiceId, among))
+    .where(inList(medicalServiceTemplate.medicalServiceId, among))
     .all();
   const byService = new Map<string, string[]>(rows.map((row) => [row.id, []]));
   for (const { medicalServiceId, templateId } of picked) {
@@ -123,7 +124,7 @@ function pickableTemplates(database: Database) {
       timingHours: template.timingHours,
     })
     .from(template)
-    .where(notInArray(template.id, [...eventTemplateIds]))
+    .where(notInList(template.id, [...eventTemplateIds]))
     .all()
     .map(({ id, name, ...stored }) => ({
       id,
@@ -161,7 +162,7 @@ function savePicks(
       .where(
         and(
           eq(medicalServiceTemplate.medicalServiceId, medicalServiceId),
-          inArray(medicalServiceTemplate.templateId, removed),
+          inList(medicalServiceTemplate.templateId, removed),
         ),
       )
       .run();

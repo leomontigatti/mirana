@@ -1,8 +1,9 @@
-import { and, eq, inArray } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 
 import { changeKinds, eventKindTemplates } from "#/lib/outbox.ts";
 import type { AffectsAppointments, Notice } from "#/lib/time-ranges.ts";
 
+import { inList } from "#/organization/database.ts";
 import type { Writer } from "#/organization/database.ts";
 import { appointment, patient } from "#/organization/schema.ts";
 import { listedIds } from "#/organization/to-reschedule.ts";
@@ -25,7 +26,7 @@ function dropQueued(tx: Writer, appointmentId: string, kinds: readonly ChangeKin
       and(
         eq(outboxMessage.appointmentId, appointmentId),
         eq(outboxMessage.state, "queued"),
-        inArray(outboxMessage.kind, kinds),
+        inList(outboxMessage.kind, kinds),
       ),
     )
     .run();

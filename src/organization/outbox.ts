@@ -1,4 +1,4 @@
-import { and, asc, eq, gt, inArray, isNull, lte, min, notInArray, or, sql } from "drizzle-orm";
+import { and, asc, eq, gt, isNull, lte, min, or, sql } from "drizzle-orm";
 
 import { isOneOf } from "#/lib/is-one-of.ts";
 import { retryAt } from "#/lib/outbox.ts";
@@ -10,6 +10,7 @@ import { confirmPayload, reopenPayload } from "#/lib/button-payloads.ts";
 import { metaTemplateName } from "#/lib/whatsapp-templates.ts";
 import type { TemplateButtons } from "#/lib/whatsapp-templates.ts";
 
+import { inList, notInList } from "#/organization/database.ts";
 import type { Database, Writer } from "#/organization/database.ts";
 import type { MetaError, TemplateMessage, WhatsappCloud } from "#/organization/graph-api.ts";
 import {
@@ -61,7 +62,7 @@ export function dropQueuedForPatient(tx: Writer, patientId: string) {
     .where(eq(appointment.patientId, patientId));
   tx.update(outboxMessage)
     .set({ state: "dropped", dropReason: "noConsent" })
-    .where(and(eq(outboxMessage.state, "queued"), inArray(outboxMessage.appointmentId, theirs)))
+    .where(and(eq(outboxMessage.state, "queued"), inList(outboxMessage.appointmentId, theirs)))
     .run();
 }
 
@@ -77,7 +78,7 @@ export function requeueForPatient(tx: Writer, patientId: string) {
     .where(
       and(
         eq(appointment.patientId, patientId),
-        inArray(appointment.status, upcomingStatuses),
+        inList(appointment.status, upcomingStatuses),
         gt(appointment.startsAt, Date.now()),
       ),
     )
@@ -111,7 +112,7 @@ function sendableTemplates(database: Database, cloud: WhatsappCloud) {
 function notHeldByOptOut(database: Database) {
   return or(
     isNull(outboxMessage.appointmentId),
-    notInArray(outboxMessage.appointmentId, heldAppointmentIds(database)),
+    notInList(outboxMessage.appointmentId, heldAppointmentIds(database)),
   );
 }
 
@@ -141,7 +142,7 @@ function nextOutboxAlarm(database: Database, cloud: WhatsappCloud): number | nul
     .where(
       and(
         eq(outboxMessage.state, "queued"),
-        inArray(outboxMessage.templateId, templates),
+        inList(outboxMessage.templateId, templates),
         notHeldByOptOut(database),
       ),
     )
@@ -385,7 +386,7 @@ async function sendDueMessages(database: Database, cloud: WhatsappCloud) {
     .where(
       and(
         eq(outboxMessage.state, "queued"),
-        inArray(outboxMessage.templateId, templates),
+        inList(outboxMessage.templateId, templates),
         lte(outboxMessage.dueAt, Date.now()),
         notHeldByOptOut(database),
       ),

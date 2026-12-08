@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, inArray, isNotNull, isNull, or } from "drizzle-orm";
+import { and, asc, desc, eq, isNotNull, isNull, or } from "drizzle-orm";
 
 import {
   longPauseMs,
@@ -13,6 +13,7 @@ import { reactionType } from "#/lib/reactions.ts";
 
 import type { TurnMessage } from "#/organization/assistant-model.ts";
 import { tapLinesOf } from "#/organization/button-taps.ts";
+import { inList } from "#/organization/database.ts";
 import type { Database } from "#/organization/database.ts";
 import { reopensWithdrawn } from "#/organization/reopen-replies.ts";
 import { reactionsOf } from "#/organization/reactions.ts";
@@ -36,7 +37,7 @@ export function patientsOf(database: Database, phone: string) {
   return database
     .select({ id: patient.id, firstName: patient.firstName, chosenName: patient.chosenName })
     .from(patient)
-    .where(inArray(patient.id, patientsReachedAt(database, phone)))
+    .where(inList(patient.id, patientsReachedAt(database, phone)))
     .orderBy(asc(patient.id))
     .all()
     .map((one) => ({ id: one.id, firstName: one.chosenName ?? one.firstName }));

@@ -1,4 +1,4 @@
-import { and, desc, eq, gt, inArray, sql } from "drizzle-orm";
+import { and, desc, eq, gt, sql } from "drizzle-orm";
 import type { SQLWrapper } from "drizzle-orm";
 
 import type { AppointmentStatus } from "#/lib/appointments.ts";
@@ -6,6 +6,7 @@ import { present } from "#/lib/present.ts";
 import { attendedTimings, bookingTimings, timingDueAt, timingOf } from "#/lib/template-timing.ts";
 import type { TimingKind } from "#/lib/template-timing.ts";
 
+import { inList } from "#/organization/database.ts";
 import type { Writer } from "#/organization/database.ts";
 import { appointment, patient } from "#/organization/schema.ts";
 import {
@@ -31,7 +32,7 @@ function liveTemplateIds(tx: Writer) {
   return tx
     .select({ id: whatsappTemplate.templateId })
     .from(whatsappTemplate)
-    .where(inArray(whatsappTemplate.status, ["approved", "paused", "disabled"]));
+    .where(inList(whatsappTemplate.status, ["approved", "paused", "disabled"]));
 }
 
 /** The templates of `kinds` the medical service `medicalServiceId` picks that queue now. */
@@ -48,9 +49,9 @@ function pickedTemplates(
     .where(
       and(
         eq(medicalServiceTemplate.medicalServiceId, medicalServiceId),
-        inArray(template.timing, [...kinds]),
-        inArray(template.id, liveTemplateIds(tx)),
-        only ? inArray(template.id, only) : undefined,
+        inList(template.timing, [...kinds]),
+        inList(template.id, liveTemplateIds(tx)),
+        only ? inList(template.id, only) : undefined,
       ),
     )
     .all();
@@ -140,7 +141,7 @@ function queueAttended(tx: Writer, attended: Appointment) {
         and(
           eq(outboxMessage.appointmentId, attended.id),
           eq(outboxMessage.templateId, row.templateId),
-          inArray(outboxMessage.timing, [...attendedTimings]),
+          inList(outboxMessage.timing, [...attendedTimings]),
         ),
       )
       .orderBy(desc(outboxMessage.createdAt), desc(sql`${outboxMessage}.rowid`))
@@ -173,7 +174,7 @@ function dropQueued(tx: Writer, appointmentId: string, kinds: readonly TimingKin
       and(
         eq(outboxMessage.appointmentId, appointmentId),
         eq(outboxMessage.state, "queued"),
-        inArray(outboxMessage.timing, [...kinds]),
+        inList(outboxMessage.timing, [...kinds]),
       ),
     )
     .run();
@@ -244,8 +245,8 @@ function upcomingOf(tx: Writer, medicalServiceIds: string[] | SQLWrapper) {
     .from(appointment)
     .where(
       and(
-        inArray(appointment.medicalServiceId, medicalServiceIds),
-        inArray(appointment.status, upcomingStatuses),
+        inList(appointment.medicalServiceId, medicalServiceIds),
+        inList(appointment.status, upcomingStatuses),
         gt(appointment.startsAt, Date.now()),
       ),
     )
@@ -316,8 +317,8 @@ export function rebuildPicks(
       .where(
         and(
           eq(outboxMessage.state, "queued"),
-          inArray(outboxMessage.appointmentId, theirs),
-          inArray(outboxMessage.templateId, change.removed),
+          inList(outboxMessage.appointmentId, theirs),
+          inList(outboxMessage.templateId, change.removed),
         ),
       )
       .run();

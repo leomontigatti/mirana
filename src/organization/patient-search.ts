@@ -1,4 +1,4 @@
-import { and, eq, inArray, like, or, sql } from "drizzle-orm";
+import { and, eq, like, or, sql } from "drizzle-orm";
 import * as z from "zod";
 
 import { parsePhone, phoneSpellings } from "#/lib/phones.ts";
@@ -10,6 +10,7 @@ import {
   wordsOf,
 } from "#/lib/search-text.ts";
 
+import { inList } from "#/organization/database.ts";
 import type { Database } from "#/organization/database.ts";
 import { patientColumns, toPatient } from "#/organization/patients.ts";
 import type { ListedPatient } from "#/organization/patients.ts";
@@ -93,7 +94,7 @@ export function searchPatients(
     ? or(
         like(patient.documentNumber, `%${digits}%`),
         like(patient.phone, `%${digits}%`),
-        phones.length > 0 ? inArray(patient.phone, phones) : undefined,
+        phones.length > 0 ? inList(patient.phone, phones) : undefined,
       )
     : undefined;
   const scored = database
