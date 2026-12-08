@@ -67,6 +67,8 @@ export function lintProbes(name: string) {
     },
     /** Declares a file of the repository for the same run. */
     existing: (file: string): string => {
+      // A file declared after the run is never linted, so a test of it would pass on nothing.
+      if (diagnostics) throw new Error(`Declare ${file} at collection time, outside the test.`);
       committed.push(file);
       return file;
     },

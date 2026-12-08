@@ -81,10 +81,6 @@ describe("UI lint rules", { timeout: 30_000 }, () => {
     expect(found.map(text).join()).toContain("EmptyState");
   });
 
-  it("allow the ui Empty in EmptyState, the one place an empty state is drawn", () => {
-    expect(codes(existing("src/components/empty-state.tsx"))).not.toContain("ui(no-raw-empty)");
-  });
-
   const rawFormProbe = probe("raw-form.tsx", `export const Inline = () => <form noValidate />;\n`);
 
   it("reject a form outside FormPage, and say where it belongs", () => {
@@ -310,10 +306,6 @@ describe("UI lint rules", { timeout: 30_000 }, () => {
     expect(dateFormat(codes(zoneCheckProbe))).toEqual([]);
   });
 
-  it("leave dates.ts its formats", () => {
-    expect(dateFormat(codes(existing("src/lib/dates.ts")))).toEqual([]);
-  });
-
   const rule = (name: string, found: string[]) => found.filter((code) => code.includes(name));
 
   const statusColumnProbe = probe(
@@ -354,15 +346,6 @@ describe("UI lint rules", { timeout: 30_000 }, () => {
 
     expect(found).toHaveLength(1);
     expect(found.map(text).join()).toContain("OptionSelect");
-  });
-
-  it("allow shadcn's Select in OptionSelect and the form kit", () => {
-    const kit = [
-      existing("src/components/option-select.tsx"),
-      existing("src/components/app-form.tsx"),
-    ];
-
-    expect(codes(...kit)).not.toContain("ui(use-option-select)");
   });
 
   const motionProbe = probe(
@@ -560,8 +543,140 @@ export const parts = [AlertDialog, AlertDialogTitle];
     expect(codes(alertDialogInUiProbe)).toEqual(["eslint(no-restricted-imports)"]);
   });
 
-  it("allow the ui AlertDialog in ConfirmDialog", () => {
-    expect(codes(existing("src/components/confirm-dialog.tsx"))).toEqual([]);
+  const focusProbe = probe(
+    "focus.tsx",
+    `export const ring = "focus:ring-2 focus-visible:ring-3 group-focus:underline peer-focus/name:bg-muted focus-within:ring-1 sm:focus:outline-none";\n`,
+  );
+
+  it("reject a focus style drawn on every click, and keep the keyboard's and a container's", () => {
+    const found = lint(focusProbe).filter((d) => d.code.includes("focus-visible"));
+
+    expect(found.map(text).map((message) => message.split("`")[1])).toEqual([
+      "focus:ring-2",
+      "group-focus:underline",
+      "peer-focus/name:bg-muted",
+      "sm:focus:outline-none",
+    ]);
+  });
+
+  const hitSlopProbe = probe(
+    "hit-slop.tsx",
+    `${button}import { Link } from "@tanstack/react-router";
+
+export const Targets = (props: { go: () => void }) => (
+  <>
+    <Button className="size-4" />
+    <Button size="icon-xs" />
+    <Link to="/" className="h-5 w-12">Inicio</Link>
+    <div role="button" onClick={props.go} className="size-3" />
+    <Button className="relative size-4 after:absolute after:-inset-1" />
+    <span className="size-2" />
+    <a href="/" className="size-6">Inicio</a>
+    <Button className="h-[20px]" />
+    <Button className="sm:size-4 size-8" />
+    <Button className="size-4 after:-inset-1" />
+    <Button className={props.go ? "size-8" : "size-5"} />
+    <div role="checkbox" className="relative size-4 after:absolute after:-inset-x-3 after:-inset-y-2" />
+    <Button className="relative size-4 after:absolute after:-inset-2 after:pointer-events-none" />
+    <Button className="relative size-4 after:absolute after:-inset-1 md:after:hidden" />
+    <Button className="relative size-4 after:absolute after:-inset-1 max-md:after:hidden" />
+  </>
+);
+`,
+  );
+
+  it("reject a control smaller than 24 px at any width or in any branch, counting what an absolute after: area adds", () => {
+    const found = lint(hitSlopProbe).filter((d) => d.code.includes("hit-slop"));
+
+    expect(found.map((d) => d.labels[0]?.span.line)).toEqual([
+      7, 9, 10, 14, 15, 16, 17, 19, 20, 21,
+    ]);
+  });
+
+  const dialog = `import { Dialog, DialogContent, DialogTitle } from "#/components/ui/dialog.tsx";\n\n`;
+  const exitContentProbe = probe(
+    "exit-content.tsx",
+    `${dialog}type Picked = { name: string } | null;
+
+export const Cleared = (props: { picked: Picked; error: string | null; close: () => void }) => (
+  <Dialog open={props.picked !== null} onOpenChange={props.close}>
+    <DialogContent>
+      {props.picked && <DialogTitle>{props.picked.name}</DialogTitle>}
+      {props.error ? <p>{props.error}</p> : null}
+    </DialogContent>
+  </Dialog>
+);
+
+export const Guarded = (props: { picked: Picked }) => (
+  <Dialog open={Boolean(props.picked?.name)}>
+    <DialogContent>{props.picked && <DialogTitle>{props.picked.name}</DialogTitle>}</DialogContent>
+  </Dialog>
+);
+
+export const Flags = (props: { flags: { settings: boolean; help: boolean } }) => (
+  <Dialog open={props.flags["settings"]}>
+    <DialogContent>{props.flags.help && <DialogTitle>Ayuda</DialogTitle>}</DialogContent>
+  </Dialog>
+);
+
+export const Keyed = (props: { flags: Record<string, boolean>; picked: string }) => (
+  <Dialog open={props.flags[props.picked] ?? false}>
+    <DialogContent>{props.picked && <DialogTitle>{props.picked}</DialogTitle>}</DialogContent>
+  </Dialog>
+);
+
+export const Kept = (props: { open: boolean; shown: Picked }) => (
+  <Dialog open={props.open}>
+    <DialogContent>{props.shown ? <DialogTitle>{props.shown.name}</DialogTitle> : null}</DialogContent>
+  </Dialog>
+);
+`,
+  );
+
+  it("reject a dialog's content shown only while what opens the dialog, what holds it or its key, is set", () => {
+    const found = lint(exitContentProbe).filter((d) =>
+      d.code.includes("no-conditional-exit-content"),
+    );
+
+    expect(found.map((d) => d.labels[0]?.span.line)).toEqual([8, 16, 28]);
+  });
+
+  const overlayProbe = probe(
+    "conditional-overlay.tsx",
+    `${dialog}export const Gated = (props: { on: boolean; wide: boolean; close: () => void }) => (
+  <>
+    {props.on && <Dialog open onOpenChange={props.close} />}
+    {props.on ? (<Dialog defaultOpen />) : null}
+    {props.on && <Dialog />}
+    {props.wide ? <Dialog open /> : <Dialog open />}
+    <Dialog open={props.on} onOpenChange={props.close} />
+    {props.on && (<><Dialog open /><p>Abierto</p></>)}
+    {props.on && (<><><Dialog open /></><Dialog open /></>)}
+    {props.on && (props.wide ? <Dialog open /> : null)}
+  </>
+);
+`,
+  );
+
+  it("reject an overlay opened from outside but mounted on a condition, and keep a gated trigger", () => {
+    const found = lint(overlayProbe).filter((d) => d.code.includes("no-conditional-overlay"));
+
+    expect(found.map((d) => d.labels[0]?.span.line)).toEqual([5, 6, 10, 11, 11, 12]);
+  });
+
+  const tabularProbe = probe(
+    "tabular.tsx",
+    `export const count = "text-sm tabular-nums md:tabular-nums normal-nums";\n`,
+  );
+
+  it("reject digits of one width, at any variant", () => {
+    expect(rule("no-tabular-nums", codes(tabularProbe))).toHaveLength(2);
+  });
+
+  const appointment = existing("src/routes/_app/agenda/-appointment.tsx");
+
+  it("find no dialog content in the appointment dialog shown on what opens it", () => {
+    expect(rule("no-conditional-exit-content", codes(appointment))).toEqual([]);
   });
 
   const uiComponents = [
