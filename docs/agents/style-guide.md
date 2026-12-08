@@ -36,27 +36,6 @@ What is settled already:
   its look: pick a `variant` or `size` (`shadcn/no-restyle`). A case with no token
   gets a one-off class; a second case gets a variant or a component. A new token, variant or
   typeface is a product decision: ask before adding one.
-- **A badge only shows a state out of the ordinary**: an archived record (`ArchivedBadge`), an
-  incomplete patient, a minor, a patient without WhatsApp. The regular state has none: no `Activo`
-  badge, no `Estado` filter, since a list already shows only active records. A state is a `Badge`
-  beside the name, never ` · Archivado` in the text (`ui/no-status-column`). Every list looks alike unless a screen says otherwise: its first cell is
-  `RowName` (`data-table.tsx`), the only way a list links a row: its name or link and its states
-  beside the name. An avatar with up to two initials (`avatar`) and a `detail` line under the name
-  (a template's timing) are each a deliberate choice, off by default. A badge's colour means what an
-  alert's and a toast's does, and looks the same: the `warning` badge is the `warning` alert's
-  border, tint and text: `warning` and `destructive` for what changes what someone does
-  next, and neutral for the rest. On the calendar, colour says
-  which practitioner, so a status there is an icon.
-
-  | State                                         | Variant       |
-  | --------------------------------------------- | ------------- |
-  | `Cancelado`, `Atendido`                       | `secondary`   |
-  | `Archivado`, `Archivada`, as its page's alert | `info`        |
-  | `Sin WhatsApp`, as its page's alert           | `info`        |
-  | `Sobreturno`, `Menor de edad`                 | `outline`     |
-  | `Incompleto`                                  | `warning`     |
-  | `Ausente`, `Turnos a reprogramar` count       | `destructive` |
-
 - **A record is archived, never deactivated**: `Archivar` takes it out of use and `Restaurar`
   brings it back; its badge says `Archivado` or `Archivada`, and a message about it `está
   archivado` (GLOSSARY.md, `inactive`). A list shows only active records; its `Archivados` (or
@@ -223,6 +202,10 @@ duration is a step of shadcn's scale, on Tailwind's easings and `tw-animate-css`
 - **A list of records is `DataTable`** (`ui/no-raw-table`): `useClientDataTable` when the loader
   sends the whole list, `useServerDataTable` when a list can grow without limit, so the server
   searches and pages it.
+- **Every list looks alike unless a screen says otherwise**: its first cell is `RowName`
+  (`data-table.tsx`), the only way a list links a row: its name or link and its states beside the
+  name. An avatar with up to two initials (`avatar`) and a `detail` line under the name (a
+  template's timing) are each a deliberate choice, off by default.
 - **Rows are 40 px, with no actions column.** The cell that names the record holds its `RowLink`,
   and only that link opens it, so the rest of a row can be selected and copied. Every action lives
   on the record.
@@ -495,6 +478,27 @@ The pages that are only their form show one problem in an `ErrorAlert`: `/ingres
   `Tomada por Rita Prueba`), with `Tomar conversación` or `Devolver al asistente` in the page's
   `actions`. Each open handoff is an `info` alert above the chat, its reason as the title and
   what the assistant leaves to it as the description.
+
+## Badges
+
+- **A badge only shows a state out of the ordinary**: an archived record (`ArchivedBadge`), an
+  incomplete patient, a minor, a patient without WhatsApp. The regular state has none: no `Activo`
+  badge, no `Estado` filter, since a list already shows only active records.
+- **A state is a `Badge` beside the name**, never ` · Archivado` in the text
+  (`ui/no-status-column`).
+- **A badge's colour means what an alert's and a toast's does, and looks the same**: the
+  `warning` badge is the `warning` alert's border, tint and text (Alerts). `warning` and
+  `destructive` are for what changes what someone does next, and neutral for the rest. On the
+  calendar, colour says which practitioner, so a status there is an icon.
+
+| State                                         | Variant       |
+| --------------------------------------------- | ------------- |
+| `Cancelado`, `Atendido`                       | `secondary`   |
+| `Archivado`, `Archivada`, as its page's alert | `info`        |
+| `Sin WhatsApp`, as its page's alert           | `info`        |
+| `Sobreturno`, `Menor de edad`                 | `outline`     |
+| `Incompleto`                                  | `warning`     |
+| `Ausente`, `Turnos a reprogramar` count       | `destructive` |
 
 ## Alerts
 

@@ -14,6 +14,26 @@ const line = (d: Diagnostic) => d.labels[0]!.span.line;
 const sleeps = (...files: string[]) =>
   probes.lint(...files).filter((d) => d.code === "tests(no-sleep-poll)");
 
+const internalMocks = (...files: string[]) =>
+  probes.lint(...files).filter((d) => d.code === "tests(mock-only-boundaries)");
+
+// Each finding's line is the line its marker comment ends.
+const markedLines = (source: string) =>
+  source.split("\n").flatMap((line, index) => (line.endsWith("// found") ? [index + 1] : []));
+
+const mocks = `import { vi } from "vite-plus/test";
+
+const target = "#/organization/graph-api.ts";
+
+vi.mock(import("#/organization/graph-api.ts"));
+vi.mock("#/organization/assistant-model.ts");
+vi.doMock(import("#/organization/accounts.ts"));
+vi.mock(import("#/organization/appointments.ts")); // found
+vi.mock("#/lib/dates.ts"); // found
+vi.doMock(import("#/organization/members.ts")); // found
+vi.mock(target); // found
+`;
+
 const loopedSleeps = `import { setTimeout as delay } from "node:timers/promises";
 import * as timers from "timers/promises";
 import { scheduler as nodeScheduler } from "node:timers/promises";
@@ -100,6 +120,31 @@ describe("Test lint rules", { timeout: 30_000 }, () => {
 
   it("accept a loop that awaits a real promise", () => {
     expect(sleeps(signalProbe)).toEqual([]);
+  });
+
+  const mockProbe = probes.probe("mocks.test.ts", mocks);
+
+  const sharedSupportProbe = probes.probeAt(
+    `src/test-support/mocks-lint-probe-${process.pid}.ts`,
+    mocks,
+  );
+
+  it("reject a mock of anything but a listed boundary module, in tests and shared test support, and say where a boundary is listed", () => {
+    for (const file of [mockProbe, sharedSupportProbe]) {
+      const found = internalMocks(file);
+      expect(found.map(line)).toEqual(markedLines(mocks));
+      expect(found.map(text).join()).toContain("vite.config.ts");
+    }
+    expect(markedLines(mocks)).toHaveLength(4);
+  });
+
+  const mockingTests = [
+    "src/server/message-media.workers.test.ts",
+    "src/server/organization-setup.workers.test.ts",
+  ].map((file) => probes.existing(file));
+
+  it("accept the tests' own mocks of the boundary modules", () => {
+    expect(internalMocks(...mockingTests)).toEqual([]);
   });
 
   const eventProbe = probes.probe(

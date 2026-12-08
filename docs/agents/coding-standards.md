@@ -13,7 +13,9 @@ changes. Name tests for what the system does, not how it does it.
 Mock at system boundaries only: external APIs, time and randomness, and file
 systems, queues or databases when a real instance is not practical. Do not mock
 our own internal collaborators. If code is hard to test without mocking an
-internal module, redesign the interface.
+internal module, redesign the interface. The lint rule `tests/mock-only-boundaries`
+rejects a `vi.mock` of any module but the boundary modules its list in `vite.config.ts`
+names; a new boundary module is added there.
 
 Prefer real storage for data behaviour: `*.workers.test.ts` runs the organization
 object's methods in the Workers runtime, on the object's own SQLite, through the
@@ -226,7 +228,11 @@ These come from [ADR-0008](../adr/0008-cloudflare-workers-one-object-per-organiz
 - **The object authorizes every call** from its own member table (`authorize()` in
   `src/organization/members.ts`), not from the token's roles: each method states its
   requirement, so a removed member or a changed role takes effect on the next call.
-  The UI and the server functions are not the boundary.
+  The UI and the server functions are not the boundary. The lint rule
+  `object/authorized-methods` rejects a public method that is not one `this.as(…)`,
+  except the entry points its list in `vite.config.ts` names, with why: the Durable
+  Object's handlers, the setup and dev sign-in calls made before anyone signs in, and
+  Meta's verified webhook.
 - **A method is one line**: `this.as(caller, requirement, (acting) => …)` into an
   area module in `src/organization/`. The runtime sets the object's alarm after any
   call that opened a transaction, so no method chooses whether to set it; a job is
@@ -295,4 +301,6 @@ comment.
   `src/routeTree.gen.ts` is committed, not edited.
 - Validate input with Zod 4, one schema for the form and the server function.
 - The organization's data is read and written only by the object's methods, never by
-  a server function or a route.
+  a server function or a route: `no-restricted-imports` rejects the object's database,
+  its schema and `drizzle-orm` outside `src/organization/` and test code. Better Auth's
+  own tables (`src/server/auth.ts`) may import `drizzle-orm`, and only that.

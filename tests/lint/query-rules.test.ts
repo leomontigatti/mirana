@@ -48,7 +48,6 @@ export const list = drizzle.inArray;
 
 describe("Query lint rules", { timeout: 30_000 }, () => {
   const listProbe = probes.probe("drizzle-lists.ts", drizzleLists);
-  const hookProbe = probes.probeAt("src/hooks/.probe-drizzle-lists.ts", drizzleLists);
 
   it("reject inArray and notInArray from every drizzle-orm module that exports them, pointing to inList", () => {
     expect(named(bans(listProbe))).toEqual(everyBan);
@@ -60,7 +59,14 @@ describe("Query lint rules", { timeout: 30_000 }, () => {
     expect(bans(namespaceProbe)).toHaveLength(1);
   });
 
-  it("reject them in src/hooks, whose override restates the rule", () => {
-    expect(named(bans(hookProbe))).toEqual(everyBan);
+  // Overrides that restate `no-restricted-imports` replace it whole; these two
+  // folders' overrides keep the ban (the object's own storage exemption included).
+  const overridden = ["src/hooks", "src/organization"].map((folder) => ({
+    folder,
+    probe: probes.probeAt(`${folder}/drizzle-lists-lint-probe-${process.pid}.ts`, drizzleLists),
+  }));
+
+  it.each(overridden)("reject them in $folder, whose override restates the rule", ({ probe }) => {
+    expect(named(bans(probe))).toEqual(everyBan);
   });
 });
