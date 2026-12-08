@@ -130,7 +130,8 @@ the same change: it rewrites the counts from the tree and drops a file at zero.
 ## Style
 
 Clarity over cleverness: explicit control flow over dense conditionals. Comments explain
-non-obvious intent or a constraint; they do not narrate the next line. Lint and formatting are the tools' job, not a review comment.
+non-obvious intent or a constraint; they do not narrate the next line. Lint and formatting
+are the tools' job, not a review comment.
 
 ## Screen readers
 
