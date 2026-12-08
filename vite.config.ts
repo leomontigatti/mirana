@@ -184,11 +184,12 @@ const alertDialogImports = {
     "A confirmation is a ConfirmDialog (src/components/confirm-dialog.tsx), which holds its question, its description and its buttons in one shape (docs/agents/style-guide.md, Confirming an action).",
 };
 // drizzle-orm and every module of it, since each dialect's expressions re-export both.
+// Outside the object, objectStorageImports rejects drizzle whole and says why.
 const drizzleListImports = {
   group: ["drizzle-orm", "drizzle-orm/**"],
   importNames: ["inArray", "notInArray"],
   message:
-    "inArray binds a parameter per value, past the 100 the object's SQLite allows a query: use inList or notInList from src/organization/database.ts (docs/agents/coding-standards.md#underthing-rules).",
+    "In the organization object, a list reaches a query through inList or notInList (src/organization/database.ts): inArray binds a parameter per value, past the 100 the object's SQLite allows a query (docs/agents/coding-standards.md#underthing-rules).",
 };
 // The organization's data is reached only through the object's methods: outside the
 // object, nothing imports its database, its schema or drizzle, by alias or relative path.
@@ -609,10 +610,7 @@ export default defineConfig({
         rules: {
           "no-restricted-imports": [
             "error",
-            {
-              paths: [effectImports],
-              patterns: [alertDialogImports, objectTableImports, drizzleListImports],
-            },
+            { paths: [effectImports], patterns: [alertDialogImports, objectTableImports] },
           ],
         },
       },
