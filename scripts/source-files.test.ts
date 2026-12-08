@@ -4,7 +4,7 @@ import path from "node:path";
 
 import { afterEach, beforeEach, describe, expect, test } from "vite-plus/test";
 
-import { collectSourceFiles } from "./source-files.ts";
+import { collectSourceFiles, readSourceFile } from "./source-files.ts";
 
 let root = "";
 
@@ -65,5 +65,38 @@ describe("collectSourceFiles", () => {
     write("vendor/repo/docs/spanish.md", "El turno no se libera.\n");
 
     expect(collected()).toEqual(["a.md"]);
+  });
+
+  // A lint test writes probe files into the tree and removes them straight
+  // after, so a guardrail running beside it can list a directory that is gone
+  // by the time it is walked.
+  test("skips a directory removed while the walk is under way", () => {
+    write("first/a.md");
+    write("second/b.md");
+
+    // Whichever directory is walked first, its file removes both, so the walk
+    // then reaches a directory that no longer exists.
+    const files = collectSourceFiles({
+      directoryPath: root,
+      keeps: () => {
+        rmSync(path.join(root, "first"), { force: true, recursive: true });
+        rmSync(path.join(root, "second"), { force: true, recursive: true });
+        return true;
+      },
+    });
+
+    expect(files).toHaveLength(1);
+  });
+});
+
+describe("readSourceFile", () => {
+  test("reads a file that is there", () => {
+    write("a.md", "hello\n");
+
+    expect(readSourceFile(path.join(root, "a.md"))).toBe("hello\n");
+  });
+
+  test("reads a missing file as absent", () => {
+    expect(readSourceFile(path.join(root, "gone.md"))).toBeUndefined();
   });
 });

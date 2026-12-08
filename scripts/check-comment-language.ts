@@ -3,7 +3,7 @@ import path from "node:path";
 import process from "node:process";
 import { fileURLToPath } from "node:url";
 
-import { collectSourceFiles } from "./source-files.ts";
+import { collectSourceFiles, readSourceFile } from "./source-files.ts";
 
 // Engineering prose stays English.
 //
@@ -1062,13 +1062,10 @@ export async function checkCommentLanguage(
 ): Promise<CommentLanguageViolation[]> {
   const glossaryNouns = readGlossaryNouns(rootDirectory);
 
-  return scannedFilesIn(rootDirectory).flatMap(({ filePath, scan }) =>
-    scan({
-      contents: readFileSync(path.join(rootDirectory, filePath), "utf8"),
-      filePath,
-      glossaryNouns,
-    }),
-  );
+  return scannedFilesIn(rootDirectory).flatMap(({ filePath, scan }) => {
+    const contents = readSourceFile(path.join(rootDirectory, filePath));
+    return contents === undefined ? [] : scan({ contents, filePath, glossaryNouns });
+  });
 }
 
 /**

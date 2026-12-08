@@ -1,4 +1,4 @@
-import { existsSync, readdirSync } from "node:fs";
+import { type Dirent, existsSync, readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 
 // One directory walk for the guardrails that scan the tree: each says which
@@ -24,8 +24,40 @@ function isNestedCheckout(directoryPath: string): boolean {
   return existsSync(path.join(directoryPath, ".git"));
 }
 
+// The lint tests write probe files into the tree and remove them straight after,
+// so a guardrail running beside them can list a path that is gone by the time it
+// is walked or read. A path that is gone is not part of the tree.
+function isGone(error: unknown): boolean {
+  return error instanceof Error && "code" in error && error.code === "ENOENT";
+}
+
+/** The file's text, or `undefined` when it is gone. */
+export function readSourceFile(filePath: string): string | undefined {
+  try {
+    return readFileSync(filePath, "utf8");
+  } catch (error) {
+    if (isGone(error)) return undefined;
+    throw error;
+  }
+}
+
+function entriesOf(directoryPath: string, retried = false): Dirent[] {
+  try {
+    return readdirSync(directoryPath, { withFileTypes: true });
+  } catch (error) {
+    if (!isGone(error)) throw error;
+    if (!existsSync(directoryPath)) return [];
+    if (retried) throw error;
+    // Where the file system gives no entry types, Node looks each entry up, and
+    // one that went meanwhile fails the whole listing: list its siblings once more.
+    return entriesOf(directoryPath, true);
+  }
+}
+
 export function collectSourceFiles(options: CollectSourceFilesOptions): string[] {
-  return readdirSync(options.directoryPath, { withFileTypes: true }).flatMap((entry) => {
+  const entries = entriesOf(options.directoryPath);
+
+  return entries.flatMap((entry) => {
     const entryPath = path.join(options.directoryPath, entry.name);
 
     if (entry.isDirectory()) {
