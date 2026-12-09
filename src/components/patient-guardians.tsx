@@ -17,7 +17,6 @@ import type { RecordHeader } from "#/components/form-page.tsx";
 import {
   documentNumberPlaceholder,
   documentTypeOptions,
-  emailPlaceholder,
   patientMessage,
 } from "#/components/patient-form.tsx";
 import { Alert, AlertDescription, AlertTitle } from "#/components/ui/alert.tsx";
@@ -95,7 +94,6 @@ const guardianColumns: DataTableColumn<ListedGuardian>[] = [
   },
   { id: "phone", header: "Teléfono", cell: (guardian) => guardian.phone },
   { id: "document", header: "Documento", cell: (guardian) => documentLabel(guardian) },
-  { id: "email", header: "Correo electrónico", cell: (guardian) => guardian.email },
 ];
 
 /** The patient's guardians, in the patient page's `Responsables` tab: a row's name opens its page. */
@@ -235,7 +233,6 @@ const guardianValues = (initial: GuardianFormProps["initial"]) => ({
   phone: splitPhone(initial.phone),
   documentType: (initial.documentType ?? "") as string,
   documentNumber: initial.documentNumber ?? "",
-  email: initial.email ?? "",
 });
 
 export function GuardianForm(props: GuardianFormProps) {
@@ -300,18 +297,6 @@ export function GuardianForm(props: GuardianFormProps) {
             label="Número de documento"
             optional
             placeholder={documentNumberPlaceholder(documentType)}
-          />
-        )}
-      </form.AppField>
-      <form.AppField name="email">
-        {(field) => (
-          <field.TextField
-            label="Correo electrónico"
-            optional
-            type="email"
-            size="half"
-            startsRow
-            placeholder={emailPlaceholder}
           />
         )}
       </form.AppField>

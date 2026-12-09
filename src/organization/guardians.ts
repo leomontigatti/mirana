@@ -39,7 +39,6 @@ export interface Guardian {
   documentNumber: string | null;
   /** E.164. */
   phone: string;
-  email: string | null;
   /** Whether messages to the patient go to this guardian. */
   messageContact: boolean;
 }
@@ -59,7 +58,6 @@ const guardianColumns = {
   documentType: guardian.documentType,
   documentNumber: guardian.documentNumber,
   phone: guardian.phone,
-  email: guardian.email,
   messageContact: guardian.messageContact,
 };
 

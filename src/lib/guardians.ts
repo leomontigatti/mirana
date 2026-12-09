@@ -8,12 +8,6 @@ const guardianFields = z.object({
   relationship: z.enum(guardianRelationships),
   ...documentFields,
   phone: phoneSchema,
-  email: z
-    .email()
-    .max(200)
-    .nullish()
-    .or(z.literal(""))
-    .transform((value) => (value ? value : null)),
 });
 
 /**

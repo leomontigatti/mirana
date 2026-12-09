@@ -54,7 +54,6 @@ export interface Patient {
   birthDate: string | null;
   /** E.164. */
   phone: string;
-  email: string | null;
   address: string | null;
   whatsappConsent: boolean;
   /** Unix milliseconds. */
@@ -104,7 +103,6 @@ export const patientColumns = {
   documentNumber: patient.documentNumber,
   birthDate: patient.birthDate,
   phone: patient.phone,
-  email: patient.email,
   address: patient.address,
   whatsappConsent: patient.whatsappConsent,
   whatsappConsentAt: patient.whatsappConsentAt,

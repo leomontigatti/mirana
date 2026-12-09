@@ -108,7 +108,7 @@ leaves the search results; their data stays, and their future appointments go to
 ## Guardians
 
 A patient can have one or more guardians, usually a minor's parents. A guardian is
-a contact kept on the patient (name, relationship, document, phone, email), not a
+a contact kept on the patient (name, relationship, document, phone), not a
 link to another patient, even when the parent is a patient too. One guardian, or
 the patient, is the contact that messages go to; the patient's own phone is the
 default. A guardian signs a minor's consent forms, on paper.

@@ -25,7 +25,6 @@ const complete = {
   documentType: "dni" as const,
   documentNumber: "30.123.456",
   birthDate: "1990-04-12",
-  email: "juana@example.com",
   address: "Av. Colón 100",
 };
 
@@ -114,7 +113,7 @@ describe("registering a patient", () => {
 });
 
 describe("registering in full", () => {
-  it("takes the document, birth date, email, address and chosen name, and is complete", async () => {
+  it("takes the document, birth date, address and chosen name, and is complete", async () => {
     const { organization, receptionist } = await registry();
 
     expect(await register(organization, receptionist, complete)).toMatchObject({
@@ -122,7 +121,6 @@ describe("registering in full", () => {
       documentType: "dni",
       documentNumber: "30123456",
       birthDate: "1990-04-12",
-      email: "juana@example.com",
       address: "Av. Colón 100",
       incompletePatient: false,
       minor: false,
@@ -206,7 +204,7 @@ describe("editing a patient", () => {
 
     const result = await edit(organization, practitioner, patient.id, {
       birthDate: "2015-06-01",
-      email: "",
+      address: "",
     });
 
     expect(result).toMatchObject({
@@ -645,9 +643,9 @@ describe("the duplicate check", () => {
       ...ana,
       confirmDuplicates: true,
     });
-    const sameFields = await edit(organization, receptionist, other.id, {
+    const addressEdit = await edit(organization, receptionist, other.id, {
       ...ana,
-      email: "ana@example.com",
+      address: "Av. Colón 100",
     });
 
     expect(changedPhone).toMatchObject({
@@ -656,7 +654,7 @@ describe("the duplicate check", () => {
       candidates: [{ patient: { id: first.id }, matches: ["phone"] }],
     });
     expect(confirmed).toMatchObject({ ok: true, patient: { phone: "+5493515551234" } });
-    expect(sameFields).toMatchObject({ ok: true, patient: { email: "ana@example.com" } });
+    expect(addressEdit).toMatchObject({ ok: true, patient: { address: "Av. Colón 100" } });
   });
 
   it("does not warn a patient about themselves", async () => {
