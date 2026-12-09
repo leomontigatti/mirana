@@ -1,10 +1,11 @@
 import * as z from "zod";
 
+import { guardianRelationships } from "#/lib/guardian-relationships.ts";
 import { documentFields, normalizeDocument, personName, phoneSchema } from "#/lib/patients.ts";
 
 const guardianFields = z.object({
   name: personName,
-  relationship: z.string().trim().min(1).max(100),
+  relationship: z.enum(guardianRelationships),
   ...documentFields,
   phone: phoneSchema,
   email: z

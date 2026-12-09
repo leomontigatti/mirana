@@ -24,6 +24,11 @@ import { Alert, AlertDescription, AlertTitle } from "#/components/ui/alert.tsx";
 import { Badge } from "#/components/ui/badge.tsx";
 import { DropdownMenuItem } from "#/components/ui/dropdown-menu.tsx";
 import { Field, FieldLabel } from "#/components/ui/field.tsx";
+import {
+  guardianRelationshipLabel,
+  guardianRelationshipLabels,
+  guardianRelationships,
+} from "#/lib/guardian-relationships.ts";
 import type { GuardianInput } from "#/lib/guardians.ts";
 import { documentLabel } from "#/lib/patients.ts";
 import type { DocumentType } from "#/lib/patients.ts";
@@ -83,7 +88,11 @@ const guardianColumns: DataTableColumn<ListedGuardian>[] = [
       />
     ),
   },
-  { id: "relationship", header: "Relación", cell: (guardian) => guardian.relationship },
+  {
+    id: "relationship",
+    header: "Relación",
+    cell: (guardian) => guardianRelationshipLabel(guardian.relationship),
+  },
   { id: "phone", header: "Teléfono", cell: (guardian) => guardian.phone },
   { id: "document", header: "Documento", cell: (guardian) => documentLabel(guardian) },
   { id: "email", header: "Correo electrónico", cell: (guardian) => guardian.email },
@@ -200,6 +209,11 @@ export function MessageContactChoice(props: { patient: Patient; guardians: Guard
   );
 }
 
+const relationshipOptions = guardianRelationships.map((relationship) => ({
+  value: relationship,
+  label: guardianRelationshipLabels[relationship],
+}));
+
 interface GuardianFormProps {
   patientId: string;
   /** The guardian's fields, the phone as stored (E.164), or empty for a new guardian. */
@@ -265,9 +279,7 @@ export function GuardianForm(props: GuardianFormProps) {
         {(field) => <field.TextField label="Nombre" required />}
       </form.AppField>
       <form.AppField name="relationship">
-        {(field) => (
-          <field.TextField label="Relación" required hint="Por ejemplo: madre, padre, tutora." />
-        )}
+        {(field) => <field.SelectField label="Relación" required options={relationshipOptions} />}
       </form.AppField>
       <form.AppField name="phone">
         {(field) => <field.PhoneField label="Teléfono" required />}

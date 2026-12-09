@@ -87,11 +87,11 @@ describe("historyChanges", () => {
     expect(
       historyChanges({
         before: null,
-        after: { phone: "+543514123456", relationship: "Madre", name: "Laura Gómez" },
+        after: { phone: "+543514123456", relationship: "parent", name: "Laura Gómez" },
       }),
     ).toEqual([
       { field: "Nombre", before: null, after: "Laura Gómez" },
-      { field: "Relación", before: null, after: "Madre" },
+      { field: "Relación", before: null, after: "Padre/madre" },
       { field: "Teléfono", before: null, after: "+543514123456" },
     ]);
   });
@@ -291,7 +291,7 @@ describe("guardianInputSchema", () => {
     const input = {
       ...typed,
       name: "MARÍA DEL CARMEN lópez",
-      relationship: "Madre",
+      relationship: "parent",
       patientId: crypto.randomUUID(),
     };
     expect(guardianInputSchema.parse(input).name).toBe("María del Carmen López");

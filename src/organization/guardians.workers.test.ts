@@ -18,9 +18,9 @@ const patientFields = {
 };
 const laura = {
   name: "Laura Gómez",
-  relationship: "Madre",
+  relationship: "parent",
   phone: { country: "AR", number: "3514123456" },
-};
+} as const;
 
 afterEach(() => {
   vi.useRealTimers();
@@ -90,16 +90,16 @@ describe("a patient's guardians", () => {
     });
     await add(adminCaller, {
       name: "Pedro Pérez",
-      relationship: "Padre",
+      relationship: "parent",
       phone: { country: "other", number: "+34612345678" },
     });
-    await add(practitioner, { name: "Ana Pérez", relationship: "Abuela" });
+    await add(practitioner, { name: "Ana Pérez", relationship: "other" });
 
     expect(mother).toEqual({
       id: expect.any(String),
       patientId,
       name: "Laura Gómez",
-      relationship: "Madre",
+      relationship: "parent",
       documentType: "dni",
       documentNumber: "28123456",
       phone: "+5493514123456",
@@ -125,6 +125,34 @@ describe("a patient's guardians", () => {
     }
   });
 
+  it("refuses a relationship other than a parent, a tutor or other, on adding and on editing", async () => {
+    const { organization, receptionist, patientId, add, guardians, history } =
+      await patientWithGuardians();
+    const added = await add(receptionist);
+    const entriesBefore = await history("guardian");
+
+    const adding = await organization.addGuardian(receptionist, {
+      ...laura,
+      patientId,
+      // @ts-expect-error: a relationship the form never offers, as a request could send it.
+      relationship: "Abuela",
+    });
+    const editing = await organization.updateGuardian(receptionist, {
+      ...laura,
+      name: "Laura Gómez de Paz",
+      guardianId: added.id,
+      // @ts-expect-error: a relationship the form never offers, as a request could send it.
+      relationship: "Abuela",
+    });
+
+    expect([adding, editing]).toEqual([
+      { ok: false, reason: "invalidInput" },
+      { ok: false, reason: "invalidInput" },
+    ]);
+    expect(await guardians()).toEqual([added]);
+    expect(await history("guardian")).toEqual(entriesBefore);
+  });
+
   it("edits a guardian's fields", async () => {
     const { organization, receptionist, practitioner, add } = await patientWithGuardians();
     const added = await add(receptionist, { email: "laura@example.com" });
@@ -132,14 +160,14 @@ describe("a patient's guardians", () => {
     const result = await organization.updateGuardian(practitioner, {
       guardianId: added.id,
       name: "Laura Gómez",
-      relationship: "Tutora",
+      relationship: "tutor",
       phone: { country: "AR", number: "3514441111" },
       email: "",
     });
 
     expect(result).toMatchObject({
       ok: true,
-      guardian: { relationship: "Tutora", phone: "+5493514441111", email: null },
+      guardian: { relationship: "tutor", phone: "+5493514441111", email: null },
     });
   });
 
@@ -191,7 +219,7 @@ describe("the message contact", () => {
     const { receptionist, practitioner, add, guardians, contact, contactName } =
       await patientWithGuardians();
     const mother = await add(receptionist);
-    const father = await add(receptionist, { name: "Pedro Pérez", relationship: "Padre" });
+    const father = await add(receptionist, { name: "Pedro Pérez", relationship: "parent" });
     expect(await contactName()).toBeNull();
 
     expect(await contact(mother.id)).toEqual({ ok: true });
@@ -235,7 +263,7 @@ describe("the message contact", () => {
           .values({
             patientId,
             name: "Otra",
-            relationship: "Tía",
+            relationship: "other",
             phone: "+5493514123456",
             messageContact: true,
           })
@@ -283,7 +311,7 @@ describe("the audit log", () => {
     await organization.updateGuardian(practitioner, {
       guardianId: mother.id,
       ...laura,
-      relationship: "Tutora",
+      relationship: "tutor",
       documentType: "dni",
       documentNumber: "28123456",
     });
@@ -300,18 +328,18 @@ describe("the audit log", () => {
         action: "create",
         userId: receptionist.userId,
         before: null,
-        after: { ...fields, relationship: "Madre" },
+        after: { ...fields, relationship: "parent" },
       },
       {
         action: "update",
         userId: practitioner.userId,
-        before: { relationship: "Madre" },
-        after: { relationship: "Tutora" },
+        before: { relationship: "parent" },
+        after: { relationship: "tutor" },
       },
       {
         action: "delete",
         userId: adminCaller.userId,
-        before: { ...fields, relationship: "Tutora" },
+        before: { ...fields, relationship: "tutor" },
         after: null,
       },
     ]);

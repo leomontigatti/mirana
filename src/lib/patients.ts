@@ -2,6 +2,7 @@ import * as z from "zod";
 
 import { appointmentStatusLabels, cancellerLabels } from "#/lib/appointment-statuses.ts";
 import { practiceTimeZone } from "#/lib/dates.ts";
+import { guardianRelationshipLabel } from "#/lib/guardian-relationships.ts";
 import { toPersonLastName, toPersonName } from "#/lib/person-names.ts";
 import { parsePhoneEntry } from "#/lib/phones.ts";
 import { formatDateTime, formatLocalDate } from "#/lib/dates.ts";
@@ -255,6 +256,7 @@ const formatters = new Map<string, (text: string, context: HistoryContext) => st
   Object.entries({
     birthDate: formatLocalDate,
     documentType: (text) => documentTypeLabels[text as DocumentType] ?? text,
+    relationship: guardianRelationshipLabel,
     start: localDateTime,
     end: localDateTime,
     practitionerId: byName,

@@ -24,7 +24,7 @@ function NewGuardian() {
   return (
     <GuardianForm
       patientId={patientId}
-      initial={{ name: "", relationship: "", phone: "" }}
+      initial={{ name: "", relationship: "parent", phone: "" }}
       submitLabel="Agregar responsable"
       creates
       schema={guardianInputSchema}

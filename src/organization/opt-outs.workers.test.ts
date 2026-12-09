@@ -70,7 +70,7 @@ async function makeGuardianContact(patientId: string) {
     await world.organization.addGuardian(adminCaller, {
       patientId,
       name: "Laura Gómez",
-      relationship: "Madre",
+      relationship: "parent",
       phone: splitPhone(martinaPhone),
     }),
   );
