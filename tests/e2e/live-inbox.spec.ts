@@ -3,7 +3,7 @@ import { createHmac } from "node:crypto";
 import { expect, test } from "@playwright/test";
 import type { APIRequestContext } from "@playwright/test";
 
-import { pageAs } from "./steps.test-support.ts";
+import { pageAs, visit } from "./steps.test-support.ts";
 import { storageStateOf } from "./world.test-support.ts";
 
 // The inbox updates by itself (docs/adr/0016-live-updates-by-signal.md): a patient's message
@@ -64,13 +64,13 @@ test("a patient's message shows in another member's open inbox and open conversa
 }) => {
   await patientWrites(request, firstText);
 
-  await page.goto("/conversaciones");
+  await visit(page, "/conversaciones");
   const lastDigits = patientNumber.slice(-4);
   const row = page.getByRole("row").filter({ hasText: new RegExp(lastDigits, "u") });
   await expect(row).toContainText(firstText);
 
   const admin = await pageAs(browser, "admin");
-  await admin.goto("/conversaciones");
+  await visit(admin, "/conversaciones");
   await admin.getByRole("link", { name: new RegExp(lastDigits, "u") }).click();
   const chat = admin.getByRole("group", { name: "Mensajes" });
   await expect(chat).toContainText(firstText);
@@ -89,14 +89,14 @@ test("keeps what a member typed when a colleague takes the conversation over", a
 }) => {
   await patientWrites(request, firstText, heldNumber);
   const lastDigits = heldNumber.slice(-4);
-  await page.goto("/conversaciones");
+  await visit(page, "/conversaciones");
   await page.getByRole("link", { name: new RegExp(lastDigits, "u") }).click();
   await page.getByRole("button", { name: "Tomar conversación" }).click();
   const reply = "Te confirmo el turno del viernes en un rato.";
   await page.getByLabel("Respuesta").fill(reply);
 
   const admin = await pageAs(browser, "admin");
-  await admin.goto("/conversaciones");
+  await visit(admin, "/conversaciones");
   await admin.getByRole("link", { name: new RegExp(lastDigits, "u") }).click();
   await admin.getByRole("button", { name: "Tomar conversación" }).click();
 

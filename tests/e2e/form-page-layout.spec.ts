@@ -1,6 +1,7 @@
 import { expect, test } from "@playwright/test";
 import type { Locator, Page } from "@playwright/test";
 
+import { visit } from "./steps.test-support.ts";
 import { storageStateOf } from "./world.test-support.ts";
 
 // `FormPage`'s action bar fits a phone with every button it can show: an edited
@@ -12,7 +13,7 @@ test.use({ storageState: storageStateOf("admin") });
 
 /** Opens a template's page and changes its text, without saving. */
 async function editTemplate(page: Page) {
-  await page.goto("/whatsapp/plantillas");
+  await visit(page, "/whatsapp/plantillas");
   await page.getByRole("link", { name: "Recordatorio", exact: true }).click();
   const text = page.getByRole("textbox", { name: "Texto" });
   await expect(text).toBeEditable();

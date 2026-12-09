@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 import type { Page, Request } from "@playwright/test";
 
-import { holdServerFunctions } from "./steps.test-support.ts";
+import { holdServerFunctions, visit } from "./steps.test-support.ts";
 import { fullName, seededPatients, storageStateOf } from "./world.test-support.ts";
 
 // A save that ends while the user is already somewhere else moves nobody
@@ -87,7 +87,7 @@ async function settle(page: Page) {
 // patient's save first reloads the page's data, and by then the link's page has
 // loaded, which hides the race.
 test("#106: a sidebar link clicked during a save opens its page, and stays", async ({ page }) => {
-  await page.goto("/consultorios/sede");
+  await visit(page, "/consultorios/sede");
   await expect(
     page.getByLabel("Ubicación").getByText("Datos de la sede", { exact: true }),
   ).toBeVisible();
@@ -114,7 +114,7 @@ test("#109: a history jump to another record's edit page during a save stays the
   // Patient B's edit page, then patient A's reached from it by clicking, so the
   // jump back is a client navigation; with both opened by URL it would be a
   // full page load, which passes without the fix.
-  await page.goto("/pacientes");
+  await visit(page, "/pacientes");
   await openEdit(page, second);
   const secondEdit = page.url();
   await sidebarLink(page, "Pacientes").click();

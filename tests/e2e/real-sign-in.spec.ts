@@ -1,6 +1,7 @@
 import { expect, test } from "@playwright/test";
 
 import { e2e } from "./environment.ts";
+import { visit, waitForHydration } from "./steps.test-support.ts";
 
 // The one spec on Better Auth (`playwright.config.ts`, project
 // `real-sign-in`): an organization created through the setup endpoint, as the
@@ -34,11 +35,12 @@ test("a new admin signs in, replaces the starting password and signs out", async
   });
   expect(setUp.status()).toBe(201);
 
-  await page.goto("/ingresar");
+  await visit(page, "/ingresar");
   await page.getByLabel("Correo electrónico").fill(admin.email);
   await page.getByLabel("Contraseña", { exact: true }).fill(admin.startingPassword);
   await page.getByRole("button", { name: "Ingresar" }).click();
   await expect(page).toHaveURL(/\/cambiar-contrasena/);
+  await waitForHydration(page);
 
   await page.getByLabel("Contraseña actual").fill(admin.startingPassword);
   await page.getByLabel("Contraseña nueva", { exact: true }).fill(admin.newPassword);
@@ -46,18 +48,14 @@ test("a new admin signs in, replaces the starting password and signs out", async
   await page.getByRole("button", { name: "Guardar" }).click();
   await expect(page).not.toHaveURL(/\/cambiar-contrasena|\/ingresar/);
 
-  await expect(async () => {
-    if (!(await page.getByRole("menu").isVisible())) {
-      await page.getByRole("button", { name: `${organization} ${run}`, exact: true }).click();
-    }
-    await expect(page.getByRole("menu").getByText(admin.name, { exact: true })).toBeVisible({
-      timeout: 1000,
-    });
-  }).toPass();
+  // Signing in loaded the app afresh (src/lib/session-change.ts).
+  await waitForHydration(page);
+  await page.getByRole("button", { name: `${organization} ${run}`, exact: true }).click();
+  await expect(page.getByRole("menu").getByText(admin.name, { exact: true })).toBeVisible();
   await page.getByRole("menuitem", { name: "Cerrar sesión" }).click();
   await expect(page).toHaveURL(/\/ingresar/);
 
   // The session ended on the server: the app sends the browser back to sign in.
-  await page.goto("/");
+  await visit(page, "/");
   await expect(page).toHaveURL(/\/ingresar/);
 });
