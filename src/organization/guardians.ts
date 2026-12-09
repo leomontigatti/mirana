@@ -13,6 +13,7 @@ import type {
   GuardianUpdate,
   MessageContactChange,
 } from "#/lib/guardians.ts";
+import type { GuardianRelationship } from "#/lib/guardian-relationships.ts";
 import type { DocumentType } from "#/lib/patients.ts";
 
 import { recordAudit } from "#/organization/audit.ts";
@@ -33,7 +34,7 @@ export interface Guardian {
   id: string;
   patientId: string;
   name: string;
-  relationship: string;
+  relationship: GuardianRelationship;
   documentType: DocumentType | null;
   documentNumber: string | null;
   /** E.164. */

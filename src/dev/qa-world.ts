@@ -1,4 +1,5 @@
 import type { InsurerKind } from "#/lib/coverages.ts";
+import type { GuardianRelationship } from "#/lib/guardian-relationships.ts";
 import type { PhoneEntry } from "#/lib/phones.ts";
 
 // What `pnpm dev` adds to the dev world (`src/dev/world.ts`) for going
@@ -57,7 +58,7 @@ interface QaPatient {
   address?: string;
   /** The patient's one coverage, if any: the insurer's index in `qaInsurers`, its plan and member number. */
   coverage?: { insurer: number; plan: string | null; memberNumber: string };
-  guardian?: { name: string; relationship: string; phone: PhoneEntry };
+  guardian?: { name: string; relationship: GuardianRelationship; phone: PhoneEntry };
   whatsappConsent?: false;
   /** Deactivated after registering, so it gets no appointments. */
   inactive?: true;
@@ -90,7 +91,7 @@ export const qaPatients: readonly QaPatient[] = [
     coverage: { insurer: 1, plan: "SMG20", memberNumber: "80012345" },
     guardian: {
       name: "Carolina Sosa",
-      relationship: "Madre",
+      relationship: "parent",
       phone: { country: "AR", number: "3514100103" },
     },
   },
@@ -143,7 +144,7 @@ export const qaPatients: readonly QaPatient[] = [
     birthDate: "2018-04-03",
     guardian: {
       name: "Pablo Álvarez",
-      relationship: "Padre",
+      relationship: "parent",
       phone: { country: "AR", number: "3514100110" },
     },
   },

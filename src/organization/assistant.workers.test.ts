@@ -456,7 +456,7 @@ describe("answering when, where and with whom", () => {
         await world.organization.addGuardian(adminCaller, {
           patientId,
           name: "Laura Gómez",
-          relationship: "Madre",
+          relationship: "parent",
           phone: splitPhone(martinaPhone),
         }),
       );
@@ -515,7 +515,7 @@ describe("a number that stopped being a patient's contact", () => {
       await world.organization.addGuardian(adminCaller, {
         patientId: martina.patientId,
         name: "Laura Gómez",
-        relationship: "Madre",
+        relationship: "parent",
         phone: splitPhone(martinaPhone),
       }),
     );

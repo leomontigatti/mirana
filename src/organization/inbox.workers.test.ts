@@ -462,7 +462,7 @@ describe("the patients a conversation's number stands for", () => {
       await world.organization.addGuardian(world.receptionist, {
         patientId: martinaId,
         name: "Laura Paz",
-        relationship: "Madre",
+        relationship: "parent",
         phone: splitPhone(guardianPhone),
       }),
     ).guardian;
@@ -489,7 +489,7 @@ describe("the patients a conversation's number stands for", () => {
     const [oldPhone, newPhone] = ["+5491155557777", "+5491155556666"];
     await patientWrites("Hola, soy la mamá", oldPhone);
     await patientWrites("Hola, soy la mamá, desde mi número nuevo", newPhone);
-    const laura = { name: "Laura Paz", relationship: "Madre" };
+    const laura = { name: "Laura Paz", relationship: "parent" as const };
     const added = expectOk(
       await world.organization.addGuardian(world.receptionist, {
         ...laura,
