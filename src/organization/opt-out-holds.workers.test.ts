@@ -119,7 +119,7 @@ async function addThroughGuardian(firstName: string, ownPhone: string) {
     await world.organization.addGuardian(adminCaller, {
       patientId: registered.id,
       name: "Laura Gómez",
-      relationship: "Madre",
+      relationship: "parent",
       phone: splitPhone(numberPhone),
     }),
   );

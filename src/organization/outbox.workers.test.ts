@@ -301,7 +301,7 @@ describe("sending the booking confirmation", () => {
       await world.organization.addGuardian(adminCaller, {
         patientId: patient.id,
         name: "Laura Paz",
-        relationship: "Madre",
+        relationship: "parent",
         phone: { country: "AR", number: "3515550000" },
       }),
     );

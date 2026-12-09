@@ -126,7 +126,7 @@ const fieldMessages = {
   address: "El domicilio es demasiado largo.",
   // A guardian's.
   name: "Ingresá el nombre.",
-  relationship: "Ingresá la relación con el paciente.",
+  relationship: "Elegí la relación con el paciente.",
 };
 
 // The refusals a schema reports as the issue's message rather than by field.

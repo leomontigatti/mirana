@@ -4,6 +4,7 @@ import { check, index, integer, sqliteTable, text, uniqueIndex } from "drizzle-o
 import type { Role } from "#/lib/access.ts";
 import { appointmentCancellers, appointmentStatuses } from "#/lib/appointments.ts";
 import { insurerKinds } from "#/lib/coverages.ts";
+import { guardianRelationships } from "#/lib/guardian-relationships.ts";
 import { notificationKinds } from "#/lib/notifications.ts";
 import { practitionerColors } from "#/lib/practitioner-colors.ts";
 
@@ -293,7 +294,7 @@ export const guardian = sqliteTable(
       .notNull()
       .references(() => patient.id),
     name: text("name").notNull(),
-    relationship: text("relationship").notNull(),
+    relationship: text("relationship", { enum: guardianRelationships }).notNull(),
     documentType: text("document_type", { enum: documentTypes }),
     documentNumber: text("document_number"),
     /** E.164, as `src/lib/phones.ts` reads it. */

@@ -134,7 +134,7 @@ describe("storing the webhook's WhatsApp events", () => {
     const { organization } = await setUpTestOrganization();
     const mother = {
       name: "Laura Gómez",
-      relationship: "Madre",
+      relationship: "parent" as const,
       phone: { country: "AR", number: "3514440000" },
     };
     const tomas = await registered(organization, "Tomás", "3515551111");
@@ -161,7 +161,7 @@ describe("storing the webhook's WhatsApp events", () => {
       await organization.addGuardian(sofia.receptionist, {
         patientId: sofia.patientId,
         name: "Juan Pérez",
-        relationship: "Padre",
+        relationship: "parent",
         phone: { country: "AR", number: "3516660000" },
       }),
     );

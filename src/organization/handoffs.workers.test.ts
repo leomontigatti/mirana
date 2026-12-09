@@ -823,7 +823,7 @@ describe("answering a follow-up", () => {
         await world.organization.addGuardian(adminCaller, {
           patientId,
           name: "Laura Gómez",
-          relationship: "Madre",
+          relationship: "parent",
           phone: { country: "AR", number: "3515550009" },
         }),
       );

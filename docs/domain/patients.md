@@ -113,6 +113,9 @@ link to another patient, even when the parent is a patient too. One guardian, or
 the patient, is the contact that messages go to; the patient's own phone is the
 default. A guardian signs a minor's consent forms, on paper.
 
+A guardian's relationship is one of three: `Padre/madre`, `Tutor` or `Otro`,
+with no description for `Otro`.
+
 A patient under 18 by birth date shows as a minor, and the app asks for a
 guardian without requiring one: a teenager may book for themselves.
 
