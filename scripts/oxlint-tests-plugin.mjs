@@ -5,6 +5,8 @@
 // - `no-sleep-poll`: a timer awaited in a loop, polling a state the test could await.
 // - `mock-only-boundaries`: `vi.mock` or `vi.doMock` of a module its `modules` option
 //   does not list as a system boundary.
+// - `no-bare-goto`: a browser spec's `page.goto`, which returns before React has
+//   hydrated the page (`visit` in tests/e2e/steps.test-support.ts waits for it).
 
 const TIMER_MODULES = new Set(["node:timers/promises", "timers/promises"]);
 
@@ -174,10 +176,40 @@ const mockOnlyBoundaries = {
   },
 };
 
+const noBareGoto = {
+  meta: {
+    type: "problem",
+    docs: {
+      description: "A browser spec loads a page through `visit`, which waits for hydration.",
+    },
+    messages: {
+      goto: "Load the page with `visit(page, url)` from tests/e2e/steps.test-support.ts. `goto` returns once the server's HTML has loaded, before React hydrates it: a click there is lost or leaves for a full page load, and typed text is dropped, so the spec flakes (#545).",
+    },
+    schema: [],
+  },
+  create(context) {
+    return {
+      CallExpression(node) {
+        const { callee } = node;
+        // Any receiver: a page's and a frame's `goto` both return before hydration.
+        if (callee.type !== "MemberExpression") return;
+        const { property } = callee;
+        const goto = callee.computed
+          ? property.type === "Literal" && property.value === "goto"
+          : isNamed(property, "goto");
+        if (goto) {
+          context.report({ node, messageId: "goto" });
+        }
+      },
+    };
+  },
+};
+
 export default {
   meta: { name: "tests" },
   rules: {
     "mock-only-boundaries": mockOnlyBoundaries,
+    "no-bare-goto": noBareGoto,
     "no-sleep-poll": noSleepPoll,
   },
 };

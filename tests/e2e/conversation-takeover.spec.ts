@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 
+import { visit } from "./steps.test-support.ts";
 import { people, seededIncomingMessages, storageStateOf } from "./world.test-support.ts";
 
 // Taking a conversation over from the inbox as reception walks it: take over
@@ -12,7 +13,7 @@ test.use({ storageState: storageStateOf("receptionist") });
 const unknownNumber = seededIncomingMessages.at(-1)!.from;
 
 test("takes a conversation over, replies under one's name, and gives it back", async ({ page }) => {
-  await page.goto("/conversaciones");
+  await visit(page, "/conversaciones");
   // The number as the inbox writes it, the phone as stored, such as `+5493514999999`.
   const lastDigits = unknownNumber.replace(/\D/gu, "").slice(-4);
   await page.getByRole("link", { name: new RegExp(lastDigits, "u") }).click();

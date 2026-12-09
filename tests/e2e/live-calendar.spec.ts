@@ -6,6 +6,7 @@ import {
   freeCell,
   openBooking,
   pageAs,
+  visit,
 } from "./steps.test-support.ts";
 import { fullName, nextWeek, seededPatients, storageStateOf } from "./world.test-support.ts";
 
@@ -23,7 +24,7 @@ test("an appointment the admin books shows on the calendar reception has open", 
   const date = nextWeek(5);
   const time = "10:00";
   const patient = fullName(seededPatients[1]);
-  await page.goto(`/agenda?fecha=${date}`);
+  await visit(page, `/agenda?fecha=${date}`);
   await expect(freeCell(page, date, time)).toBeVisible();
 
   const admin = await pageAs(browser, "admin");

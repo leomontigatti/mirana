@@ -5,6 +5,7 @@ import { useState } from "react";
 import { passwordChangePath } from "#/components/app-nav.ts";
 import { AppBreadcrumbs } from "#/components/app-breadcrumbs.tsx";
 import { AppSidebar } from "#/components/app-sidebar.tsx";
+import { HydrationMark } from "#/components/hydration-mark.tsx";
 import { NavigationProgress } from "#/components/navigation-progress.tsx";
 import { toRescheduleCountQuery, unreadNotificationCountQuery } from "#/components/live-queries.ts";
 import { serverAnswer, shownPath } from "#/components/save-failure.ts";
@@ -82,6 +83,7 @@ function AppShell() {
 
   return (
     <TooltipProvider>
+      <HydrationMark />
       <NavigationProgress />
       <SidebarProvider defaultOpen={sidebarOpen}>
         <AppSidebar

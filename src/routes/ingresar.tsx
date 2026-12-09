@@ -5,6 +5,7 @@ import * as z from "zod";
 
 import { OptionSelect } from "#/components/option-select.tsx";
 import { ErrorAlert } from "#/components/admin-form.tsx";
+import { HydrationMark } from "#/components/hydration-mark.tsx";
 import { PasswordInput } from "#/components/password-input.tsx";
 import { serverAnswer, shownPath } from "#/components/save-failure.ts";
 import { Button } from "#/components/ui/button.tsx";
@@ -52,6 +53,7 @@ function SignIn() {
   const returnTo = Route.useSearch().volver ?? "/";
   return (
     <main className="flex min-h-svh items-center justify-center p-6">
+      <HydrationMark />
       <Card className="w-full max-w-sm">
         <CardHeader>
           <CardTitle>Ingresar a underthing</CardTitle>

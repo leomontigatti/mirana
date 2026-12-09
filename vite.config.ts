@@ -736,6 +736,11 @@ export default defineConfig({
         },
       },
       {
+        // The browser suite loads a page only once it has hydrated (tests/e2e/README.md).
+        files: ["tests/e2e/**"],
+        rules: { "tests/no-bare-goto": "error" },
+      },
+      {
         // The tests' shared support files (docs/agents/coding-standards.md#test-support-files):
         // the mock rule, and the type rules of source code kept.
         files: ["src/test-support/**"],

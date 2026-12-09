@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 
-import { fillBooking, openBooking, pageAs, pickOption } from "./steps.test-support.ts";
+import { fillBooking, openBooking, pageAs, pickOption, visit } from "./steps.test-support.ts";
 import { formatLocalDate } from "#/lib/dates.ts";
 import {
   fullName,
@@ -35,7 +35,7 @@ test("a time off the admin saves changes the count of appointments to reschedule
   const countBefore = (await menuItem(page).textContent()) ?? "";
 
   const admin = await pageAs(browser, "admin");
-  await admin.goto("/licencias/nueva");
+  await visit(admin, "/licencias/nueva");
   await pickOption(admin, "Profesional", people.practitioner.name);
   await admin.getByLabel("Desde").fill(formatLocalDate(date));
   await admin.getByLabel("Hasta (inclusive)").fill(formatLocalDate(date));
@@ -45,7 +45,7 @@ test("a time off the admin saves changes the count of appointments to reschedule
   await admin.context().close();
 
   const fresh = await pageAs(browser, "receptionist");
-  await fresh.goto("/agenda");
+  await visit(fresh, "/agenda");
   const countAfter = (await menuItem(fresh).textContent()) ?? "";
   await fresh.context().close();
 

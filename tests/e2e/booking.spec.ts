@@ -2,12 +2,13 @@ import { expect, test } from "@playwright/test";
 import type { Browser, Page } from "@playwright/test";
 
 import {
-  pickOption,
   appointmentCard,
   fillBooking,
   freeCell,
   openBooking,
+  pickOption,
   selectMedicalService,
+  visit,
 } from "./steps.test-support.ts";
 import { formatLocalDate } from "#/lib/dates.ts";
 import { nextWeek, people, storageStateOf } from "./world.test-support.ts";
@@ -69,7 +70,7 @@ test("refuses a second booking of the practitioner's same start, and offers the 
     await openBooking(page, date, "09:00");
     const [firstName, lastName] = name.split(" ") as [string, string];
     await registerFromPicker(page, firstName, lastName, phone);
-    await page.goto(`/agenda?fecha=${date}`);
+    await visit(page, `/agenda?fecha=${date}`);
   }
 
   // Two receptionists open the same free start; the other one books it first.
@@ -113,7 +114,7 @@ test("moves an appointment a time off left outside working time", async ({ page,
 
   // The admin adds a time off over the practitioner's whole day, telling nobody.
   const admin = await pageAs(browser, "admin");
-  await admin.goto("/licencias/nueva");
+  await visit(admin, "/licencias/nueva");
   await pickOption(admin, "Profesional", people.practitioner.name);
   await admin.getByLabel("Desde").fill(formatLocalDate(date));
   await admin.getByLabel("Hasta (inclusive)").fill(formatLocalDate(date));
@@ -125,7 +126,7 @@ test("moves an appointment a time off left outside working time", async ({ page,
   await expect(admin).toHaveURL(/\/licencias$/);
   await admin.context().close();
 
-  await page.goto("/a-reprogramar");
+  await visit(page, "/a-reprogramar");
   const listed = page.getByRole("listitem").filter({ hasText: patient });
   await expect(listed).toBeVisible();
   await listed.getByRole("button", { name: "Reprogramar" }).click();
@@ -139,9 +140,9 @@ test("moves an appointment a time off left outside working time", async ({ page,
   await page.getByRole("button", { name: "Reprogramar" }).click();
   await expect(page).not.toHaveURL(/\/turnos\/.+\/reprogramar/);
 
-  await page.goto("/a-reprogramar");
+  await visit(page, "/a-reprogramar");
   await expect(page.getByRole("listitem").filter({ hasText: patient })).toHaveCount(0);
-  await page.goto(`/agenda?fecha=${moveTo}`);
+  await visit(page, `/agenda?fecha=${moveTo}`);
   await expect(appointmentCard(page, "10:00", patient)).toBeVisible();
   await expect(freeCell(page, moveTo, "10:00")).toHaveCount(0);
 });

@@ -6,25 +6,41 @@ import { formatLocalDate } from "#/lib/dates.ts";
 import { medicalServiceName, organizationName, storageStateOf } from "./world.test-support.ts";
 import type { E2eRole } from "./world.test-support.ts";
 
-/**
- * Opens the account menu from the sidebar's organization and checks that it
- * names `member`: who is signed in. A click before the page hydrates opens
- * nothing, so it clicks until the menu shows, and never while it is open.
- */
-export async function expectSignedInAs(page: Page, member: string) {
-  await expect(async () => {
-    if (!(await page.getByRole("menu").isVisible())) {
-      await page.getByRole("button", { name: organizationName, exact: true }).click();
-    }
-    await expect(page.getByRole("menu").getByText(member, { exact: true })).toBeVisible({
-      timeout: 1000,
-    });
-  }).toPass();
-  await page.keyboard.press("Escape");
-}
-
 // Browser steps more than one spec takes. Locators go by role and accessible
 // name; a date or a time in a name is the data the spec chose, never copy.
+
+/**
+ * Waits until React has hydrated the page the browser loaded (the
+ * `data-hydrated` mark of src/components/hydration-mark.tsx). The server's HTML shows the page before
+ * its handlers answer: a click there does nothing or leaves the app for a full
+ * page load, and text typed there is lost when React hydrates. A spec waits for
+ * this after every full page load: `visit`, and a sign-in or sign-out, which
+ * load the app afresh (src/lib/session-change.ts).
+ */
+export async function waitForHydration(page: Page) {
+  await expect(page.locator("[data-hydrated]")).toBeAttached();
+}
+
+/**
+ * Loads `url`, ready to use. Specs load a page only through this (the
+ * `tests/no-bare-goto` lint rule).
+ */
+export async function visit(page: Page, url: string) {
+  // oxlint-disable-next-line tests/no-bare-goto -- the one load the rule points to
+  await page.goto(url);
+  await waitForHydration(page);
+}
+
+/**
+ * Opens the account menu from the sidebar's organization and checks that it
+ * names `member`: who is signed in.
+ */
+export async function expectSignedInAs(page: Page, member: string) {
+  await waitForHydration(page);
+  await page.getByRole("button", { name: organizationName, exact: true }).click();
+  await expect(page.getByRole("menu").getByText(member, { exact: true })).toBeVisible();
+  await page.keyboard.press("Escape");
+}
 
 /**
  * Holds every server function call for `ms` before it reaches the server, as a
@@ -56,7 +72,7 @@ export function appointmentCard(page: Page, time: string, patient: string) {
 
 /** Opens the booking page from the free cell at `date` and `time` of the agenda. */
 export async function openBooking(page: Page, date: string, time: string) {
-  await page.goto(`/agenda?fecha=${date}`);
+  await visit(page, `/agenda?fecha=${date}`);
   await freeCell(page, date, time).click();
   await page.getByRole("combobox", { name: "Paciente" }).waitFor();
 }

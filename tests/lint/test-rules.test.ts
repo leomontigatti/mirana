@@ -17,6 +17,9 @@ const sleeps = (...files: string[]) =>
 const internalMocks = (...files: string[]) =>
   probes.lint(...files).filter((d) => d.code === "tests(mock-only-boundaries)");
 
+const bareGotos = (...files: string[]) =>
+  probes.lint(...files).filter((d) => d.code === "tests(no-bare-goto)");
+
 // Each finding's line is the line its marker comment ends.
 const markedLines = (source: string) =>
   source.split("\n").flatMap((line, index) => (line.endsWith("// found") ? [index + 1] : []));
@@ -32,6 +35,19 @@ vi.mock(import("#/organization/appointments.ts")); // found
 vi.mock("#/lib/dates.ts"); // found
 vi.doMock(import("#/organization/members.ts")); // found
 vi.mock(target); // found
+`;
+
+const gotos = `import type { Page } from "@playwright/test";
+
+declare const page: Page;
+declare const admin: Page;
+
+export async function load() {
+  await page.goto("/agenda"); // found
+  await admin.goto("/pacientes", { waitUntil: "networkidle" }); // found
+  await page["goto"]("/licencias"); // found
+  await page.reload();
+}
 `;
 
 const loopedSleeps = `import { setTimeout as delay } from "node:timers/promises";
@@ -154,5 +170,20 @@ describe("Test lint rules", { timeout: 30_000 }, () => {
 
   it("accept a loop that awaits an event whose handler starts an unrelated timer", () => {
     expect(sleeps(eventProbe)).toEqual([]);
+  });
+
+  const specProbe = probes.probeAt(`tests/e2e/goto-lint-probe-${process.pid}.ts`, gotos);
+
+  it("reject a browser spec's goto, and point to visit", () => {
+    const found = bareGotos(specProbe);
+    expect(found.map(line)).toEqual(markedLines(gotos));
+    expect(markedLines(gotos)).toHaveLength(3);
+    expect(found.map(text).join()).toContain("visit");
+  });
+
+  const unitGotoProbe = probes.probe("goto.test.ts", gotos);
+
+  it("accept a goto outside the browser suite", () => {
+    expect(bareGotos(unitGotoProbe)).toEqual([]);
   });
 });

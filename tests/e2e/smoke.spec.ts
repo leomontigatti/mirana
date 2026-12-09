@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 
-import { expectSignedInAs, pickOption } from "./steps.test-support.ts";
+import { expectSignedInAs, pickOption, visit } from "./steps.test-support.ts";
 import { fullName, people, roles, seededPatients, storageStateOf } from "./world.test-support.ts";
 
 // The app serves, each role is signed in and reaches the agenda, and what only
@@ -11,7 +11,7 @@ for (const role of roles) {
     test.use({ storageState: storageStateOf(role) });
 
     test("opens on the agenda", async ({ page }) => {
-      await page.goto("/");
+      await visit(page, "/");
       await expect(page).toHaveURL(/\/agenda/);
       await expect(page.getByLabel("Ubicación").getByText("Agenda", { exact: true })).toBeVisible();
       await expectSignedInAs(page, people[role].name);
@@ -26,7 +26,7 @@ test.describe("as the admin", () => {
   test.use({ storageState: storageStateOf("admin") });
 
   test("reaches the staff and a patient's deactivation", async ({ page }) => {
-    await page.goto("/pacientes");
+    await visit(page, "/pacientes");
     await expect(page.getByRole("link", { name: "Personal" })).toBeVisible();
     await page.getByRole("link", { name: patientName }).click();
     await expect(
@@ -41,7 +41,7 @@ test.describe("as the receptionist", () => {
   test.use({ storageState: storageStateOf("receptionist") });
 
   test("sees no admin controls", async ({ page }) => {
-    await page.goto("/pacientes");
+    await visit(page, "/pacientes");
     await page.getByRole("link", { name: patientName }).click();
     await expect(
       page.getByLabel("Ubicación").getByText(patientName, { exact: true }),
@@ -58,7 +58,7 @@ test.describe("as the receptionist", () => {
   test("registers a patient and finds them from the search box", async ({ page }) => {
     const firstName = "Paula";
     const lastName = "Smoke";
-    await page.goto("/pacientes");
+    await visit(page, "/pacientes");
     await page.getByRole("button", { name: "Nuevo paciente" }).click();
     await page.getByLabel("Nombre", { exact: true }).fill(firstName);
     await page.getByLabel("Apellido").fill(lastName);
@@ -68,7 +68,7 @@ test.describe("as the receptionist", () => {
       page.getByLabel("Ubicación").getByText(`${firstName} ${lastName}`, { exact: true }),
     ).toBeVisible();
 
-    await page.goto("/pacientes");
+    await visit(page, "/pacientes");
     await page.getByRole("textbox", { name: "Buscar paciente" }).fill("paula smo");
     const found = page.getByRole("link", { name: `${firstName} ${lastName}` });
     await expect(found).toBeVisible();
@@ -82,7 +82,7 @@ test.describe("as the receptionist", () => {
 
 test.describe("signed out", () => {
   test("signs in on the page asked for", async ({ page }) => {
-    await page.goto("/pacientes?archivados=true");
+    await visit(page, "/pacientes?archivados=true");
     await expect(page).toHaveURL(/\/ingresar\?volver=/);
     await pickOption(page, "Miembro", new RegExp(`^${people.receptionist.name} \\(`));
     await page.getByRole("button", { name: "Ingresar" }).click();
@@ -95,7 +95,7 @@ test.describe("signed out", () => {
     baseURL,
   }) => {
     // The URL parser drops the tab: `/\t/evil.example` would be https://evil.example/.
-    await page.goto("/ingresar?volver=%2F%09%2Fevil.example");
+    await visit(page, "/ingresar?volver=%2F%09%2Fevil.example");
     await pickOption(page, "Miembro", new RegExp(`^${people.receptionist.name} \\(`));
     await page.getByRole("button", { name: "Ingresar" }).click();
 
