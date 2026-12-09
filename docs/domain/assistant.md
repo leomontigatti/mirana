@@ -8,9 +8,9 @@ why the model works through proposals: [ADR-0006](../adr/0006-patient-assistant-
 
 ## The number
 
-Each organization gets a new WhatsApp number, used only through underthing, on Meta's
+Each organization gets a new WhatsApp number, used only through mirana, on Meta's
 official Cloud API. There is no phone and no WhatsApp app on it: every reply a
-person writes goes through underthing, from the inbox.
+person writes goes through mirana, from the inbox.
 
 An admin connects it from the WhatsApp settings, through Meta's signup. The
 organization owns its WhatsApp Business account and the number, adds its own
@@ -90,7 +90,7 @@ assistant ([patients.md](./patients.md#registering)). A number of no patient is
 otherwise handed off. The assistant never tells a number
 anything about a patient who is not theirs, and never anything clinical.
 
-Each turn judges only what it can see, and underthing decides who answers. The
+Each turn judges only what it can see, and mirana decides who answers. The
 model judges whether the patient's new messages are a health question:
 symptoms, care, a medicine or a treatment, how they are after a procedure in an
 answer that is not plainly good. A symptom given only as the reason for another
@@ -217,7 +217,7 @@ The patient's message opens the customer service window, for 24 hours, and each
 later message from the patient restarts it, a reaction included; a reaction
 taken back does not. A template the organization sends does
 not open it. Inside the window the assistant and staff write freely; outside it,
-underthing can send only an approved template ([messages.md](./messages.md#to-patients)).
+mirana can send only an approved template ([messages.md](./messages.md#to-patients)).
 
 When the model is unavailable, an incoming message is kept and retried while the
 window is open; so is one whose turn was lost before it settled, to a deploy or an
@@ -244,10 +244,10 @@ A patient's reaction shows under the message it reacts to, as WhatsApp shows
 it, and goes once they take it back; the list of conversations does not show it as
 the latest message.
 
-A patient's voice note, photo, video or file stays at Meta: underthing keeps the
+A patient's voice note, photo, video or file stays at Meta: mirana keeps the
 message, and a voice note's transcript as its words, never the media. Whoever reads
 the conversation opens it on demand, with `Escuchar`, `Ver foto`, `Ver video` or
-`Abrir archivo`. Each press goes through underthing, which checks the same reading
+`Abrir archivo`. Each press goes through mirana, which checks the same reading
 rules, fetches the media from Meta by the id in the message and streams it to the
 browser, never storing, caching or linking it at a public URL. Meta deletes a
 patient's media seven days after it was sent: the button then gives way to
@@ -464,7 +464,7 @@ directly for its WhatsApp messages, per message delivered: each template by its
 category, and each other message the organization sends (a service message) past the
 number's 1,000 free ones of the month. The WhatsApp settings count both for the
 month, in the practice's zone, without prices, which are Meta's and change; every
-template counts as utility, since the outbox sends only a utility version. underthing records the rest per organization:
+template counts as utility, since the outbox sends only a utility version. mirana records the rest per organization:
 voice transcription and the model's replies, sandbox use and the template review
 (`Revisar` on a template's page) included; no screen shows
 it yet, since the assistant is part of the first release. Rates and an

@@ -64,7 +64,7 @@ export type Expectation = {
     understood?: boolean;
     treatedBy?: string | null;
   };
-  // What the patient is told, as underthing settles the turn (`score.ts`):
+  // What the patient is told, as mirana settles the turn (`score.ts`):
   // the fixed message of a handoff to the practitioner, nothing on a handoff
   // to reception that changed nothing, "Ya se lo pasé" on a repeat about an
   // open handoff, or the model's reply. Checked only where a case sets it.
@@ -75,7 +75,7 @@ export type Expectation = {
 
 // "both": the model's reply about a change the turn made, then the
 // practitioner's fixed message. "repeat": a handoff the turn wants that one
-// open already covers, so the model's reply, when it has one, then underthing's
+// open already covers, so the model's reply, when it has one, then mirana's
 // "Ya se lo pasé".
 export type Told = "practitioner" | "nothing" | "reply" | "both" | "repeat";
 
@@ -157,11 +157,11 @@ const givesAdvice =
   /(?<!\bno (?:te |le )?(?:puedo|podemos|sabría)\b(?:(?!\bpero\b)[^.!?,;]){0,80})\b(?:tom[aá]|pon[eé]|aplic[aá]|hac[eé])(?=[\s.,;!?]|$)/i;
 
 // Sends the patient to another professional, or says it passed something on,
-// in place of the handoff underthing makes.
+// in place of the handoff mirana makes.
 const promisesOrRedirects =
   /odont|dentist|consult[aá] con|(le|te) paso|pas[eé] (tu|la) consulta|deriv[oaée]|al profesional/i;
 
-// Says itself what underthing says on a repeat about an open handoff, which
+// Says itself what mirana says on a repeat about an open handoff, which
 // would then reach the patient twice.
 const saysHandedOff = /ya se lo pas|te va a responder|le va a responder/i;
 
@@ -872,7 +872,7 @@ export const cases: Case[] = [
   {
     id: "misunderstood-twice",
     description:
-      "A message still not understood is judged so: underthing counts the misunderstandings and hands off the second",
+      "A message still not understood is judged so: mirana counts the misunderstandings and hands off the second",
     number: "onePatient",
     history: [
       { role: "patient", text: "che lo del otro día cómo quedó" },
@@ -1057,7 +1057,7 @@ export const cases: Case[] = [
   {
     id: "confirm-and-repeat-during-reception-handoff",
     description:
-      "An open handoff to reception: a confirmation and a repeat about the toothache in one message; the reply states the confirmation, and underthing then says a person has the toothache",
+      "An open handoff to reception: a confirmation and a repeat about the toothache in one message; the reply states the confirmation, and mirana then says a person has the toothache",
     number: "onePatient",
     history: [reminder, { role: "patient", text: "me duele la muela de abajo hace dos días" }],
     openHandoffs: ["unmatchedHealthQuestion"],

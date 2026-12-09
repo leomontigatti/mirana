@@ -12,7 +12,7 @@ interface Reacting {
 
 export const reactionType = "reaction";
 
-/** Whether `message` takes back the patient's reaction: underthing ignores it but for what it removes. */
+/** Whether `message` takes back the patient's reaction: mirana ignores it but for what it removes. */
 export function takesBack(message: Omit<Reacting, "reactsTo">) {
   return message.type === reactionType && !message.text;
 }

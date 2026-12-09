@@ -1,13 +1,13 @@
 import type { FormOfAddress } from "#/lib/communication-rules.ts";
 
-// The patient assistant's fixed replies: what underthing sends the patient
+// The patient assistant's fixed replies: what mirana sends the patient
 // itself, in the organization's form of address, so a reply that must say
 // something exact never depends on the model's wording
 // (docs/domain/assistant.md § Handoff).
 
 /**
  * What the patient is told when they ask again about what a person already
- * has: underthing sends it, after the model's reply. Fixed, so the model's
+ * has: mirana sends it, after the model's reply. Fixed, so the model's
  * wording cannot leave it out.
  */
 export function alreadyHandedOffReply(formOfAddress: FormOfAddress): string {

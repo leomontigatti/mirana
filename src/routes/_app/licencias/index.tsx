@@ -14,7 +14,7 @@ import type { TimeOff } from "#/organization/time-off.ts";
 import { refusalMessages } from "#/routes/_app/licencias/-shared.ts";
 
 export const Route = createFileRoute("/_app/licencias/")({
-  head: () => ({ meta: [{ title: "Licencias · underthing" }] }),
+  head: () => ({ meta: [{ title: "Licencias · mirana" }] }),
   loader: () => getTimeOff(),
   component: TimeOffList,
 });

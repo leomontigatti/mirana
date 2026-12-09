@@ -11,7 +11,7 @@ import { keepsRecordsLabel } from "#/routes/_app/whatsapp/configuracion/-handoff
 import { fixedCrumbs } from "#/components/app-breadcrumbs.tsx";
 
 export const Route = createFileRoute("/_app/whatsapp/configuracion/contactos")({
-  head: () => ({ meta: [{ title: "Contactos de derivación · underthing" }] }),
+  head: () => ({ meta: [{ title: "Contactos de derivación · mirana" }] }),
   loader: () => getHandoffContacts(),
   staticData: { crumbs: fixedCrumbs("Contactos de derivación") },
   component: EditHandoffContacts,

@@ -17,7 +17,7 @@ import {
 import { fixedCrumbs } from "#/components/app-breadcrumbs.tsx";
 
 export const Route = createFileRoute("/_app/personal/nueva")({
-  head: () => ({ meta: [{ title: "Nueva persona · underthing" }] }),
+  head: () => ({ meta: [{ title: "Nueva persona · mirana" }] }),
   loader: () => getStaff(),
   staticData: { crumbs: fixedCrumbs("Nueva persona") },
   component: NewStaffMember,

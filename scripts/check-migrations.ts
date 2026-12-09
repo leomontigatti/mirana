@@ -10,7 +10,7 @@ import { z } from "zod";
 //
 // A migration on `main` has run in deployed organization objects, which record the
 // `when` of the newest one applied and run only the entries later than it
-// (docs/agents/coding-standards.md#underthing-rules). So an edit to one, or a journal
+// (docs/agents/coding-standards.md#mirana-rules). So an edit to one, or a journal
 // that does anything but append, leaves deployed objects on a schema the code no
 // longer describes. This check compares what is staged with `origin/main`: every
 // `.sql` there is unchanged here, the journal's entries there are the first of its

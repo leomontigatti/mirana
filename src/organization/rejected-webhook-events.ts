@@ -9,7 +9,7 @@ import type { Job } from "#/organization/jobs.ts";
 import { organizationIdIn } from "#/organization/whatsapp-connection.ts";
 import { rejectedWebhookEvent } from "#/organization/webhook-schema.ts";
 
-// The elements of Meta's webhook calls underthing could not read
+// The elements of Meta's webhook calls mirana could not read
 // (`src/server/whatsapp-webhook.ts`): Meta does not send a call again once it
 // was answered, so each is kept as Meta sent it, sealed with the
 // organization's key because a message holds a patient's words, for a person

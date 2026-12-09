@@ -8,7 +8,7 @@ import { ReschedulePage } from "#/routes/_app/agenda/-reschedule.tsx";
 import { fixedCrumbs } from "#/components/app-breadcrumbs.tsx";
 
 export const Route = createFileRoute("/_app/agenda/turnos/$appointmentId/reprogramar")({
-  head: () => ({ meta: [{ title: "Reprogramar turno · underthing" }] }),
+  head: () => ({ meta: [{ title: "Reprogramar turno · mirana" }] }),
   loader: ({ params }) => getAppointmentRecord({ data: { appointmentId: params.appointmentId } }),
   staticData: { crumbs: fixedCrumbs("Reprogramar turno") },
   component: RescheduleAppointment,

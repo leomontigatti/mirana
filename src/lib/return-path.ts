@@ -1,7 +1,7 @@
 // The page asked for before signing in (`volver`), which signing in lands on.
 // It comes from a link anyone can write, so only a path of this app passes.
 
-const placeholderOrigin = "https://underthing.invalid";
+const placeholderOrigin = "https://mirana.invalid";
 
 function hasControlOrSpace(value: string): boolean {
   for (let index = 0; index < value.length; index++) {

@@ -22,10 +22,11 @@ import type { ClaimResult, DirectoryEntry } from "#/server/whatsapp-directory.ts
 // The organization's WhatsApp number, connected through Meta's Embedded
 // Signup v4 (ADR-0010 § A new number, owned by the practice): the popup
 // returns a code, and the Worker exchanges it for the organization's business
-// token, registers the number for the Cloud API and subscribes underthing's
-// app to the account's webhooks. The token and the number's PIN are sealed
-// with the organization's key and never leave the object; the WhatsApp
-// directory (ADR-0012) maps the number to the organization for the webhook.
+// token, registers the number for the Cloud API and subscribes the Meta
+// app (underthing's, ADR-0018) to the account's webhooks. The token and the
+// number's PIN are sealed with the organization's key and never leave the
+// object; the WhatsApp directory (ADR-0012) maps the number to the
+// organization for the webhook.
 // Who may call each is the object's concern: an admin.
 
 /** The directory, through the object's stub of it. */

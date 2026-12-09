@@ -18,7 +18,7 @@ import { sendReply } from "#/organization/turn-replies.ts";
 import { whatsappMessage } from "#/organization/whatsapp-schema.ts";
 
 // A patient's tap on a template's quick-reply button (ADR-0014). Code reads
-// only the payload underthing set when it sent the template, never the
+// only the payload mirana set when it sent the template, never the
 // patient's words: `Sí, voy` confirms the appointment it names, while that
 // appointment is still upcoming, reached by the number and at the start the
 // message stated, and `Ver respuesta` needs nothing more than the late reply

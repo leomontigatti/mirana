@@ -11,7 +11,7 @@ import { getWhatsappSettings, saveReturnTime } from "#/server/whatsapp.functions
 import { fixedCrumbs } from "#/components/app-breadcrumbs.tsx";
 
 export const Route = createFileRoute("/_app/whatsapp/configuracion/devolucion")({
-  head: () => ({ meta: [{ title: "Devolución al asistente · underthing" }] }),
+  head: () => ({ meta: [{ title: "Devolución al asistente · mirana" }] }),
   loader: () => getWhatsappSettings(),
   staticData: { crumbs: fixedCrumbs("Devolución al asistente") },
   component: EditReturnTime,

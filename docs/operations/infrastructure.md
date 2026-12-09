@@ -15,6 +15,12 @@ accounts and sessions in the `underthing-auth` D1 database (binding `AUTH_DB`)
 ([ADR-0017](../adr/0017-staff-sign-in-with-better-auth-on-d1.md)). There is no Clerk
 application or other sign-in vendor, and no server or container to run.
 
+The Worker, its D1 database and its address still carry the name the product had before
+it was renamed mirana ([ADR-0018](../adr/0018-product-named-mirana-underthing-the-channel.md)):
+`underthing` here is that deployment, not the underthing channel service. mirana moves to
+its own Worker at `app.rubenssalud.com.ar`, and Meta's webhook to underthing.dev, when the
+channel is split out.
+
 Deploys are manual: a person runs them from a checkout of `main`. Pushing to `main`
 deploys nothing.
 
@@ -39,7 +45,7 @@ creates its own with `pnpm exec wrangler d1 create underthing-auth` and puts the
 prints there. Apply the migrations (`src/server/auth-migrations/`) before the deploy
 that needs them: `pnpm exec wrangler d1 migrations apply underthing-auth --remote`.
 
-Passwords: underthing's own checks (`src/lib/password-change.ts`) and Better Auth's
+Passwords: mirana's own checks (`src/lib/password-change.ts`) and Better Auth's
 limits are both 8 to 72; change them together. A password in a known breach is refused
 (Have I Been Pwned).
 
@@ -191,7 +197,7 @@ Worker's metrics on Cloudflare's dashboard (`observability` is on in `wrangler.j
 
 Measured deployed on 2026-11-06, a signed-in page takes about 20–30 ms of CPU (the agenda
 week a median 20–21 ms, a plain page 29 ms, 91 ms at most), and a server-function call
-about 2 ms. That is over the free plan's 10 ms, which is why underthing is on Paid. #143 has
+about 2 ms. That is over the free plan's 10 ms, which is why mirana is on Paid. #143 has
 the measurements and how to take them again.
 
 ## Backups

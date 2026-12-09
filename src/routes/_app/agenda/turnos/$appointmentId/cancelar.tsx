@@ -20,7 +20,7 @@ import { fixedCrumbs } from "#/components/app-breadcrumbs.tsx";
 // Cancelling an appointment: who cancels, and why if the user says.
 
 export const Route = createFileRoute("/_app/agenda/turnos/$appointmentId/cancelar")({
-  head: () => ({ meta: [{ title: "Cancelar turno · underthing" }] }),
+  head: () => ({ meta: [{ title: "Cancelar turno · mirana" }] }),
   loader: ({ params }) => getAppointmentRecord({ data: { appointmentId: params.appointmentId } }),
   staticData: { crumbs: fixedCrumbs("Cancelar turno") },
   component: CancelAppointment,

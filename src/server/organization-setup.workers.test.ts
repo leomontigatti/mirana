@@ -19,7 +19,7 @@ function setupRequest(
   office: { name: string; address?: string } = { name: "Sede Belgrano", address: "Cabildo 2000" },
   organizationId?: string,
 ) {
-  return new Request("https://underthing.test/api/setup", {
+  return new Request("https://mirana.test/api/setup", {
     method: "POST",
     headers: { authorization, "content-type": "application/json" },
     body: JSON.stringify({

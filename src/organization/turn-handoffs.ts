@@ -8,7 +8,7 @@ import type { answeredMessage, HandoffWanted } from "#/organization/handoffs.ts"
 
 // Which handoff a judged turn of the patient assistant calls for
 // (docs/domain/assistant.md § Handoff): the follow-up's answer, the model's
-// hand_off, and what underthing hands off itself. The assistant's turn
+// hand_off, and what mirana hands off itself. The assistant's turn
 // (`assistant.ts`) settles it; opening one is `handoffs.ts`'s.
 
 export type Judgement = z.output<typeof assistantToolSchemas.judge_messages.inputSchema>;
@@ -145,7 +145,7 @@ function modelHandoff(turn: TurnToSort, handOff: HandOffCall): HandoffWanted {
 }
 
 /**
- * What underthing hands off without the model asking: a health question, a
+ * What mirana hands off without the model asking: a health question, a
  * move a rule refused, a booking find_booking_times refused, a photo or a file, a second misunderstanding (a voice
  * note nobody could understand counts as one), a number of no patient. A health
  * question that goes to reception gives way to a refusal or a photo, which
@@ -196,7 +196,7 @@ function unansweredReason(turn: TurnToSort): (typeof unansweredReasons)[number] 
 /**
  * The handoff the turn calls for, if any (assistant.md § Handoff): a
  * follow-up's answer is sorted first, then the model's hand_off, then what
- * underthing hands off itself.
+ * mirana hands off itself.
  */
 export function handoffWanted(turn: TurnToSort): HandoffWanted | null {
   const { answered } = turn;

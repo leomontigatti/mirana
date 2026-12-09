@@ -1,6 +1,6 @@
 # Research sources
 
-What the shared `research` agent prefers for underthing's stack.
+What the shared `research` agent prefers for mirana's stack.
 
 - **Pinned versions**: `package.json` for the ranges, `pnpm-lock.yaml` for what is installed.
   Read the version before the docs, since TanStack Start, Better Auth, Wrangler and Drizzle move fast.

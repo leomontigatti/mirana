@@ -30,7 +30,7 @@ const searchSchema = z.object({
 });
 
 export const Route = createFileRoute("/ingresar")({
-  head: () => ({ meta: [{ title: "Ingresar · underthing" }] }),
+  head: () => ({ meta: [{ title: "Ingresar · mirana" }] }),
   validateSearch: searchSchema,
   // The page renders only once the server answered that no member is signed
   // in, so the email and password form signs in afresh. A failed check is an
@@ -56,7 +56,7 @@ function SignIn() {
       <HydrationMark />
       <Card className="w-full max-w-sm">
         <CardHeader>
-          <CardTitle>Ingresar a underthing</CardTitle>
+          <CardTitle>Ingresar a mirana</CardTitle>
         </CardHeader>
         <CardContent>
           {signIn.mode === "dev" ? (

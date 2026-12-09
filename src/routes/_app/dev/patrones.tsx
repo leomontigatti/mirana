@@ -56,7 +56,7 @@ export const Route = createFileRoute("/_app/dev/patrones")({
       throw notFound();
     }
   },
-  head: () => ({ meta: [{ title: "Patrones · underthing" }] }),
+  head: () => ({ meta: [{ title: "Patrones · mirana" }] }),
   component: Patterns,
 });
 

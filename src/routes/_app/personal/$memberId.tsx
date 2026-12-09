@@ -161,7 +161,7 @@ function useMemberRecord(member: StaffMember): RecordHeader {
     ending: "o",
     archived: {
       title: "Persona archivada",
-      consequence: "No puede ingresar a underthing y, si atiende, no se le dan turnos.",
+      consequence: "No puede ingresar a mirana y, si atiende, no se le dan turnos.",
     },
     toggle,
     onChange: (next) =>

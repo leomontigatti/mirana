@@ -9,7 +9,7 @@ organization's number on Meta's Cloud API
 
 Every message the organization starts is a template Meta approved for the
 organization, in its own voice: the drafts are in
-[whatsapp-templates.md](../operations/whatsapp-templates.md). underthing fills in its
+[whatsapp-templates.md](../operations/whatsapp-templates.md). mirana fills in its
 facts (the date, the time, the practitioner, the medical service). The patient
 answers in their own words, or with a reaction to the message, and the assistant
 reads the answer ([assistant.md](./assistant.md)); a 👍 or ✅ is a yes only to a
@@ -51,7 +51,7 @@ does. Each has:
 - **When it is sent** (`Cuándo se envía`): when the appointment is booked, when it is
   marked attended, or a number of hours or days
   before or after the appointment, up to 30 days. Before counts from the
-  appointment's start, after from its end. This is underthing's setting, not
+  appointment's start, after from its end. This is mirana's setting, not
   Meta's: changing it, or the name, submits nothing and needs no new approval.
 
 The text says what the message is about and the appointment's date and time,

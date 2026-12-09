@@ -10,7 +10,7 @@ import { PractitionerStepCrumbs } from "#/routes/_app/horarios/-practitioner-cru
 
 export const Route = createFileRoute("/_app/horarios/$practitionerId_/nuevo")({
   loader: ({ params }) => getSchedules({ data: { practitionerId: params.practitionerId } }),
-  head: () => ({ meta: [{ title: "Nuevo horario · underthing" }] }),
+  head: () => ({ meta: [{ title: "Nuevo horario · mirana" }] }),
   staticData: { crumbs: Crumbs },
   component: NewSchedule,
 });

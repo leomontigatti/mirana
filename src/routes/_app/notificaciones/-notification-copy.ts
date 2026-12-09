@@ -148,13 +148,13 @@ export function notificationText(facts: NotificationFacts): string {
     case "templateDisabled":
       return `Ya no se puede usar. ${resubmit}`;
     case "templateRecategorized":
-      return `Cuesta más del doble que una de utilidad, así que underthing deja de enviarla. ${resubmit}`;
+      return `Cuesta más del doble que una de utilidad, así que mirana deja de enviarla. ${resubmit}`;
     case "numberRestricted":
       return facts.until === null
         ? "El número no puede iniciar conversaciones hasta que Meta levante la restricción."
         : `El número no puede iniciar conversaciones hasta el ${day(facts.until)}.`;
     case "numberRateLimited":
-      return `Meta rechazó envíos por exceso de mensajes. underthing vuelve a intentar el ${day(facts.until ?? Date.now())}.`;
+      return `Meta rechazó envíos por exceso de mensajes. mirana vuelve a intentar el ${day(facts.until ?? Date.now())}.`;
     case "messagingLimitLowered":
       return `Ahora puede iniciar conversaciones con hasta ${messagingLimitLabels.get(facts.detail ?? "") ?? facts.detail}.`;
     case "handoff":

@@ -16,7 +16,7 @@ Admins, and each practitioner for their own, manage medical services. A medical
 service in use is deactivated, never deleted.
 
 What a medical service tells patients is for the assistant to answer with
-([assistant.md](./assistant.md)); underthing bills nothing. Its price, the
+([assistant.md](./assistant.md)); mirana bills nothing. Its price, the
 private one with the patient's part per insurer where it differs, comes after the
 first version. It accepts the
 practitioner's insurers unless it narrows them. Its text for patients says how to

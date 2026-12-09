@@ -1,4 +1,4 @@
-# CI pipeline for underthing. Every change reaches `main` through a pull request, and
+# CI pipeline for mirana. Every change reaches `main` through a pull request, and
 # nothing pushes to `main` directly. It runs on each PR and again on each push to
 # `main`: branches need not be up to date with `main` to merge, so two PRs green on
 # their own can still break it together, and the run after the merge is where that
@@ -148,7 +148,7 @@ jobs:
       # listed files (docs/agents/coding-standards.md § Type assertions).
       - run: pnpm check:type-assertions
       # Migrations on main are never edited: every `.sql` on origin/main is unchanged
-      # and the journal only appends (docs/agents/coding-standards.md § underthing rules).
+      # and the journal only appends (docs/agents/coding-standards.md § mirana rules).
       - run: pnpm check:migrations
       # Dependency hygiene: `pnpm audit --prod` over this branch's tree and over
       # main's, failing only on the high and critical advisories the branch

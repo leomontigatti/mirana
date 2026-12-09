@@ -46,6 +46,7 @@ export async function organizationCipher(
       name: "HKDF",
       hash: "SHA-256",
       salt: new Uint8Array(),
+      // The product's old name, kept: a new one would unseal nothing (ADR-0018).
       info: encoder.encode(`underthing organization ${organizationId}`),
     },
     base,

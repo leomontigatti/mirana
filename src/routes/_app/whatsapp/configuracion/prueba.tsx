@@ -29,7 +29,7 @@ import { fixedCrumbs } from "#/components/app-breadcrumbs.tsx";
 // writes as its patient; the real assistant answers, and nothing is kept.
 
 export const Route = createFileRoute("/_app/whatsapp/configuracion/prueba")({
-  head: () => ({ meta: [{ title: "Prueba del asistente · underthing" }] }),
+  head: () => ({ meta: [{ title: "Prueba del asistente · mirana" }] }),
   loader: () => getSandboxScenarios(),
   staticData: { crumbs: fixedCrumbs("Prueba del asistente") },
   component: AssistantSandbox,

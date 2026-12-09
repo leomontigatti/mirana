@@ -145,7 +145,7 @@ function isKnownStatus(status: string): status is WhatsappStatusUpdate["status"]
 
 type MetaPayload = z.infer<typeof metaWebhook>;
 
-/** A `message_template_status_update` change's status, or none for an event underthing does not store (such as `FLAGGED`). */
+/** A `message_template_status_update` change's status, or none for an event mirana does not store (such as `FLAGGED`). */
 function templateStatusOf(value: unknown): WhatsappTemplateStatusUpdate | null {
   const parsed = metaTemplateStatus.safeParse(value);
   const status = parsed.success ? templateStatus(parsed.data.event) : null;
@@ -212,8 +212,8 @@ function rejectedOf(element: unknown, error: z.ZodError): RejectedWebhookElement
 
 /**
  * A `messages` change's messages and statuses, each read on its own: one in a
- * shape underthing does not read is rejected, and its siblings stored, and so
- * is a list of them that is not a list. A status underthing does not store
+ * shape mirana does not read is rejected, and its siblings stored, and so
+ * is a list of them that is not a list. A status mirana does not store
  * (such as `deleted`) is skipped.
  */
 function messageEventsOf(value: MetaChange["value"]) {
@@ -258,7 +258,7 @@ function templateCategoryOf(value: unknown): WhatsappEvents | null {
 
 /**
  * The account's restriction of business-started messages, which holds every
- * template underthing sends, until its latest expiration (or until lifted,
+ * template mirana sends, until its latest expiration (or until lifted,
  * when one has none); a restriction without it lifts the hold. A ban, until
  * Meta reinstates the account.
  */
@@ -317,12 +317,12 @@ function accountEventsOf(change: MetaChange): WhatsappEvents | null {
 }
 
 /**
- * A change's events and the elements of it underthing could not read, with
+ * A change's events and the elements of it mirana could not read, with
  * the lookup of whose they are, run when the call's changes are read one by
  * one: the number's organization for a `messages` change, the account's for
- * the others. A change about the account in a shape underthing does not read
+ * the others. A change about the account in a shape mirana does not read
  * is one rejected element, and so is a change that does not read at all, for
- * the number it names when it names one. `null` for a change underthing does
+ * the number it names when it names one. `null` for a change mirana does
  * not store.
  */
 function routeOf(
@@ -464,7 +464,7 @@ async function storeByOrganization(payload: MetaPayload, env: WorkerEnv) {
   if (unroutable.length > 0) {
     log.warn(
       "whatsapp-webhook",
-      "dropped elements in a shape underthing does not read, for no organization",
+      "dropped elements in a shape mirana does not read, for no organization",
       rejectedFields(unroutable),
     );
   }
@@ -476,7 +476,7 @@ async function storeByOrganization(payload: MetaPayload, env: WorkerEnv) {
     const unread = rejected.get(organizationId) ?? [];
     let result: { ok: true } | { ok: false; reason: string } = { ok: true };
     if (unread.length > 0) {
-      log.warn("whatsapp-webhook", "kept elements in a shape underthing does not read", {
+      log.warn("whatsapp-webhook", "kept elements in a shape mirana does not read", {
         organizationId,
         ...rejectedFields(unread),
       });
@@ -528,7 +528,7 @@ export async function handleWhatsappWebhook(request: Request, env: WorkerEnv): P
   const parsed = metaWebhook.safeParse(json);
   if (!parsed.success) {
     // The issues can quote the payload, so they are not logged.
-    log.warn("whatsapp-webhook", "a signed call in a shape underthing does not read was dropped");
+    log.warn("whatsapp-webhook", "a signed call in a shape mirana does not read was dropped");
     return new Response(null, { status: 200 });
   }
   return (await storeByOrganization(parsed.data, env))

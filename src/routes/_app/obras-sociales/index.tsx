@@ -16,7 +16,7 @@ import type { Insurer } from "#/organization/insurers.ts";
 import { refusalMessages } from "#/routes/_app/obras-sociales/-insurer-form.tsx";
 
 export const Route = createFileRoute("/_app/obras-sociales/")({
-  head: () => ({ meta: [{ title: "Obras sociales y prepagas · underthing" }] }),
+  head: () => ({ meta: [{ title: "Obras sociales y prepagas · mirana" }] }),
   validateSearch: z.object({ archivadas: z.boolean().optional().catch(undefined) }),
   loaderDeps: ({ search }) => ({ includeInactive: search.archivadas ?? false }),
   loader: ({ deps }) => getInsurers({ data: deps }),

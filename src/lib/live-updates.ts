@@ -11,7 +11,7 @@ export const liveTopics = ["calendar", "inbox", "notifications", "toReschedule"]
 export type LiveTopic = (typeof liveTopics)[number];
 
 /** What a screen dispatches on the window when the member may open the channel they were refused: it connects at once. */
-export const liveReconnectEvent = "underthing:live-reconnect";
+export const liveReconnectEvent = "mirana:live-reconnect";
 
 /** The Worker's path for the live channel's WebSocket. */
 export const livePath = "/api/live";

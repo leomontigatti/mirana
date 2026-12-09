@@ -100,7 +100,7 @@ reports rather than fixing it on each.
 9. **`pnpm check:type-assertions`**: the type-assertion ratchet, whose allowlist
    only falls ([coding-standards.md](../agents/coding-standards.md#type-assertions)).
 10. **`pnpm check:migrations`**: every migration on `origin/main` is unchanged and
-    the journal only appends ([coding-standards.md](../agents/coding-standards.md#underthing-rules)).
+    the journal only appends ([coding-standards.md](../agents/coding-standards.md#mirana-rules)).
 11. **`pnpm check:dependency-audit`**: fails only on high and critical advisories this
     branch introduces, compared with `origin/main`. Skipped on a push to `main`.
 12. **`pnpm check:fallow`**: dead code, unused dependencies and duplication this

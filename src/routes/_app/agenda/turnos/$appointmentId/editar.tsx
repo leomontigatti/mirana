@@ -22,7 +22,7 @@ import { fixedCrumbs } from "#/components/app-breadcrumbs.tsx";
 // office at the same time, while it holds its time, and its reception note.
 
 export const Route = createFileRoute("/_app/agenda/turnos/$appointmentId/editar")({
-  head: () => ({ meta: [{ title: "Editar turno · underthing" }] }),
+  head: () => ({ meta: [{ title: "Editar turno · mirana" }] }),
   loader: ({ params }) => getAppointmentRecord({ data: { appointmentId: params.appointmentId } }),
   staticData: { crumbs: fixedCrumbs("Editar turno") },
   component: EditAppointment,

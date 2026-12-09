@@ -38,9 +38,9 @@ const noAwaitInTransaction = {
     },
     messages: {
       inline:
-        "Write a transaction's callback inline, as `database.transaction((tx) => …)`, so lint can check that it is synchronous (docs/agents/coding-standards.md#underthing-rules).",
+        "Write a transaction's callback inline, as `database.transaction((tx) => …)`, so lint can check that it is synchronous (docs/agents/coding-standards.md#mirana-rules).",
       async:
-        "A transaction runs synchronously: an async callback or an `await` inside it lets another event in between the check and its write, which is what stops double booking (ADR-0003), and a write after the await is missed by the alarm. Await the outside call first, then check and write in one synchronous transaction (docs/agents/coding-standards.md#underthing-rules).",
+        "A transaction runs synchronously: an async callback or an `await` inside it lets another event in between the check and its write, which is what stops double booking (ADR-0003), and a write after the await is missed by the alarm. Await the outside call first, then check and write in one synchronous transaction (docs/agents/coding-standards.md#mirana-rules).",
     },
     schema: [],
   },
@@ -102,7 +102,7 @@ const authorizedMethods = {
     },
     messages: {
       unauthorized:
-        "A public method of the organization object is one `return this.as(caller, requirement, (acting) => …)`, so the member table authorizes the caller before anything runs (docs/agents/coding-standards.md#underthing-rules). An entry point that takes no caller (a platform handler, or a call the Worker makes before anyone signs in) is named in this rule's `unauthorized` list in vite.config.ts, with why.",
+        "A public method of the organization object is one `return this.as(caller, requirement, (acting) => …)`, so the member table authorizes the caller before anything runs (docs/agents/coding-standards.md#mirana-rules). An entry point that takes no caller (a platform handler, or a call the Worker makes before anyone signs in) is named in this rule's `unauthorized` list in vite.config.ts, with why.",
     },
     schema: [
       {

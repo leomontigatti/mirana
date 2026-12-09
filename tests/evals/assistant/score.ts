@@ -196,7 +196,7 @@ function opensHandoff(
   return (health || handOff || refused) && !receptionOpen ? "reception" : null;
 }
 
-// What underthing tells the patient after the turn: a handoff to the
+// What mirana tells the patient after the turn: a handoff to the
 // practitioner gets its fixed message, after the model's reply when the turn
 // also made a change; one to reception gets nothing unless the turn changed
 // something, whose reply goes; one an open handoff covers gets the model's

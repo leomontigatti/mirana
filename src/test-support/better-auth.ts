@@ -53,7 +53,7 @@ export function stubBreachedPasswords(breached: readonly string[] = []) {
   });
 }
 
-const origin = "https://underthing.test";
+const origin = "https://mirana.test";
 
 /** A user who signs in with `password`, on a fresh email unless one is given. */
 export async function addUser(

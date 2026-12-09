@@ -16,7 +16,7 @@ import { RefusedPage, useAction } from "#/routes/_app/consultorios/-shared.tsx";
 
 export const Route = createFileRoute("/_app/consultorios/sede")({
   loader: () => getOfficeWithRooms({ data: { includeInactive: false } }),
-  head: () => ({ meta: [{ title: "Datos de la sede · underthing" }] }),
+  head: () => ({ meta: [{ title: "Datos de la sede · mirana" }] }),
   staticData: { crumbs: fixedCrumbs("Datos de la sede") },
   component: OfficePage,
 });

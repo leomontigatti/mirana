@@ -25,7 +25,7 @@ import {
 import { isEventTemplate } from "#/lib/whatsapp-templates.ts";
 
 export const Route = createFileRoute("/_app/whatsapp/plantillas/")({
-  head: () => ({ meta: [{ title: "Plantillas · underthing" }] }),
+  head: () => ({ meta: [{ title: "Plantillas · mirana" }] }),
   loader: () => getWhatsappSettings(),
   component: Templates,
 });

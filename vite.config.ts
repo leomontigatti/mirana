@@ -189,12 +189,12 @@ const drizzleListImports = {
   group: ["drizzle-orm", "drizzle-orm/**"],
   importNames: ["inArray", "notInArray"],
   message:
-    "In the organization object, a list reaches a query through inList or notInList (src/organization/database.ts): inArray binds a parameter per value, past the 100 the object's SQLite allows a query (docs/agents/coding-standards.md#underthing-rules).",
+    "In the organization object, a list reaches a query through inList or notInList (src/organization/database.ts): inArray binds a parameter per value, past the 100 the object's SQLite allows a query (docs/agents/coding-standards.md#mirana-rules).",
 };
 // The organization's data is reached only through the object's methods: outside the
 // object, nothing imports its database, its schema or drizzle, by alias or relative path.
 const objectStorageMessage =
-  "The organization's data is read and written only by the object's methods: a route, a server function or a component calls one through withOrganization() (src/server/with-organization.ts), and never imports the object's database, its schema or drizzle (docs/agents/coding-standards.md#underthing-rules).";
+  "The organization's data is read and written only by the object's methods: a route, a server function or a component calls one through withOrganization() (src/server/with-organization.ts), and never imports the object's database, its schema or drizzle (docs/agents/coding-standards.md#mirana-rules).";
 const objectTables = [
   "**/organization/database",
   "**/organization/database.*",
@@ -246,7 +246,7 @@ const routerProperties = [
 // The organization object's migrations are `.sql` files its generated index
 // imports (`src/organization/migrations/migrations.js`): each loads as its text.
 const sqlAsText: Plugin = {
-  name: "underthing:sql-as-text",
+  name: "mirana:sql-as-text",
   transform(code, id) {
     return id.endsWith(".sql")
       ? { code: `export default ${JSON.stringify(code)};`, map: null }

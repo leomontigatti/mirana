@@ -24,7 +24,7 @@ describe("signing in at /api/auth", () => {
   it("lets the first admin the setup created in, and their calls reach their organization", async () => {
     const name = `Consultorios ${crypto.randomUUID()}`;
     const setUp = await handleSetupRequest(
-      new Request("https://underthing.test/api/setup", {
+      new Request("https://mirana.test/api/setup", {
         method: "POST",
         headers: { authorization: "Bearer the-setup-secret" },
         body: JSON.stringify({
@@ -157,7 +157,7 @@ describe("the routes /api/auth serves", () => {
     const cookie = await signIn(user);
 
     const response = await handleAuthRequest(
-      new Request("https://underthing.test/api/auth/get-session", { headers: { cookie } }),
+      new Request("https://mirana.test/api/auth/get-session", { headers: { cookie } }),
       authEnv,
     );
 

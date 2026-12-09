@@ -111,7 +111,7 @@ function templateStatusPayload(templateId: number, accountId = businessAccountId
 }
 
 function post(body: string, signature: string | null = sign(body)) {
-  return new Request("https://underthing.test/api/whatsapp", {
+  return new Request("https://mirana.test/api/whatsapp", {
     method: "POST",
     headers: signature ? { "x-hub-signature-256": signature } : {},
     body,
@@ -128,7 +128,7 @@ function handshake(token: string) {
     "hub.verify_token": token,
     "hub.challenge": "1158201444",
   });
-  return new Request(`https://underthing.test/api/whatsapp?${query}`);
+  return new Request(`https://mirana.test/api/whatsapp?${query}`);
 }
 
 /** A template submitted with Meta's id `metaId`, pending review. */
@@ -370,7 +370,7 @@ describe("Meta's WhatsApp webhook", () => {
     expect(await storedMessages(organization)).toEqual([]);
   });
 
-  it("stores a call's other messages when one is in a shape underthing does not read, keeping that one apart", async () => {
+  it("stores a call's other messages when one is in a shape mirana does not read, keeping that one apart", async () => {
     const { organizationId, organization } = await setUpTestOrganization();
     const payload = metaPayload();
     payload.entry[0]!.changes[0]!.value.messages.push({

@@ -22,7 +22,7 @@ export type TurnResult = {
   finishReason: string | null;
 };
 
-// The messages as underthing sends them (`asTurnMessages`,
+// The messages as mirana sends them (`asTurnMessages`,
 // `src/organization/turn-reading.ts`): a run of one side's messages as one,
 // a person's message and a long pause each after their note, then the
 // patient's new messages, a burst together, after the mark.

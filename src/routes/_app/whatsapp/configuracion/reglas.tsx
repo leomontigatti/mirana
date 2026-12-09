@@ -17,7 +17,7 @@ import { formOfAddressLabels } from "#/routes/_app/whatsapp/configuracion/-commu
 import { fixedCrumbs } from "#/components/app-breadcrumbs.tsx";
 
 export const Route = createFileRoute("/_app/whatsapp/configuracion/reglas")({
-  head: () => ({ meta: [{ title: "Reglas de comunicación · underthing" }] }),
+  head: () => ({ meta: [{ title: "Reglas de comunicación · mirana" }] }),
   loader: () => getWhatsappSettings(),
   staticData: { crumbs: fixedCrumbs("Reglas de comunicación") },
   component: EditCommunicationRules,

@@ -1,5 +1,5 @@
 ---------------------------- MODULE OutboxSend ----------------------------
-(* The outbox's send of a queued patient message (underthing @ f848ced)     .    *)
+(* The outbox's send of a queued patient message (mirana @ f848ced)     .    *)
 (* Promises: a queued message reaches Meta at most once; no call to Meta     *)
 (* starts while the number is held.                                          *)
 (* Each action names the code it stands for. One action = one stretch of     *)

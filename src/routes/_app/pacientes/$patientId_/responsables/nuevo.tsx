@@ -10,7 +10,7 @@ import { PatientStepCrumbs } from "#/routes/_app/pacientes/-patient-crumbs.tsx";
 
 export const Route = createFileRoute("/_app/pacientes/$patientId_/responsables/nuevo")({
   loader: ({ params }) => getPatientDetails({ data: { patientId: params.patientId } }),
-  head: () => ({ meta: [{ title: "Agregar responsable · underthing" }] }),
+  head: () => ({ meta: [{ title: "Agregar responsable · mirana" }] }),
   staticData: { crumbs: Crumbs },
   component: NewGuardian,
 });

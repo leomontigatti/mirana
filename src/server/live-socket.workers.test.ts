@@ -33,7 +33,7 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-const appOrigin = "https://underthing.test";
+const appOrigin = "https://mirana.test";
 const verify = betterAuthSession(authEnv);
 
 function upgrade(headers: Record<string, string> = {}) {

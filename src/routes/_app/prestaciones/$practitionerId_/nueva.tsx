@@ -11,7 +11,7 @@ import { PageCrumbs } from "#/components/app-breadcrumbs.tsx";
 export const Route = createFileRoute("/_app/prestaciones/$practitionerId_/nueva")({
   loader: ({ params }) =>
     getMedicalServices({ data: { practitionerId: params.practitionerId, includeInactive: false } }),
-  head: () => ({ meta: [{ title: "Nueva prestación · underthing" }] }),
+  head: () => ({ meta: [{ title: "Nueva prestación · mirana" }] }),
   staticData: { crumbs: Crumbs },
   component: NewMedicalService,
 });

@@ -2,12 +2,12 @@ import { isOneOf } from "#/lib/is-one-of.ts";
 import { formatDay, formatTime, practiceTimeZone } from "#/lib/dates.ts";
 
 // Filling a WhatsApp template from an appointment
-// (`docs/operations/whatsapp-templates.md`): the values underthing puts in each
+// (`docs/operations/whatsapp-templates.md`): the values mirana puts in each
 // variable, the text the patient reads, and the parameters Meta is sent. The
 // object fills a template it sends from the appointment's current state; the
 // template preview fills it from `sampleAppointment`.
 
-/** Each variable underthing fills, in the doc's order. */
+/** Each variable mirana fills, in the doc's order. */
 const templateVariableNames = [
   "paciente",
   "organizacion",

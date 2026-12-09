@@ -17,7 +17,7 @@ export const Route = createFileRoute("/_app/pacientes/$patientId_/coberturas/nue
     ]);
     return { details, insurers };
   },
-  head: () => ({ meta: [{ title: "Agregar cobertura · underthing" }] }),
+  head: () => ({ meta: [{ title: "Agregar cobertura · mirana" }] }),
   staticData: { crumbs: Crumbs },
   component: NewCoverage,
 });

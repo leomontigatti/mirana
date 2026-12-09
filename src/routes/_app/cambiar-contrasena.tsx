@@ -20,7 +20,7 @@ import { hasPlainCharacters, passwordChangeSchema } from "#/lib/password-change.
 import { changePassword } from "#/server/account.functions.ts";
 
 export const Route = createFileRoute("/_app/cambiar-contrasena")({
-  head: () => ({ meta: [{ title: "Cambiar contraseña · underthing" }] }),
+  head: () => ({ meta: [{ title: "Cambiar contraseña · mirana" }] }),
   component: ChangePassword,
 });
 

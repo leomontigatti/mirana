@@ -29,7 +29,7 @@ import type { TemplateVersion } from "#/routes/_app/whatsapp/plantillas/-templat
 import { PageCrumbs } from "#/components/app-breadcrumbs.tsx";
 
 export const Route = createFileRoute("/_app/whatsapp/plantillas/$templateId")({
-  head: () => ({ meta: [{ title: "Editar plantilla · underthing" }] }),
+  head: () => ({ meta: [{ title: "Editar plantilla · mirana" }] }),
   loader: () => getWhatsappSettings(),
   staticData: { crumbs: Crumbs },
   component: EditTemplate,
@@ -76,7 +76,7 @@ function LatestWarning({ latest }: { latest: TemplateVersion | undefined }) {
           Meta pasó la última versión a {templateCategoryLabels[latest.category]}
         </AlertTitle>
         <AlertDescription>
-          Cuesta más del doble que una de utilidad, así que underthing deja de enviarla. Enviá una
+          Cuesta más del doble que una de utilidad, así que mirana deja de enviarla. Enviá una
           versión nueva, sobre el turno del paciente y sin nada promocional.
         </AlertDescription>
       </Alert>

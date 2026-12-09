@@ -14,7 +14,7 @@ import { member } from "#/organization/schema.ts";
  * the session, to the object. Only the Worker reaches the object, and it sets
  * the header itself (`src/server/live-socket.ts`).
  */
-export const liveCallerHeader = "x-underthing-live-user";
+export const liveCallerHeader = "x-mirana-live-user";
 
 /** The close code of a socket whose member was deactivated, must change their password, or whose roles changed. */
 export const accessChangedCode = 4403;

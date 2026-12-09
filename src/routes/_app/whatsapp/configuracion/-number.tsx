@@ -44,7 +44,7 @@ const refusalMessages = {
   mustChangePassword: "Elegí una contraseña nueva para continuar.",
   invalidInput: "Meta no devolvió los datos del número. Probá de nuevo.",
   // The setting the Worker misses is logged for whoever runs it (`src/organization/whatsapp.ts`).
-  signupNotConfigured: "Todavía no se puede conectar un número desde underthing.",
+  signupNotConfigured: "Todavía no se puede conectar un número desde mirana.",
   numberNotInAccount: "El número no pertenece a la cuenta de WhatsApp Business elegida.",
   numberTaken: "Ese número ya está conectado a otra organización.",
   accountTaken: "Esa cuenta de WhatsApp Business ya está conectada a otra organización.",
@@ -146,7 +146,7 @@ export function NumberSection({ settings }: { settings: Settings }) {
         open={confirming}
         onOpenChange={setConfirming}
         title="¿Desconectar el número?"
-        description="underthing deja de enviar y recibir mensajes de WhatsApp hasta que conectes un número de nuevo."
+        description="mirana deja de enviar y recibir mensajes de WhatsApp hasta que conectes un número de nuevo."
         confirmLabel="Desconectar"
         onConfirm={() => void action.run(() => disconnectWhatsapp())}
       />
@@ -176,7 +176,7 @@ function ConnectionNotices(props: { connection: Connection | null; canSignUp: bo
         <Alert variant="destructive">
           <AlertTitle>Meta dejó de aceptar la conexión</AlertTitle>
           <AlertDescription>
-            {connection.failureReason ?? "underthing no pudo usar la conexión guardada."} Conectá el
+            {connection.failureReason ?? "mirana no pudo usar la conexión guardada."} Conectá el
             número de nuevo para volver a enviar mensajes.
           </AlertDescription>
         </Alert>
