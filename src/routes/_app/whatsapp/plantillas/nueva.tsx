@@ -10,7 +10,7 @@ import { TemplateForm } from "#/routes/_app/whatsapp/plantillas/-template-form.t
 import { fixedCrumbs } from "#/components/app-breadcrumbs.tsx";
 
 export const Route = createFileRoute("/_app/whatsapp/plantillas/nueva")({
-  head: () => ({ meta: [{ title: "Nueva plantilla · underthing" }] }),
+  head: () => ({ meta: [{ title: "Nueva plantilla · mirana" }] }),
   loader: () => getWhatsappSettings(),
   staticData: { crumbs: fixedCrumbs("Nueva plantilla") },
   component: NewTemplate,

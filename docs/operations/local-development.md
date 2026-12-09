@@ -55,7 +55,7 @@ pnpm auth:migrate                  # applies src/server/auth-migrations/ to the 
 ```
 
 The sign-in page's first load seeds the dev organization as above and gives each of its
-members an account with the password `underthing-dev` (`devPassword` in `src/dev/world.ts`),
+members an account with the password `mirana-dev` (`devPassword` in `src/dev/world.ts`),
 for example `ana@prueba.example.com`, the admin. Better Auth's schema is
 `src/server/auth-schema.ts`: after changing it, `pnpm auth:generate` writes the migration.
 

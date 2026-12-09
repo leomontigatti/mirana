@@ -47,7 +47,7 @@ async function served(
 ) {
   const verify: VerifySession = () =>
     Promise.resolve(caller ? { userId: caller.userId, organizationClaim: organizationId } : null);
-  const request = new Request("https://underthing.test/api/media", { headers });
+  const request = new Request("https://mirana.test/api/media", { headers });
   return serveMessageMedia(
     request,
     await resolveCaller(request, bindings, "betterAuth", verify),

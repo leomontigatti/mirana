@@ -95,13 +95,13 @@ against. Nothing in either is a real patient, number, practitioner or address. T
 case, give it a conversation so far, the patient's new messages and what the turn must
 and must not do; `fake-object.ts` answers its tools from `world.ts`. A history message
 marked `byStaff` or `pauseBefore`, and a case marked `pauseBefore`, gets the note
-underthing gives the model for a person's reply or an hour's pause (#393).
+mirana gives the model for a person's reply or an hour's pause (#393).
 
 `prompt.ts` and `tools.ts` run the assistant's real prompt and tool schemas
 (`src/lib/assistant.ts`, `hand_off` since #171, confirming and cancelling through
 proposals since #173, moving through a proposal, `find_free_times` and the
 `rule_refused` handoff reason since #174). A second misunderstanding
-in a row is counted by underthing from `judge_messages`' `understood`, not handed off by
+in a row is counted by mirana from `judge_messages`' `understood`, not handed off by
 the model, so its case checks the judgement.
 
 ### Voice notes

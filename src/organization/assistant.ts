@@ -47,11 +47,11 @@ import type { Job, JobServices } from "#/organization/jobs.ts";
 
 // The patient assistant (docs/domain/assistant.md § For patients, ADR-0006):
 // the object's alarm runs a turn once a conversation's wait is over. The
-// model interprets, underthing decides: the model's tools read only what the
+// model interprets, mirana decides: the model's tools read only what the
 // conversation's number may know, nothing clinical; the model judges each
 // new patient message, whether it needs the practitioner; and the code here
 // settles the turn, whose answer `turn-answer.ts` decides and
-// `turn-replies.ts` sends when underthing allows it. The assistant keeps
+// `turn-replies.ts` sends when mirana allows it. The assistant keeps
 // answering while a handoff is open, told what it is about so it leaves that
 // topic to the person. A photo or a file
 // never reaches the model, and goes to reception; a voice note reaches it as
@@ -81,11 +81,11 @@ function nextTurnAlarm(database: Database, { assistant }: JobServices): number |
 interface Recorded {
   judgement: Judgement | null;
   handOff: HandOffCall | null;
-  /** The appointment a rule kept the patient from moving, which underthing hands off. */
+  /** The appointment a rule kept the patient from moving, which mirana hands off. */
   ruleRefused: string | null;
   /** Why, as the handoff's notification says it. */
   refusal: HandoffDetail["refused"];
-  /** The medical service find_booking_times refused to book, which underthing hands off. */
+  /** The medical service find_booking_times refused to book, which mirana hands off. */
   bookingUnavailable: string | null;
   /** The changes the turn's accepted proposals made. */
   applied: HandoffDetail["applied"];
@@ -349,7 +349,7 @@ async function claimAndRunTurn(
 /**
  * Runs the claimed turn of `conversationId`: judges the patient's new
  * messages and settles them, and returns the delivery of its reply, which
- * sends it when underthing allows it, or `null` when the turn says nothing.
+ * sends it when mirana allows it, or `null` when the turn says nothing.
  */
 async function runTurn(
   database: Database,

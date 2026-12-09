@@ -23,7 +23,7 @@ of it was built, is gone the same way.
 - Hosting on Cloudflare Workers, the organization's Durable Object, jobs, encryption:
   `0008-cloudflare-workers-one-object-per-organization.md`
 - Staff sign-in: `0017-staff-sign-in-with-better-auth-on-d1.md`
-- The product's name: `0011-product-named-underthing.md`
+- The product's name, and underthing as the WhatsApp channel: `0018-product-named-mirana-underthing-the-channel.md`
 - WhatsApp and the assistant: `0010-whatsapp-cloud-api-number-per-organization.md`
   (the channel), `0012-whatsapp-directory-durable-object.md` (finding a number's
   organization), `0006-patient-assistant-on-whatsapp.md` (the model and proposals),
@@ -57,13 +57,10 @@ of it was built, is gone the same way.
   ADR-0002 and ADR-0004. Amended to run on Workers Paid, since signed-in pages take
   more than the free plan's 10 ms of CPU.
 - [ADR-0010: Each organization gets a new number on Meta's WhatsApp Cloud API](./0010-whatsapp-cloud-api-number-per-organization.md) -
-  owned and paid for by the practice, onboarded through Embedded Signup with Rubens as
-  Tech Provider; approved templates without buttons and the 24-hour window; the webhook
+  owned and paid for by the practice, onboarded through Embedded Signup with underthing as
+  Tech Provider (ADR-0018); approved templates without buttons and the 24-hour window; the webhook
   stores into the organization's object, whose alarm runs the assistant; a full inbox in
   the app.
-- [ADR-0011: The product is named underthing](./0011-product-named-underthing.md) -
-  renamed from Rubens, its first customer's brand, before the WhatsApp App Review; what
-  users and operators see changes, earlier ADRs keep saying Rubens.
 - [ADR-0012: A directory Durable Object finds the organization of a WhatsApp number](./0012-whatsapp-directory-durable-object.md) -
   the one object shared across organizations, mapping each connected number and account
   to its organization for the webhook; ids only; chosen over KV (eventually consistent)
@@ -80,7 +77,12 @@ of it was built, is gone the same way.
   none, and free words still go to the model.
   Supersedes the no-buttons rule of ADR-0006 and ADR-0010.
 - [ADR-0017: Staff sign in with Better Auth, on a D1 database the Worker owns](./0017-staff-sign-in-with-better-auth-on-d1.md) -
-  email and password on underthing's own form; users, sessions and rate limits in one D1
+  email and password on mirana's own form; users, sessions and rate limits in one D1
   database; the organization on the user, the roles on the member row; revocation
   through our own code; a rate limit per address and a WAF rule, no lockout. Supersedes
   ADR-0009 (Clerk), rejected beside a global Durable Object and per-organization accounts.
+- [ADR-0018: The product is named mirana; underthing becomes the WhatsApp channel](./0018-product-named-mirana-underthing-the-channel.md) -
+  the dental app is mirana; underthing, the Meta app and its verified business, becomes a
+  channel service in its own repository that any product uses, each connection a new
+  Cloud API number or coexistence; split before the first practice and App Review.
+  Supersedes ADR-0011.

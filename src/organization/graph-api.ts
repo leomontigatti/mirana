@@ -411,7 +411,7 @@ export interface MetaSignup {
   ): Promise<{ ok: true; number: ConnectedNumber | null } | MetaRefusal>;
   /** Registers the number for the Cloud API, with `pin` as its two-step verification PIN. */
   registerNumber(token: string, phoneNumberId: string, pin: string): Promise<MetaDone>;
-  /** Subscribes underthing's app to the account's webhooks. */
+  /** Subscribes the Meta app (underthing's, ADR-0018) to the account's webhooks. */
   subscribeApp(token: string, businessAccountId: string): Promise<MetaDone>;
 }
 

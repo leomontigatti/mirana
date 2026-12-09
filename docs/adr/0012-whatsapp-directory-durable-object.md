@@ -28,13 +28,13 @@ organization's object still holds its own connection and could write it again.
   cannot refuse a second organization claiming the same number atomically.
 - **D1**: a whole database, with its own migrations and tooling, for one table of ids.
 - **A directory Durable Object** (chosen): strongly consistent, a claim and its check run
-  in one event, it works on the plan underthing runs on, and it uses the same tooling as
+  in one event, it works on the plan mirana runs on, and it uses the same tooling as
   the organization's object.
 
 ## Consequences
 
 - One object serves every webhook call, so it is a single point of throughput. A lookup
-  is one indexed read per call; at underthing's scale (a few practices, a few thousand
+  is one indexed read per call; at mirana's scale (a few practices, a few thousand
   messages a day) that is far below what one object serves. Caching the mapping in the
   Worker would be the next step if it ever is not.
 - A call for an id the directory does not have is dropped with a 200, so Meta does not

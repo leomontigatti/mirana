@@ -6,7 +6,7 @@ import { sampleAppointment, templateValues, variablesIn } from "#/lib/template-f
 import type { TemplateVariable } from "#/lib/template-filling.ts";
 import { timingSchema } from "#/lib/template-timing.ts";
 
-// The templates underthing starts conversations with (`docs/operations/whatsapp-templates.md`):
+// The templates mirana starts conversations with (`docs/operations/whatsapp-templates.md`):
 // the organization's own, which an admin creates, and the four event templates;
 // and the rules a body is checked against before it is submitted to Meta (#154).
 

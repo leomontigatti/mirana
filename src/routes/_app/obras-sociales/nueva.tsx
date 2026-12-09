@@ -8,7 +8,7 @@ import { InsurerForm, refusalMessages } from "#/routes/_app/obras-sociales/-insu
 import { fixedCrumbs } from "#/components/app-breadcrumbs.tsx";
 
 export const Route = createFileRoute("/_app/obras-sociales/nueva")({
-  head: () => ({ meta: [{ title: "Nueva obra social o prepaga · underthing" }] }),
+  head: () => ({ meta: [{ title: "Nueva obra social o prepaga · mirana" }] }),
   staticData: { crumbs: fixedCrumbs("Nueva obra social o prepaga") },
   component: NewInsurer,
 });

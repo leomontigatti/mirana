@@ -45,7 +45,7 @@ import {
 // admin creates, names, times and deletes while never sent, and the four
 // event templates, whose text alone the admin writes. A save sends the text
 // to Meta as a new version when it differs from the latest version's
-// (`whatsapp-templates.ts`); a name or a timing is underthing's alone, and
+// (`whatsapp-templates.ts`); a name or a timing is mirana's alone, and
 // a new timing rebuilds the template's messages still ahead. Who may call
 // each is the object's concern: an admin.
 

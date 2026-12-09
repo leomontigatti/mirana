@@ -1,6 +1,6 @@
 # T3 Code dependencies
 
-What underthing's own workflows assume about T3 Code, beyond what the shared workflow's
+What mirana's own workflows assume about T3 Code, beyond what the shared workflow's
 `t3-dependencies.md` (in `leomontigatti/agent-workflow`) records for the shared skills, agents
 and hooks. The `t3-update-review` skill reads both after every T3 update; agents don't need it for
 everyday work.
@@ -28,7 +28,7 @@ Status of an entry:
 
 ### worktree-folder-names-unique
 
-- **Relies on:** the folders T3 creates under `~/.t3/worktrees/rubens/` have distinct names, and
+- **Relies on:** the folders T3 creates under `~/.t3/worktrees/rubens/` (the folder keeps the name the project had before mirana) have distinct names, and
   keep their name when the thread's branch is renamed. A worktree's dev port is derived from its
   folder name (`choosePort` in `scripts/worktree-port.ts`), not from the branch.
 - **Used by:** `scripts/worktree-port.ts`

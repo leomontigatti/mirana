@@ -24,7 +24,7 @@ each is sent is in [messages.md](../domain/messages.md#to-patients).
   the check before submitting refuses either and says why. A text greets with
   `Hola`, never by the time of day, and names the date, never `mañana`.
 - **Buttons** ([ADR-0014](../adr/0014-reply-buttons-on-the-happy-path.md)): quick
-  replies, whose labels are underthing's, the same in either `Trato`. `Confirmar
+  replies, whose labels are mirana's, the same in either `Trato`. `Confirmar
   asistencia` (`Sí, voy` · `Necesito cambiarlo`) on one of the organization's own an
   admin gives it, and always on `turno_movido`; `Ver respuesta` always on
   `reabrir_conversacion`; none on the rest. A tap on `Sí, voy` confirms the
@@ -32,7 +32,7 @@ each is sent is in [messages.md](../domain/messages.md#to-patients).
   is the patient's words, which the assistant reads
   ([messages.md](../domain/messages.md#to-patients)). The text still invites a reply,
   since a button is a shortcut, never the only way.
-- **Variables** are named, lowercase with underscores, in double braces, and underthing
+- **Variables** are named, lowercase with underscores, in double braces, and mirana
   fills each from the appointment. A template neither starts nor ends with a
   variable, and its body is at most 1,024 characters
   ([components](https://developers.facebook.com/documentation/business-messaging/whatsapp/templates/components),

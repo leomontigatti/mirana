@@ -54,7 +54,7 @@ function viewedSearch(search: DatedSearch, week: CalendarWeek | null): DatedSear
 }
 
 export const Route = createFileRoute("/_app/agenda/")({
-  head: () => ({ meta: [{ title: "Agenda · underthing" }] }),
+  head: () => ({ meta: [{ title: "Agenda · mirana" }] }),
   validateSearch: searchSchema,
   loaderDeps: ({ search }) => search,
   loader: async ({ deps, context }) => {

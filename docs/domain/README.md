@@ -15,13 +15,13 @@ them are in [ADR-0003](../adr/0003-scheduling-and-clinical-records.md).
 
 ## Scope
 
-underthing serves one business today, a dental practice. The organization, its one
+mirana serves one business today, a dental practice. The organization, its one
 office and its first admin are created by a script; there is no public sign-up, and
 nothing adds a second office or archives the first. The data model stays
 multi-organization.
 
 Staff book in the app. Patients book, cancel and reschedule by WhatsApp, through
-the assistant ([assistant.md](./assistant.md#for-patients)). underthing bills nothing.
+the assistant ([assistant.md](./assistant.md#for-patients)). mirana bills nothing.
 
 Not in the first version, in rough order of arrival:
 

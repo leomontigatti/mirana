@@ -25,7 +25,7 @@ export const Route = createFileRoute("/_app/consultorios/")({
   }),
   loaderDeps: ({ search }) => ({ includeInactive: search.archivados ?? false }),
   loader: ({ deps }) => getOfficeWithRooms({ data: deps }),
-  head: () => ({ meta: [{ title: "Consultorios · underthing" }] }),
+  head: () => ({ meta: [{ title: "Consultorios · mirana" }] }),
   component: Rooms,
 });
 

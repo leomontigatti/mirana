@@ -1,7 +1,7 @@
 # everystate trial: the outbox's send
 
 A second trial of [everystate](https://github.com/mattzcarey/everystate), a TLA+ model checker, on
-one promise in underthing. It was modelled at `f848ced`. The first trial, on 2026-11-18, is in
+one promise in mirana. It was modelled at `f848ced`. The first trial, on 2026-11-18, is in
 agent-workflow's `upstreams/decisions.md`. When a change needs a model, and how to write one:
 [review.md](../agents/review.md#formal-verification). The spec and its configurations are in
 [everystate/](everystate/).

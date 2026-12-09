@@ -7,7 +7,7 @@ import { id, timestamps } from "#/organization/schema-columns.ts";
 // (`drizzle.organization.config.ts`).
 
 /**
- * One element of a signed webhook call underthing could not read, a message
+ * One element of a signed webhook call mirana could not read, a message
  * or a status, as Meta sent it (`src/organization/rejected-webhook-events.ts`):
  * sealed with the organization's key, for a later redrive, and deleted once
  * its retention ends. Meta does not send it again.

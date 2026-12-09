@@ -24,8 +24,8 @@ export const Route = createFileRoute("/_app/horarios/$practitionerId")({
     meta: [
       {
         title: loaderData?.ok
-          ? `Horarios de ${loaderData.practitioner.displayName} · underthing`
-          : "Horarios · underthing",
+          ? `Horarios de ${loaderData.practitioner.displayName} · mirana`
+          : "Horarios · mirana",
       },
     ],
   }),

@@ -10,7 +10,7 @@ import { refusalMessages } from "#/routes/_app/cierres/-closure-fields.tsx";
 import { fixedCrumbs } from "#/components/app-breadcrumbs.tsx";
 
 export const Route = createFileRoute("/_app/cierres/nuevo")({
-  head: () => ({ meta: [{ title: "Nuevo cierre · underthing" }] }),
+  head: () => ({ meta: [{ title: "Nuevo cierre · mirana" }] }),
   loader: () => getClosures(),
   staticData: { crumbs: fixedCrumbs("Nuevo cierre") },
   component: NewClosure,

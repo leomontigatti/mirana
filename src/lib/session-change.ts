@@ -10,7 +10,7 @@
 
 import { errorClass, log } from "#/lib/log.ts";
 
-const storageKey = "underthing-session-changed";
+const storageKey = "mirana-session-changed";
 
 let changing = false;
 

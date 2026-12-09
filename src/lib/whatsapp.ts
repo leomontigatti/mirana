@@ -51,7 +51,7 @@ export function isLowerLimit(previous: string | null, next: string) {
 
 /**
  * Why the number cannot start conversations for now, which holds every
- * message underthing starts: Meta restricted it, disabled its account, or
+ * message mirana starts: Meta restricted it, disabled its account, or
  * refused a send for a rate limit.
  */
 export const numberHoldReasons = ["restricted", "disabled", "rateLimited"] as const;

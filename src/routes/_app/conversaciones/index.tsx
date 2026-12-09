@@ -26,7 +26,7 @@ import { MessageStatus, refusalMessages } from "#/routes/_app/conversaciones/-me
 // (docs/domain/assistant.md § Inbox).
 
 export const Route = createFileRoute("/_app/conversaciones/")({
-  head: () => ({ meta: [{ title: "Conversaciones · underthing" }] }),
+  head: () => ({ meta: [{ title: "Conversaciones · mirana" }] }),
   // The search text stays out of the address: a URL ends up in proxy logs and
   // the browser's history, and patient data must not.
   validateSearch: z.object({

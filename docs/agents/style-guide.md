@@ -72,11 +72,11 @@ add beyond them reads as generated and buries the rest.
 - **Only the label names a field.** A placeholder shows an example of the
   format (`Av. Colón 1234, Córdoba`) and a hint states a rule (Forms); neither repeats the label.
 - **Say what happens, not how it feels.** Name the mechanism, the person or the number:
-  `underthing deja de enviar y recibir mensajes de WhatsApp hasta que conectes un número de
+  `mirana deja de enviar y recibir mensajes de WhatsApp hasta que conectes un número de
   nuevo.`, never `Desconectá tu WhatsApp fácilmente.` No adverb that a number or a stronger verb
   could replace (`fácilmente`, `rápidamente`, `simplemente`), and no sentence that would fit
   another product unchanged.
-- **Name who acts when it changes what the user expects**: underthing, the patient, the
+- **Name who acts when it changes what the user expects**: mirana, the patient, the
   practitioner or `vos`. `No le llega al paciente.` says who does not get the message; a bare
   `se envía` leaves the reader asking who sends it. An impersonal `se` stays where the actor does
   not matter (`Todavía no se envió a Meta`).

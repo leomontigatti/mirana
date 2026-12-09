@@ -8,7 +8,7 @@ code. Dependabot still bumps the action pins ([ci.md](../operations/ci.md#pins))
 
 ## The scheduled task
 
-- **Where:** T3 on the user's laptop, project `rubens`, every Wednesday at 09:00 local time. It
+- **Where:** T3 on the user's laptop, project `mirana`, every Wednesday at 09:00 local time. It
   runs only while the laptop and T3 are up; a missed week is caught up by the next run, since
   every run updates to the newest versions.
 - **What it does:** the task is bound to no thread, so T3 starts each run in a new thread, and

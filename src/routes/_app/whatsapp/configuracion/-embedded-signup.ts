@@ -43,7 +43,7 @@ const messageWait = 10_000;
 
 let loading: Promise<FacebookSdk> | null = null;
 
-/** Loads Facebook's SDK once, initialized with underthing's app. */
+/** Loads Facebook's SDK once, initialized with the Meta app (underthing's, ADR-0018). */
 export function loadFacebookSdk(appId: string): Promise<FacebookSdk> {
   loading ??= new Promise<FacebookSdk>((resolve, reject) => {
     window.fbAsyncInit = () => {

@@ -28,7 +28,7 @@ function verifierFor(token: string, session: { userId: string; organizationClaim
 
 const noSession: VerifySession = () => Promise.resolve(null);
 
-function request(headers: Record<string, string> = {}, url = "https://underthing.test/agenda") {
+function request(headers: Record<string, string> = {}, url = "https://mirana.test/agenda") {
   return new Request(url, { headers });
 }
 
@@ -55,7 +55,7 @@ describe("the request-to-caller step, with a verified session", () => {
     const resolved = await resolveCaller(
       request(
         { authorization: "Bearer good-token", "x-organization": "org-b", cookie: "org=org-b" },
-        "https://underthing.test/agenda?organizationId=org-b",
+        "https://mirana.test/agenda?organizationId=org-b",
       ),
       bindings,
       "betterAuth",

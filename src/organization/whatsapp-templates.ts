@@ -278,7 +278,7 @@ export function storeTemplateStatus(tx: Writer, update: WhatsappTemplateStatusUp
 /**
  * Puts the category Meta moved a template to on its version, and returns the
  * version with the category it had before. An id no template has, or a
- * category underthing does not know, is ignored.
+ * category mirana does not know, is ignored.
  */
 export function storeTemplateCategory(tx: Writer, update: WhatsappTemplateCategoryUpdate) {
   const category = templateCategoryOf(update.category);

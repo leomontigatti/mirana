@@ -15,7 +15,7 @@ describe("a quick-reply button's payload", () => {
     expect(readButtonPayload(reopenPayload())).toEqual({ kind: "reopen" });
   });
 
-  it("reads anything else as no payload of underthing's", () => {
+  it("reads anything else as no payload of mirana's", () => {
     for (const payload of [
       "",
       "confirm",
@@ -53,7 +53,7 @@ describe("any template button's payload", () => {
   const uuidConfirm =
     /^confirm:[\da-f]{8}-[\da-f]{4}-[1-8][\da-f]{3}-[89ab][\da-f]{3}-[\da-f]{12}:\d+$/;
 
-  // Catches a reader that throws on a tap underthing did not send, which
+  // Catches a reader that throws on a tap mirana did not send, which
   // would fail the whole webhook instead of passing the tap to the assistant,
   // and one that takes any text as the appointment's id.
   it("reads any other text as no payload, without throwing", () => {

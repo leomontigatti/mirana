@@ -197,7 +197,7 @@ export const medicalServiceTemplate = sqliteTable(
 
 /**
  * One version of a WhatsApp template the organization submitted to Meta
- * (`docs/operations/whatsapp-templates.md`): underthing's name for it, and the
+ * (`docs/operations/whatsapp-templates.md`): mirana's name for it, and the
  * body as submitted. Each version is its own template at Meta, named by its
  * version, so a row is never resubmitted; only Meta's verdict on it changes.
  */

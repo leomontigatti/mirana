@@ -1,6 +1,6 @@
 // The app's one way to log (`no-console` in vite.config.ts), so each line reaches
 // Workers Logs as fields it can filter by. A field holds an id, a count or a code,
-// never patient data (docs/agents/coding-standards.md#underthing-rules).
+// never patient data (docs/agents/coding-standards.md#mirana-rules).
 
 type LogFields = Record<string, string | number | boolean | null>;
 

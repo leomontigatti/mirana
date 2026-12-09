@@ -7,7 +7,7 @@ function answering(status: number, body: Record<string, string> = {}) {
   const requests: Request[] = [];
   const fetcher: Fetcher = async (input, init) => {
     const url = input instanceof Request ? input.url : input.toString();
-    requests.push(new Request(new URL(url, "https://underthing.test"), init));
+    requests.push(new Request(new URL(url, "https://mirana.test"), init));
     return Response.json(body, { status });
   };
   return { fetcher, requests };

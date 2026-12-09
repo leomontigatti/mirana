@@ -2,7 +2,7 @@
 
 Date: 2026-12-04. Decided in LEO-61 and the PRD LEO-68; supersedes ADR-0009 (Clerk).
 
-Staff sign in with email and password on underthing's own `/ingresar` form, served by
+Staff sign in with email and password on mirana's own `/ingresar` form, served by
 Better Auth on the Worker (`/api/auth/*`). Clerk's sign-in screen had none of the app's
 password fields or copy and showed some refusals in English (#144); its handshake on a
 stale token needed the refreshed cookies forwarded on page loads (#147); and password
@@ -46,7 +46,7 @@ as Clerk's token was. The cookie is `HttpOnly`, `Secure` and `SameSite=Lax`.
   the access-changed code (ADR-0016).
 - Changing your own password deletes your other sessions and keeps this one.
 
-Every revocation goes through underthing's own code, so nothing re-checks open sockets
+Every revocation goes through mirana's own code, so nothing re-checks open sockets
 on a timer. A live socket from another site's page is refused by its `Origin`.
 
 A sign-in or a sign-out loads the app afresh in the tab that made it and in every other
@@ -57,7 +57,7 @@ from ADR-0009's 2026-11-18 amendment).
 
 ## Passwords and brute force
 
-Underthing's own checks stay as LEO-50 left them (8 to 72 printable ASCII characters,
+Mirana's own checks stay as LEO-50 left them (8 to 72 printable ASCII characters,
 no spaces), and Better Auth's limits are set to the same. A new password found in a
 known breach (Have I Been Pwned) is refused. Repeated sign-ins are held back in layers:
 

@@ -1,7 +1,7 @@
 # Review
 
-What the shared `implement` skill's step 5 and the `code-review` skill need to know about underthing.
-underthing holds health data (Ley 25.326, Ley 26.529), so the areas below are where a wrong change
+What the shared `implement` skill's step 5 and the `code-review` skill need to know about mirana.
+mirana holds health data (Ley 25.326, Ley 26.529), so the areas below are where a wrong change
 hurts a patient or another organization's data.
 
 ## Full review
@@ -64,7 +64,7 @@ numbers, appointment times, clinical text) that reaches a log, an error message,
 Worker log line.
 
 **Who acts concurrently**, for weighing a race (the `implement` skill, step 2). No clinic uses
-underthing yet, so these actors are expected, not measured. Inside one `organization`: `receptionist`s at
+mirana yet, so these actors are expected, not measured. Inside one `organization`: `receptionist`s at
 a front desk booking, rescheduling and cancelling into the same rooms and hours; `practitioner`s and
 `admin`s editing the `schedule`s, `timeOff` and `closure`s those `appointment`s sit in; and the
 object's alarm sending the outbox (a `reminder`) about the same appointments, which awaits Meta
@@ -89,7 +89,7 @@ checks only the orders someone thought of. A TLA+ model checks every order: the
   (`sending.ts`), and what drops or requeues rows around a send: `requeueBefore` and
   `requeueOnStatus` (`template-messages.ts`), `dropQueuedForPatient` and `requeueForPatient`.
   Known break: LEO-58. The model with requeue and rebuild is
-  [OutboxAttendedAgain.tla](../research/everystate/OutboxAttendedAgain.tla) (rubens#283).
+  [OutboxAttendedAgain.tla](../research/everystate/OutboxAttendedAgain.tla) (mirana#283).
 - **Turn claims**: `claimTurn`, `releaseTurn` and `settleLostTurn` (`turn-claims.ts`), and
   `runDueTurns` (`assistant.ts`).
 - **Late replies**: `deliver`, `withdrawOwnLateReply`, `reopenAgain` and `settleLateReply`
@@ -113,7 +113,7 @@ says, how a screen shows it, a refactor. Leo may overrule the call either way.
 
 - Model the protocol as the change leaves it, with every actor the list above names for it, not
   only the one the change touches. The outbox model in
-  [everystate-trial.md](../research/everystate-trial.md) passed while rubens#283 was open, because
+  [everystate-trial.md](../research/everystate-trial.md) passed while mirana#283 was open, because
   it had no requeue step.
 - Name the function each step stands for; a line number goes stale at the next change.
 - Make it fail once on purpose.
@@ -142,7 +142,7 @@ shows) is declined as out of scope; a control the browser suite can't find by ro
 
 ## One-way doors
 
-Always one-way on underthing, beside the shared list:
+Always one-way on mirana, beside the shared list:
 
 - A reminder or message sent to a patient.
 - Any change to how clinical notes are written, read or retained.

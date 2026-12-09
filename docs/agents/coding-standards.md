@@ -1,7 +1,7 @@
 # Coding standards
 
 These bind every session and every reviewer, human or agent. The principles
-come first; the underthing rules (tenancy, clinical records, patient data) are at
+come first; the mirana rules (tenancy, clinical records, patient data) are at
 the end and do not bend.
 
 ## Testing
@@ -140,7 +140,7 @@ Accessibility markup the code already carries stays: an `aria-live` region, `sr-
 its markup along, and only removing the feature itself removes it; "we don't build for screen
 readers" is never a reason to strip it.
 
-What is out of scope is new work that only a screen reader uses: underthing is used at a front
+What is out of scope is new work that only a screen reader uses: mirana is used at a front
 desk and in a practice, by people who see the screen, so don't add `sr-only` text, an
 `aria-live` region or an announcement fix of our own, and don't test for them. Keyboard use,
 visible focus and contrast are in scope, since people who see the screen rely on them.
@@ -214,7 +214,7 @@ fields)`, with a caught value as `errorClass(error)`, since its message can quot
 patient data. A bare `catch {}` needs the
 expected condition in the code or a one-line reason.
 
-## underthing rules
+## mirana rules
 
 These come from [ADR-0008](../adr/0008-cloudflare-workers-one-object-per-organization.md),
 [ADR-0017](../adr/0017-staff-sign-in-with-better-auth-on-d1.md) and

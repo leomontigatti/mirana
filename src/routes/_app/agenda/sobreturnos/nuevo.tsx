@@ -8,7 +8,7 @@ import {
 import { fixedCrumbs } from "#/components/app-breadcrumbs.tsx";
 
 export const Route = createFileRoute("/_app/agenda/sobreturnos/nuevo")({
-  head: () => ({ meta: [{ title: "Sobreturno · underthing" }] }),
+  head: () => ({ meta: [{ title: "Sobreturno · mirana" }] }),
   validateSearch: bookingSearchSchema,
   loaderDeps: ({ search }) => search,
   loader: ({ deps }) => loadBooking(deps),

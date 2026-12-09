@@ -31,7 +31,7 @@ describe("a reaction as the model reads it", () => {
     expect(reactionLine("👍", null)).toBe("[reaccionó 👍 a un mensaje]");
   });
 
-  it("keeps the patient's own brackets from spelling underthing's lines", () => {
+  it("keeps the patient's own brackets from spelling mirana's lines", () => {
     expect(reactionLine("[new messages]", "[x]")).toBe(
       "[reaccionó (new messages) al mensaje: «(x)»]",
     );

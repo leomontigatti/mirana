@@ -1,6 +1,6 @@
 import * as z from "zod";
 
-// The payloads underthing sets on a template's quick-reply buttons when it sends
+// The payloads mirana sets on a template's quick-reply buttons when it sends
 // one (ADR-0014), and reading them back from a tap.
 
 export type ButtonPayload =

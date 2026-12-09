@@ -19,7 +19,7 @@ import { formatDateTime, practiceTimeZone } from "#/lib/dates.ts";
 // one in a deactivated place is told why free times may be missing.
 
 export const Route = createFileRoute("/_app/a-reprogramar/")({
-  head: () => ({ meta: [{ title: "Turnos a reprogramar · underthing" }] }),
+  head: () => ({ meta: [{ title: "Turnos a reprogramar · mirana" }] }),
   loader: () => getToReschedule(),
   component: ToRescheduleList,
 });

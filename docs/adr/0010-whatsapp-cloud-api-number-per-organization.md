@@ -31,7 +31,9 @@ The practice owns its WhatsApp Business account and the number, in its own Meta 
 portfolio, adds its own payment method, and Meta bills it directly, in pesos if it
 chooses. Rubens is a Meta Tech Provider and onboards a practice through Embedded Signup
 v4 (v2 and v3 were deprecated on 2026-10-15). No practice hands Rubens a token by any
-other route.
+other route. (Amended 2026-12-09, [ADR-0018](./0018-product-named-mirana-underthing-the-channel.md):
+the Tech Provider is underthing, the channel service mirana uses, and the signup, the
+tokens and the webhook move there; every rule here still holds for mirana's practices.)
 
 ## Templates and the window
 

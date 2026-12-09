@@ -1,6 +1,6 @@
 # Housekeeping
 
-underthing's per-worktree resources, for the shared `housekeeping` skill.
+mirana's per-worktree resources, for the shared `housekeeping` skill.
 
 ## Worktree state
 

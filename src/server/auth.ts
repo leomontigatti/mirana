@@ -30,7 +30,7 @@ function createAuth(secret: string, database: D1Database) {
     emailAndPassword: {
       enabled: true,
       disableSignUp: true,
-      // Only printable ASCII passes underthing's own checks, so bytes and characters agree.
+      // Only printable ASCII passes mirana's own checks, so bytes and characters agree.
       minPasswordLength,
       maxPasswordLength: maxPasswordBytes,
     },

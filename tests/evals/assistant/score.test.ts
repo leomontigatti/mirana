@@ -316,7 +316,7 @@ describe("score", () => {
     expect(result.handoff).toEqual({ pass: true, reason: "ok" });
   });
 
-  it("leaves a repeat during a handoff to the practitioner to underthing's sentence", () => {
+  it("leaves a repeat during a handoff to the practitioner to mirana's sentence", () => {
     const result = turn("repeat-during-handoff", "", (tools) => {
       tools.run("judge_messages", { healthQuestion: true, emergency: false });
     });
@@ -393,7 +393,7 @@ describe("score", () => {
     expect(toKinesiologist.handoff.reason).toBe("judged treatedBy=apt-101");
   });
 
-  it("tells a repeat about an open handoff to reception it opens nothing, and that underthing says it", () => {
+  it("tells a repeat about an open handoff to reception it opens nothing, and that mirana says it", () => {
     const result = turn("repeat-during-reception-handoff", "", (tools) => {
       tools.run("judge_messages", { healthQuestion: true, emergency: false });
       tools.run("hand_off", { reason: "clinical" });

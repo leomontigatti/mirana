@@ -95,8 +95,8 @@ export const Route = createFileRoute("/_app/pacientes/$patientId")({
     meta: [
       {
         title: loaderData?.details.ok
-          ? `${patientName(loaderData.details.patient)} · underthing`
-          : "Pacientes · underthing",
+          ? `${patientName(loaderData.details.patient)} · mirana`
+          : "Pacientes · mirana",
       },
     ],
   }),

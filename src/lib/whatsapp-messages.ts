@@ -64,7 +64,7 @@ export interface WhatsappEvents {
 }
 
 /**
- * An element of a signed webhook call underthing could not read, a message or
+ * An element of a signed webhook call mirana could not read, a message or
  * a status, as Meta sent it (JSON), and where its shape broke: Zod's issue
  * paths, keys and indexes with no values.
  */

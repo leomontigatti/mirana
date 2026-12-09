@@ -6,7 +6,7 @@ import { findCandidate } from "./candidates.ts";
 import { findCase } from "./cases.ts";
 import { costOf, turnMessages } from "./turn.ts";
 
-// The turn the model reads must be the one underthing sends it
+// The turn the model reads must be the one mirana sends it
 // (`asTurnMessages`, `src/organization/assistant.ts`): without the mark, the
 // prompt's "the patient's new messages, which follow the line" points at nothing.
 describe("turnMessages", () => {

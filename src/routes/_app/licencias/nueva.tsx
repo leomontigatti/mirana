@@ -11,7 +11,7 @@ import { refusalMessages } from "#/routes/_app/licencias/-shared.ts";
 import { fixedCrumbs } from "#/components/app-breadcrumbs.tsx";
 
 export const Route = createFileRoute("/_app/licencias/nueva")({
-  head: () => ({ meta: [{ title: "Nueva licencia · underthing" }] }),
+  head: () => ({ meta: [{ title: "Nueva licencia · mirana" }] }),
   loader: () => getTimeOff(),
   staticData: { crumbs: fixedCrumbs("Nueva licencia") },
   component: NewTimeOff,

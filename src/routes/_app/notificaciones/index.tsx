@@ -40,7 +40,7 @@ import {
 // week on the agenda.
 
 export const Route = createFileRoute("/_app/notificaciones/")({
-  head: () => ({ meta: [{ title: "Notificaciones · underthing" }] }),
+  head: () => ({ meta: [{ title: "Notificaciones · mirana" }] }),
   loader: () => getNotifications(),
   component: NotificationList,
 });

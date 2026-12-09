@@ -40,7 +40,7 @@ export type Stored = NonNullable<ReturnType<typeof latestProposal>>;
 /**
  * The turn a proposal tool runs in: its conversation, its view of the
  * number's upcoming appointments, and where it records the appointment of a
- * move a rule refused, which underthing hands off, why, and the changes it
+ * move a rule refused, which mirana hands off, why, and the changes it
  * made, which that handoff's notification states.
  */
 export interface ProposalTurn {
