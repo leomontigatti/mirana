@@ -28,7 +28,7 @@ Status of an entry:
 
 ### worktree-folder-names-unique
 
-- **Relies on:** the folders T3 creates under `~/.t3/worktrees/rubens/` (the folder keeps the name the project had before mirana) have distinct names, and
+- **Relies on:** the folders T3 creates under `~/.t3/worktrees/<project folder>/` have distinct names, and
   keep their name when the thread's branch is renamed. A worktree's dev port is derived from its
   folder name (`choosePort` in `scripts/worktree-port.ts`), not from the branch.
 - **Used by:** `scripts/worktree-port.ts`
