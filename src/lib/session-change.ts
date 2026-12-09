@@ -10,7 +10,9 @@
 
 import { errorClass, log } from "#/lib/log.ts";
 
-const storageKey = "mirana-session-changed";
+// The name the product had before mirana: an open tab from an earlier build still
+// listens on it, and a new key would miss its sign-out (ADR-0018).
+const storageKey = "underthing-session-changed";
 
 let changing = false;
 

@@ -3,7 +3,7 @@
 Date: 2026-11-23. Decided by the business owner. Supersedes ADR-0007 (a handoff carries
 the patient's own words to Telegram), none of which was built.
 
-mirana does not use Telegram. Notifications, handoffs and the replies people write to
+underthing does not use Telegram. Notifications, handoffs and the replies people write to
 patients live in the app, whose inbox already holds every conversation
 ([ADR-0010](./0010-whatsapp-cloud-api-number-per-organization.md)); the assistant answers
 patients on WhatsApp and nobody else. ADR-0007 chose Telegram to avoid building an inbox,

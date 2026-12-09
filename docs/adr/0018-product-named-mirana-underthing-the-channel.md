@@ -60,9 +60,16 @@ stays.
   mirana's own address will be `app.rubenssalud.com.ar`; renaming a Worker means
   deploying a new one, with its secrets set and the test organization created again.
 - The ADRs before ADR-0011 say "Rubens" for this product, as they were written; read it
-  as mirana. Rubens (Ruben's) is the first customer's brand, never the product's name.
-- The key each organization's data is sealed with is derived with the info string
-  `underthing organization <id>` (`src/organization/encryption.ts`). It stays: changing
-  it would make every sealed value unreadable.
+  as mirana, except where ADR-0010 makes Rubens the Tech Provider that applies for App
+  Review and onboards practices: that is underthing. Rubens (Ruben's) is the first
+  customer's brand, never the product's name.
+- ADR-0012 to ADR-0017 say "underthing" for this product, as they were written; read it
+  as mirana.
+- Two strings keep the old name. The key each organization's data is sealed with is
+  derived with the info string `underthing organization <id>`
+  (`src/organization/encryption.ts`): changing it would make every sealed value
+  unreadable. And the local-storage key that tells other tabs of a sign-out stays
+  `underthing-session-changed` (`src/lib/session-change.ts`), so a tab still running an
+  earlier build hears it.
 
-Governs: `package.json`, `mirana-session-changed`, `src/organization/encryption.ts`
+Governs: `package.json`, `src/organization/encryption.ts`, `src/lib/session-change.ts`

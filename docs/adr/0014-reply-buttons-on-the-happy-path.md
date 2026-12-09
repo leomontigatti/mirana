@@ -39,7 +39,7 @@ We decided:
     cancelled since.
   - A tap on a negative button goes to the model the same way, as the patient's words.
     `Necesito cambiarlo` needs a conversation.
-- **The labels are mirana's, in the patient's voice, and the same in `vos` and
+- **The labels are underthing's, in the patient's voice, and the same in `vos` and
   `usted`.** An admin chooses whether one of the organization's own templates asks to
   confirm with buttons. The admin never writes a label or picks the change a button
   makes.
