@@ -367,7 +367,7 @@ function Patterns() {
         >
           <dl className="grid gap-4 sm:grid-cols-2">
             <Detail label="Nombre" value="Ana Gómez" />
-            <Detail label="Correo electrónico" value={null} />
+            <Detail label="Domicilio" value={null} />
           </dl>
         </RecordSection>
       </Pattern>

@@ -86,7 +86,6 @@ describe("a patient's guardians", () => {
     const mother = await add(receptionist, {
       documentType: "dni",
       documentNumber: "28.123.456",
-      email: "laura@example.com",
     });
     await add(adminCaller, {
       name: "Pedro Pérez",
@@ -103,7 +102,6 @@ describe("a patient's guardians", () => {
       documentType: "dni",
       documentNumber: "28123456",
       phone: "+5493514123456",
-      email: "laura@example.com",
       messageContact: false,
     });
     expect((await guardians()).map(({ name, phone }) => ({ name, phone }))).toEqual([
@@ -127,19 +125,23 @@ describe("a patient's guardians", () => {
 
   it("edits a guardian's fields", async () => {
     const { organization, receptionist, practitioner, add } = await patientWithGuardians();
-    const added = await add(receptionist, { email: "laura@example.com" });
+    const added = await add(receptionist, { documentType: "dni", documentNumber: "28123456" });
 
     const result = await organization.updateGuardian(practitioner, {
       guardianId: added.id,
       name: "Laura Gómez",
       relationship: "Tutora",
       phone: { country: "AR", number: "3514441111" },
-      email: "",
     });
 
     expect(result).toMatchObject({
       ok: true,
-      guardian: { relationship: "Tutora", phone: "+5493514441111", email: null },
+      guardian: {
+        relationship: "Tutora",
+        phone: "+5493514441111",
+        documentType: null,
+        documentNumber: null,
+      },
     });
   });
 

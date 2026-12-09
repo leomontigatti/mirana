@@ -99,10 +99,19 @@ describe("historyChanges", () => {
   it("says a cleared value has no data, and leaves out a field empty on both sides", () => {
     expect(
       historyChanges({
-        before: { phone: "+5493515551234", email: null, chosenName: "" },
-        after: { phone: null, email: null, chosenName: null },
+        before: { phone: "+5493515551234", address: null, chosenName: "" },
+        after: { phone: null, address: null, chosenName: null },
       }),
     ).toEqual([{ field: "Teléfono", before: "+5493515551234", after: "sin dato" }]);
+  });
+
+  it("leaves out an email an entry recorded before patients and guardians had none", () => {
+    expect(
+      historyChanges({
+        before: { email: "juana@example.com", address: "Av. Colón 100" },
+        after: { email: "juana.perez@example.com", address: "Bv. San Juan 450" },
+      }),
+    ).toEqual([{ field: "Domicilio", before: "Av. Colón 100", after: "Bv. San Juan 450" }]);
   });
 
   it("names the patient as the message contact when no guardian is", () => {

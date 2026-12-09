@@ -191,7 +191,6 @@ export const patient = sqliteTable(
     birthDate: text("birth_date"),
     /** E.164, as `src/lib/phones.ts` reads it. */
     phone: text("phone").notNull(),
-    email: text("email"),
     address: text("address"),
     whatsappConsent: flag("whatsapp_consent").notNull().default(true),
     // When and by whom consent was last given: at registration, or when
@@ -299,7 +298,6 @@ export const guardian = sqliteTable(
     documentNumber: text("document_number"),
     /** E.164, as `src/lib/phones.ts` reads it. */
     phone: text("phone").notNull(),
-    email: text("email"),
     // Whether messages to the patient go to this guardian. With none flagged
     // they go to the patient's own phone, so removing the guardian falls back.
     messageContact: flag("message_contact").notNull().default(false),

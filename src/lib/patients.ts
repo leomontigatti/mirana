@@ -64,12 +64,6 @@ const patientFields = z.object({
       }
       return value;
     }),
-  email: z
-    .email()
-    .max(200)
-    .nullish()
-    .or(z.literal(""))
-    .transform((value) => (value ? value : null)),
   address: optionalText(500),
 });
 
@@ -208,7 +202,6 @@ const fieldLabelsInFormOrder = new Map(
     documentType: "Tipo de documento",
     documentNumber: "Número de documento",
     birthDate: "Fecha de nacimiento",
-    email: "Correo electrónico",
     address: "Domicilio",
     whatsappConsent: "Acepta WhatsApp",
     optOutPending: "Pedido de baja sin decidir",
@@ -290,7 +283,8 @@ export interface FieldChange {
 // Recorded for the log, not shown: a coverage's insurer shows by its name, and
 // an appointment's patient is the page's.
 // `active` too: an archive's or a restore's entry already says so in its action.
-const hiddenFields = new Set(["insurerId", "patientId", "active"]);
+// `email` only in entries from before patients and guardians had none: it is no longer shown.
+const hiddenFields = new Set(["insurerId", "patientId", "active", "email"]);
 
 /**
  * An audit entry's changed fields, labelled and formatted for the change

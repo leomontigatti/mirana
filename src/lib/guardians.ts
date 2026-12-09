@@ -7,12 +7,6 @@ const guardianFields = z.object({
   relationship: z.string().trim().min(1).max(100),
   ...documentFields,
   phone: phoneSchema,
-  email: z
-    .email()
-    .max(200)
-    .nullish()
-    .or(z.literal(""))
-    .transform((value) => (value ? value : null)),
 });
 
 /**

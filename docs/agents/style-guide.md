@@ -375,8 +375,8 @@ carried over from en-escena.
     a checkbox whose label fits.
 - **Related fields share a row; a field that starts a new subject starts a new row**
   (`startsRow`). A patient's: `Nombre` · `Apellido`, then `Apodo` · `Fecha de
-  nacimiento`, then `Tipo de documento` · `Número de documento`, then `Correo electrónico` ·
-  `Domicilio` (in `Contacto`), then `Teléfono` alone; a quick registration has only `Nombre` · `Apellido` · `Teléfono`. A
+  nacimiento`, then `Tipo de documento` · `Número de documento`, then `Domicilio`
+  (in `Contacto`), then `Teléfono` alone; a quick registration has only `Nombre` · `Apellido` · `Teléfono`. A
   child that is no field (a section, an alert, a line of text) takes the whole row; a section is a
   `FormGrid` of its own, inside the form's: `/dev/patrones`, `Campos por tamaño`. What a missing
   field means for the record is an `Alert` above the form, not a section's description: a

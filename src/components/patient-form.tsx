@@ -123,7 +123,6 @@ const fieldMessages = {
   documentType: "Elegí el tipo de documento.",
   documentNumber: "El número de documento es demasiado largo.",
   birthDate: "La fecha de nacimiento no es válida.",
-  email: "El correo electrónico no es válido.",
   address: "El domicilio es demasiado largo.",
   // A guardian's.
   name: "Ingresá el nombre.",
@@ -153,7 +152,6 @@ const noPatient = {
   documentType: "",
   documentNumber: "",
   birthDate: "",
-  email: "",
   address: "",
 };
 
@@ -195,9 +193,6 @@ const documentNumberExamples: Record<DocumentType, string> = {
   other: "A1234567",
 };
 
-/** The email field's example. */
-export const emailPlaceholder = "nombre@ejemplo.com";
-
 export const documentTypeOptions: SelectOption[] = [
   { value: "", label: "Sin documento" },
   ...documentTypes.map((type) => ({ value: type, label: documentTypeLabels[type] })),
@@ -207,12 +202,12 @@ export const documentTypeOptions: SelectOption[] = [
 export type PatientFieldTab = "datos" | "contacto";
 
 /** The fields a patient's `Contacto` tab holds; every other one is in `Datos generales`. */
-export const contactFields = new Set(["email", "address", "phone"]);
+export const contactFields = new Set(["address", "phone"]);
 
 /**
  * The registration inputs: the names and the phone always, the rest when
  * `full`, in rows: the names; the chosen name and the birth date; the
- * document; the email and the address; the phone, on a row of its own. A
+ * document; the address; the phone, on a row of its own. A
  * patient's page shows one `tab` of them at a time (`contactFields`); the
  * form holds every value either way. They are rows of a `FormGrid`.
  */
@@ -293,28 +288,17 @@ function GeneralFields({ form }: { form: PatientForm }) {
   );
 }
 
-/** `Contacto`: the email and the address; the phone on a row of its own. */
+/** `Contacto`: the address; the phone on a row of its own. */
 function ContactFields(props: { form: PatientForm; phoneAction?: ReactNode }) {
   const { form } = props;
   return (
     <>
-      <form.AppField name="email">
-        {(field) => (
-          <field.TextField
-            label="Correo electrónico"
-            optional
-            type="email"
-            size="half"
-            startsRow
-            placeholder={emailPlaceholder}
-          />
-        )}
-      </form.AppField>
       <form.AppField name="address">
         {(field) => (
           <field.TextField
             label="Domicilio"
             size="half"
+            startsRow
             optional
             placeholder="Av. Colón 1234, Córdoba"
           />

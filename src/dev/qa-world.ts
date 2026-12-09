@@ -53,7 +53,6 @@ interface QaPatient {
   chosenName?: string;
   dni?: string;
   birthDate?: string;
-  email?: string;
   address?: string;
   /** The patient's one coverage, if any: the insurer's index in `qaInsurers`, its plan and member number. */
   coverage?: { insurer: number; plan: string | null; memberNumber: string };
@@ -70,7 +69,6 @@ export const qaPatients: readonly QaPatient[] = [
     phone: { country: "AR", number: "3514100001" },
     dni: "30111222",
     birthDate: "1984-03-12",
-    email: "lucia.gomez@prueba.example.com",
     address: "Bv. San Juan 450",
     coverage: { insurer: 0, plan: "310", memberNumber: "61234567801" },
   },
@@ -106,7 +104,6 @@ export const qaPatients: readonly QaPatient[] = [
     firstName: "Sofía",
     lastName: "López",
     phone: { country: "AR", number: "3514100005" },
-    email: "sofi.lopez@prueba.example.com",
   },
   {
     firstName: "Alejandro",
@@ -157,7 +154,6 @@ export const qaPatients: readonly QaPatient[] = [
     firstName: "Diego",
     lastName: "Ruiz",
     phone: { country: "AR", number: "3514100012" },
-    email: "diego.ruiz@prueba.example.com",
   },
   {
     firstName: "Florencia",
