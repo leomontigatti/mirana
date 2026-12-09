@@ -126,8 +126,10 @@ describe("a patient's guardians", () => {
   });
 
   it("refuses a relationship other than a parent, a tutor or other, on adding and on editing", async () => {
-    const { organization, receptionist, patientId, add, guardians } = await patientWithGuardians();
+    const { organization, receptionist, patientId, add, guardians, history } =
+      await patientWithGuardians();
     const added = await add(receptionist);
+    const entriesBefore = await history("guardian");
 
     const adding = await organization.addGuardian(receptionist, {
       ...laura,
@@ -137,6 +139,7 @@ describe("a patient's guardians", () => {
     });
     const editing = await organization.updateGuardian(receptionist, {
       ...laura,
+      name: "Laura Gómez de Paz",
       guardianId: added.id,
       // @ts-expect-error: a relationship the form never offers, as a request could send it.
       relationship: "Abuela",
@@ -146,9 +149,8 @@ describe("a patient's guardians", () => {
       { ok: false, reason: "invalidInput" },
       { ok: false, reason: "invalidInput" },
     ]);
-    expect((await guardians()).map(({ id, relationship }) => ({ id, relationship }))).toEqual([
-      { id: added.id, relationship: "parent" },
-    ]);
+    expect(await guardians()).toEqual([added]);
+    expect(await history("guardian")).toEqual(entriesBefore);
   });
 
   it("edits a guardian's fields", async () => {

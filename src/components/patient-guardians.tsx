@@ -24,7 +24,11 @@ import { Alert, AlertDescription, AlertTitle } from "#/components/ui/alert.tsx";
 import { Badge } from "#/components/ui/badge.tsx";
 import { DropdownMenuItem } from "#/components/ui/dropdown-menu.tsx";
 import { Field, FieldLabel } from "#/components/ui/field.tsx";
-import { guardianRelationshipLabels, guardianRelationships } from "#/lib/guardian-relationships.ts";
+import {
+  guardianRelationshipLabel,
+  guardianRelationshipLabels,
+  guardianRelationships,
+} from "#/lib/guardian-relationships.ts";
 import type { GuardianInput } from "#/lib/guardians.ts";
 import { documentLabel } from "#/lib/patients.ts";
 import type { DocumentType } from "#/lib/patients.ts";
@@ -87,7 +91,7 @@ const guardianColumns: DataTableColumn<ListedGuardian>[] = [
   {
     id: "relationship",
     header: "Relación",
-    cell: (guardian) => guardianRelationshipLabels[guardian.relationship],
+    cell: (guardian) => guardianRelationshipLabel(guardian.relationship),
   },
   { id: "phone", header: "Teléfono", cell: (guardian) => guardian.phone },
   { id: "document", header: "Documento", cell: (guardian) => documentLabel(guardian) },
