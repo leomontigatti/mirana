@@ -369,7 +369,9 @@ told at once, and their reply goes through the reopen template.
 
 A handoff is open until a person's reply reaches the patient, or a person closes it
 without a reply when nothing is left to answer. A reply Meta reports as failed
-never reached the patient: the handoff it closed opens again, the reply keeps
+never reached the patient: the handoff it closed opens again, unless a newer
+handoff of its kind opened since, or, for one to reception, another person's reply
+written since it opened reached the patient; the reply keeps
 `No entregado` in the conversation, and its writer is told (`Tu respuesta a
 {paciente} no se entregó`), with a link to the conversation. Whether its notification was read
 does not matter, and going back to the assistant does not close it. The inbox lists

@@ -91,6 +91,12 @@ async function openHandoffs() {
   return expectOk(await world.organization.listOpenHandoffs(adminCaller, {})).handoffs;
 }
 
+/** Has reception close the open handoff without a reply. */
+async function closedWithoutReply() {
+  const [open] = await openHandoffs();
+  expectOk(await world.organization.closeHandoff(world.receptionist, { handoffId: open!.id }));
+}
+
 /** Has the next turn hand the conversation off, to the practitioner or to reception. */
 async function handedOff(forPractitioner: boolean) {
   await writes(
@@ -434,23 +440,37 @@ describe("a reply typed on the practice's phone", () => {
     expect(await openHandoffs()).toEqual([]);
   });
 
-  it("reopens a handoff it answered when it fails, though a newer one opened and closed before the handoff reopened", async () => {
+  it("reopens no handoff a newer one replaced, closed without a reply, when its reply fails or the phone's delivered late fails", async () => {
     await handedOff(false);
     expectOk(await world.organization.takeOverConversation(world.receptionist, { conversationId }));
     await repliedFromTheInbox("wamid.primera", "Ya te ayudo.");
     expectOk(await world.organization.returnConversation(world.receptionist, { conversationId }));
+    const typedAt = Date.now();
+    vi.setSystemTime(typedAt + 60_000);
     await handedOff(false);
-    expectOk(await world.organization.takeOverConversation(world.receptionist, { conversationId }));
-    await repliedFromTheInbox("wamid.segunda", "Decime.");
+    await closedWithoutReply();
+
     await world.organization.deliverChannelEvents([failed("wamid.primera")]);
+    expect(await openHandoffs()).toEqual([]);
+    // Typed before the newer handoff opened, and delivered after.
+    await world.organization.deliverChannelEvents([
+      echoedText("wamid.del-telefono", "Hola.", whatsappUser(martinaPhone), typedAt),
+    ]);
+    await world.organization.deliverChannelEvents([failed("wamid.del-telefono")]);
+    expect(await openHandoffs()).toEqual([]);
+  });
+
+  it("keeps a handoff it answered closed when it fails, as an inbox reply answered it since", async () => {
+    await handedOff(false);
     await world.organization.deliverChannelEvents([
       echoedText("wamid.del-telefono", "Hola.", whatsappUser(martinaPhone)),
     ]);
-    expect(await openHandoffs()).toEqual([]);
+    expectOk(await world.organization.takeOverConversation(world.receptionist, { conversationId }));
+    await repliedFromTheInbox("wamid.del-inbox", "Ya te ayudo.");
 
     await world.organization.deliverChannelEvents([failed("wamid.del-telefono")]);
 
-    expect(await openHandoffs()).toMatchObject([{ forPractitioner: false }]);
+    expect(await openHandoffs()).toEqual([]);
   });
 
   it("leaves a handoff to the practitioner open", async () => {
