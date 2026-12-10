@@ -26,9 +26,9 @@ for every message it starts, a fee per delivered message, and the 24-hour window
 Each organization gets a new number used only through the Cloud API: no phone, no
 WhatsApp Business app, no coexistence. Every reply a person writes goes through Rubens,
 from the app's inbox or from Telegram.
-(Amended 2026-12-10: mirana will offer coexistence too, with the practice's WhatsApp
-Business app on the number; [ADR-0018](./0018-product-named-mirana-underthing-the-channel.md)
-says so, and what it changes here is to be decided in #565.)
+(Amended 2026-12-10: a practice may instead keep its WhatsApp Business app on its own
+number, in coexistence; [ADR-0020](./0020-coexistence-the-practice-keeps-the-whatsapp-business-app.md)
+says what mirana does then, and a reply typed on the phone holds the conversation.)
 
 The practice owns its WhatsApp Business account and the number, in its own Meta business
 portfolio, adds its own payment method, and Meta bills it directly, in pesos if it
@@ -82,7 +82,9 @@ conversation, and a practitioner reads only the conversations handed to them.
 - **Coexistence** (the WhatsApp Business app on a Cloud API number). Not needed with no
   phone, and it limits the number: groups are not synced, broadcast lists become
   read-only, disappearing messages are off, and throughput is fixed at 20 messages a
-  second. (Amended 2026-12-10: no longer rejected; see the note under "A new number".)
+  second. (Amended 2026-12-10: no longer rejected, for the cost: what staff type in the
+  Business app is free. [ADR-0020](./0020-coexistence-the-practice-keeps-the-whatsapp-business-app.md)
+  offers it beside a new number, these limits shown on the connect screen.)
 - **A hosted unofficial API**, rejected as in ADR-0006.
 - **Meta Business Agent**, Meta's own agent on the number: US$2 per million tokens,
   about US$0.04–0.05 per message, no free tier. Its replies go straight from Meta's
