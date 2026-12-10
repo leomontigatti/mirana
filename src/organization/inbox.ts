@@ -361,13 +361,15 @@ export function readConversation(
 /**
  * The messages as the chat shows them: each with the patient's reaction to it
  * under it, and no reaction as a message of its own unless the one it reacts
- * to is not stored.
+ * to is not stored, or it is the practice phone's.
  */
 function withReactions(rows: MessageRow[]) {
   const live = liveReactions(rows);
   const stored = new Set(rows.map((row) => row.whatsappId));
+  // The practice phone's reactions are stored with no target, so they show on their own.
   const shown = (row: MessageRow) =>
     row.type !== reactionType ||
+    row.sentFromPhone ||
     (row.reactsTo !== null && !stored.has(row.reactsTo) && live.get(row.reactsTo) === row);
   return rows.flatMap((row) =>
     shown(row) ? [asRead(row, live.get(row.whatsappId)?.text ?? null)] : [],

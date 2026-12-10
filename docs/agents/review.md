@@ -95,7 +95,9 @@ checks only the orders someone thought of. A TLA+ model checks every order: the
 - **Late replies**: `deliver`, `withdrawOwnLateReply`, `reopenAgain` and `settleLateReply`
   (`late-replies.ts`).
 - **Holds and handoffs against the assistant's reply**: `reach` (`sending.ts`), `sendReply`
-  (`turn-replies.ts`), and the holds in `conversation-holds.ts`.
+  and `whatsappOutlet` (`turn-replies.ts`), the holds in `conversation-holds.ts`, and the
+  phone's (`storePhoneReply`, `phone-replies.ts`). The model is
+  [PhoneHold.tla](../research/everystate/PhoneHold.tla).
 
 **Say whether a change needs one.** A change that touches a function named above says so in its
 plan, before editing (the `implement` skill, step 2): `Formal verification: needed` or

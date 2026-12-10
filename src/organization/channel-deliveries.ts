@@ -32,7 +32,8 @@ export async function storeChannelEvents(
       return kept;
     }
   }
-  storeWhatsappEvents(database, events);
+  // First: a status in the same delivery finds the echo it is about.
   storePhoneReplies(database, phoneReplies);
+  storeWhatsappEvents(database, events);
   return { ok: true } as const;
 }

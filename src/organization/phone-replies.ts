@@ -2,10 +2,8 @@ import { and, eq, lte } from "drizzle-orm";
 
 import type { PhoneReply } from "#/lib/whatsapp-messages.ts";
 
-import { inList } from "#/organization/database.ts";
 import type { Database, Writer } from "#/organization/database.ts";
-import { returnAfterHours } from "#/organization/personal-replies.ts";
-import { answeredByPerson } from "#/organization/turn-retries.ts";
+import { closeAnswered, returnAfterHours } from "#/organization/personal-replies.ts";
 import { conversationWith, linkPatients } from "#/organization/whatsapp-messages.ts";
 import { conversation, handoff, whatsappMessage } from "#/organization/whatsapp-schema.ts";
 
@@ -13,8 +11,9 @@ import { conversation, handoff, whatsappMessage } from "#/organization/whatsapp-
 // beside mirana (ADR-0020 § A reply typed on the phone). Meta echoes it with
 // no word of who typed it, so it holds the conversation for the phone, as a
 // takeover in the inbox does, and closes only the handoffs any reader may
-// answer: those to reception. Its times are Meta's, since Meta may deliver it
-// again for days.
+// answer: those to reception. The patient's messages stay the assistant's to
+// judge, a failed turn's too, so an emergency among them is still answered.
+// Its times are Meta's, since Meta may deliver it again for days.
 
 const hourMs = 60 * 60_000;
 
@@ -35,30 +34,18 @@ function closeReceptionHandoffs(
       ),
     )
     .all();
-  if (answered.length === 0) {
-    return;
-  }
-  tx.update(handoff)
-    .set({
-      state: "closed",
-      closedAt: Date.now(),
-      heldReply: null,
-      heldBecause: null,
-      answeredBy: reply.answeredBy,
-    })
-    .where(
-      inList(
-        handoff.id,
-        answered.map((one) => one.id),
-      ),
-    )
-    .run();
+  closeAnswered(
+    tx,
+    answered.map((one) => one.id),
+    reply.answeredBy,
+  );
 }
 
 /**
  * Has the phone hold the conversation until the return time after `sentAt`,
- * taking it from a member who held it; never earlier than a hold of the
- * phone's already runs, and not at all once that time has passed.
+ * taking it from a member who held it; not when a hold already runs as long
+ * or longer, as a member's taken after this reply does, nor once that time
+ * has passed.
  */
 function holdForThePhone(tx: Writer, conversationId: string, sentAt: number) {
   const until = sentAt + returnAfterHours(tx) * hourMs;
@@ -66,11 +53,21 @@ function holdForThePhone(tx: Writer, conversationId: string, sentAt: number) {
     return;
   }
   const current = tx
-    .select({ heldByPhone: conversation.heldByPhone, heldUntil: conversation.heldUntil })
+    .select({
+      heldBy: conversation.heldBy,
+      heldByPhone: conversation.heldByPhone,
+      heldUntil: conversation.heldUntil,
+    })
     .from(conversation)
     .where(eq(conversation.id, conversationId))
     .get();
-  if (current?.heldByPhone && current.heldUntil !== null && current.heldUntil >= until) {
+  const runsUntil = current?.heldUntil ?? null;
+  // A member's hold ending at the same time began as this reply was typed: the phone's is newer.
+  const runsLonger =
+    runsUntil !== null &&
+    ((current?.heldByPhone === true && runsUntil >= until) ||
+      ((current?.heldBy ?? null) !== null && runsUntil > until));
+  if (runsLonger) {
     return;
   }
   tx.update(conversation)
@@ -104,7 +101,6 @@ function storePhoneReply(tx: Writer, reply: PhoneReply) {
     })
     .returning({ id: whatsappMessage.id })
     .get();
-  answeredByPerson(tx, conversationId, reply.sentAt);
   closeReceptionHandoffs(tx, { conversationId, upTo: reply.sentAt, answeredBy: stored.id });
   holdForThePhone(tx, conversationId, reply.sentAt);
 }

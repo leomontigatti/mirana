@@ -1,4 +1,4 @@
-import { runDurableObjectAlarm } from "cloudflare:test";
+import { runDurableObjectAlarm, runInDurableObject } from "cloudflare:test";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
 import {
@@ -142,17 +142,70 @@ describe("a reply typed on the practice's phone", () => {
     expect((await read()).messages.at(-1)).toMatchObject({ judgement: "notForPractitioner" });
   });
 
-  it("drops the assistant's reply to a message the phone answered before the turn ran", async () => {
-    await writes("me confirmás el horario?");
-    await typedOnThePhone("Sí, mañana a las 12.");
+  it("sends none of the rest of a split reply once the phone answers, though a reader gives it back meanwhile", async () => {
+    await writes("cuándo es mi turno?");
     scriptedModel.script((one) => {
       one.call("judge_messages", { healthQuestion: false, emergency: false });
-      return "Tu turno es mañana a las 12:00.";
+      return "Hola Martina.\n\nEl lunes a las 09:00.";
     });
+    const release = fakeMeta.holdTypingPause(2);
+    const ran = turn();
+    await fakeMeta.typingPaused(world.organization, 3);
 
-    await turn();
+    await typedOnThePhone("Sí, el lunes a las 9.");
+    expectOk(await world.organization.returnConversation(world.receptionist, { conversationId }));
+    release();
+    await ran;
+
+    expect(fakeMeta.textsSent().map((sent) => sent.text)).toEqual(["Hola Martina."]);
+  });
+
+  it("drops a reply a check holds for reception once the phone answers during the check", async () => {
+    await writes("me confirmás el horario?");
+    scriptedModel.script((one) => {
+      one.call("judge_messages", { healthQuestion: false, emergency: false });
+      return "Te lo confirmo con judge_messages.";
+    });
+    let checking!: () => void;
+    let release!: () => void;
+    const inCheck = new Promise<void>((resolve) => {
+      checking = resolve;
+    });
+    const released = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    vi.spyOn(scriptedModel, "checkReply").mockImplementationOnce(async () => {
+      checking();
+      await released;
+      return { clinical: false, otherPatient: false };
+    });
+    const ran = turn();
+    await runInDurableObject(world.organization, () => inCheck);
+
+    await typedOnThePhone("Sí, mañana a las 12.");
+    release();
+    await ran;
 
     expect(fakeMeta.textsSent()).toEqual([]);
+    expect(await openHandoffs()).toEqual([]);
+  });
+
+  it("leaves a failed turn's messages to the assistant, which answers an emergency among them", async () => {
+    await writes("me caí y me sangra mucho la boca, no para");
+    scriptedModel.script(() => {
+      throw new Error("The model is overloaded");
+    });
+    await turn();
+    await typedOnThePhone("Ya te llamo.");
+    scriptedModel.script((one) => {
+      one.call("judge_messages", { healthQuestion: true, emergency: true });
+      return "";
+    });
+
+    vi.setSystemTime(Date.now() + 2 * 60_000);
+    await runDurableObjectAlarm(world.organization);
+
+    expect(fakeMeta.textsSent().map((sent) => sent.text)).toEqual([expect.stringContaining("107")]);
   });
 
   it("holds it for the return time from when it was typed, as Meta says, not from when it arrived", async () => {
@@ -189,7 +242,7 @@ describe("a reply typed on the practice's phone", () => {
     expect((await read()).messages.filter((one) => one.text === "Ya te confirmo.")).toHaveLength(1);
   });
 
-  it("takes the conversation from a member who held it, and any reader may take it back", async () => {
+  it("takes the conversation from a member who held it, and the member may take it back", async () => {
     expectOk(await world.organization.takeOverConversation(world.receptionist, { conversationId }));
 
     await typedOnThePhone("Ya te confirmo.");
@@ -200,6 +253,21 @@ describe("a reply typed on the practice's phone", () => {
       holder: "Rita Paz",
       fromPhone: false,
       mine: true,
+    });
+  });
+
+  it("leaves a member the conversation they took after it was typed, when Meta delivers it late", async () => {
+    const typedAt = Date.now();
+    vi.setSystemTime(typedAt + 60_000);
+    expectOk(await world.organization.takeOverConversation(world.receptionist, { conversationId }));
+
+    await typedOnThePhone("Ya te confirmo.", typedAt);
+
+    expect((await read(world.receptionist)).hold).toMatchObject({
+      holder: "Rita Paz",
+      fromPhone: false,
+      mine: true,
+      heldUntil: typedAt + 60_000 + 4 * hour,
     });
   });
 
@@ -219,7 +287,7 @@ describe("a reply typed on the practice's phone", () => {
     expect(await openHandoffs()).toEqual([]);
   });
 
-  it("leaves a handoff to the practitioner open, which only a practitioner settles", async () => {
+  it("leaves a handoff to the practitioner open", async () => {
     await handedOff(true);
 
     await typedOnThePhone("Hola, decime.");
@@ -251,7 +319,7 @@ describe("a reply typed on the practice's phone", () => {
     ]);
   });
 
-  it("does not count among the messages Meta bills, though Meta reports it delivered", async () => {
+  it("keeps the status Meta sends with it, and does not count it among the messages Meta bills", async () => {
     const echo = echoedText(
       "wamid.desde-el-telefono",
       "Ya te confirmo.",
@@ -269,8 +337,28 @@ describe("a reply typed on the practice's phone", () => {
       },
     ]);
 
+    expect((await read()).messages).toContainEqual(
+      expect.objectContaining({ text: "Ya te confirmo.", status: "delivered" }),
+    );
     const settings = expectOk(await world.organization.whatsappSettings(adminCaller));
     expect(settings.messages.serviceMessages).toBe(0);
+  });
+
+  it("shows a reaction typed on the phone as a message of its own", async () => {
+    const thanked = await writes("gracias!");
+    await world.organization.deliverChannelEvents([
+      {
+        ...echoedText("wamid.reaccion", "👍", whatsappUser(martinaPhone)),
+        type: "reaction",
+        reactsTo: thanked,
+      },
+    ]);
+
+    expect((await read()).messages.at(-1)).toMatchObject({
+      type: "reaction",
+      text: "👍",
+      fromPhone: true,
+    });
   });
 });
 

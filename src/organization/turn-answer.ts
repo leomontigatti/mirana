@@ -217,7 +217,8 @@ async function checkThatHolds(
 /**
  * Holds the reply a code check flagged for reception, which tells the
  * patient nothing: on the conversation's open handoff to reception, such as
- * the one the turn opened, else on a new one.
+ * the one the turn opened, else on a new one; not once someone took the
+ * conversation over during the checks. Says whether it held it.
  */
 function holdForReception(
   database: Database,
@@ -225,11 +226,15 @@ function holdForReception(
   held: NonNullable<TurnAnswer["held"]>,
 ) {
   const kept = { heldReply: held.text, heldBecause: held.because };
-  database.transaction((tx) => {
+  return database.transaction((tx) => {
+    // Taken over during the checks, by a member or the practice's phone: the reply is dropped.
+    if (isHeld(tx, turn.conversationId)) {
+      return false;
+    }
     const open = openHandoffsOf(tx, turn.conversationId).find((one) => !one.forPractitioner);
     if (open) {
       tx.update(handoff).set(kept).where(eq(handoff.id, open.id)).run();
-      return;
+      return true;
     }
     openHandoff(tx, turn.conversationId, {
       reason: "leakedReply",
@@ -237,6 +242,7 @@ function holdForReception(
       appointmentId: turn.answered?.appointmentId ?? null,
       ...kept,
     });
+    return true;
   });
 }
 
@@ -373,8 +379,8 @@ async function modelAnswer(
   }
   const held = { text, because };
   if (because !== "clinical") {
-    outlet.write(() => holdForReception(database, turn, held));
-    return { said: [], held };
+    const kept = outlet.write(() => holdForReception(database, turn, held));
+    return { said: [], held: kept ? held : null };
   }
   const opened = outlet.write(() => openHeldReply(database, turn, text));
   const handoffText = opened && handoffReplyText(turn.rules, opened.practitioner);

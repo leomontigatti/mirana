@@ -1,4 +1,4 @@
-import { and, desc, eq } from "drizzle-orm";
+import { and, count, desc, eq, isNotNull, or } from "drizzle-orm";
 
 import { splitReply, typingPauseOf } from "#/lib/reply-pacing.ts";
 
@@ -21,6 +21,21 @@ import { whatsappMessage } from "#/organization/whatsapp-schema.ts";
  */
 export function maySend(database: Database, cloud: WhatsappCloud, conversationId: string) {
   return reach(database, cloud, { conversationId, whoeverHolds: false }).ok;
+}
+
+/** How many replies people sent in `conversationId`, from the inbox or the practice's phone. */
+function personReplies(database: Database, conversationId: string) {
+  const row = database
+    .select({ count: count() })
+    .from(whatsappMessage)
+    .where(
+      and(
+        eq(whatsappMessage.conversationId, conversationId),
+        or(isNotNull(whatsappMessage.sentBy), eq(whatsappMessage.sentFromPhone, true)),
+      ),
+    )
+    .get();
+  return row?.count ?? 0;
 }
 
 /** Marks the patient's latest message read and shows them typing; a failure only skips it. */
@@ -87,9 +102,10 @@ export async function sendReply(
 /**
  * The outlet a turn's answer (`turn-answer.ts`) reaches the patient through:
  * each reply sent at a person's pace, whether its kind may go read again
- * before each part (the model's by the turn's `mayReply`, an emergency's
- * though a member holds the conversation, any other while the number may
- * send), and each hold or handoff written at once.
+ * before each part (an emergency's though a member holds the conversation;
+ * any other only while no person replied since the outlet opened, the
+ * model's by the turn's `mayReply`, the rest while the number may send), and
+ * each hold or handoff written at once.
  */
 export function whatsappOutlet(
   database: Database,
@@ -103,12 +119,18 @@ export function whatsappOutlet(
   },
 ): ReplyOutlet {
   const { conversationId } = turn;
+  // A person who replied since the turn settled answered it: the rest does
+  // not go, though they gave the conversation back meanwhile.
+  const repliedBefore = personReplies(database, conversationId);
   const mayGo = (kind: ReplyKind) => {
-    if (kind === "model") {
-      return turn.mayReply();
-    }
     if (kind === "emergency") {
       return reach(database, cloud, { conversationId, whoeverHolds: true }).ok;
+    }
+    if (personReplies(database, conversationId) !== repliedBefore) {
+      return false;
+    }
+    if (kind === "model") {
+      return turn.mayReply();
     }
     return maySend(database, cloud, conversationId);
   };
