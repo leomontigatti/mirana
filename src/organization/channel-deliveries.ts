@@ -17,6 +17,14 @@ import { storeWhatsappEvents } from "#/organization/whatsapp-messages.ts";
  * both for the retry, then the events, each stored once. Refused by an object
  * no organization was set up in, so a stale mapping fails loudly.
  */
+const noEvents = {
+  messages: [],
+  statuses: [],
+  templateStatuses: [],
+  templateCategories: [],
+  numberEvents: [],
+};
+
 export async function storeChannelEvents(
   database: Database,
   cipherOf: (organizationId: string) => Promise<OrganizationCipher | null>,
@@ -32,8 +40,17 @@ export async function storeChannelEvents(
       return kept;
     }
   }
-  // First: a status in the same delivery finds the echo it is about.
+  // In the order they happened: an echo after the messages it answers, and
+  // its own statuses after it, so they find it.
+  const echoed = new Set(phoneReplies.map((reply) => reply.whatsappId));
+  const ofEchoes = events.statuses.filter((status) => echoed.has(status.whatsappId));
+  storeWhatsappEvents(database, {
+    ...events,
+    statuses: events.statuses.filter((status) => !echoed.has(status.whatsappId)),
+  });
   storePhoneReplies(database, phoneReplies);
-  storeWhatsappEvents(database, events);
+  if (ofEchoes.length > 0) {
+    storeWhatsappEvents(database, { ...noEvents, statuses: ofEchoes });
+  }
   return { ok: true } as const;
 }

@@ -366,10 +366,10 @@ export function readConversation(
 function withReactions(rows: MessageRow[]) {
   const live = liveReactions(rows);
   const stored = new Set(rows.map((row) => row.whatsappId));
-  // The practice phone's reactions are stored with no target, so they show on their own.
+  // The practice phone's reactions are stored with no target, so they show on their own; a take-back shows nothing.
   const shown = (row: MessageRow) =>
     row.type !== reactionType ||
-    row.sentFromPhone ||
+    (row.sentFromPhone && Boolean(row.text)) ||
     (row.reactsTo !== null && !stored.has(row.reactsTo) && live.get(row.reactsTo) === row);
   return rows.flatMap((row) =>
     shown(row) ? [asRead(row, live.get(row.whatsappId)?.text ?? null)] : [],

@@ -1,4 +1,4 @@
-import { and, count, desc, eq, isNotNull, or } from "drizzle-orm";
+import { and, desc, eq, gte, isNotNull, isNull, ne, or } from "drizzle-orm";
 
 import { splitReply, typingPauseOf } from "#/lib/reply-pacing.ts";
 
@@ -23,19 +23,40 @@ export function maySend(database: Database, cloud: WhatsappCloud, conversationId
   return reach(database, cloud, { conversationId, whoeverHolds: false }).ok;
 }
 
-/** How many replies people sent in `conversationId`, from the inbox or the practice's phone. */
-function personReplies(database: Database, conversationId: string) {
-  const row = database
-    .select({ count: count() })
+/** When the patient last wrote in `conversationId`, as Meta says; `null` when they never did. */
+function lastWrote(database: Database, conversationId: string) {
+  const latest = database
+    .select({ sentAt: whatsappMessage.sentAt })
+    .from(whatsappMessage)
+    .where(
+      and(
+        eq(whatsappMessage.conversationId, conversationId),
+        eq(whatsappMessage.direction, "incoming"),
+      ),
+    )
+    .orderBy(desc(whatsappMessage.sentAt))
+    .get();
+  return latest?.sentAt ?? null;
+}
+
+/**
+ * Whether a person replied in `conversationId` at `since` or later, as Meta
+ * says, from the inbox or the practice's phone, and the reply did not fail.
+ */
+function personRepliedSince(database: Database, conversationId: string, since: number) {
+  const replied = database
+    .select({ id: whatsappMessage.id })
     .from(whatsappMessage)
     .where(
       and(
         eq(whatsappMessage.conversationId, conversationId),
         or(isNotNull(whatsappMessage.sentBy), eq(whatsappMessage.sentFromPhone, true)),
+        gte(whatsappMessage.sentAt, since),
+        or(isNull(whatsappMessage.status), ne(whatsappMessage.status, "failed")),
       ),
     )
     .get();
-  return row?.count ?? 0;
+  return replied !== undefined;
 }
 
 /** Marks the patient's latest message read and shows them typing; a failure only skips it. */
@@ -103,7 +124,7 @@ export async function sendReply(
  * The outlet a turn's answer (`turn-answer.ts`) reaches the patient through:
  * each reply sent at a person's pace, whether its kind may go read again
  * before each part (an emergency's though a member holds the conversation;
- * any other only while no person replied since the outlet opened, the
+ * any other only while no person answered the patient's messages, the
  * model's by the turn's `mayReply`, the rest while the number may send), and
  * each hold or handoff written at once.
  */
@@ -119,14 +140,17 @@ export function whatsappOutlet(
   },
 ): ReplyOutlet {
   const { conversationId } = turn;
-  // A person who replied since the turn settled answered it: the rest does
-  // not go, though they gave the conversation back meanwhile.
-  const repliedBefore = personReplies(database, conversationId);
+  // A person who replied after the patient's messages the turn answers
+  // answered them: nothing but an emergency goes, though they gave the
+  // conversation back meanwhile. Meta stamps in whole seconds, both sides.
+  const answeredFrom = lastWrote(database, conversationId);
+  const personAnswered = () =>
+    answeredFrom !== null && personRepliedSince(database, conversationId, answeredFrom);
   const mayGo = (kind: ReplyKind) => {
     if (kind === "emergency") {
       return reach(database, cloud, { conversationId, whoeverHolds: true }).ok;
     }
-    if (personReplies(database, conversationId) !== repliedBefore) {
+    if (personAnswered()) {
       return false;
     }
     if (kind === "model") {
@@ -137,6 +161,7 @@ export function whatsappOutlet(
   return {
     sandbox: false,
     write: (work) => work(),
+    personAnswered,
     mayGo,
     say: (text, { kind, whole }) =>
       sendReply(

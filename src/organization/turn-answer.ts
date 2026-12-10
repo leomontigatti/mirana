@@ -90,6 +90,8 @@ export interface ReplyOutlet {
   sandbox: boolean;
   /** Runs a hold or a handoff: at once for patients, in the run's rolled-back step in the sandbox. */
   write<T>(work: () => T): T;
+  /** Whether a person answered the patient's messages the turn answers, from the inbox or the practice's phone. */
+  personAnswered(): boolean;
   /** Whether a reply of this kind may go now; read again before each part. */
   mayGo(kind: ReplyKind): boolean;
   /**
@@ -246,6 +248,16 @@ function holdForReception(
   });
 }
 
+/** Holds a flagged reply for reception through `outlet`, unless a person answered meanwhile; says whether it did. */
+function keptForReception(
+  database: Database,
+  outlet: ReplyOutlet,
+  turn: TurnToAnswer,
+  held: NonNullable<TurnAnswer["held"]>,
+) {
+  return !outlet.personAnswered() && outlet.write(() => holdForReception(database, turn, held));
+}
+
 /**
  * Opens the handoff to the practitioner that holds `words`, unless one is
  * open already; says the handoff opened, with the practitioner it went to by
@@ -318,8 +330,8 @@ async function modelFirst(
     return nothing;
   }
   const held = { text, because };
-  outlet.write(() => holdForReception(database, turn, held));
-  return { said: [], held };
+  const kept = keptForReception(database, outlet, turn, held);
+  return { said: [], held: kept ? held : null };
 }
 
 /**
@@ -379,7 +391,7 @@ async function modelAnswer(
   }
   const held = { text, because };
   if (because !== "clinical") {
-    const kept = outlet.write(() => holdForReception(database, turn, held));
+    const kept = keptForReception(database, outlet, turn, held);
     return { said: [], held: kept ? held : null };
   }
   const opened = outlet.write(() => openHeldReply(database, turn, text));

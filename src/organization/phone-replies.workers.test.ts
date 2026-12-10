@@ -160,7 +160,7 @@ describe("a reply typed on the practice's phone", () => {
     expect(fakeMeta.textsSent().map((sent) => sent.text)).toEqual(["Hola Martina."]);
   });
 
-  it("drops a reply a check holds for reception once the phone answers during the check", async () => {
+  it("drops a reply a check holds for reception once the phone answers during the check, though given back", async () => {
     await writes("me confirmás el horario?");
     scriptedModel.script((one) => {
       one.call("judge_messages", { healthQuestion: false, emergency: false });
@@ -183,11 +183,32 @@ describe("a reply typed on the practice's phone", () => {
     await runInDurableObject(world.organization, () => inCheck);
 
     await typedOnThePhone("Sí, mañana a las 12.");
+    expectOk(await world.organization.returnConversation(world.receptionist, { conversationId }));
     release();
     await ran;
 
     expect(fakeMeta.textsSent()).toEqual([]);
     expect(await openHandoffs()).toEqual([]);
+  });
+
+  it("lets the assistant answer a newer message, though Meta delivers a reply typed before it late", async () => {
+    await writes("cuándo es mi turno?");
+    scriptedModel.script((one) => {
+      one.call("judge_messages", { healthQuestion: false, emergency: false });
+      return "Hola Martina.\n\nEl lunes a las 09:00.";
+    });
+    const release = fakeMeta.holdTypingPause(2);
+    const ran = turn();
+    await fakeMeta.typingPaused(world.organization, 3);
+
+    await typedOnThePhone("Hola, ¿cómo estás?", Date.now() - 5 * hour);
+    release();
+    await ran;
+
+    expect(fakeMeta.textsSent().map((sent) => sent.text)).toEqual([
+      "Hola Martina.",
+      "El lunes a las 09:00.",
+    ]);
   });
 
   it("leaves a failed turn's messages to the assistant, which answers an emergency among them", async () => {
