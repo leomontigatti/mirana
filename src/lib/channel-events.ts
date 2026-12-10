@@ -87,12 +87,18 @@ const readers: Readers = {
     }
   },
   edit(event, { messageChanges }) {
-    const { originalId, byBusiness, at, type, text, payload } = event;
-    messageChanges.push({ originalId, byBusiness, at, edited: { type, text, payload } });
+    const { whatsappId, originalId, byBusiness, at, type, text, payload } = event;
+    messageChanges.push({
+      whatsappId,
+      originalId,
+      byBusiness,
+      at,
+      edited: { type, text, payload },
+    });
   },
   revoke(event, { messageChanges }) {
-    const { originalId, byBusiness, at } = event;
-    messageChanges.push({ originalId, byBusiness, at, edited: null });
+    const { whatsappId, originalId, byBusiness, at } = event;
+    messageChanges.push({ whatsappId, originalId, byBusiness, at, edited: null });
   },
   // A status mirana does not store, such as `deleted`, is skipped.
   status(event, { events }) {

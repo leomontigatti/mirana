@@ -47,7 +47,7 @@ import type { Caller } from "#/organization/members.ts";
 import { OrganizationRuntime } from "#/organization/organization-runtime.ts";
 import { organizationIdIn } from "#/organization/whatsapp-connection.ts";
 import { storeChannelEvents } from "#/organization/channel-deliveries.ts";
-import { storeWhatsappEvents } from "#/organization/whatsapp-messages.ts";
+import { storeWebhookEvents } from "#/organization/message-changes.ts";
 import { keepRejectedWebhookEvents } from "#/organization/rejected-webhook-events.ts";
 import { getWhatsappSettings } from "#/organization/whatsapp.ts";
 import { createTemplate, deleteTemplate, editTemplate } from "#/organization/templates.ts";
@@ -73,7 +73,7 @@ export abstract class OrganizationWhatsapp extends OrganizationRuntime {
     if (!organizationIdIn(this.database)) {
       return { ok: false, reason: "notSetUp" } as const;
     }
-    return this.armingOnWrite(() => storeWhatsappEvents(this.database, events));
+    return this.armingOnWrite(() => storeWebhookEvents(this.database, events));
   }
 
   /** The events underthing's channel delivers (`src/server/channel-delivery.ts`, ADR-0019). */

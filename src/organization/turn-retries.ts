@@ -52,13 +52,17 @@ export function retryOrHandOff(
   const now = Date.now();
   const changed = changedSince(database, conversationId, turn.startedAt);
   database.transaction((tx) => {
-    // Its messages all deleted while the model ran: nothing is left to read, or to hand off.
+    // Its messages all deleted while the model ran, and nothing changed: nothing is left to read, or to hand off.
     const left = tx
       .select({ id: whatsappMessage.id })
       .from(whatsappMessage)
       .where(and(inList(whatsappMessage.id, turn.messageIds), isNull(whatsappMessage.deletedAt)))
       .get();
-    if (!left) {
+    if (!left && !changed) {
+      tx.update(conversation)
+        .set({ failedTurns: 0 })
+        .where(eq(conversation.id, conversationId))
+        .run();
       return;
     }
     const { failedTurns } = present(

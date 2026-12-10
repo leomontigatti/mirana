@@ -59,6 +59,8 @@ export interface PhoneReply {
  * for a deletion.
  */
 export interface MessageChange {
+  /** The change's own WhatsApp id. */
+  whatsappId: string;
   /** The WhatsApp id of the message it changes. */
   originalId: string;
   byBusiness: boolean;

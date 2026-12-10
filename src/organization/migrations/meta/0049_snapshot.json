@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "8d0263b7-2d63-4a4c-af2c-4a9337f7f598",
+  "id": "72b0a07b-6f36-4246-940d-877f765b104f",
   "prevId": "fc99eea3-302d-4d91-ba3a-38ef1e4463d5",
   "tables": {
     "appointment": {
@@ -3515,13 +3515,20 @@
       "uniqueConstraints": {},
       "checkConstraints": {}
     },
-    "pending_message_change": {
-      "name": "pending_message_change",
+    "message_change": {
+      "name": "message_change",
       "columns": {
         "id": {
           "name": "id",
           "type": "text",
           "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "whatsapp_id": {
+          "name": "whatsapp_id",
+          "type": "text",
+          "primaryKey": false,
           "notNull": true,
           "autoincrement": false
         },
@@ -3539,6 +3546,13 @@
           "notNull": true,
           "autoincrement": false
         },
+        "applied_at": {
+          "name": "applied_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
         "created_at": {
           "name": "created_at",
           "type": "integer",
@@ -3548,15 +3562,22 @@
         }
       },
       "indexes": {
-        "pending_message_change_original_idx": {
-          "name": "pending_message_change_original_idx",
+        "message_change_whatsapp_id_unique": {
+          "name": "message_change_whatsapp_id_unique",
+          "columns": [
+            "whatsapp_id"
+          ],
+          "isUnique": true
+        },
+        "message_change_original_idx": {
+          "name": "message_change_original_idx",
           "columns": [
             "original_id"
           ],
           "isUnique": false
         },
-        "pending_message_change_created_idx": {
-          "name": "pending_message_change_created_idx",
+        "message_change_created_idx": {
+          "name": "message_change_created_idx",
           "columns": [
             "created_at"
           ],

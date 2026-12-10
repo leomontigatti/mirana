@@ -151,6 +151,36 @@ describe("a message the patient edits", () => {
     expect((await read()).messages.at(-1)).toMatchObject({ text: "el miércoles puedo" });
   });
 
+  it("keeps the later of two edits in the same second when Meta delivers the earlier again", async () => {
+    const sent = await writes("el lunes puedo");
+    const at = Date.now();
+    const earlier = editedText(sent, "el martes puedo", martina, { at });
+    await world.organization.deliverChannelEvents([
+      earlier,
+      editedText(sent, "el miércoles puedo", martina, { at }),
+    ]);
+
+    await world.organization.deliverChannelEvents([earlier]);
+
+    expect((await read()).messages.at(-1)).toMatchObject({ text: "el miércoles puedo" });
+  });
+
+  it("applies an edit that came before its message in the order Meta made them", async () => {
+    await writes("hola");
+    const at = Date.now();
+    const message = incomingText("wamid.antes", "el lunes puedo", martina, at);
+    await world.organization.deliverChannelEvents([
+      editedText(message.whatsappId, "el martes puedo", martina, { at }),
+    ]);
+
+    await world.organization.deliverChannelEvents([
+      message,
+      editedText(message.whatsappId, "el miércoles puedo", martina, { at: at + 1_000 }),
+    ]);
+
+    expect((await read()).messages.at(-1)).toMatchObject({ text: "el miércoles puedo" });
+  });
+
   it("changes nothing when mirana does not have the message", async () => {
     await writes("hola");
 
