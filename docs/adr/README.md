@@ -29,7 +29,8 @@ of it was built, is gone the same way.
   (the channel), `0012-whatsapp-directory-durable-object.md` (finding a number's
   organization), `0006-patient-assistant-on-whatsapp.md` (the model and proposals),
   `0013-reception-reads-every-conversation.md`
-  (who reads a conversation), `0015-staff-answer-in-the-app-only.md` (no Telegram), `0014-reply-buttons-on-the-happy-path.md` (reply
+  (who reads a conversation), `0020-coexistence-the-practice-keeps-the-whatsapp-business-app.md`
+  (the practice keeping the WhatsApp Business app), `0015-staff-answer-in-the-app-only.md` (no Telegram), `0014-reply-buttons-on-the-happy-path.md` (reply
   buttons read by code)
 - Live updates, and why TanStack DB is not adopted: `0016-live-updates-by-signal.md`
 
@@ -61,7 +62,7 @@ of it was built, is gone the same way.
   owned and paid for by the practice, onboarded through Embedded Signup with underthing as
   Tech Provider (ADR-0018); approved templates without buttons and the 24-hour window; the webhook
   stores into the organization's object, whose alarm runs the assistant; a full inbox in
-  the app. Amended: mirana will offer coexistence too (#565).
+  the app. Amended: a practice may keep the WhatsApp Business app instead (ADR-0020).
 - [ADR-0012: A directory Durable Object finds the organization of a WhatsApp number](./0012-whatsapp-directory-durable-object.md) -
   the one object shared across organizations, mapping each connected number and account
   to its organization for the webhook; ids only; chosen over KV (eventually consistent)
@@ -93,3 +94,7 @@ of it was built, is gone the same way.
   hands them over synchronously so Meta's retries are the queue; patients' messages pass
   through and are not stored; the `underthing` repository becomes a workspace with
   `site/`, `channel/` and `contract/`.
+- [ADR-0020: A practice may keep the WhatsApp Business app on its number; a reply typed on the phone holds the conversation](./0020-coexistence-the-practice-keeps-the-whatsapp-business-app.md) -
+  coexistence beside a new number, for the cost; an echo holds the conversation for the
+  phone and closes only reception's handoff; conversations found by WhatsApp user id or
+  phone, patients by phone only; no history or contacts kept. Amends ADR-0010.

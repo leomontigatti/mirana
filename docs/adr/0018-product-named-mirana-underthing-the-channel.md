@@ -38,8 +38,8 @@ and is told of events, through a service binding: both Workers are on one Cloudf
 account ([ADR-0019](./0019-the-channel-contract-between-mirana-and-underthing.md) is that
 contract). mirana itself still uses no coexistence: ADR-0010 holds for it. (Amended
 2026-12-10: no longer so. mirana will offer coexistence too, decided with the business
-owner; what it changes in mirana is to be decided in #565, and the channel's side is in
-ADR-0019.)
+owner; what it changes in mirana is [ADR-0020](./0020-coexistence-the-practice-keeps-the-whatsapp-business-app.md),
+and the channel's side is in ADR-0019.)
 
 The split happens before the first practice connects a number, while no connection
 carries real data, and before App Review is submitted, so the review shows the setup that
