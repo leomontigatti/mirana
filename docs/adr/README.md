@@ -61,7 +61,7 @@ of it was built, is gone the same way.
   owned and paid for by the practice, onboarded through Embedded Signup with underthing as
   Tech Provider (ADR-0018); approved templates without buttons and the 24-hour window; the webhook
   stores into the organization's object, whose alarm runs the assistant; a full inbox in
-  the app.
+  the app. Amended: mirana will offer coexistence too (#565).
 - [ADR-0012: A directory Durable Object finds the organization of a WhatsApp number](./0012-whatsapp-directory-durable-object.md) -
   the one object shared across organizations, mapping each connected number and account
   to its organization for the webhook; ids only; chosen over KV (eventually consistent)

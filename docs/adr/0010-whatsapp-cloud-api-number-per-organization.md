@@ -28,7 +28,7 @@ WhatsApp Business app, no coexistence. Every reply a person writes goes through 
 from the app's inbox or from Telegram.
 (Amended 2026-12-10: mirana will offer coexistence too, with the practice's WhatsApp
 Business app on the number; [ADR-0018](./0018-product-named-mirana-underthing-the-channel.md)
-says so, and what it changes here is decided in its own record.)
+says so, and what it changes here is to be decided in #565.)
 
 The practice owns its WhatsApp Business account and the number, in its own Meta business
 portfolio, adds its own payment method, and Meta bills it directly, in pesos if it
@@ -82,7 +82,7 @@ conversation, and a practitioner reads only the conversations handed to them.
 - **Coexistence** (the WhatsApp Business app on a Cloud API number). Not needed with no
   phone, and it limits the number: groups are not synced, broadcast lists become
   read-only, disappearing messages are off, and throughput is fixed at 20 messages a
-  second.
+  second. (Amended 2026-12-10: no longer rejected; see the note under "A new number".)
 - **A hosted unofficial API**, rejected as in ADR-0006.
 - **Meta Business Agent**, Meta's own agent on the number: US$2 per million tokens,
   about US$0.04–0.05 per message, no free tier. Its replies go straight from Meta's

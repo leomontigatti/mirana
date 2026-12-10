@@ -1,6 +1,9 @@
 # ADR-0012: A directory Durable Object finds the organization of a WhatsApp number
 
 Date: 2026-11-09. Decided by the business owner on 2026-11-07 (#158), built in #159.
+Amended 2026-12-10 ([ADR-0019](./0019-the-channel-contract-between-mirana-and-underthing.md)):
+the directory moves to underthing's channel Worker, and maps each id to a product and
+that product's customer instead of to an organization.
 
 Meta sends every WhatsApp webhook call for every practice to the one Worker route,
 `/api/whatsapp`. The call names the phone number id (and, for a template's status, the
