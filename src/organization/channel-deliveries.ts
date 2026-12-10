@@ -7,7 +7,11 @@ import type { OrganizationCipher } from "#/organization/encryption.ts";
 import { applyWaitingChanges, storeMessageChanges } from "#/organization/message-changes.ts";
 import { storePhoneReplies } from "#/organization/phone-replies.ts";
 import { keepRejectedWebhookEvents } from "#/organization/rejected-webhook-events.ts";
-import { failRefusedConnection, organizationIdIn } from "#/organization/whatsapp-connection.ts";
+import {
+  failRefusedConnection,
+  organizationIdIn,
+  storeConnectionChange,
+} from "#/organization/whatsapp-connection.ts";
 import { storeWhatsappEvents } from "#/organization/whatsapp-messages.ts";
 
 // What underthing's channel delivers to the organization (ADR-0019), stored
@@ -34,7 +38,7 @@ export async function storeChannelEvents(
   if (!organizationIdIn(database)) {
     return { ok: false, reason: "notSetUp" } as const;
   }
-  const { events, phoneReplies, messageChanges, refusedTokens, rejected } =
+  const { events, phoneReplies, messageChanges, refusedTokens, connectionChanges, rejected } =
     readChannelEvents(delivered);
   if (rejected.length > 0) {
     const kept = await keepRejectedWebhookEvents(database, cipherOf, rejected);
@@ -57,10 +61,13 @@ export async function storeChannelEvents(
     storeWhatsappEvents(database, { ...noEvents, statuses: ofEchoes });
   }
   applyWaitingChanges(database);
-  if (refusedTokens.length > 0) {
+  if (refusedTokens.length > 0 || connectionChanges.length > 0) {
     database.transaction((tx) => {
       for (const refused of refusedTokens) {
         failRefusedConnection(tx, refused);
+      }
+      for (const change of connectionChanges) {
+        storeConnectionChange(tx, change);
       }
     });
   }

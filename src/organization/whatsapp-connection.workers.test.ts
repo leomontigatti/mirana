@@ -515,3 +515,108 @@ describe("one change at a time", () => {
     expect(await first).toEqual({ ok: true });
   });
 });
+
+describe("the number leaving the channel (ADR-0020 § Connecting and disconnecting)", () => {
+  const second = 1000;
+
+  beforeEach(async () => {
+    expectOk(await organization.connectWhatsapp(adminCaller, completion()));
+  });
+
+  async function deliver(...events: ChannelEvent[]) {
+    expectOk(await organization.deliverChannelEvents(events));
+  }
+
+  async function notifications() {
+    return expectOk(await organization.listNotifications(adminCaller)).notifications;
+  }
+
+  it("disconnects the number Meta removed, says why to every admin, and sends nothing", async () => {
+    await deliver({
+      kind: "partnerRemoved",
+      reason: "PRIMARY_INACTIVITY",
+      initiatedBy: "SYSTEM",
+      at: 10 * second,
+    });
+
+    expect(await connection()).toMatchObject({
+      state: "disconnected",
+      failureReason: "PRIMARY_INACTIVITY",
+    });
+    expect(await notifications()).toEqual([
+      expect.objectContaining({ kind: "numberLeft", detail: "PRIMARY_INACTIVITY" }),
+    ]);
+    const created = vi.spyOn(fakeChannel, "createTemplate");
+    expect(await callMeta()).toEqual({ ok: false, reason: "notConnected" });
+    expect(created).not.toHaveBeenCalled();
+  });
+
+  it("disconnects a failed connection too, and tells the admins once", async () => {
+    fakeMeta.answerNextWith(401, { error: { message: "Token expired", code: 190 } });
+    await callMeta();
+    await deliverRefusedTokens();
+
+    await deliver(
+      { kind: "partnerRemoved", reason: null, initiatedBy: "USER", at: 10 * second },
+      { kind: "partnerRemoved", reason: null, initiatedBy: "USER", at: 10 * second },
+    );
+
+    expect(await connection()).toMatchObject({
+      state: "disconnected",
+      failureReason: "PARTNER_REMOVED",
+    });
+    expect((await notifications()).map((row) => row.kind)).toEqual(["numberLeft"]);
+    expectOk(await organization.disconnectWhatsapp(adminCaller));
+    expect(fakeChannel.holdsConnection(organizationId)).toBe(false);
+  });
+
+  it("connects again a number that came back to the platform", async () => {
+    await deliver(
+      { kind: "accountOffboarded", at: 10 * second },
+      { kind: "accountReconnected", at: 20 * second },
+    );
+
+    expect(await connection()).toMatchObject({ state: "connected", failureReason: null });
+  });
+
+  it("does not take back a number the practice removed when an offboarding ends", async () => {
+    await deliver(
+      { kind: "accountOffboarded", at: 10 * second },
+      {
+        kind: "partnerRemoved",
+        reason: "ACCOUNT_DISCONNECTED",
+        initiatedBy: "USER",
+        at: 20 * second,
+      },
+      { kind: "accountReconnected", at: 30 * second },
+    );
+
+    expect(await connection()).toMatchObject({
+      state: "disconnected",
+      failureReason: "ACCOUNT_DISCONNECTED",
+    });
+  });
+
+  it("drops a repeated offboarding older than the reconnection applied, and applies a tie", async () => {
+    await deliver(
+      { kind: "accountOffboarded", at: 10 * second },
+      { kind: "accountReconnected", at: 20 * second },
+    );
+    await deliver({ kind: "accountOffboarded", at: 10 * second });
+
+    expect(await connection()).toMatchObject({ state: "connected" });
+
+    await deliver({ kind: "accountOffboarded", at: 20 * second });
+
+    expect(await connection()).toMatchObject({ state: "disconnected" });
+  });
+
+  it("forgets why it left once an admin disconnects it", async () => {
+    await deliver({ kind: "accountOffboarded", at: 10 * second });
+    expectOk(await organization.disconnectWhatsapp(adminCaller));
+
+    await deliver({ kind: "accountReconnected", at: 20 * second });
+
+    expect(await connection()).toMatchObject({ state: "disconnected", failureReason: null });
+  });
+});

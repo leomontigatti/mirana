@@ -1,6 +1,6 @@
 import type { Connection, WhatsappChannel } from "@underthing/contract";
 import { and, eq } from "drizzle-orm";
-import type { RefusedToken } from "#/lib/channel-events.ts";
+import type { ConnectionChange, RefusedToken } from "#/lib/channel-events.ts";
 import { errorClass, log } from "#/lib/log.ts";
 
 import { signupCompletionSchema } from "#/lib/whatsapp.ts";
@@ -9,11 +9,18 @@ import type { SignupCompletion } from "#/lib/whatsapp.ts";
 import { recordAudit } from "#/organization/audit.ts";
 import { inList } from "#/organization/database.ts";
 import type { Database, Writer } from "#/organization/database.ts";
+import { recordIfNotOlder } from "#/organization/event-times.ts";
 import type { Acting } from "#/organization/members.ts";
+import { notifyAdmins } from "#/organization/notifications.ts";
 import { organization } from "#/organization/schema.ts";
 import type { ChannelCustomer, MissingSetting } from "#/organization/whatsapp-cloud.ts";
 import { whatsappConnection } from "#/organization/whatsapp-schema.ts";
-import { activeHold, endHold, forgetOtherRestrictions } from "#/organization/whatsapp-limits.ts";
+import {
+  activeHold,
+  endHold,
+  forgetOtherRestrictions,
+  waitingCount,
+} from "#/organization/whatsapp-limits.ts";
 
 // The organization's WhatsApp number, connected through Meta's Embedded
 // Signup v4 (ADR-0010 § A new number, owned by the practice), which
@@ -48,6 +55,60 @@ export function failRefusedConnection(tx: Writer, refused: RefusedToken) {
       ),
     )
     .run();
+}
+
+/** Meta's word for a coexistence number that left the platform, kept as why it left. */
+const offboarded = "ACCOUNT_OFFBOARDED";
+
+/** Kept as why the number left when Meta gave no word for a removal. */
+const partnerRemoved = "PARTNER_REMOVED";
+
+/**
+ * Whether a disconnected connection left the channel on its own, which keeps
+ * Meta's word for why, rather than by an admin's disconnection, which keeps none.
+ */
+function leftOnItsOwn(row: Pick<ConnectionRow, "state" | "failureReason">) {
+  return row.state === "disconnected" && row.failureReason !== null;
+}
+
+/**
+ * The number left the channel or came back to it (ADR-0020 § Connecting and
+ * disconnecting). Leaving disconnects the connection, failed or not, keeping
+ * Meta's word for why, and tells every active admin. Only a number that left
+ * the platform comes back on its own; one the practice or Meta removed is
+ * connected again by signup. The channel delivers no event of an earlier
+ * connection, and one older than the newest applied is dropped.
+ */
+export function storeConnectionChange(tx: Writer, change: ConnectionChange) {
+  if (!recordIfNotOlder(tx, "connection", change.at)) {
+    return;
+  }
+  if (change.kind === "accountReconnected") {
+    tx.update(whatsappConnection)
+      .set({ state: "connected", failureReason: null })
+      .where(
+        and(
+          eq(whatsappConnection.state, "disconnected"),
+          eq(whatsappConnection.failureReason, offboarded),
+        ),
+      )
+      .run();
+    return;
+  }
+  const row = tx.select().from(whatsappConnection).get();
+  // An admin's disconnection is final: what Meta says after it changes nothing.
+  if (!row || (row.state === "disconnected" && !leftOnItsOwn(row))) {
+    return;
+  }
+  const why = change.kind === "accountOffboarded" ? offboarded : (change.reason ?? partnerRemoved);
+  tx.update(whatsappConnection).set({ state: "disconnected", failureReason: why }).run();
+  if (row.state !== "disconnected" || row.failureReason !== why) {
+    notifyAdmins(tx, {
+      kind: "numberLeft",
+      detail: why,
+      waiting: waitingCount(tx, { until: null }),
+    });
+  }
 }
 
 /**
@@ -264,7 +325,8 @@ export class WhatsappNumber implements ChannelCustomer {
   async #disconnect(acting: Acting) {
     const row = this.#row();
     const organizationId = organizationIdIn(this.#database);
-    if (!row || row.state === "disconnected" || !organizationId) {
+    // One that left on its own is still the channel's: the admin can have it forget it.
+    if (!row || (row.state === "disconnected" && !leftOnItsOwn(row)) || !organizationId) {
       return { ok: false, reason: "notConnected" } as const;
     }
     await this.#channel.disconnect(organizationId);

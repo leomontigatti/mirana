@@ -14,6 +14,8 @@ export const notificationKinds = [
   "numberOtherRestricted",
   "numberRateLimited",
   "messagingLimitLowered",
+  /** The number left mirana, by Meta's word for why in `detail` (ADR-0020 § Connecting and disconnecting). */
+  "numberLeft",
   "handoff",
   "handoffReminder",
   "replyNotDelivered",
