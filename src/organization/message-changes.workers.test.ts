@@ -12,7 +12,13 @@ import {
   scriptedModel,
   setUpBookingWorld,
 } from "#/organization/organization.test-support.ts";
-import { echoedText, editedText, revoked, whatsappUser } from "#/test-support/channel.ts";
+import {
+  echoedText,
+  editedText,
+  incomingText,
+  revoked,
+  whatsappUser,
+} from "#/test-support/channel.ts";
 
 // A message edited or deleted on WhatsApp (ADR-0020 § The patient's edits and
 // deletions): the conversation shows it as WhatsApp does, its first words stay
@@ -133,6 +139,18 @@ describe("a message the patient edits", () => {
     expect((await read()).messages.at(-1)).toMatchObject({ text: "el miércoles puedo" });
   });
 
+  it("shows the later of two edits Meta stamps in the same second", async () => {
+    const sent = await writes("el lunes puedo");
+    const at = Date.now();
+
+    await world.organization.deliverChannelEvents([
+      editedText(sent, "el martes puedo", martina, { at }),
+      editedText(sent, "el miércoles puedo", martina, { at }),
+    ]);
+
+    expect((await read()).messages.at(-1)).toMatchObject({ text: "el miércoles puedo" });
+  });
+
   it("changes nothing when mirana does not have the message", async () => {
     await writes("hola");
 
@@ -208,6 +226,20 @@ describe("a message the patient deletes", () => {
     await ran;
 
     expect(fakeMeta.textsSent().map((one) => one.text)).toEqual(["Listo, quedó confirmado."]);
+  });
+
+  it("is deleted though Meta delivers the deletion before the message", async () => {
+    await writes("hola");
+    judged();
+    await turn();
+    const message = incomingText("wamid.antes", "me equivoqué de chat", martina, Date.now());
+
+    await world.organization.deliverChannelEvents([revoked(message.whatsappId, martina)]);
+    await world.organization.deliverChannelEvents([message]);
+    await turn();
+
+    expect((await read()).messages.at(-1)).toMatchObject({ text: null, deleted: true });
+    expect(scriptedModel.turns).toHaveLength(1);
   });
 
   it("starts no turn when it was the only message waiting", async () => {

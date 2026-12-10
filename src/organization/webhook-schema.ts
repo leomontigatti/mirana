@@ -1,5 +1,7 @@
 import { index, sqliteTable, text } from "drizzle-orm/sqlite-core";
 
+import type { MessageChange } from "#/lib/whatsapp-messages.ts";
+
 import { id, timestamps } from "#/organization/schema-columns.ts";
 
 // What the object keeps of Meta's webhook calls beyond their events, in a
@@ -29,4 +31,24 @@ export const rejectedWebhookEvent = sqliteTable(
     createdAt: timestamps.createdAt,
   },
   (table) => [index("rejected_webhook_event_created_idx").on(table.createdAt)],
+);
+
+/**
+ * An edit or deletion that came before the message it changes
+ * (`src/organization/message-changes.ts`): applied once the message is
+ * stored, and dropped once Meta would no longer deliver it.
+ */
+export const pendingMessageChange = sqliteTable(
+  "pending_message_change",
+  {
+    id: id(),
+    /** The WhatsApp id of the message it changes. */
+    originalId: text("original_id").notNull(),
+    change: text("change", { mode: "json" }).$type<MessageChange>().notNull(),
+    createdAt: timestamps.createdAt,
+  },
+  (table) => [
+    index("pending_message_change_original_idx").on(table.originalId),
+    index("pending_message_change_created_idx").on(table.createdAt),
+  ],
 );

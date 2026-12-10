@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "4f997801-a7a3-468c-bc25-fc566be85f48",
+  "id": "8d0263b7-2d63-4a4c-af2c-4a9337f7f598",
   "prevId": "fc99eea3-302d-4d91-ba3a-38ef1e4463d5",
   "tables": {
     "appointment": {
@@ -3506,6 +3506,59 @@
           "name": "transcription_usage_day_idx",
           "columns": [
             "day"
+          ],
+          "isUnique": false
+        }
+      },
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {}
+    },
+    "pending_message_change": {
+      "name": "pending_message_change",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "original_id": {
+          "name": "original_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "change": {
+          "name": "change",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "pending_message_change_original_idx": {
+          "name": "pending_message_change_original_idx",
+          "columns": [
+            "original_id"
+          ],
+          "isUnique": false
+        },
+        "pending_message_change_created_idx": {
+          "name": "pending_message_change_created_idx",
+          "columns": [
+            "created_at"
           ],
           "isUnique": false
         }
