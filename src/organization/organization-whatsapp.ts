@@ -1,3 +1,6 @@
+import type { ChannelEvent } from "@underthing/contract";
+
+import { readChannelEvents } from "#/lib/channel-events.ts";
 import type { CommunicationRulesInput } from "#/lib/communication-rules.ts";
 import type {
   LateReplyReference,
@@ -74,11 +77,24 @@ export abstract class OrganizationWhatsapp extends OrganizationRuntime {
   }
 
   /**
+   * The events underthing's channel delivers (`src/server/channel-delivery.ts`,
+   * ADR-0019): the elements to keep sealed first, so a refusal leaves both
+   * for the channel's retry, then the events, each stored once; refused as
+   * `storeWhatsappEvents` refuses.
+   */
+  async deliverChannelEvents(delivered: readonly ChannelEvent[]) {
+    const { events, rejected } = readChannelEvents(delivered);
+    const kept =
+      rejected.length > 0 ? await this.storeRejectedWebhookEvents(rejected) : { ok: true as const };
+    return kept.ok ? this.storeWhatsappEvents(events) : kept;
+  }
+
+  /**
    * The elements of Meta's webhook call the Worker could not read
    * (`src/organization/rejected-webhook-events.ts`), refused as
    * `storeWhatsappEvents` refuses.
    */
-  storeRejectedWebhookEvents(rejected: RejectedWebhookElement[]) {
+  storeRejectedWebhookEvents(rejected: (RejectedWebhookElement & { key?: string })[]) {
     return this.armingOnWrite(() =>
       keepRejectedWebhookEvents(this.database, this.cipher, rejected),
     );

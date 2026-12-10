@@ -16,6 +16,12 @@ export const rejectedWebhookEvent = sqliteTable(
   "rejected_webhook_event",
   {
     id: id(),
+    /**
+     * The channel's key for the element (ADR-0019), so the same element
+     * delivered again is kept once; `null` for one Meta's webhook gave mirana
+     * directly, which Meta never sends again once answered.
+     */
+    key: text("key").unique(),
     /** The element's JSON, sealed. */
     element: text("element").notNull(),
     /** Where in the element the shape broke, as Zod's issue paths: keys and indexes, no values. */

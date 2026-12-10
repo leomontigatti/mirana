@@ -1,7 +1,10 @@
 import handler from "@tanstack/react-start/server-entry";
+import { WorkerEntrypoint } from "cloudflare:workers";
+import type { ChannelProduct, Delivery } from "@underthing/contract";
 
 import { authMode } from "#/server/caller.ts";
 import type { WorkerEnv } from "#/server/caller.ts";
+import { deliverWhatsappEvents } from "#/server/channel-delivery.ts";
 
 export { Organization } from "#/organization/organization.ts";
 export { WhatsappDirectory } from "#/server/whatsapp-directory.ts";
@@ -14,3 +17,10 @@ export default {
     return handler.fetch(request);
   },
 } satisfies ExportedHandler<WorkerEnv>;
+
+/** What underthing's WhatsApp channel calls, through its service binding to this Worker (ADR-0019). */
+export class WhatsappChannelProduct extends WorkerEntrypoint<WorkerEnv> implements ChannelProduct {
+  deliverWhatsappEvents(delivery: Delivery) {
+    return deliverWhatsappEvents(this.env, delivery);
+  }
+}
