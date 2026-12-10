@@ -1,4 +1,4 @@
-import { and, desc, eq, gte, isNotNull, lt } from "drizzle-orm";
+import { and, desc, eq, gte, isNotNull, isNull, lt } from "drizzle-orm";
 import type { SQLWrapper } from "drizzle-orm";
 
 import { isOneOf } from "#/lib/is-one-of.ts";
@@ -222,6 +222,8 @@ export function answeredMessage(
         eq(whatsappMessage.conversationId, conversationId),
         eq(whatsappMessage.direction, "incoming"),
         isNotNull(whatsappMessage.judgement),
+        // A message the patient deleted answered nothing.
+        isNull(whatsappMessage.deletedAt),
         gte(whatsappMessage.sentAt, latest.sentAt),
         // A photo is reception's and a reaction no answer: the words after either are still the answer.
         notInList(whatsappMessage.type, [...mediaTypes, reactionType]),

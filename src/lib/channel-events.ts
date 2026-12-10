@@ -4,6 +4,7 @@ import { isOneOf } from "#/lib/is-one-of.ts";
 import { whatsappMessageStatuses } from "#/lib/whatsapp-messages.ts";
 import type {
   IncomingWhatsappMessage,
+  MessageChange,
   PhoneReply,
   RejectedWebhookElement,
   WhatsappEvents,
@@ -21,6 +22,8 @@ interface ReadChannelEvents {
   events: WhatsappEvents;
   /** The messages staff typed on the practice's phone (ADR-0020). */
   phoneReplies: PhoneReply[];
+  /** The messages edited or deleted on WhatsApp. */
+  messageChanges: MessageChange[];
   rejected: (RejectedWebhookElement & { key: string })[];
 }
 
@@ -83,6 +86,20 @@ const readers: Readers = {
       phoneReplies.push({ ...reply, to: to.phone });
     }
   },
+  edit(event, { messageChanges }) {
+    const { whatsappId, originalId, byBusiness, at, type, text, payload } = event;
+    messageChanges.push({
+      whatsappId,
+      originalId,
+      byBusiness,
+      at,
+      edited: { type, text, payload },
+    });
+  },
+  revoke(event, { messageChanges }) {
+    const { whatsappId, originalId, byBusiness, at } = event;
+    messageChanges.push({ whatsappId, originalId, byBusiness, at, edited: null });
+  },
   // A status mirana does not store, such as `deleted`, is skipped.
   status(event, { events }) {
     if (isOneOf(whatsappMessageStatuses, event.status)) {
@@ -131,6 +148,7 @@ export function readChannelEvents(delivered: readonly ChannelEvent[]): ReadChann
       numberEvents: [],
     },
     phoneReplies: [],
+    messageChanges: [],
     rejected: [],
   };
   for (const event of delivered) {

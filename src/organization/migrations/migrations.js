@@ -48,6 +48,7 @@ import m0045 from './0045_organization.sql';
 import m0046 from './0046_organization.sql';
 import m0047 from './0047_organization.sql';
 import m0048 from './0048_organization.sql';
+import m0049 from './0049_organization.sql';
 
   export default {
     journal,
@@ -100,7 +101,8 @@ m0044,
 m0045,
 m0046,
 m0047,
-m0048
+m0048,
+m0049
     }
   }
   

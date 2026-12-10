@@ -97,7 +97,8 @@ export async function transcribeVoiceNotes(
     database.transaction((tx) => {
       tx.update(whatsappMessage)
         .set({ text: withoutWhisperCredits(transcript.text) })
-        .where(eq(whatsappMessage.id, note.id))
+        // Not into a note the patient deleted while it was transcribed: its words are gone.
+        .where(and(eq(whatsappMessage.id, note.id), isNull(whatsappMessage.deletedAt)))
         .run();
       recordTranscription(tx, {
         model: transcriptionModelId,

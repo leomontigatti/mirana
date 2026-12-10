@@ -162,6 +162,10 @@ export const whatsappMessage = sqliteTable(
      * reply was written, a phone's was typed as Meta says; none for the rest.
      */
     writtenAt: instant("written_at"),
+    /** When Meta says it was last edited on WhatsApp; its first words stay in the audit log only. */
+    editedAt: instant("edited_at"),
+    /** When Meta says it was deleted on WhatsApp; its words and payload are gone, kept in the audit log only. */
+    deletedAt: instant("deleted_at"),
     ...timestamps,
   },
   (table) => [index("whatsapp_message_conversation_idx").on(table.conversationId, table.sentAt)],

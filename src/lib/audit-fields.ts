@@ -8,6 +8,12 @@
  */
 export const assistantUserId = "assistant";
 
+/**
+ * Who an entry names for a message edited or deleted on WhatsApp (ADR-0020):
+ * the patient, or staff on the practice's phone, whom Meta does not name.
+ */
+export const whatsappUserId = "whatsapp";
+
 /** A field's value as the log keeps it: a `Date` becomes its ISO string. */
 export type AuditValue = string | number | boolean | null;
 

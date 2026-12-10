@@ -12,7 +12,8 @@ import { handoff, whatsappMessage } from "#/organization/whatsapp-schema.ts";
 // since one to reception opened reached the patient, or, for a phone reply, a
 // newer one of their kind replaced them; and its writer is told, with a link
 // to the conversation. The message keeps its `failed` status, which
-// the inbox shows. Called inside the transaction that stores the status.
+// the inbox shows. Called inside the transaction that stores the status. A
+// reply deleted on WhatsApp reopens its handoffs the same way, untold.
 
 /** The reply that answered a handoff. */
 const answer = alias(whatsappMessage, "answer");
@@ -75,6 +76,8 @@ function personAnsweredSince(tx: Writer, conversationId: string, openedAt: numbe
       and(
         eq(whatsappMessage.conversationId, conversationId),
         sentByAPerson,
+        // Deleted on WhatsApp: staff took it back.
+        isNull(whatsappMessage.deletedAt),
         gte(sql`coalesce(${whatsappMessage.writtenAt}, ${whatsappMessage.sentAt})`, openedAt),
         or(isNull(whatsappMessage.status), ne(whatsappMessage.status, "failed")),
       ),
@@ -85,7 +88,8 @@ function personAnsweredSince(tx: Writer, conversationId: string, openedAt: numbe
 
 /**
  * The handoffs `reply` left closed: those it answered, and those to reception
- * another failed person's reply answered, which `reply` kept closed.
+ * another person's reply that failed or was deleted answered, which `reply`
+ * kept closed.
  */
 function closedBy(tx: Writer, reply: { id: string; conversationId: string }) {
   const failedReplies = tx
@@ -95,7 +99,7 @@ function closedBy(tx: Writer, reply: { id: string; conversationId: string }) {
       and(
         eq(whatsappMessage.conversationId, reply.conversationId),
         sentByAPerson,
-        eq(whatsappMessage.status, "failed"),
+        or(eq(whatsappMessage.status, "failed"), isNotNull(whatsappMessage.deletedAt)),
       ),
     );
   return (
@@ -176,5 +180,25 @@ function reopenClosedBy(tx: Writer, reply: { id: string; conversationId: string 
         .where(eq(handoff.id, one.id))
         .run();
     }
+  }
+}
+
+/**
+ * Reopens the handoffs a person's reply deleted on WhatsApp left closed, as
+ * a failed one's: staff took it back. Called once its deletion is applied;
+ * does nothing for any other message.
+ */
+export function settleDeletedReply(tx: Writer, messageId: string) {
+  const deleted = tx
+    .select({
+      id: whatsappMessage.id,
+      conversationId: whatsappMessage.conversationId,
+      sentFromPhone: whatsappMessage.sentFromPhone,
+    })
+    .from(whatsappMessage)
+    .where(and(eq(whatsappMessage.id, messageId), sentByAPerson))
+    .get();
+  if (deleted !== undefined) {
+    reopenClosedBy(tx, deleted);
   }
 }

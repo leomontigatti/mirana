@@ -2,7 +2,9 @@ import type {
   ChannelEvent,
   Delivery,
   EchoedMessage,
+  EditedMessage,
   IncomingMessage,
+  RevokedMessage,
   WhatsappUser,
 } from "@underthing/contract";
 import { contractVersion } from "@underthing/contract";
@@ -50,6 +52,43 @@ export function echoedText(
     type: "text",
     text,
     payload: JSON.stringify({ id: whatsappId, type: "text", text: { body: text } }),
+  };
+}
+
+/** `originalId`'s text, edited on WhatsApp to `text` by `user`, or by the business on its phone. */
+export function editedText(
+  originalId: string,
+  text: string,
+  user: WhatsappUser,
+  { byBusiness = false, at = Date.now() } = {},
+): EditedMessage {
+  const whatsappId = `wamid.edit-${crypto.randomUUID()}`;
+  return {
+    kind: "edit",
+    whatsappId,
+    originalId,
+    user,
+    byBusiness,
+    at,
+    type: "text",
+    text,
+    payload: JSON.stringify({ id: whatsappId, type: "text", text: { body: text } }),
+  };
+}
+
+/** `originalId` deleted on WhatsApp by `user`, or by the business on its phone. */
+export function revoked(
+  originalId: string,
+  user: WhatsappUser,
+  { byBusiness = false, at = Date.now() } = {},
+): RevokedMessage {
+  return {
+    kind: "revoke",
+    whatsappId: `wamid.revoke-${crypto.randomUUID()}`,
+    originalId,
+    user,
+    byBusiness,
+    at,
   };
 }
 

@@ -65,6 +65,10 @@ export interface InboxMessage {
   sentBy: string | null;
   /** Whether staff typed it on the practice's phone, in the WhatsApp Business app (ADR-0020). */
   fromPhone: boolean;
+  /** Whether it was edited on WhatsApp; `text` is its latest words. */
+  edited: boolean;
+  /** Whether it was deleted on WhatsApp; it has no words or media left. */
+  deleted: boolean;
   /** A patient's voice note, photo, video or file, which the inbox opens from Meta; `null` for words alone. */
   media: MessageMedia | null;
   /** The patient's reaction shown under it, its emoji; `null` for none. */
@@ -145,6 +149,8 @@ export const messageColumns = {
   judgement: whatsappMessage.judgement,
   payload: whatsappMessage.payload,
   sentFromPhone: whatsappMessage.sentFromPhone,
+  editedAt: whatsappMessage.editedAt,
+  deletedAt: whatsappMessage.deletedAt,
 };
 
 type MessageRow = Pick<typeof whatsappMessage.$inferSelect, keyof typeof messageColumns> & {
@@ -163,7 +169,9 @@ export function asRead(row: MessageRow, reaction: string | null = null): InboxMe
     judgement,
     sentBy: row.senderName ?? null,
     fromPhone: row.sentFromPhone,
-    media: messageMediaOf(row),
+    edited: row.editedAt !== null,
+    deleted: row.deletedAt !== null,
+    media: row.deletedAt === null ? messageMediaOf(row) : null,
     reaction,
   };
 }

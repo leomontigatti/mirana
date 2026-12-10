@@ -52,6 +52,19 @@ export function retryOrHandOff(
   const now = Date.now();
   const changed = changedSince(database, conversationId, turn.startedAt);
   database.transaction((tx) => {
+    // Its messages all deleted while the model ran, and nothing changed: nothing is left to read, or to hand off.
+    const left = tx
+      .select({ id: whatsappMessage.id })
+      .from(whatsappMessage)
+      .where(and(inList(whatsappMessage.id, turn.messageIds), isNull(whatsappMessage.deletedAt)))
+      .get();
+    if (!left && !changed) {
+      tx.update(conversation)
+        .set({ failedTurns: 0 })
+        .where(eq(conversation.id, conversationId))
+        .run();
+      return;
+    }
     const { failedTurns } = present(
       tx
         .select({ failedTurns: conversation.failedTurns })
@@ -144,12 +157,19 @@ export function answeredByPerson(tx: Writer, conversationId: string, upTo: numbe
  * ran (`answeredByPerson`): the turn then acts on nothing and says nothing,
  * since its words were answered after it read them. A message among them
  * newer than the answer waits for a turn of its own (`turnForTheRest`).
+ * One the patient deleted meanwhile was answered by nobody: the turn goes on.
  */
 export function answeredMeanwhile(database: Writer, messageIds: string[]) {
   const judged = database
     .select({ id: whatsappMessage.id })
     .from(whatsappMessage)
-    .where(and(inList(whatsappMessage.id, messageIds), isNotNull(whatsappMessage.judgement)))
+    .where(
+      and(
+        inList(whatsappMessage.id, messageIds),
+        isNotNull(whatsappMessage.judgement),
+        isNull(whatsappMessage.deletedAt),
+      ),
+    )
     .get();
   return judged !== undefined;
 }

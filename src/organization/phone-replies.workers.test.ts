@@ -7,13 +7,15 @@ import {
   at,
   expectOk,
   fakeMeta,
+  inStorage,
   patientReacts,
   patientWrites,
   scriptedModel,
   setUpBookingWorld,
 } from "#/organization/organization.test-support.ts";
 import type { Caller } from "#/organization/members.ts";
-import { echoedText, whatsappUser } from "#/test-support/channel.ts";
+import { handoff } from "#/organization/whatsapp-schema.ts";
+import { echoedText, revoked, whatsappUser } from "#/test-support/channel.ts";
 
 // A reply typed on the practice's phone, in the WhatsApp Business app beside
 // mirana (ADR-0020 § A reply typed on the phone): it reaches mirana as an
@@ -492,6 +494,116 @@ describe("a reply typed on the practice's phone", () => {
     await world.organization.deliverChannelEvents([failed("wamid.del-telefono")]);
 
     expect(await openHandoffs()).toEqual([]);
+  });
+
+  it("reopens a handoff an inbox reply answered when it fails, though the phone replied and deleted it since", async () => {
+    await handedOff(false);
+    expectOk(await world.organization.takeOverConversation(world.receptionist, { conversationId }));
+    await repliedFromTheInbox("wamid.del-inbox", "Ya te ayudo.");
+    await world.organization.deliverChannelEvents([
+      echoedText("wamid.del-telefono", "Hola.", whatsappUser(martinaPhone)),
+    ]);
+    await world.organization.deliverChannelEvents([
+      revoked("wamid.del-telefono", whatsappUser(martinaPhone), { byBusiness: true }),
+    ]);
+
+    await world.organization.deliverChannelEvents([failed("wamid.del-inbox")]);
+
+    expect(await openHandoffs()).toMatchObject([{ forPractitioner: false }]);
+  });
+
+  it("reopens the handoff it closed when deleted on the phone", async () => {
+    await handedOff(false);
+    await world.organization.deliverChannelEvents([
+      echoedText("wamid.del-telefono", "Hola.", whatsappUser(martinaPhone)),
+    ]);
+
+    await world.organization.deliverChannelEvents([
+      revoked("wamid.del-telefono", whatsappUser(martinaPhone), { byBusiness: true }),
+    ]);
+
+    expect(await openHandoffs()).toMatchObject([{ forPractitioner: false }]);
+  });
+
+  it("keeps the handoff it closed closed when deleted on the phone, as an inbox reply answered it since", async () => {
+    await handedOff(false);
+    await world.organization.deliverChannelEvents([
+      echoedText("wamid.del-telefono", "Hola.", whatsappUser(martinaPhone)),
+    ]);
+    expectOk(await world.organization.takeOverConversation(world.receptionist, { conversationId }));
+    await repliedFromTheInbox("wamid.del-inbox", "Perdón, ya te ayudo.");
+
+    await world.organization.deliverChannelEvents([
+      revoked("wamid.del-telefono", whatsappUser(martinaPhone), { byBusiness: true }),
+    ]);
+
+    expect(await openHandoffs()).toEqual([]);
+  });
+
+  it.each([
+    ["before it", false],
+    ["with it", true],
+  ])(
+    "leaves the handoff it would have closed open, with its held reply, when its deletion comes %s",
+    async (_when, together) => {
+      await handedOff(false);
+      await inStorage(world.organization, (database) =>
+        database
+          .update(handoff)
+          .set({ heldReply: "Te espero mañana.", heldBecause: "clinical" })
+          .run(),
+      );
+      const echo = echoedText("wamid.del-telefono", "Hola.", whatsappUser(martinaPhone));
+      const deletion = revoked("wamid.del-telefono", whatsappUser(martinaPhone), {
+        byBusiness: true,
+      });
+
+      if (together) {
+        await world.organization.deliverChannelEvents([echo, deletion]);
+      } else {
+        await world.organization.deliverChannelEvents([deletion]);
+        await world.organization.deliverChannelEvents([echo]);
+      }
+
+      expect(await openHandoffs()).toMatchObject([{ heldReply: "Te espero mañana." }]);
+    },
+  );
+
+  it("keeps a handoff it closed closed once a newer one replaced it, when deleted with a later inbox reply's failure", async () => {
+    await handedOff(false);
+    await world.organization.deliverChannelEvents([
+      echoedText("wamid.del-telefono", "Hola.", whatsappUser(martinaPhone)),
+    ]);
+    expectOk(await world.organization.returnConversation(world.receptionist, { conversationId }));
+    vi.setSystemTime(Date.now() + 60_000);
+    await handedOff(false);
+    await closedWithoutReply();
+    vi.setSystemTime(Date.now() + 60_000);
+    expectOk(await world.organization.takeOverConversation(world.receptionist, { conversationId }));
+    await repliedFromTheInbox("wamid.del-inbox", "¿Seguís ahí?");
+
+    await world.organization.deliverChannelEvents([
+      revoked("wamid.del-telefono", whatsappUser(martinaPhone), { byBusiness: true }),
+      failed("wamid.del-inbox"),
+    ]);
+
+    expect(await openHandoffs()).toEqual([]);
+  });
+
+  it("reopens a handoff an inbox reply answered when it fails with the phone's reply deleted in the same delivery", async () => {
+    await handedOff(false);
+    expectOk(await world.organization.takeOverConversation(world.receptionist, { conversationId }));
+    await repliedFromTheInbox("wamid.del-inbox", "Ya te ayudo.");
+    await world.organization.deliverChannelEvents([
+      echoedText("wamid.del-telefono", "Hola.", whatsappUser(martinaPhone)),
+    ]);
+
+    await world.organization.deliverChannelEvents([
+      failed("wamid.del-inbox"),
+      revoked("wamid.del-telefono", whatsappUser(martinaPhone), { byBusiness: true }),
+    ]);
+
+    expect(await openHandoffs()).toMatchObject([{ forPractitioner: false }]);
   });
 
   it("leaves a handoff to the practitioner open", async () => {
