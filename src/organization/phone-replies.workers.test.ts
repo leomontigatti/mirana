@@ -510,6 +510,35 @@ describe("a reply typed on the practice's phone", () => {
     expect(await openHandoffs()).toMatchObject([{ forPractitioner: false }]);
   });
 
+  it("reopens the handoff it closed when deleted on the phone", async () => {
+    await handedOff(false);
+    await world.organization.deliverChannelEvents([
+      echoedText("wamid.del-telefono", "Hola.", whatsappUser(martinaPhone)),
+    ]);
+
+    await world.organization.deliverChannelEvents([
+      revoked("wamid.del-telefono", whatsappUser(martinaPhone), { byBusiness: true }),
+    ]);
+
+    expect(await openHandoffs()).toMatchObject([{ forPractitioner: false }]);
+  });
+
+  it("reopens a handoff an inbox reply answered when it fails with the phone's reply deleted in the same delivery", async () => {
+    await handedOff(false);
+    expectOk(await world.organization.takeOverConversation(world.receptionist, { conversationId }));
+    await repliedFromTheInbox("wamid.del-inbox", "Ya te ayudo.");
+    await world.organization.deliverChannelEvents([
+      echoedText("wamid.del-telefono", "Hola.", whatsappUser(martinaPhone)),
+    ]);
+
+    await world.organization.deliverChannelEvents([
+      failed("wamid.del-inbox"),
+      revoked("wamid.del-telefono", whatsappUser(martinaPhone), { byBusiness: true }),
+    ]);
+
+    expect(await openHandoffs()).toMatchObject([{ forPractitioner: false }]);
+  });
+
   it("leaves a handoff to the practitioner open", async () => {
     await handedOff(true);
 

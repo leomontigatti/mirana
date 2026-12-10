@@ -8,6 +8,7 @@ import { present } from "#/lib/present.ts";
 import { recordAudit } from "#/organization/audit.ts";
 import { inList } from "#/organization/database.ts";
 import type { Database, Writer } from "#/organization/database.ts";
+import { settleDeletedReply } from "#/organization/failed-replies.ts";
 import { holdForThePhone } from "#/organization/phone-replies.ts";
 import { messageChange } from "#/organization/webhook-schema.ts";
 import { storeWhatsappEvents } from "#/organization/whatsapp-messages.ts";
@@ -98,6 +99,7 @@ function applyChange(tx: Writer, change: MessageChange) {
       .where(eq(whatsappMessage.id, message.id))
       .run();
     recordAudit(tx, whatsappUserId, { ...entry, action: "delete", after: null });
+    settleDeletedReply(tx, message.id);
   }
   if (change.byBusiness) {
     holdForThePhone(tx, message.conversationId, change.at);
