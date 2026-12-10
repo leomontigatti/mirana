@@ -1,0 +1,36 @@
+import type { ChannelEvent } from "@underthing/contract";
+
+import { readChannelEvents } from "#/lib/channel-events.ts";
+
+import type { Database } from "#/organization/database.ts";
+import type { OrganizationCipher } from "#/organization/encryption.ts";
+import { keepRejectedWebhookEvents } from "#/organization/rejected-webhook-events.ts";
+import { organizationIdIn } from "#/organization/whatsapp-connection.ts";
+import { storeWhatsappEvents } from "#/organization/whatsapp-messages.ts";
+
+// What underthing's channel delivers to the organization (ADR-0019), stored
+// before the call returns: a refusal has the channel, or Meta, send it again.
+
+/**
+ * Stores a delivery: the elements to keep sealed first, so a refusal leaves
+ * both for the retry, then the events, each stored once. Refused by an object
+ * no organization was set up in, so a stale mapping fails loudly.
+ */
+export async function storeChannelEvents(
+  database: Database,
+  cipherOf: (organizationId: string) => Promise<OrganizationCipher | null>,
+  delivered: readonly ChannelEvent[],
+) {
+  if (!organizationIdIn(database)) {
+    return { ok: false, reason: "notSetUp" } as const;
+  }
+  const { events, rejected } = readChannelEvents(delivered);
+  if (rejected.length > 0) {
+    const kept = await keepRejectedWebhookEvents(database, cipherOf, rejected);
+    if (!kept.ok) {
+      return kept;
+    }
+  }
+  storeWhatsappEvents(database, events);
+  return { ok: true } as const;
+}

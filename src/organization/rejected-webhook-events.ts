@@ -51,12 +51,17 @@ export async function keepRejectedWebhookEvents(
       issues,
     })),
   );
-  database.transaction((tx) => {
-    for (const row of sealed) {
-      tx.insert(rejectedWebhookEvent).values(row).onConflictDoNothing().run();
-    }
-  });
-  return { ok: true, stored: sealed.length } as const;
+  const stored = database.transaction((tx) =>
+    sealed.filter((row) =>
+      tx
+        .insert(rejectedWebhookEvent)
+        .values(row)
+        .onConflictDoNothing()
+        .returning({ id: rejectedWebhookEvent.id })
+        .get(),
+    ),
+  );
+  return { ok: true, stored: stored.length } as const;
 }
 
 export const rejectedWebhookEventsJob: Job = {

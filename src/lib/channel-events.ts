@@ -21,14 +21,20 @@ interface ReadChannelEvents {
   rejected: (RejectedWebhookElement & { key: string })[];
 }
 
-/** A message from a user Meta named by no phone: kept sealed, as mirana finds a conversation by phone. */
+/**
+ * A message from a user Meta named by no phone: kept sealed, the whole event
+ * with the user's id, as mirana finds a conversation by phone.
+ */
 function phonelessRejected(message: IncomingMessage) {
   return {
     key: `phoneless:${message.whatsappId}`,
-    element: message.payload,
+    element: JSON.stringify(message),
     issues: ["from.phone"],
   };
 }
+
+/** The webhook fields of a coexistence number's chat history and contacts, which mirana keeps none of, readable or not. */
+const keepsNoneOf = new Set(["history", "smb_app_state_sync"]);
 
 function incomingOf(
   message: IncomingMessage & { from: { phone: string } },
@@ -56,7 +62,6 @@ type Kind = ChannelEvent["kind"];
 type EventOf<K extends Kind> = Extract<ChannelEvent, { kind: K }>;
 
 /** How each kind mirana stores is read; a kind not here is skipped. */
-/** A reader for each kind mirana stores. */
 type Readers = { [K in Kind]?: (event: EventOf<K>, read: ReadChannelEvents) => void };
 
 const readers: Readers = {
@@ -92,7 +97,9 @@ const readers: Readers = {
   reinstated: (event, { events }) => void events.numberEvents.push(event),
   messagingLimit: (event, { events }) => void events.numberEvents.push(event),
   rejected(event, { rejected }) {
-    rejected.push({ key: event.key, element: event.element, issues: event.issues });
+    if (event.field === null || !keepsNoneOf.has(event.field)) {
+      rejected.push({ key: event.key, element: event.element, issues: event.issues });
+    }
   },
 };
 

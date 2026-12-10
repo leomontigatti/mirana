@@ -1,26 +1,28 @@
 import type { ChannelEvent, RejectedElement } from "@underthing/contract";
-import { env } from "cloudflare:test";
-import { eq } from "drizzle-orm";
+import { createExecutionContext, env } from "cloudflare:test";
 import { describe, expect, it } from "vite-plus/test";
 
-import { inStorage, setUpTestOrganization } from "#/organization/organization.test-support.ts";
+import {
+  adminCaller,
+  expectOk,
+  inStorage,
+  setUpTestOrganization,
+} from "#/organization/organization.test-support.ts";
 import type { OrganizationStub } from "#/organization/organization.test-support.ts";
 import { rejectedWebhookEvent } from "#/organization/webhook-schema.ts";
-import { conversation, whatsappMessage } from "#/organization/whatsapp-schema.ts";
-import { deliverWhatsappEvents } from "#/server/channel-delivery.ts";
-import { deliveryTo, incomingText, whatsappUser } from "#/test-support/channel.ts";
+import { WhatsappChannelProduct, deliverWhatsappEvents } from "#/server/channel-delivery.ts";
+import { deliveryTo, incomingText, whatsappUser } from "#/server/channel-delivery.test-support.ts";
 
-function storedMessages(organization: OrganizationStub) {
-  return inStorage(organization, (database) =>
-    database
-      .select({
-        whatsappId: whatsappMessage.whatsappId,
-        text: whatsappMessage.text,
-        phone: conversation.phone,
-      })
-      .from(whatsappMessage)
-      .innerJoin(conversation, eq(conversation.id, whatsappMessage.conversationId))
-      .all(),
+/** Each conversation's phone and its messages' words, as the inbox lists and reads them. */
+async function inbox(organization: OrganizationStub) {
+  const listed = expectOk(await organization.listConversations(adminCaller, {}));
+  return Promise.all(
+    listed.conversations.map(async ({ id, phone }) => ({
+      phone,
+      texts: expectOk(
+        await organization.readConversation(adminCaller, { conversationId: id }),
+      ).messages.map((message) => message.text),
+    })),
   );
 }
 
@@ -45,21 +47,17 @@ const rejectedElement: RejectedElement = {
 const aKindFromALaterContract: ChannelEvent = JSON.parse('{"kind":"aKindFromALaterContract"}');
 
 describe("the channel's delivery of an organization's events", () => {
-  it("stores a message in the conversation of the phone it came from", async () => {
+  it("stores a message in the conversation of the phone it came from, through the Worker's entrypoint", async () => {
     const { organizationId, organization } = await setUpTestOrganization();
+    const product = new WhatsappChannelProduct(createExecutionContext(), env);
 
-    const result = await deliverWhatsappEvents(
-      env,
+    const result = await product.deliverWhatsappEvents(
       deliveryTo(organizationId, [incomingText("wamid.hola", "Hola, quería confirmar el turno")]),
     );
 
     expect(result).toEqual({ ok: true });
-    expect(await storedMessages(organization)).toEqual([
-      {
-        whatsappId: "wamid.hola",
-        text: "Hola, quería confirmar el turno",
-        phone: "+5493514440000",
-      },
+    expect(await inbox(organization)).toEqual([
+      { phone: "+5493514440000", texts: ["Hola, quería confirmar el turno"] },
     ]);
   });
 
@@ -74,11 +72,11 @@ describe("the channel's delivery of an organization's events", () => {
     const again = await deliverWhatsappEvents(env, delivery);
 
     expect(again).toEqual({ ok: true });
-    expect(await storedMessages(organization)).toHaveLength(1);
+    expect(await inbox(organization)).toEqual([{ phone: "+5493514440000", texts: ["Hola"] }]);
     expect(await keptRejected(organization)).toEqual([{ key: "3f1c", issues: ["timestamp"] }]);
   });
 
-  it("keeps sealed, and in no conversation, a message from a user Meta named by no phone", async () => {
+  it("sets aside a message from a user Meta named by no phone, opening no conversation", async () => {
     const { organizationId, organization } = await setUpTestOrganization();
 
     await deliverWhatsappEvents(
@@ -88,13 +86,13 @@ describe("the channel's delivery of an organization's events", () => {
       ]),
     );
 
-    expect(await storedMessages(organization)).toEqual([]);
+    expect(await inbox(organization)).toEqual([]);
     expect(await keptRejected(organization)).toEqual([
       { key: "phoneless:wamid.sin-numero", issues: ["from.phone"] },
     ]);
   });
 
-  it("stores nothing of the chat history, the contacts or a kind it does not know", async () => {
+  it("stores nothing of the chat history or the contacts, readable or not, nor of a kind it does not know", async () => {
     const { organizationId, organization } = await setUpTestOrganization();
     const user = whatsappUser("+5493514440000");
 
@@ -133,15 +131,17 @@ describe("the channel's delivery of an organization's events", () => {
           at: Date.UTC(2099, 0, 5),
         },
         aKindFromALaterContract,
+        { ...rejectedElement, key: "history-chunk", field: "history" },
+        { ...rejectedElement, key: "contact", field: "smb_app_state_sync" },
       ]),
     );
 
     expect(result).toEqual({ ok: true });
-    expect(await storedMessages(organization)).toEqual([]);
+    expect(await inbox(organization)).toEqual([]);
     expect(await keptRejected(organization)).toEqual([]);
   });
 
-  it("refuses a customer no organization was set up for, so the channel sends it again", async () => {
+  it("refuses a customer no organization was set up for", async () => {
     const result = await deliverWhatsappEvents(
       env,
       deliveryTo(crypto.randomUUID(), [incomingText("wamid.hola", "Hola")]),
@@ -159,6 +159,6 @@ describe("the channel's delivery of an organization's events", () => {
     });
 
     expect(result).toEqual({ ok: false, reason: "contractVersion" });
-    expect(await storedMessages(organization)).toEqual([]);
+    expect(await inbox(organization)).toEqual([]);
   });
 });
