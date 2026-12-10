@@ -1,4 +1,5 @@
 import { and, desc, eq, gt, gte, isNotNull, isNull, ne, or, sql } from "drizzle-orm";
+import { alias } from "drizzle-orm/sqlite-core";
 
 import { inList } from "#/organization/database.ts";
 import type { Writer } from "#/organization/database.ts";
@@ -12,6 +13,9 @@ import { handoff, whatsappMessage } from "#/organization/whatsapp-schema.ts";
 // newer one of their kind replaced them; and its writer is told, with a link
 // to the conversation. The message keeps its `failed` status, which
 // the inbox shows. Called inside the transaction that stores the status.
+
+/** The reply that answered a handoff. */
+const answer = alias(whatsappMessage, "answer");
 
 const sentByAPerson = and(
   eq(whatsappMessage.direction, "outgoing"),
@@ -101,8 +105,10 @@ function closedBy(tx: Writer, reply: { id: string; conversationId: string }) {
         forPractitioner: handoff.forPractitioner,
         openedAt: handoff.createdAt,
         closedAt: handoff.closedAt,
+        answeredFromPhone: answer.sentFromPhone,
       })
       .from(handoff)
+      .innerJoin(answer, eq(answer.id, handoff.answeredBy))
       .where(
         and(
           eq(handoff.conversationId, reply.conversationId),
@@ -130,7 +136,6 @@ export function settleFailedReplies(tx: Writer, whatsappIds: string[]) {
       id: whatsappMessage.id,
       conversationId: whatsappMessage.conversationId,
       sentBy: whatsappMessage.sentBy,
-      sentFromPhone: whatsappMessage.sentFromPhone,
     })
     .from(whatsappMessage)
     .where(
@@ -140,6 +145,8 @@ export function settleFailedReplies(tx: Writer, whatsappIds: string[]) {
         eq(whatsappMessage.status, "failed"),
       ),
     )
+    // The newest first: its handoff reopens, and an older one of its kind stays closed.
+    .orderBy(desc(whatsappMessage.sentAt), desc(sql`${whatsappMessage}.rowid`))
     .all();
   for (const reply of failed) {
     reopenClosedBy(tx, reply);
@@ -154,17 +161,15 @@ export function settleFailedReplies(tx: Writer, whatsappIds: string[]) {
 }
 
 /** Reopens the handoffs `reply`, which never reached the patient, left closed. */
-function reopenClosedBy(
-  tx: Writer,
-  reply: { id: string; conversationId: string; sentFromPhone: boolean },
-) {
+function reopenClosedBy(tx: Writer, reply: { id: string; conversationId: string }) {
   for (const one of closedBy(tx, reply)) {
     // One to reception a person's reply written since it opened answered is
-    // answered. A phone reply, which answers every handoff to reception open
-    // when it went, reopens none a newer one of its kind replaced.
+    // answered. One a phone reply answered, as it answers every handoff to
+    // reception open when it went, stays closed once a newer one replaced it,
+    // whichever reply's failure looks at it.
     const answered =
       !one.forPractitioner && personAnsweredSince(tx, reply.conversationId, one.openedAt);
-    const superseded = reply.sentFromPhone && replaced(tx, reply.conversationId, one);
+    const superseded = one.answeredFromPhone && replaced(tx, reply.conversationId, one);
     if (!answered && !superseded && !kindOpen(tx, reply.conversationId, one.forPractitioner)) {
       tx.update(handoff)
         .set({ state: "open", closedAt: null, answeredBy: null })
