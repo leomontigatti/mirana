@@ -1,8 +1,8 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "72b0a07b-6f36-4246-940d-877f765b104f",
-  "prevId": "fc99eea3-302d-4d91-ba3a-38ef1e4463d5",
+  "id": "d7d4eae3-a322-413a-9c54-7a3f1f7dfbc3",
+  "prevId": "4f399a46-2e0b-477a-a927-b3e99cd8e329",
   "tables": {
     "appointment": {
       "name": "appointment",
@@ -3111,6 +3111,13 @@
           "notNull": true,
           "autoincrement": false,
           "default": false
+        },
+        "written_at": {
+          "name": "written_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
         },
         "edited_at": {
           "name": "edited_at",
