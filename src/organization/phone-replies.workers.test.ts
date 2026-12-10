@@ -13,7 +13,7 @@ import {
   setUpBookingWorld,
 } from "#/organization/organization.test-support.ts";
 import type { Caller } from "#/organization/members.ts";
-import { echoedText, whatsappUser } from "#/test-support/channel.ts";
+import { echoedText, revoked, whatsappUser } from "#/test-support/channel.ts";
 
 // A reply typed on the practice's phone, in the WhatsApp Business app beside
 // mirana (ADR-0020 § A reply typed on the phone): it reaches mirana as an
@@ -492,6 +492,22 @@ describe("a reply typed on the practice's phone", () => {
     await world.organization.deliverChannelEvents([failed("wamid.del-telefono")]);
 
     expect(await openHandoffs()).toEqual([]);
+  });
+
+  it("reopens a handoff an inbox reply answered when it fails, though the phone replied and deleted it since", async () => {
+    await handedOff(false);
+    expectOk(await world.organization.takeOverConversation(world.receptionist, { conversationId }));
+    await repliedFromTheInbox("wamid.del-inbox", "Ya te ayudo.");
+    await world.organization.deliverChannelEvents([
+      echoedText("wamid.del-telefono", "Hola.", whatsappUser(martinaPhone)),
+    ]);
+    await world.organization.deliverChannelEvents([
+      revoked("wamid.del-telefono", whatsappUser(martinaPhone), { byBusiness: true }),
+    ]);
+
+    await world.organization.deliverChannelEvents([failed("wamid.del-inbox")]);
+
+    expect(await openHandoffs()).toMatchObject([{ forPractitioner: false }]);
   });
 
   it("leaves a handoff to the practitioner open", async () => {

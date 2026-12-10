@@ -75,6 +75,8 @@ function personAnsweredSince(tx: Writer, conversationId: string, openedAt: numbe
       and(
         eq(whatsappMessage.conversationId, conversationId),
         sentByAPerson,
+        // Deleted on WhatsApp: the patient never read it.
+        isNull(whatsappMessage.deletedAt),
         gte(sql`coalesce(${whatsappMessage.writtenAt}, ${whatsappMessage.sentAt})`, openedAt),
         or(isNull(whatsappMessage.status), ne(whatsappMessage.status, "failed")),
       ),

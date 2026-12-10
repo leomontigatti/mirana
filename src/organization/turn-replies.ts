@@ -76,6 +76,8 @@ function personRepliedAfter(
           ),
         ),
         gt(rowOrder, after.row),
+        // A reply deleted on WhatsApp answered nothing.
+        isNull(whatsappMessage.deletedAt),
         or(isNull(whatsappMessage.status), ne(whatsappMessage.status, "failed")),
       ),
     )
