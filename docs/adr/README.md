@@ -24,6 +24,7 @@ of it was built, is gone the same way.
   `0008-cloudflare-workers-one-object-per-organization.md`
 - Staff sign-in: `0017-staff-sign-in-with-better-auth-on-d1.md`
 - The product's name, and underthing as the WhatsApp channel: `0018-product-named-mirana-underthing-the-channel.md`
+- How mirana and underthing talk (service binding, typed events, synchronous delivery): `0019-the-channel-contract-between-mirana-and-underthing.md`
 - WhatsApp and the assistant: `0010-whatsapp-cloud-api-number-per-organization.md`
   (the channel), `0012-whatsapp-directory-durable-object.md` (finding a number's
   organization), `0006-patient-assistant-on-whatsapp.md` (the model and proposals),
@@ -60,7 +61,7 @@ of it was built, is gone the same way.
   owned and paid for by the practice, onboarded through Embedded Signup with underthing as
   Tech Provider (ADR-0018); approved templates without buttons and the 24-hour window; the webhook
   stores into the organization's object, whose alarm runs the assistant; a full inbox in
-  the app.
+  the app. Amended: mirana will offer coexistence too (#565).
 - [ADR-0012: A directory Durable Object finds the organization of a WhatsApp number](./0012-whatsapp-directory-durable-object.md) -
   the one object shared across organizations, mapping each connected number and account
   to its organization for the webhook; ids only; chosen over KV (eventually consistent)
@@ -86,3 +87,9 @@ of it was built, is gone the same way.
   channel service in its own repository that any product uses, each connection a new
   Cloud API number or coexistence; split before the first practice and App Review.
   Supersedes ADR-0011.
+- [ADR-0019: mirana and underthing talk over a service binding, in typed events delivered synchronously](./0019-the-channel-contract-between-mirana-and-underthing.md) -
+  the product calls underthing for everything that touches Meta, named by its binding;
+  underthing reads Meta's webhook into versioned typed events, coexistence's included, and
+  hands them over synchronously so Meta's retries are the queue; patients' messages pass
+  through and are not stored; the `underthing` repository becomes a workspace with
+  `site/`, `channel/` and `contract/`.
