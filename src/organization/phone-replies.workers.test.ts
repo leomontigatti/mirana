@@ -523,6 +523,21 @@ describe("a reply typed on the practice's phone", () => {
     expect(await openHandoffs()).toMatchObject([{ forPractitioner: false }]);
   });
 
+  it("keeps the handoff it closed closed when deleted on the phone, as an inbox reply answered it since", async () => {
+    await handedOff(false);
+    await world.organization.deliverChannelEvents([
+      echoedText("wamid.del-telefono", "Hola.", whatsappUser(martinaPhone)),
+    ]);
+    expectOk(await world.organization.takeOverConversation(world.receptionist, { conversationId }));
+    await repliedFromTheInbox("wamid.del-inbox", "Perdón, ya te ayudo.");
+
+    await world.organization.deliverChannelEvents([
+      revoked("wamid.del-telefono", whatsappUser(martinaPhone), { byBusiness: true }),
+    ]);
+
+    expect(await openHandoffs()).toEqual([]);
+  });
+
   it("reopens a handoff an inbox reply answered when it fails with the phone's reply deleted in the same delivery", async () => {
     await handedOff(false);
     expectOk(await world.organization.takeOverConversation(world.receptionist, { conversationId }));
