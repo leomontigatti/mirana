@@ -15,7 +15,7 @@ import {
   setUpTestOrganization,
 } from "#/organization/organization.test-support.ts";
 import type { OrganizationStub } from "#/organization/organization.test-support.ts";
-import { whatsappConnection } from "#/organization/whatsapp-schema.ts";
+import { whatsappConnection } from "#/organization/whatsapp-number-schema.ts";
 
 // The object reaches Meta only through underthing's channel, faked over the
 // fake Meta: each test reads the requests it received.

@@ -4,8 +4,10 @@ import type {
   MetaRefusal,
   NotConnected,
   OutcomeUnknown,
+  Recipient,
   TemplateDraft,
   WhatsappChannel,
+  WhatsappUser,
 } from "@underthing/contract";
 
 // The organization's side of WhatsApp: underthing's channel (ADR-0019), reached
@@ -63,7 +65,8 @@ export interface TemplateMessage {
  * if refused.
  */
 export type SendResult =
-  | { ok: true; messageId: string; waId: string | null }
+  /** Meta's id for the message, and the recipient as Meta names them: their replies come from that phone. */
+  | { ok: true; messageId: string; recipient: WhatsappUser | null }
   | MetaRefusal
   | NotConnected
   | OutcomeUnknown;
@@ -85,8 +88,12 @@ export interface WhatsappCloud {
   businessAccountId(): string | null;
   /** Sends an approved template, with its variables' values. */
   sendTemplate(message: TemplateMessage): Promise<SendResult>;
-  /** Sends free-form text, which Meta accepts only inside the conversation window (`src/lib/conversation-window.ts`). */
-  sendText(message: { to: string; text: string }): Promise<SendResult>;
+  /**
+   * Sends free-form text, which Meta accepts only inside the conversation
+   * window (`src/lib/conversation-window.ts`): by phone or, to a user Meta
+   * names by no phone, by their user id.
+   */
+  sendText(message: { to: Recipient; text: string }): Promise<SendResult>;
   /**
    * Marks the patient's message `messageId`, and every earlier one, read, and
    * shows them typing until the next message or 25 seconds.
@@ -111,11 +118,6 @@ function isNotConnected(answer: unknown): answer is NotConnected {
     "reason" in answer &&
     (answer.reason === "notConnected" || answer.reason === "connectionFailed")
   );
-}
-
-/** Meta's WhatsApp id for a recipient: their number's digits, as Meta gives it. */
-function waIdOf(phone: string | null | undefined) {
-  return phone ? phone.replace(/^\+/, "") : null;
 }
 
 /**
@@ -148,7 +150,7 @@ export function whatsappCloudFor(
     return {
       ok: true,
       messageId: answer.messageId,
-      waId: waIdOf(answer.recipient?.phone),
+      recipient: answer.recipient,
     } as const;
   }
 
@@ -160,7 +162,7 @@ export function whatsappCloudFor(
         sent(channel.sendTemplate(customerId, { ...message, to: { phone: to } })),
       ),
     sendText: ({ to, text }) =>
-      withCustomer((customerId) => sent(channel.sendText(customerId, { to: { phone: to }, text }))),
+      withCustomer((customerId) => sent(channel.sendText(customerId, { to, text }))),
     showTyping: (messageId) =>
       withCustomer((customerId) => channel.showTyping(customerId, messageId)),
     openMedia: (mediaId, range) =>

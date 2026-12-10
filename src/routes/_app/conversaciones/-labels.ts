@@ -143,7 +143,14 @@ export function registeredName(conversation: Pick<ConversationSummary, "patients
     : null;
 }
 
+/** The number a conversation is with, or what names a user Meta gave no number of. */
+export function numberName(conversation: Pick<ConversationSummary, "phone" | "username">) {
+  return conversation.phone ?? conversation.username ?? "Sin número";
+}
+
 /** Who the conversation is with: its patients, or its number when it stands for none. */
-export function conversationName(conversation: Pick<ConversationSummary, "phone" | "patients">) {
-  return registeredName(conversation) ?? conversation.phone;
+export function conversationName(
+  conversation: Pick<ConversationSummary, "phone" | "username" | "patients">,
+) {
+  return registeredName(conversation) ?? numberName(conversation);
 }

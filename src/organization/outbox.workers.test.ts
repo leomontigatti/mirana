@@ -1,3 +1,4 @@
+import { userWithPhone } from "#/lib/whatsapp-messages.ts";
 import { runDurableObjectAlarm } from "cloudflare:test";
 import { eq, sql } from "drizzle-orm";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
@@ -327,7 +328,7 @@ describe("sending the booking confirmation", () => {
         messages: [
           {
             whatsappId: "wamid.reply",
-            from: "+5491155550000",
+            from: userWithPhone("+5491155550000"),
             sentAt: Date.now(),
             type: "text",
             text: "Gracias!",

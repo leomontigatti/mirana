@@ -1,3 +1,4 @@
+import { userWithPhone } from "#/lib/whatsapp-messages.ts";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
 import type { WhatsappMessageStatus } from "#/lib/whatsapp-messages.ts";
@@ -12,11 +13,8 @@ import {
   setUpTestOrganization,
 } from "#/organization/organization.test-support.ts";
 import type { OrganizationStub } from "#/organization/organization.test-support.ts";
-import {
-  conversation,
-  whatsappConnection,
-  whatsappMessage,
-} from "#/organization/whatsapp-schema.ts";
+import { conversation, whatsappMessage } from "#/organization/whatsapp-schema.ts";
+import { whatsappConnection } from "#/organization/whatsapp-number-schema.ts";
 
 // The WhatsApp messages Meta bills the organization for this month, as the
 // WhatsApp settings show them (#294): the templates delivered, by category,
@@ -74,7 +72,7 @@ async function received(sentAt: number) {
     messages: [
       {
         whatsappId: `wamid.${crypto.randomUUID()}`,
-        from: patientPhone,
+        from: userWithPhone(patientPhone),
         sentAt,
         type: "text",
         text: "Hola, quería confirmar el turno",

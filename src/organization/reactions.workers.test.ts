@@ -1,3 +1,4 @@
+import { userWithPhone } from "#/lib/whatsapp-messages.ts";
 import { and, eq } from "drizzle-orm";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
@@ -326,7 +327,7 @@ describe("the patient's reactions", () => {
     await afterTheWait();
     const thumbsUp = {
       whatsappId: "wamid.the-thumbs-up",
-      from: martinaPhone,
+      from: userWithPhone(martinaPhone),
       sentAt: Date.now(),
       type: "reaction",
       text: "👍",
@@ -352,7 +353,7 @@ describe("the patient's reactions", () => {
     const address = await assistantAnswers("dónde queda?", "Av. Siempre Viva 123.");
     const thumbsUp = {
       whatsappId: "wamid.the-thumbs-up",
-      from: martinaPhone,
+      from: userWithPhone(martinaPhone),
       sentAt: Date.now(),
       type: "reaction",
       text: "👍",

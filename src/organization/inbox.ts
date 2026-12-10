@@ -39,7 +39,7 @@ import { queuedReopenShown } from "#/organization/late-replies.ts";
 import type { QueuedReopen } from "#/organization/late-replies.ts";
 import { lateRepliesShown, withdrawnRepliesShown } from "#/organization/late-replies-shown.ts";
 import type { ShownLateReply, WithdrawnReply } from "#/organization/late-replies-shown.ts";
-import { lastIncomingAt } from "#/organization/whatsapp-messages.ts";
+import { lastIncomingAt } from "#/organization/last-incoming.ts";
 import { optOutsShown } from "#/organization/opt-out-holds.ts";
 import type { ShownOptOut } from "#/organization/opt-out-holds.ts";
 import { byName } from "#/organization/name-order.ts";
@@ -89,7 +89,10 @@ export interface ListedHandoff {
 
 export interface ConversationSummary {
   id: string;
-  phone: string;
+  /** `null` for a user Meta named by no phone yet (ADR-0020 § Who a message is from). */
+  phone: string | null;
+  /** Their WhatsApp username, when they adopted one. */
+  username: string | null;
   /** The patients the number is the message contact of, by name. */
   patients: { id: string; name: string }[];
   lastMessage: InboxMessage;
@@ -276,7 +279,7 @@ export function listConversations(
     .limit(1);
   // A conversation is created with its first message, so each has a latest.
   const rows = database
-    .select({ phone: conversation.phone, ...messageColumns })
+    .select({ phone: conversation.phone, username: conversation.username, ...messageColumns })
     .from(conversation)
     .innerJoin(whatsappMessage, eq(whatsappMessage.id, sql`(${latestId})`))
     .where(shown)
@@ -298,6 +301,7 @@ export function listConversations(
     conversations: rows.map((row) => ({
       id: row.conversationId,
       phone: row.phone,
+      username: row.username,
       patients: patients.get(row.conversationId) ?? [],
       lastMessage: asRead(row),
       handoffs: handoffs.get(row.conversationId) ?? [],
@@ -338,7 +342,7 @@ export function readConversation(
   const { conversationId } = parsed.data;
   const reader = readerOf(database, acting);
   const found = database
-    .select({ id: conversation.id, phone: conversation.phone })
+    .select({ id: conversation.id, phone: conversation.phone, username: conversation.username })
     .from(conversation)
     .where(and(eq(conversation.id, conversationId), reader.visible))
     .get();

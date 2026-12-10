@@ -18,7 +18,7 @@ import type {
   HeldConnection,
   MissingSetting,
 } from "#/organization/whatsapp-cloud.ts";
-import { whatsappConnection } from "#/organization/whatsapp-schema.ts";
+import { whatsappConnection } from "#/organization/whatsapp-number-schema.ts";
 import {
   activeHold,
   endHold,

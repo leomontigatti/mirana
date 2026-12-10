@@ -9,7 +9,7 @@ import { answerersOf } from "#/organization/conversation-access.ts";
 import { notify } from "#/organization/notifications.ts";
 import { member } from "#/organization/schema.ts";
 import { handoff, handoffRecipient } from "#/organization/whatsapp-schema.ts";
-import { lastIncomingAt } from "#/organization/whatsapp-messages.ts";
+import { lastIncomingAt } from "#/organization/last-incoming.ts";
 import type { Job } from "#/organization/jobs.ts";
 
 // Sends a handoff's reminders when its countdown (`src/lib/handoff-countdown.ts`)

@@ -9,7 +9,7 @@ import {
   freshOrganization,
   inStorage,
 } from "#/organization/organization.test-support.ts";
-import { whatsappConnection } from "#/organization/whatsapp-schema.ts";
+import { whatsappConnection } from "#/organization/whatsapp-number-schema.ts";
 import { betterAuthSession } from "#/server/auth.ts";
 import { appRequest, applyAuthMigrations, authEnv, signIn } from "#/test-support/better-auth.ts";
 import { devOrganizationId, resolveCaller } from "#/server/caller.ts";

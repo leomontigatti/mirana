@@ -9,11 +9,13 @@ import * as usageSchema from "#/organization/assistant-usage-schema.ts";
 import * as coreSchema from "#/organization/schema.ts";
 import * as lateReplySchema from "#/organization/late-reply-schema.ts";
 import * as webhookSchema from "#/organization/webhook-schema.ts";
+import * as whatsappNumberSchema from "#/organization/whatsapp-number-schema.ts";
 import * as whatsappSchema from "#/organization/whatsapp-schema.ts";
 
 const schema = {
   ...coreSchema,
   ...whatsappSchema,
+  ...whatsappNumberSchema,
   ...lateReplySchema,
   ...usageSchema,
   ...webhookSchema,

@@ -161,7 +161,6 @@ export async function replyToConversation(
   const message = {
     kind: "person" as const,
     conversationId,
-    phone: found.phone,
     text,
     sentBy: acting.userId,
     writtenAt: sendingFrom,

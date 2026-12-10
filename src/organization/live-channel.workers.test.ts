@@ -1,3 +1,4 @@
+import { userWithPhone } from "#/lib/whatsapp-messages.ts";
 import { runDurableObjectAlarm } from "cloudflare:test";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
@@ -67,7 +68,7 @@ function patientWrites(text: string) {
     messages: [
       {
         whatsappId: `wamid.${crypto.randomUUID()}`,
-        from: "+5491155550000",
+        from: userWithPhone("+5491155550000"),
         sentAt: Date.now(),
         type: "text",
         text,

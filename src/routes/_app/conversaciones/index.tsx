@@ -15,7 +15,12 @@ import { findConversations } from "#/server/inbox.functions.ts";
 import type { ConversationSummary } from "#/organization/inbox.ts";
 
 import { conversationListQuery } from "#/routes/_app/conversaciones/-inbox-queries.ts";
-import { messageText, messageTime, registeredName } from "#/routes/_app/conversaciones/-labels.ts";
+import {
+  messageText,
+  messageTime,
+  numberName,
+  registeredName,
+} from "#/routes/_app/conversaciones/-labels.ts";
 import { HandoffSummary } from "#/routes/_app/conversaciones/-handoffs.tsx";
 import { MessageStatus, refusalMessages } from "#/routes/_app/conversaciones/-messages.tsx";
 
@@ -73,9 +78,9 @@ const columns: DataTableColumn<ConversationSummary>[] = [
     header: "Teléfono",
     cell: (conversation) =>
       registeredName(conversation) === null ? (
-        <RowName name={conversation.phone} link={conversationLink(conversation.id)} />
+        <RowName name={numberName(conversation)} link={conversationLink(conversation.id)} />
       ) : (
-        conversation.phone
+        numberName(conversation)
       ),
   },
   {

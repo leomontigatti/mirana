@@ -62,7 +62,7 @@ const messageColumns = {
  * others as the conversation so far.
  */
 export function readConversation(database: Database, conversationId: string) {
-  const { phone, misunderstandings } = present(
+  const { phone: named, misunderstandings } = present(
     database
       .select({ phone: conversation.phone, misunderstandings: conversation.misunderstandings })
       .from(conversation)
@@ -70,6 +70,8 @@ export function readConversation(database: Database, conversationId: string) {
       .get(),
     "A turn's conversation is stored",
   );
+  // A user Meta names by no phone is handed to reception on each message, and gets no turn.
+  const phone = present(named, "A turn's conversation has a phone");
   const inConversation = eq(whatsappMessage.conversationId, conversationId);
   const notJudged = and(
     eq(whatsappMessage.direction, "incoming"),

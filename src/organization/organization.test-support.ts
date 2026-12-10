@@ -18,7 +18,8 @@ import {
   metaBusinessAccountId,
   metaPhoneNumberId,
 } from "#/organization/fake-meta.test-support.ts";
-import { proposal, whatsappConnection } from "#/organization/whatsapp-schema.ts";
+import { proposal } from "#/organization/whatsapp-schema.ts";
+import { whatsappConnection } from "#/organization/whatsapp-number-schema.ts";
 import type { WorkerEnv } from "#/server/caller.ts";
 
 // Fixtures for the organization object's tests (`*.workers.test.ts`): a fresh

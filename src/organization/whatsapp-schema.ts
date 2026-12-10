@@ -19,7 +19,6 @@ import {
   whatsappMessageDirections,
   whatsappMessageStatuses,
 } from "#/lib/whatsapp-messages.ts";
-import { connectionModes, connectionStates, numberHoldReasons } from "#/lib/whatsapp.ts";
 import { timingKinds } from "#/lib/template-timing.ts";
 import {
   templateButtonKinds,
@@ -41,53 +40,67 @@ import { flag, id, instant, timestamps } from "#/organization/schema-columns.ts"
 // schema in `schema.ts`, whose rules they follow.
 
 /**
- * The WhatsApp conversation with one number (ADR-0010): every message to and
- * from it, whichever patients it stands for. The number is E.164, as
- * `src/lib/phones.ts` writes a patient's or a guardian's phone.
+ * The WhatsApp conversation with one user (ADR-0010), whichever patients their
+ * number stands for: found by Meta's user id, then by phone (E.164, as
+ * `src/lib/phones.ts` writes it); one with no phone is no patient's (ADR-0020).
  */
-export const conversation = sqliteTable("conversation", {
-  id: id(),
-  phone: text("phone").notNull().unique(),
-  /**
-   * When the assistant's wait ends and its turn runs (docs/domain/assistant.md
-   * § Pace): set by each incoming message, so a burst gets one turn; none
-   * while no message waits for it.
-   */
-  assistantDueAt: instant("assistant_due_at"),
-  /**
-   * Until when a running turn holds the conversation's messages
-   * (`src/organization/assistant.ts`): set as the turn claims its wait, cleared
-   * once it settles. One past this time was lost mid-way, to an eviction, a
-   * deploy or a throw, and counts as a failed turn.
-   */
-  turnClaimedUntil: instant("turn_claimed_until"),
-  /**
-   * How many of the patient's turns in a row the assistant misunderstood
-   * (assistant.md § Handoff): the second hands the conversation off.
-   */
-  misunderstandings: integer("misunderstandings").notNull().default(0),
-  /**
-   * How many turns in a row the model could not read the patient's messages
-   * (assistant.md § The conversation window): each failure waits longer
-   * before the next retry (`src/organization/turn-retries.ts`).
-   */
-  failedTurns: integer("failed_turns").notNull().default(0),
-  /**
-   * The member who took the conversation over from the inbox
-   * (`src/organization/conversation-holds.ts`), while the assistant stays
-   * silent in it; none while the assistant holds it.
-   */
-  heldBy: text("held_by").references(() => member.userId),
-  /**
-   * Whether the practice's phone holds it: a reply typed in the WhatsApp
-   * Business app beside mirana (`src/organization/phone-replies.ts`,
-   * ADR-0020); never while a member holds it.
-   */
-  heldByPhone: flag("held_by_phone").notNull().default(false),
-  /** When it goes back to the assistant on its own, while a member or the phone holds it. */
-  heldUntil: instant("held_until"),
-  ...timestamps,
-});
+export const conversation = sqliteTable(
+  "conversation",
+  {
+    id: id(),
+    /** E.164; `null` while Meta named the user only by id. */
+    phone: text("phone").unique(),
+    /** Meta's business-scoped user id; `null` while Meta gave none. */
+    userId: text("user_id").unique(),
+    /** The user's WhatsApp username, as Meta last gave it. */
+    username: text("username"),
+    /**
+     * When the assistant's wait ends and its turn runs (docs/domain/assistant.md
+     * § Pace): set by each incoming message, so a burst gets one turn; none
+     * while no message waits for it.
+     */
+    assistantDueAt: instant("assistant_due_at"),
+    /**
+     * Until when a running turn holds the conversation's messages
+     * (`src/organization/assistant.ts`): set as the turn claims its wait, cleared
+     * once it settles. One past this time was lost mid-way, to an eviction, a
+     * deploy or a throw, and counts as a failed turn.
+     */
+    turnClaimedUntil: instant("turn_claimed_until"),
+    /**
+     * How many of the patient's turns in a row the assistant misunderstood
+     * (assistant.md § Handoff): the second hands the conversation off.
+     */
+    misunderstandings: integer("misunderstandings").notNull().default(0),
+    /**
+     * How many turns in a row the model could not read the patient's messages
+     * (assistant.md § The conversation window): each failure waits longer
+     * before the next retry (`src/organization/turn-retries.ts`).
+     */
+    failedTurns: integer("failed_turns").notNull().default(0),
+    /**
+     * The member who took the conversation over from the inbox
+     * (`src/organization/conversation-holds.ts`), while the assistant stays
+     * silent in it; none while the assistant holds it.
+     */
+    heldBy: text("held_by").references(() => member.userId),
+    /**
+     * Whether the practice's phone holds it: a reply typed in the WhatsApp
+     * Business app beside mirana (`src/organization/phone-replies.ts`,
+     * ADR-0020); never while a member holds it.
+     */
+    heldByPhone: flag("held_by_phone").notNull().default(false),
+    /** When it goes back to the assistant on its own, while a member or the phone holds it. */
+    heldUntil: instant("held_until"),
+    ...timestamps,
+  },
+  (table) => [
+    check(
+      "conversation_names_a_user",
+      sql`${table.phone} IS NOT NULL OR ${table.userId} IS NOT NULL`,
+    ),
+  ],
+);
 
 /**
  * The patients a conversation's number is the message contact of
@@ -249,68 +262,6 @@ export const whatsappTemplate = sqliteTable(
     uniqueIndex("whatsapp_template_template_version_idx").on(table.templateId, table.version),
   ],
 );
-
-/**
- * The organization's WhatsApp number, as underthing's channel connected it
- * through Embedded Signup (`src/organization/whatsapp-connection.ts`): one row
- * at most, the object's copy of the channel's connection. The channel keeps
- * the token and the PIN; the object holds neither.
- */
-export const whatsappConnection = sqliteTable(
-  "whatsapp_connection",
-  {
-    // Always 1: an organization connects one number.
-    id: integer("id").primaryKey(),
-    businessAccountId: text("business_account_id").notNull(),
-    phoneNumberId: text("phone_number_id").notNull(),
-    /** As Meta formats it, such as `+54 9 351 555-0100`. */
-    displayNumber: text("display_number").notNull(),
-    /** Meta's messaging limit, such as `TIER_250`. */
-    messagingLimit: text("messaging_limit"),
-    state: text("state", { enum: connectionStates }).notNull(),
-    /** Meta's words on a failed connection. */
-    failureReason: text("failure_reason"),
-    /** A new number on the Cloud API alone, or the practice's WhatsApp Business app number kept beside it. */
-    mode: text("mode", { enum: connectionModes }).notNull().default("cloudApi"),
-    /** When the channel connected it, which names the connection in the channel's events. */
-    connectedAt: instant("connected_at").notNull().default(0),
-    /** The admin who connected it. */
-    connectedBy: text("connected_by").notNull(),
-    ...timestamps,
-  },
-  (table) => [check("whatsapp_connection_one_row", sql`${table.id} = 1`)],
-);
-
-/**
- * Why the organization's number cannot start conversations for now
- * (docs/domain/messages.md § When Meta limits the number): one row at most,
- * until a time or, when `until` is null, until Meta lifts it. It belongs to
- * the account Meta limited, the configured test number's included, so it
- * outlives no change of account.
- */
-export const whatsappNumberHold = sqliteTable(
-  "whatsapp_number_hold",
-  {
-    // Always 1: an organization sends from one number.
-    id: integer("id").primaryKey(),
-    reason: text("reason", { enum: numberHoldReasons }).notNull(),
-    until: instant("until"),
-    ...timestamps,
-  },
-  (table) => [check("whatsapp_number_hold_one_row", sql`${table.id} = 1`)],
-);
-
-/**
- * A restriction of another kind than business-started messaging that Meta
- * says is in force on the account, by Meta's word for it
- * (`RESTRICTED_CUSTOMER_INITIATED_MESSAGING`): the list Meta sent last
- * (`whatsapp-limits.ts`), so each new one warns the admins once.
- */
-export const whatsappOtherRestriction = sqliteTable("whatsapp_other_restriction", {
-  type: text("type").primaryKey(),
-  /** `null`: until Meta lifts it. */
-  until: instant("until"),
-});
 
 /**
  * A message to a patient, queued in the transaction that changed its

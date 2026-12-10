@@ -19,7 +19,8 @@ import type { CommunicationRules } from "#/organization/communication-rules.ts";
 import type { Database } from "#/organization/database.ts";
 import { addsToOpen, openHandoff, openHandoffsOf } from "#/organization/handoffs.ts";
 import type { TurnToSort } from "#/organization/turn-handoffs.ts";
-import { isHeld, lastIncomingAt } from "#/organization/whatsapp-messages.ts";
+import { isHeld } from "#/organization/whatsapp-messages.ts";
+import { lastIncomingAt } from "#/organization/last-incoming.ts";
 import { handoff } from "#/organization/whatsapp-schema.ts";
 
 // What a settled turn of the patient assistant tells the patient

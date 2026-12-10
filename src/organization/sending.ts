@@ -1,3 +1,5 @@
+import type { WhatsappUser } from "@underthing/contract";
+
 import { isWindowOpen } from "#/lib/conversation-window.ts";
 import { errorClass, log } from "#/lib/log.ts";
 
@@ -11,11 +13,13 @@ import type {
 } from "#/organization/whatsapp-cloud.ts";
 import { activeHold, holdOnRefusal } from "#/organization/whatsapp-limits.ts";
 import {
+  conversationWith,
   isHeld,
-  lastIncomingAt,
+  recipientOf,
   storeOutgoing,
   whileSending,
 } from "#/organization/whatsapp-messages.ts";
+import { lastIncomingAt } from "#/organization/last-incoming.ts";
 
 // How a message leaves the organization's number (docs/domain/messages.md §
 // When Meta limits the number): whether it may go now, the call to Meta, the
@@ -28,7 +32,6 @@ export type OutgoingMessage =
   | {
       kind: "assistant";
       conversationId: string;
-      phone: string;
       text: string;
       /** The communication rules' version it was written under. */
       rulesVersion: number;
@@ -40,7 +43,6 @@ export type OutgoingMessage =
   | {
       kind: "person";
       conversationId: string;
-      phone: string;
       text: string;
       sentBy: string;
       /** When it was written: the send began, or the late reply was. */
@@ -108,18 +110,35 @@ function reachOf(database: Writer, cloud: WhatsappCloud, message: OutgoingMessag
   return reach(database, cloud, { conversationId: message.conversationId, whoeverHolds });
 }
 
-function callMeta(cloud: WhatsappCloud, message: OutgoingMessage): Promise<SendResult> {
+function callMeta(
+  database: Database,
+  cloud: WhatsappCloud,
+  message: OutgoingMessage,
+): Promise<SendResult> {
   return message.kind === "template"
     ? cloud.sendTemplate(message.template)
-    : cloud.sendText({ to: message.phone, text: message.text });
+    : cloud.sendText({ to: recipientOf(database, message.conversationId), text: message.text });
 }
 
-function storedAs(message: OutgoingMessage, accepted: { messageId: string; waId: string | null }) {
+/** The conversation a sent message is stored in: a template's, by the recipient as Meta names them, since their replies come from that phone. */
+function conversationOf(
+  tx: Writer,
+  message: OutgoingMessage,
+  recipient: WhatsappUser | null,
+): string {
+  if (message.kind !== "template") {
+    return message.conversationId;
+  }
+  return conversationWith(tx, {
+    phone: recipient?.phone ?? message.template.to,
+    userId: recipient?.userId ?? null,
+  });
+}
+
+function storedAs(message: OutgoingMessage, accepted: { messageId: string }) {
   if (message.kind === "template") {
     const { template } = message;
     return {
-      // Meta's id for the recipient is the number their replies come from.
-      phone: accepted.waId ? `+${accepted.waId}` : template.to,
       whatsappId: accepted.messageId,
       type: "template",
       text: message.text,
@@ -131,7 +150,6 @@ function storedAs(message: OutgoingMessage, accepted: { messageId: string; waId:
     };
   }
   return {
-    phone: message.phone,
     whatsappId: accepted.messageId,
     type: "text",
     text: message.text,
@@ -157,7 +175,7 @@ export async function send(
   if (!reached.ok) {
     return reached;
   }
-  const answer = await whileSending(database, () => callMeta(cloud, message)).catch(
+  const answer = await whileSending(database, () => callMeta(database, cloud, message)).catch(
     (error: unknown) => {
       log.error("whatsapp-send", "send to Meta threw", {
         conversationId: message.kind === "template" ? null : message.conversationId,
@@ -179,7 +197,10 @@ export async function send(
       : { ok: false, reason: "refused", metaError: answer.metaError };
   }
   const sent = database.transaction((tx) => {
-    const stored = storeOutgoing(database, tx, storedAs(message, answer));
+    const stored = storeOutgoing(database, tx, {
+      conversationId: conversationOf(tx, message, answer.recipient),
+      ...storedAs(message, answer),
+    });
     const one = { id: stored.id, whatsappId: answer.messageId };
     settle?.(tx, one);
     // Meta may have reported a person's reply failed before its send returned.

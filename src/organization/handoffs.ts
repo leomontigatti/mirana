@@ -21,7 +21,7 @@ import {
   outboxMessage,
   whatsappMessage,
 } from "#/organization/whatsapp-schema.ts";
-import { lastIncomingAt } from "#/organization/whatsapp-messages.ts";
+import { lastIncomingAt } from "#/organization/last-incoming.ts";
 
 // Handoffs (docs/domain/assistant.md § Handoff): who a handoff goes to, and
 // opening one with its notifications in one transaction. One that needs the

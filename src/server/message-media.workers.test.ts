@@ -1,3 +1,4 @@
+import { userWithPhone } from "#/lib/whatsapp-messages.ts";
 import { env } from "cloudflare:test";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { splitPhone } from "#/lib/phones.ts";
@@ -66,7 +67,7 @@ async function patientSends(type: string, body: MediaBody, daysAgo = 0) {
       messages: [
         {
           whatsappId,
-          from: martinaPhone,
+          from: userWithPhone(martinaPhone),
           sentAt: now - daysAgo * dayMs - 60_000,
           type,
           text: null,

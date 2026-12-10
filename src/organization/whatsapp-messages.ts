@@ -1,4 +1,5 @@
-import { and, eq, exists, gt, isNull, lte, max, not, or } from "drizzle-orm";
+import type { Recipient, WhatsappUser } from "@underthing/contract";
+import { and, eq, exists, gt, isNull, lte, not, or } from "drizzle-orm";
 
 import { whatsappMessageStatuses } from "#/lib/whatsapp-messages.ts";
 import type {
@@ -23,6 +24,7 @@ import {
   whatsappMessage,
 } from "#/organization/whatsapp-schema.ts";
 import { settleFailedReplies } from "#/organization/failed-replies.ts";
+import { addsToOpen, openHandoff, openHandoffsOf } from "#/organization/handoffs.ts";
 import { recordIfNotOlder } from "#/organization/event-times.ts";
 import { storeNumberEvent } from "#/organization/whatsapp-limits.ts";
 import {
@@ -38,24 +40,75 @@ import {
 // the assistant's wait for its turn (`assistant.ts` runs it). Nothing here acts on a
 // message or calls a model.
 
-/** The conversation with `phone`, created on its first message. */
-export function conversationWith(tx: Writer, phone: string): string {
-  const created = tx
-    .insert(conversation)
-    .values({ phone })
-    .onConflictDoNothing()
-    .returning({ id: conversation.id })
-    .get();
-  if (created) {
-    return created.id;
+/** A WhatsApp user as Meta names them: by phone, by user id, or both (the contract's `WhatsappUser`). */
+type NamedUser = Pick<WhatsappUser, "phone" | "userId"> & { username?: string | null };
+
+function conversationBy(tx: Writer, column: "phone" | "userId", value: string | null) {
+  if (value === null) {
+    return undefined;
   }
-  const existing = tx
-    .select({ id: conversation.id })
+  return tx
+    .select({ id: conversation.id, phone: conversation.phone, userId: conversation.userId })
     .from(conversation)
-    .where(eq(conversation.phone, phone))
+    .where(eq(conversation[column], value))
     .get();
-  return present(existing, "A conversation the insert skipped is one already stored for the phone")
-    .id;
+}
+
+/**
+ * The conversation with `user`, created on their first message: found by
+ * Meta's user id first, then by phone (ADR-0020 § Who a message is from). An
+ * event that names both fills in the one the conversation lacks, unless
+ * another conversation has it already: the two stay apart.
+ */
+export function conversationWith(tx: Writer, user: NamedUser): string {
+  const found =
+    conversationBy(tx, "userId", user.userId) ?? conversationBy(tx, "phone", user.phone);
+  if (!found) {
+    return tx
+      .insert(conversation)
+      .values({ phone: user.phone, userId: user.userId, username: user.username ?? null })
+      .returning({ id: conversation.id })
+      .get().id;
+  }
+  const fills = {
+    ...(found.phone === null &&
+      user.phone !== null &&
+      !conversationBy(tx, "phone", user.phone) && { phone: user.phone }),
+    ...(found.userId === null && user.userId !== null && { userId: user.userId }),
+    ...(user.username && { username: user.username }),
+  };
+  if (Object.keys(fills).length > 0) {
+    tx.update(conversation).set(fills).where(eq(conversation.id, found.id)).run();
+  }
+  return found.id;
+}
+
+/** The conversation's phone, or `null` for a user Meta named by no phone yet. */
+export function conversationPhone(tx: Writer, conversationId: string) {
+  return present(
+    tx
+      .select({ phone: conversation.phone })
+      .from(conversation)
+      .where(eq(conversation.id, conversationId))
+      .get(),
+    "The conversation is stored",
+  ).phone;
+}
+
+/** Whom a message in `conversationId` goes to: its phone when it has one, else Meta's user id. */
+export function recipientOf(tx: Writer, conversationId: string): Recipient {
+  const row = present(
+    tx
+      .select({ phone: conversation.phone, userId: conversation.userId })
+      .from(conversation)
+      .where(eq(conversation.id, conversationId))
+      .get(),
+    "The conversation is stored",
+  );
+  if (row.phone !== null) {
+    return { phone: row.phone };
+  }
+  return { userId: present(row.userId, "A conversation names its user by phone or by id") };
 }
 
 /**
@@ -130,7 +183,9 @@ export function relinkPatient(tx: Writer, patientId: string) {
     .where(or(inList(conversation.id, linked), inList(conversation.phone, phones)))
     .all();
   for (const { id, phone } of conversations) {
-    linkPatients(tx, id, phone);
+    if (phone !== null) {
+      linkPatients(tx, id, phone);
+    }
   }
 }
 
@@ -168,6 +223,19 @@ function replaceReactions(
   return later !== undefined;
 }
 
+/**
+ * Hands the conversation of a user Meta named by no phone to reception, on
+ * each message, unless a handoff to reception is open (ADR-0020 § Who a
+ * message is from): their number is no patient's, and the assistant never
+ * asks for one.
+ */
+function handToReception(tx: Writer, conversationId: string) {
+  const wanted = { reason: "unknownNumber", forPractitioner: false, appointmentId: null } as const;
+  if (addsToOpen(openHandoffsOf(tx, conversationId), wanted)) {
+    openHandoff(tx, conversationId, wanted);
+  }
+}
+
 function storeIncoming(tx: Writer, message: IncomingWhatsappMessage) {
   // Meta delivers a message again: it replaces nothing a second time, as a later reaction
   // sent in the same second, which Meta stamps alike.
@@ -180,6 +248,7 @@ function storeIncoming(tx: Writer, message: IncomingWhatsappMessage) {
     return { whatsappId: message.whatsappId, alreadyStored: true };
   }
   const conversationId = conversationWith(tx, message.from);
+  const phone = conversationPhone(tx, conversationId);
   const replaced =
     message.reactsTo !== undefined &&
     replaceReactions(tx, { conversationId, ...message, reactsTo: message.reactsTo });
@@ -197,10 +266,17 @@ function storeIncoming(tx: Writer, message: IncomingWhatsappMessage) {
       repliesTo: message.repliesTo,
       buttonPayload: message.buttonPayload,
       sentAt: message.sentAt,
-      judgement: ignored ? "notForPractitioner" : undefined,
+      // A user named by no phone is no patient's: reception reads it, the assistant never does.
+      judgement: ignored || phone === null ? "notForPractitioner" : undefined,
     })
     .run();
-  linkPatients(tx, conversationId, message.from);
+  if (phone === null) {
+    if (!ignored) {
+      handToReception(tx, conversationId);
+    }
+    return { whatsappId: message.whatsappId, alreadyStored: false };
+  }
+  linkPatients(tx, conversationId, phone);
   if (ignored) {
     return { whatsappId: message.whatsappId, alreadyStored: false };
   }
@@ -263,14 +339,13 @@ export async function whileSending<T>(database: Database, send: () => Promise<T>
 }
 
 /**
- * Stores a message the organization's number sent, in the conversation of
- * `phone`, with any status Meta reported for it before it was stored.
+ * Stores a message the organization's number sent, in `conversationId`, with any status Meta reported for it before it was stored.
  */
 export function storeOutgoing(
   database: Database,
   tx: Writer,
   message: {
-    phone: string;
+    conversationId: string;
     whatsappId: string;
     type: string;
     text: string;
@@ -286,7 +361,7 @@ export function storeOutgoing(
   const stored = tx
     .insert(whatsappMessage)
     .values({
-      conversationId: conversationWith(tx, message.phone),
+      conversationId: message.conversationId,
       whatsappId: message.whatsappId,
       direction: "outgoing",
       type: message.type,
@@ -392,31 +467,6 @@ export function storeWhatsappEvents(database: Database, events: WhatsappEvents) 
     }
     return stored;
   });
-}
-
-/** A reaction the patient took back (`takesBack`), in SQL. */
-const takenBack = present(
-  and(
-    eq(whatsappMessage.type, reactionType),
-    or(isNull(whatsappMessage.text), eq(whatsappMessage.text, "")),
-  ),
-  "and() of two conditions is a condition",
-);
-
-/** When the patient last wrote in `conversationId`, which opens its window. */
-export function lastIncomingAt(database: Writer, conversationId: string) {
-  const last = database
-    .select({ at: max(whatsappMessage.sentAt) })
-    .from(whatsappMessage)
-    .where(
-      and(
-        eq(whatsappMessage.conversationId, conversationId),
-        eq(whatsappMessage.direction, "incoming"),
-        not(takenBack),
-      ),
-    )
-    .get();
-  return last?.at ?? null;
 }
 
 /**
