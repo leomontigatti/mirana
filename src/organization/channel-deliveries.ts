@@ -4,7 +4,7 @@ import { readChannelEvents } from "#/lib/channel-events.ts";
 
 import type { Database } from "#/organization/database.ts";
 import type { OrganizationCipher } from "#/organization/encryption.ts";
-import { storeMessageChanges } from "#/organization/message-changes.ts";
+import { applyWaitingChanges, storeMessageChanges } from "#/organization/message-changes.ts";
 import { storePhoneReplies } from "#/organization/phone-replies.ts";
 import { keepRejectedWebhookEvents } from "#/organization/rejected-webhook-events.ts";
 import { organizationIdIn } from "#/organization/whatsapp-connection.ts";
@@ -41,8 +41,10 @@ export async function storeChannelEvents(
       return kept;
     }
   }
-  // In the order they happened: an echo after the messages it answers, and
-  // its own statuses after it, so they find it.
+  // The changes first, so an echo deleted already closes nothing; then in the
+  // order they happened: an echo after the messages it answers, and its own
+  // statuses after it, so they find it; then the changes that waited for them.
+  storeMessageChanges(database, messageChanges);
   const echoed = new Set(phoneReplies.map((reply) => reply.whatsappId));
   const ofEchoes = events.statuses.filter((status) => echoed.has(status.whatsappId));
   storeWhatsappEvents(database, {
@@ -53,6 +55,6 @@ export async function storeChannelEvents(
   if (ofEchoes.length > 0) {
     storeWhatsappEvents(database, { ...noEvents, statuses: ofEchoes });
   }
-  storeMessageChanges(database, messageChanges);
+  applyWaitingChanges(database);
   return { ok: true } as const;
 }

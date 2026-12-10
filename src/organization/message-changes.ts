@@ -138,8 +138,8 @@ function applyMessageChanges(tx: Writer) {
 
 /**
  * Stores the messages edited or deleted on WhatsApp, each once, in one
- * transaction after the delivery's messages, and applies those whose message
- * is stored: a change that comes before its message waits for it.
+ * transaction, and applies those whose message is stored: a change that comes
+ * before its message waits for it, until `applyWaitingChanges`.
  */
 export function storeMessageChanges(database: Database, changes: readonly MessageChange[]) {
   database.transaction((tx) => {
@@ -153,9 +153,14 @@ export function storeMessageChanges(database: Database, changes: readonly Messag
   });
 }
 
+/** Applies the changes that waited for messages stored since. */
+export function applyWaitingChanges(database: Database) {
+  database.transaction((tx) => applyMessageChanges(tx));
+}
+
 /** Stores what Meta's webhook gave mirana directly, and applies the changes that waited for its messages. */
 export function storeWebhookEvents(database: Database, events: WhatsappEvents) {
   const stored = storeWhatsappEvents(database, events);
-  database.transaction((tx) => applyMessageChanges(tx));
+  applyWaitingChanges(database);
   return stored;
 }

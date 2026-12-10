@@ -4,6 +4,7 @@ import type { PhoneReply } from "#/lib/whatsapp-messages.ts";
 
 import type { Database, Writer } from "#/organization/database.ts";
 import { closeAnswered, returnAfterHours } from "#/organization/personal-replies.ts";
+import { messageChange } from "#/organization/webhook-schema.ts";
 import { conversationWith, linkPatients } from "#/organization/whatsapp-messages.ts";
 import { conversation, handoff, whatsappMessage } from "#/organization/whatsapp-schema.ts";
 
@@ -76,6 +77,16 @@ export function holdForThePhone(tx: Writer, conversationId: string, sentAt: numb
     .run();
 }
 
+/** Whether Meta reported `whatsappId` deleted before its echo was stored, so the patient never kept it. */
+function deletedAlready(tx: Writer, whatsappId: string) {
+  return tx
+    .select({ change: messageChange.change })
+    .from(messageChange)
+    .where(eq(messageChange.originalId, whatsappId))
+    .all()
+    .some(({ change }) => !change.edited);
+}
+
 function storePhoneReply(tx: Writer, reply: PhoneReply) {
   const again = tx
     .select({ id: whatsappMessage.id })
@@ -102,7 +113,10 @@ function storePhoneReply(tx: Writer, reply: PhoneReply) {
     })
     .returning({ id: whatsappMessage.id })
     .get();
-  closeReceptionHandoffs(tx, { conversationId, upTo: reply.sentAt, answeredBy: stored.id });
+  // Closing would drop a held reply its deletion cannot give back.
+  if (!deletedAlready(tx, reply.whatsappId)) {
+    closeReceptionHandoffs(tx, { conversationId, upTo: reply.sentAt, answeredBy: stored.id });
+  }
   holdForThePhone(tx, conversationId, reply.sentAt);
 }
 

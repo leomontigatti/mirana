@@ -7,12 +7,14 @@ import {
   at,
   expectOk,
   fakeMeta,
+  inStorage,
   patientReacts,
   patientWrites,
   scriptedModel,
   setUpBookingWorld,
 } from "#/organization/organization.test-support.ts";
 import type { Caller } from "#/organization/members.ts";
+import { handoff } from "#/organization/whatsapp-schema.ts";
 import { echoedText, revoked, whatsappUser } from "#/test-support/channel.ts";
 
 // A reply typed on the practice's phone, in the WhatsApp Business app beside
@@ -537,6 +539,35 @@ describe("a reply typed on the practice's phone", () => {
 
     expect(await openHandoffs()).toEqual([]);
   });
+
+  it.each([
+    ["before it", false],
+    ["with it", true],
+  ])(
+    "leaves the handoff it would have closed open, with its held reply, when its deletion comes %s",
+    async (_when, together) => {
+      await handedOff(false);
+      await inStorage(world.organization, (database) =>
+        database
+          .update(handoff)
+          .set({ heldReply: "Te espero mañana.", heldBecause: "clinical" })
+          .run(),
+      );
+      const echo = echoedText("wamid.del-telefono", "Hola.", whatsappUser(martinaPhone));
+      const deletion = revoked("wamid.del-telefono", whatsappUser(martinaPhone), {
+        byBusiness: true,
+      });
+
+      if (together) {
+        await world.organization.deliverChannelEvents([echo, deletion]);
+      } else {
+        await world.organization.deliverChannelEvents([deletion]);
+        await world.organization.deliverChannelEvents([echo]);
+      }
+
+      expect(await openHandoffs()).toMatchObject([{ heldReply: "Te espero mañana." }]);
+    },
+  );
 
   it("reopens a handoff an inbox reply answered when it fails with the phone's reply deleted in the same delivery", async () => {
     await handedOff(false);
