@@ -128,7 +128,7 @@ function storeOtherRestrictions(
       .map((one) => one.type),
   );
   tx.delete(whatsappOtherRestriction).run();
-  for (const { type, until } of restrictions) {
+  for (const { type, until } of restrictions.filter(({ until }) => until === null || until > now)) {
     tx.insert(whatsappOtherRestriction)
       .values({ type, until })
       .onConflictDoUpdate({ target: whatsappOtherRestriction.type, set: { until } })

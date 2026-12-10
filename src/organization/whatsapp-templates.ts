@@ -314,6 +314,9 @@ export async function refreshWhatsappTemplates(database: Database, cloud: Whatsa
     })
     .from(whatsappTemplate)
     .all();
+  // Meta's event times are whole seconds: one stamped in the second the reads
+  // began, or later, may be newer than what they found.
+  const readFrom = Math.floor(Date.now() / 1000) * 1000;
   const reviews = await Promise.all(
     stored.map(async (row) => ({ row, review: await cloud.readTemplate(row.metaId) })),
   );
@@ -348,8 +351,8 @@ export async function refreshWhatsappTemplates(database: Database, cloud: Whatsa
       if (changed) {
         written.push({ row, update });
         rebuildOnApproval(tx, row, status);
-        // Read now: an event Meta repeats from before is older.
-        recordIfNotOlder(tx, `templateStatus:${row.metaId}`, Date.now());
+        // An event Meta repeats from before the reads is older.
+        recordIfNotOlder(tx, `templateStatus:${row.metaId}`, readFrom);
       }
     }
     // Once every version is written: what waits depends on the others' verdicts.

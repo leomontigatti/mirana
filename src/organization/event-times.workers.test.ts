@@ -133,6 +133,23 @@ describe("a repeated older event about a template", () => {
     expect(await version()).toMatchObject({ status: "approved" });
   });
 
+  it("takes a status Meta stamped in the second a refresh from the settings read it", async () => {
+    vi.setSystemTime(Date.now() + 500);
+    const readAt = Math.floor(Date.now() / second) * second;
+    fakeMeta.answerWith(200, { id: "900000000000001", status: "APPROVED" });
+    expectOk(await world.organization.refreshWhatsappTemplates(adminCaller));
+
+    await delivered({
+      kind: "templateStatus",
+      metaId: "900000000000001",
+      event: "PAUSED",
+      reason: null,
+      at: readAt,
+    });
+
+    expect(await version()).toMatchObject({ status: "paused" });
+  });
+
   it("still moves its category when a newer move went to a category mirana does not know", async () => {
     const moved = {
       kind: "templateCategory",
@@ -187,6 +204,21 @@ describe("restrictions of other kinds", () => {
     expect(await notificationKinds()).toEqual(["numberOtherRestricted", "numberOtherRestricted"]);
   });
 
+  it("warn nobody of one Meta repeats once its time passed", async () => {
+    const until = Date.now() + 60 * 60 * second;
+    const restricted = {
+      kind: "otherRestrictions",
+      restrictions: [{ ...replies, until }],
+      at,
+    } as const satisfies ChannelEvent;
+    await delivered(restricted);
+    vi.setSystemTime(until + second);
+
+    await delivered(restricted);
+
+    expect(await notificationKinds()).toEqual(["numberOtherRestricted"]);
+  });
+
   it("warn again once Meta lifted one and put it back", async () => {
     await delivered({ kind: "otherRestrictions", restrictions: [replies], at });
     await delivered({ kind: "otherRestrictions", restrictions: [], at: at + second });
@@ -201,6 +233,7 @@ describe("restrictions of other kinds", () => {
     await delivered({ kind: "otherRestrictions", restrictions: [], at: at + second });
 
     await delivered({ kind: "otherRestrictions", restrictions: [replies], at });
+    expect(await notificationKinds()).toEqual(["numberOtherRestricted"]);
     // Put back, the newer update would find it in force and warn nobody.
     await delivered({ kind: "otherRestrictions", restrictions: [replies], at: at + 2 * second });
 
