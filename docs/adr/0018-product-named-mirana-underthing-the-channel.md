@@ -35,7 +35,10 @@ underthing.dev. It holds:
 mirana keeps the assistant and its rules, the inbox and handoffs, reminders, the 24-hour
 window and which template to send, and everything clinical. It asks underthing to send
 and is told of events, through a service binding: both Workers are on one Cloudflare
-account. mirana itself still uses no coexistence: ADR-0010 holds for it.
+account ([ADR-0019](./0019-the-channel-contract-between-mirana-and-underthing.md) is that
+contract). mirana itself still uses no coexistence: ADR-0010 holds for it. (Amended
+2026-12-10: mirana will offer coexistence too, decided with the business owner; what it
+changes in mirana is decided in its own record, and the channel's side is in ADR-0019.)
 
 The split happens before the first practice connects a number, while no connection
 carries real data, and before App Review is submitted, so the review shows the setup that

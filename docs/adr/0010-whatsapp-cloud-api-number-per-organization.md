@@ -26,6 +26,9 @@ for every message it starts, a fee per delivered message, and the 24-hour window
 Each organization gets a new number used only through the Cloud API: no phone, no
 WhatsApp Business app, no coexistence. Every reply a person writes goes through Rubens,
 from the app's inbox or from Telegram.
+(Amended 2026-12-10: mirana will offer coexistence too, with the practice's WhatsApp
+Business app on the number; [ADR-0018](./0018-product-named-mirana-underthing-the-channel.md)
+says so, and what it changes here is decided in its own record.)
 
 The practice owns its WhatsApp Business account and the number, in its own Meta business
 portfolio, adds its own payment method, and Meta bills it directly, in pesos if it
