@@ -1,7 +1,5 @@
 import { and, desc, eq, gte, isNotNull, isNull, ne, or, sql } from "drizzle-orm";
 
-import { present } from "#/lib/present.ts";
-
 import { inList } from "#/organization/database.ts";
 import type { Writer } from "#/organization/database.ts";
 import { notifiedPatientOf, notify } from "#/organization/notifications.ts";
@@ -51,9 +49,53 @@ function phoneAnsweredSince(tx: Writer, conversationId: string, openedAt: number
   return answered !== undefined;
 }
 
+/** The handoffs `reply` left closed: those it answered, and, for the phone's, those to reception a failed inbox reply answered, which the phone's kept closed. */
+function closedBy(
+  tx: Writer,
+  reply: { id: string; conversationId: string; sentFromPhone: boolean },
+) {
+  const answeredBy = reply.sentFromPhone
+    ? or(
+        eq(handoff.answeredBy, reply.id),
+        and(
+          eq(handoff.forPractitioner, false),
+          inList(
+            handoff.answeredBy,
+            tx
+              .select({ id: whatsappMessage.id })
+              .from(whatsappMessage)
+              .where(
+                and(
+                  eq(whatsappMessage.conversationId, reply.conversationId),
+                  isNotNull(whatsappMessage.sentBy),
+                  eq(whatsappMessage.status, "failed"),
+                ),
+              ),
+          ),
+        ),
+      )
+    : eq(handoff.answeredBy, reply.id);
+  return tx
+    .select({
+      id: handoff.id,
+      forPractitioner: handoff.forPractitioner,
+      createdAt: handoff.createdAt,
+    })
+    .from(handoff)
+    .where(
+      and(
+        eq(handoff.conversationId, reply.conversationId),
+        eq(handoff.state, "closed"),
+        answeredBy,
+      ),
+    )
+    .all();
+}
+
 /**
- * Reopens the handoffs each failed person's reply among `whatsappIds` closed,
- * and notifies its writer: called once a reply's status turns `failed`.
+ * Reopens the handoffs each failed person's reply among `whatsappIds` left
+ * closed, from the inbox or the practice's phone, and notifies the inbox
+ * reply's writer: called once a reply's status turns `failed`.
  */
 export function settleFailedReplies(tx: Writer, whatsappIds: string[]) {
   const failed = tx
@@ -61,6 +103,7 @@ export function settleFailedReplies(tx: Writer, whatsappIds: string[]) {
       id: whatsappMessage.id,
       conversationId: whatsappMessage.conversationId,
       sentBy: whatsappMessage.sentBy,
+      sentFromPhone: whatsappMessage.sentFromPhone,
     })
     .from(whatsappMessage)
     .where(
@@ -68,23 +111,14 @@ export function settleFailedReplies(tx: Writer, whatsappIds: string[]) {
         inList(whatsappMessage.whatsappId, whatsappIds),
         eq(whatsappMessage.direction, "outgoing"),
         eq(whatsappMessage.status, "failed"),
-        isNotNull(whatsappMessage.sentBy),
+        or(isNotNull(whatsappMessage.sentBy), eq(whatsappMessage.sentFromPhone, true)),
       ),
     )
     // The newest first: its handoff is the one a later handoff of its kind would have replaced.
     .orderBy(desc(whatsappMessage.sentAt), desc(sql`${whatsappMessage}.rowid`))
     .all();
   for (const reply of failed) {
-    const closed = tx
-      .select({
-        id: handoff.id,
-        forPractitioner: handoff.forPractitioner,
-        createdAt: handoff.createdAt,
-      })
-      .from(handoff)
-      .where(and(eq(handoff.answeredBy, reply.id), eq(handoff.state, "closed")))
-      .all();
-    for (const one of closed) {
+    for (const one of closedBy(tx, reply)) {
       // A handoff of its kind opened since has the conversation already; one
       // to reception the practice's phone answered since is answered.
       const answered =
@@ -96,10 +130,12 @@ export function settleFailedReplies(tx: Writer, whatsappIds: string[]) {
           .run();
       }
     }
-    notify(tx, [present(reply.sentBy, "The failed replies read are those a member wrote")], {
-      kind: "replyFailed",
-      conversationId: reply.conversationId,
-      patientId: notifiedPatientOf(tx, reply.conversationId),
-    });
+    if (reply.sentBy !== null) {
+      notify(tx, [reply.sentBy], {
+        kind: "replyFailed",
+        conversationId: reply.conversationId,
+        patientId: notifiedPatientOf(tx, reply.conversationId),
+      });
+    }
   }
 }

@@ -26,11 +26,15 @@ export function maySend(database: Database, cloud: WhatsappCloud, conversationId
 
 const rowOrder = sql<number>`${whatsappMessage}.rowid`;
 
-/** The newest of the patient's messages `messageIds`: when Meta says they wrote it, and its row; `null` for none. */
+/** The newest of the patient's messages `messageIds`: when Meta says they wrote it, when it arrived, and its row; `null` for none. */
 function newestOf(database: Database, messageIds: readonly string[]) {
   return (
     database
-      .select({ sentAt: whatsappMessage.sentAt, row: rowOrder })
+      .select({
+        sentAt: whatsappMessage.sentAt,
+        arrivedAt: whatsappMessage.createdAt,
+        row: rowOrder,
+      })
       .from(whatsappMessage)
       .where(inList(whatsappMessage.id, [...messageIds]))
       .orderBy(desc(whatsappMessage.sentAt), desc(rowOrder))
@@ -41,12 +45,16 @@ function newestOf(database: Database, messageIds: readonly string[]) {
 /**
  * Whether a person answered the patient's message `after` in
  * `conversationId`, from the inbox or the practice's phone: a reply stored
- * after it and written at its time or later, that did not fail.
+ * after it, that did not fail, and was written once the patient's message
+ * could be read. The phone's reply is stamped by Meta in whole seconds, as the
+ * patient's is; the inbox's by mirana, from when its send began, so it
+ * answers only a message that had arrived by then. A reply stored before
+ * `written_at` existed counts from when it was stored.
  */
 function personRepliedAfter(
   database: Database,
   conversationId: string,
-  after: { sentAt: number; row: number },
+  after: { sentAt: number; arrivedAt: number; row: number },
 ) {
   const replied = database
     .select({ id: whatsappMessage.id })
@@ -54,8 +62,19 @@ function personRepliedAfter(
     .where(
       and(
         eq(whatsappMessage.conversationId, conversationId),
-        or(isNotNull(whatsappMessage.sentBy), eq(whatsappMessage.sentFromPhone, true)),
-        gte(whatsappMessage.writtenAt, after.sentAt),
+        or(
+          and(
+            eq(whatsappMessage.sentFromPhone, true),
+            gte(whatsappMessage.writtenAt, after.sentAt),
+          ),
+          and(
+            isNotNull(whatsappMessage.sentBy),
+            gte(
+              sql`coalesce(${whatsappMessage.writtenAt}, ${whatsappMessage.sentAt})`,
+              after.arrivedAt,
+            ),
+          ),
+        ),
         gt(rowOrder, after.row),
         or(isNull(whatsappMessage.status), ne(whatsappMessage.status, "failed")),
       ),

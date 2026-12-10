@@ -58,6 +58,18 @@ function typedOnThePhone(text: string, sentAt = Date.now(), phone = martinaPhone
   ]);
 }
 
+/** Meta's report that the message `whatsappId` to Martina failed. */
+function failed(whatsappId: string) {
+  return {
+    kind: "status" as const,
+    whatsappId,
+    status: "failed",
+    at: Date.now(),
+    recipient: whatsappUser(martinaPhone),
+    errors: [{ code: 131026, title: "Message undeliverable" }],
+  };
+}
+
 /** Martina's conversation as `caller` reads it. */
 async function read(caller: Caller = adminCaller) {
   return expectOk(await world.organization.readConversation(caller, { conversationId }));
@@ -242,16 +254,17 @@ describe("a reply typed on the practice's phone", () => {
     expect(fakeMeta.textsSent()).toEqual([]);
   });
 
-  it("lets the assistant answer a message an inbox reply written before it did not", async () => {
+  it("lets the assistant answer a message that arrived while an inbox reply was sending, though Meta stamps it in that second", async () => {
     expectOk(await world.organization.takeOverConversation(world.receptionist, { conversationId }));
+    const sendBegan = Date.now();
     const releaseSend = fakeMeta.holdNext();
     const replying = world.organization.replyToConversation(world.receptionist, {
       conversationId,
       text: "Te confirmo mañana.",
     });
     await fakeMeta.received(world.organization, 1);
-    vi.setSystemTime(Date.now() + 1_000);
-    await writes("y a qué hora?");
+    vi.setSystemTime(sendBegan + 600);
+    await patientWrites(world.organization, "y a qué hora?", martinaPhone, sendBegan);
     releaseSend();
     expectOk(await replying);
     expectOk(await world.organization.returnConversation(world.receptionist, { conversationId }));
@@ -362,7 +375,7 @@ describe("a reply typed on the practice's phone", () => {
     expect(await openHandoffs()).toEqual([]);
   });
 
-  it("keeps a handoff to reception it answered closed when an earlier inbox reply fails", async () => {
+  it("keeps a handoff to reception it answered closed when an earlier inbox reply fails, until it fails too", async () => {
     await handedOff(false);
     expectOk(await world.organization.takeOverConversation(world.receptionist, { conversationId }));
     fakeMeta.answerNextWith(200, {
@@ -376,20 +389,19 @@ describe("a reply typed on the practice's phone", () => {
         text: "Ya te ayudo.",
       }),
     );
-    await typedOnThePhone("Hola, ya te ayudo por acá.");
-
     await world.organization.deliverChannelEvents([
-      {
-        kind: "status",
-        whatsappId: "wamid.desde-el-inbox",
-        status: "failed",
-        at: Date.now(),
-        recipient: whatsappUser(martinaPhone),
-        errors: [{ code: 131026, title: "Message undeliverable" }],
-      },
+      echoedText(
+        "wamid.desde-el-telefono",
+        "Hola, ya te ayudo por acá.",
+        whatsappUser(martinaPhone),
+      ),
     ]);
 
+    await world.organization.deliverChannelEvents([failed("wamid.desde-el-inbox")]);
     expect(await openHandoffs()).toEqual([]);
+
+    await world.organization.deliverChannelEvents([failed("wamid.desde-el-telefono")]);
+    expect(await openHandoffs()).toMatchObject([{ forPractitioner: false }]);
   });
 
   it("leaves a handoff to the practitioner open", async () => {
