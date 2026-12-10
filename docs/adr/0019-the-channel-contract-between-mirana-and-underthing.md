@@ -30,9 +30,10 @@ passes patients' messages through and stores none of them.
   entrypoint the product exports (`deliverWhatsappEvents(customerId, events)` in the
   proposal on #562). The events are those mirana's webhook reads today (`WhatsappEvents`):
   messages, delivery statuses, a template's status and category, the number's
-  restrictions and limits; the customer removing underthing from their account, and Meta
-  refusing the connection's token (mirana marks the connection failed on that today); plus
-  coexistence's: a message the business sent from the WhatsApp Business app (an echo), the
+  restrictions and limits. New with the split: the customer removing underthing from their
+  account, and Meta refusing the connection's token on a call underthing made (mirana marks
+  the connection failed on that today), delivered on the same entrypoint outside a webhook
+  call. And coexistence's: a message the business sent from the WhatsApp Business app (an echo), the
   chat history in its batches or the customer's refusal to share it, and contacts added or
   removed in the app. Every product receives every kind and ignores what it has no use
   for.
@@ -106,8 +107,9 @@ need a read token for it.
 - Both mirana's webhook parsing (`src/server/whatsapp-webhook.ts`) and the WhatsApp
   directory leave mirana, with their tests; mirana's tests of what it does with an event
   stay and are fed by the fake.
+- `WhatsappEvents` gives way to `contract/`'s events type once it exists, and this
+  record's anchor moves with it.
 - Meta's webhook, the app's secret and the system user's token move to underthing's
   Worker; mirana keeps none of Meta's secrets.
 
-Governs: `WhatsappEvents`, `WhatsappCloud`, `MetaSignup` (`WhatsappEvents` gives way to
-`contract/`'s events type when it exists)
+Governs: `WhatsappEvents`, `WhatsappCloud`, `MetaSignup`
