@@ -28,10 +28,10 @@ function kindOpen(tx: Writer, conversationId: string, forPractitioner: boolean) 
   return found !== undefined;
 }
 
-/** Whether a handoff of `forPractitioner`'s kind opened in `conversationId` after `openedAt`, which replaced the one opened then. */
+/** Whether a handoff of `forPractitioner`'s kind opened in `conversationId` after `since`, which replaced one open then. */
 function replacedSince(
   tx: Writer,
-  handoffOf: { conversationId: string; forPractitioner: boolean; openedAt: number },
+  handoffOf: { conversationId: string; forPractitioner: boolean; since: number },
 ) {
   const found = tx
     .select({ id: handoff.id })
@@ -40,7 +40,7 @@ function replacedSince(
       and(
         eq(handoff.conversationId, handoffOf.conversationId),
         eq(handoff.forPractitioner, handoffOf.forPractitioner),
-        gt(handoff.createdAt, handoffOf.openedAt),
+        gt(handoff.createdAt, handoffOf.since),
       ),
     )
     .get();
@@ -99,6 +99,7 @@ function closedBy(
       id: handoff.id,
       forPractitioner: handoff.forPractitioner,
       createdAt: handoff.createdAt,
+      answeredBy: handoff.answeredBy,
     })
     .from(handoff)
     .where(
@@ -123,6 +124,7 @@ export function settleFailedReplies(tx: Writer, whatsappIds: string[]) {
       conversationId: whatsappMessage.conversationId,
       sentBy: whatsappMessage.sentBy,
       sentFromPhone: whatsappMessage.sentFromPhone,
+      sentAt: whatsappMessage.sentAt,
     })
     .from(whatsappMessage)
     .where(
@@ -142,13 +144,15 @@ export function settleFailedReplies(tx: Writer, whatsappIds: string[]) {
       // to reception the practice's phone answered since is answered.
       const answered =
         !one.forPractitioner && phoneAnsweredSince(tx, reply.conversationId, one.createdAt);
-      // A failed phone reply reopens no handoff a newer one of its kind replaced.
+      // A failed phone reply reopens no handoff a newer one of its kind
+      // replaced: since the reply, for one it answered, which was open then;
+      // since it opened, for one a failed inbox reply answered.
       const replaced =
         reply.sentFromPhone &&
         replacedSince(tx, {
           conversationId: reply.conversationId,
           forPractitioner: one.forPractitioner,
-          openedAt: one.createdAt,
+          since: one.answeredBy === reply.id ? reply.sentAt : one.createdAt,
         });
       if (!answered && !replaced && !kindOpen(tx, reply.conversationId, one.forPractitioner)) {
         tx.update(handoff)

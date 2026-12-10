@@ -434,6 +434,25 @@ describe("a reply typed on the practice's phone", () => {
     expect(await openHandoffs()).toEqual([]);
   });
 
+  it("reopens a handoff it answered when it fails, though a newer one opened and closed before the handoff reopened", async () => {
+    await handedOff(false);
+    expectOk(await world.organization.takeOverConversation(world.receptionist, { conversationId }));
+    await repliedFromTheInbox("wamid.primera", "Ya te ayudo.");
+    expectOk(await world.organization.returnConversation(world.receptionist, { conversationId }));
+    await handedOff(false);
+    expectOk(await world.organization.takeOverConversation(world.receptionist, { conversationId }));
+    await repliedFromTheInbox("wamid.segunda", "Decime.");
+    await world.organization.deliverChannelEvents([failed("wamid.primera")]);
+    await world.organization.deliverChannelEvents([
+      echoedText("wamid.del-telefono", "Hola.", whatsappUser(martinaPhone)),
+    ]);
+    expect(await openHandoffs()).toEqual([]);
+
+    await world.organization.deliverChannelEvents([failed("wamid.del-telefono")]);
+
+    expect(await openHandoffs()).toMatchObject([{ forPractitioner: false }]);
+  });
+
   it("leaves a handoff to the practitioner open", async () => {
     await handedOff(true);
 
