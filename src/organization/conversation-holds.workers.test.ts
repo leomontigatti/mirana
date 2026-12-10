@@ -445,6 +445,20 @@ describe("a person's reply", () => {
     expect(await openHandoffs()).toHaveLength(1);
   });
 
+  it("tells the member it may have gone when Meta's answer to it was lost, storing nothing", async () => {
+    expectOk(await takeOver(world.receptionist));
+    fakeMeta.loseNextTextAnswer();
+
+    expect(await reply(world.receptionist, "Hola")).toEqual({
+      ok: false,
+      reason: "sendUnconfirmed",
+    });
+    expect(fakeMeta.textsSent()).toHaveLength(1);
+    expect((await read()).messages.map((message) => message.text)).not.toContain(
+      "*Rita Paz*\nHola",
+    );
+  });
+
   it("keeps a status Meta reports while the reply's send is still on its way", async () => {
     expectOk(await takeOver(world.receptionist));
     fakeMeta.answerNextWith(200, {

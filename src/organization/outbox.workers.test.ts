@@ -465,10 +465,28 @@ describe("sending the booking confirmation", () => {
     expect(await storedMessages()).toEqual([]);
   });
 
-  it("counts a send that never got Meta's answer as an attempt, keeping what it threw out of the stored failure", async () => {
+  it("counts a send whose outcome the channel does not know as sent, and never sends it again", async () => {
     await submitConfirmation("APPROVED");
-    // Meta's accepting a message without naming it makes the client throw.
+    // Meta's accepting a message without naming it: the channel cannot tell whether it went.
     fakeMeta.answerWith(200, {});
+    await bookMartina();
+
+    await runDurableObjectAlarm(world.organization);
+    laterOn();
+    await runDurableObjectAlarm(world.organization);
+
+    expect(sentToMeta()).toHaveLength(1);
+    expect(await outbox()).toEqual([
+      expect.objectContaining({ state: "sent", attempts: 1, whatsappMessageId: null }),
+    ]);
+    expect(await storedMessages()).toEqual([]);
+  });
+
+  it("counts a send that never reached the channel as an attempt, keeping what it threw out of the stored failure", async () => {
+    await submitConfirmation("APPROVED");
+    vi.spyOn(fakeChannel, "sendTemplate").mockRejectedValueOnce(
+      new Error("Network connection lost."),
+    );
     await bookMartina();
 
     await runDurableObjectAlarm(world.organization);
