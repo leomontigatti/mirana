@@ -77,7 +77,8 @@ The `underthing` repository becomes a pnpm workspace: `site/` (the Astro site th
 whole repository today), `channel/` (the channel's Worker) and `contract/` (the methods'
 and the events' types). mirana installs `contract/` from git at a tag, so taking a new
 contract is a deliberate bump; the repository is private, so CI and Cloudflare's build
-need a read token for it.
+need a read token for it. (Amended 2026-12-10: the repository is public now, so they need
+none.)
 
 ## Considered options
 
