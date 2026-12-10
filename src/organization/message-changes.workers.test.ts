@@ -1,18 +1,17 @@
-import { eq } from "drizzle-orm";
+import { runInDurableObject } from "cloudflare:test";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
 import { whatsappUserId } from "#/lib/audit-fields.ts";
 import {
   adminCaller,
+  auditEntriesFor,
   afterTheWait,
   expectOk,
   fakeMeta,
-  inStorage,
   patientWrites,
   scriptedModel,
   setUpBookingWorld,
 } from "#/organization/organization.test-support.ts";
-import { auditLog } from "#/organization/schema.ts";
 import { echoedText, editedText, revoked, whatsappUser } from "#/test-support/channel.ts";
 
 // A message edited or deleted on WhatsApp (ADR-0020 § The patient's edits and
@@ -78,25 +77,20 @@ afterEach(() => {
 });
 
 describe("a message the patient edits", () => {
-  it("shows the new words, marked edited, and keeps the first ones in the audit log only", async () => {
+  it("shows the new words, marked edited, and records the first ones in the audit log", async () => {
     const sent = await writes("el lunes puedo");
     judged();
     await turn();
 
     await world.organization.deliverChannelEvents([editedText(sent, "el martes puedo", martina)]);
 
-    expect((await read()).messages.at(-1)).toMatchObject({
-      text: "el martes puedo",
-      edited: true,
-      deleted: false,
-    });
-    const entries = await inStorage(world.organization, (database) =>
-      database.select().from(auditLog).where(eq(auditLog.entityType, "whatsappMessage")).all(),
-    );
-    expect(entries).toMatchObject([
+    const shown = (await read()).messages.at(-1)!;
+    expect(shown).toMatchObject({ text: "el martes puedo", edited: true, deleted: false });
+    expect(await auditEntriesFor(world.organization, shown.id)).toMatchObject([
       {
         userId: whatsappUserId,
         action: "update",
+        entityType: "whatsappMessage",
         patientId: null,
         before: { text: "el lunes puedo" },
         after: { text: "el martes puedo" },
@@ -175,6 +169,47 @@ describe("a message the patient deletes", () => {
     expect(read).not.toContain("me equivoqué de chat");
   });
 
+  it("is not in the conversation the next turn reads", async () => {
+    const sent = await writes("me equivoqué de chat");
+    judged();
+    await turn();
+    const before = scriptedModel.turns[0]!.messages.length;
+    await world.organization.deliverChannelEvents([revoked(sent, martina)]);
+
+    await writes("hola");
+    judged();
+    await turn();
+
+    expect(scriptedModel.turns[1]!.messages).toHaveLength(before);
+    expect(JSON.stringify(scriptedModel.turns[1]!.messages)).not.toContain("equivoqué");
+  });
+
+  it("leaves the turn reading it to go on, as nobody answered it", async () => {
+    const sent = await writes("sí, confirmo");
+    let answering!: () => void;
+    let release!: () => void;
+    const inTurn = new Promise<void>((resolve) => {
+      answering = resolve;
+    });
+    const released = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    scriptedModel.script(async (one) => {
+      one.call("judge_messages", { healthQuestion: false, emergency: false });
+      answering();
+      await released;
+      return "Listo, quedó confirmado.";
+    });
+    const ran = turn();
+    await runInDurableObject(world.organization, () => inTurn);
+
+    await world.organization.deliverChannelEvents([revoked(sent, martina)]);
+    release();
+    await ran;
+
+    expect(fakeMeta.textsSent().map((one) => one.text)).toEqual(["Listo, quedó confirmado."]);
+  });
+
   it("starts no turn when it was the only message waiting", async () => {
     const sent = await writes("me equivoqué de chat");
     await world.organization.deliverChannelEvents([revoked(sent, martina)]);
@@ -195,8 +230,9 @@ describe("an edit or deletion the business makes on the practice's phone", () =>
     const echo = echoedText("wamid.del-telefono", "Mañana a las 10.", martina, typedAt);
     await world.organization.deliverChannelEvents([echo]);
 
+    const editedAt = Date.now() - hour;
     await world.organization.deliverChannelEvents([
-      editedText(echo.whatsappId, "Mañana a las 11.", martina, { byBusiness: true }),
+      editedText(echo.whatsappId, "Mañana a las 11.", martina, { byBusiness: true, at: editedAt }),
     ]);
 
     const conversation = await read();
@@ -205,7 +241,7 @@ describe("an edit or deletion the business makes on the practice's phone", () =>
       fromPhone: true,
       edited: true,
     });
-    expect(conversation.hold).toMatchObject({ fromPhone: true, heldUntil: Date.now() + 4 * hour });
+    expect(conversation.hold).toMatchObject({ fromPhone: true, heldUntil: editedAt + 4 * hour });
   });
 
   it("holds the conversation for the phone when it deletes a message", async () => {
@@ -220,12 +256,12 @@ describe("an edit or deletion the business makes on the practice's phone", () =>
     expect((await read()).hold).toBeNull();
 
     await world.organization.deliverChannelEvents([
-      revoked(echo.whatsappId, martina, { byBusiness: true }),
+      revoked(echo.whatsappId, martina, { byBusiness: true, at: Date.now() - 2 * hour }),
     ]);
 
     expect((await read()).hold).toMatchObject({
       fromPhone: true,
-      heldUntil: Date.now() + 4 * hour,
+      heldUntil: Date.now() + 2 * hour,
     });
   });
 });

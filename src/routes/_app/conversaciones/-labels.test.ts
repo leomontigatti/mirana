@@ -53,7 +53,7 @@ describe("a message's text", () => {
     expect(messageText(unjudged)).toBe("me duele la muela");
   });
 
-  it("says a message deleted on WhatsApp was deleted, whatever it was", () => {
+  it("says a message deleted on WhatsApp was deleted, rather than naming its kind", () => {
     const deleted = {
       id: "1",
       direction: "incoming",

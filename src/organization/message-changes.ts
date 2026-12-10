@@ -30,7 +30,7 @@ function storeMessageChange(tx: Writer, change: MessageChange) {
     .from(whatsappMessage)
     .where(eq(whatsappMessage.whatsappId, change.originalId))
     .get();
-  // A deleted message stays deleted; an edit older than the one shown is Meta's redelivery.
+  // A deleted message stays deleted; an edit older than the one shown, delivered late, changes nothing.
   if (!message || message.deletedAt !== null) {
     return;
   }
