@@ -93,7 +93,7 @@ The connect screen offers both choices, neither picked. Coexistence lists what c
 before Meta's signup opens: groups are not synced, broadcast lists become read-only,
 disappearing messages, view-once and live location are off, linked devices must be linked
 again (WhatsApp for Windows is not supported), automatic lists and Meta's Business Agent
-must be off, the main phone must open the app at least every 14 days or Meta disconnects
+must be off, the number sends at most 20 messages a second, the main phone must open the app at least every 14 days or Meta disconnects
 the number, a reply typed on the phone holds the conversation, and mirana imports no old
 chats or contacts. A practice changes mode only by disconnecting and connecting again.
 
