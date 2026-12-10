@@ -24,7 +24,7 @@ import {
   timeOff,
 } from "#/organization/schema.ts";
 import { modelUsage, transcriptionUsage } from "#/organization/assistant-usage-schema.ts";
-import { rejectedWebhookEvent } from "#/organization/webhook-schema.ts";
+import { pendingMessageChange, rejectedWebhookEvent } from "#/organization/webhook-schema.ts";
 import {
   communicationRules,
   conversation,
@@ -87,7 +87,7 @@ const topicTables: Record<LiveTopic, readonly SQLiteTable[]> = {
 
 // The tables no live query reads: the audit trail, usage records, the
 // directory of coverage, the WhatsApp connection and template settings, and
-// the assistant's proposals. A table is in a topic's list or here, and
+// the assistant's proposals, the edits waiting for their message. A table is in a topic's list or here, and
 // `live-topics.test.ts` fails for a new table in neither.
 export const silentTables: readonly SQLiteTable[] = [
   auditLog,
@@ -96,6 +96,7 @@ export const silentTables: readonly SQLiteTable[] = [
   insurer,
   medicalServiceTemplate,
   modelUsage,
+  pendingMessageChange,
   proposal,
   rejectedWebhookEvent,
   template,
