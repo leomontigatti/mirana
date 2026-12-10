@@ -550,18 +550,7 @@ describe("a hold on the number and what changes it", () => {
 describe("the number's messaging limit", () => {
   function connectWithLimit(messagingLimit: string) {
     return inStorage(world.organization, (database) =>
-      database
-        .insert(whatsappConnection)
-        .values({
-          id: 1,
-          businessAccountId: "102290129340398",
-          phoneNumberId: "123456789012345",
-          displayNumber: "+54 9 351 555-0100",
-          messagingLimit,
-          state: "disconnected",
-          connectedBy: adminCaller.userId,
-        })
-        .run(),
+      database.update(whatsappConnection).set({ messagingLimit }).run(),
     );
   }
 

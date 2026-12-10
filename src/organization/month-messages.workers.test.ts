@@ -12,7 +12,11 @@ import {
   setUpTestOrganization,
 } from "#/organization/organization.test-support.ts";
 import type { OrganizationStub } from "#/organization/organization.test-support.ts";
-import { conversation, whatsappMessage } from "#/organization/whatsapp-schema.ts";
+import {
+  conversation,
+  whatsappConnection,
+  whatsappMessage,
+} from "#/organization/whatsapp-schema.ts";
 
 // The WhatsApp messages Meta bills the organization for this month, as the
 // WhatsApp settings show them (#294): the templates delivered, by category,
@@ -150,7 +154,7 @@ describe("the link to the billing in WhatsApp Manager", () => {
   });
 
   it("has no account while none is known", async () => {
-    fakeMeta.settings = { ...fakeMeta.settings, WHATSAPP_BUSINESS_ACCOUNT_ID: undefined };
+    await inStorage(organization, (database) => database.delete(whatsappConnection).run());
 
     expect(expectOk(await organization.whatsappSettings(adminCaller)).businessAccountId).toBeNull();
   });

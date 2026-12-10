@@ -21,6 +21,7 @@ import type { Acting } from "#/organization/members.ts";
 import { member } from "#/organization/schema.ts";
 import { conversation, inboxSettings } from "#/organization/whatsapp-schema.ts";
 import { reach, send } from "#/organization/sending.ts";
+import type { SendFailure } from "#/organization/sending.ts";
 import type { Job } from "#/organization/jobs.ts";
 
 // Taking a conversation over from the inbox (docs/domain/assistant.md §
@@ -172,7 +173,7 @@ export async function replyToConversation(
 }
 
 /** What the member is told of a reply that did not go. */
-function notSent(reason: string) {
+function notSent(reason: SendFailure["reason"]) {
   // It may have gone: the member is told it might reach the patient twice.
   if (reason === "outcomeUnknown") {
     return { ok: false as const, reason: "sendUnconfirmed" as const };

@@ -193,9 +193,7 @@ describe("connecting the organization's number", () => {
     delete fakeMeta.signupSettings.WHATSAPP_SIGNUP_CONFIG_ID;
 
     expect(expectOk(await organization.whatsappSettings(adminCaller)).signup).toBeNull();
-    expect(warn).toHaveBeenCalledWith(
-      expect.objectContaining({ message: "the channel gives no signup launch" }),
-    );
+    expect(warn).toHaveBeenCalledWith(expect.objectContaining({ setting: "signupNotConfigured" }));
     expect(await organization.connectWhatsapp(adminCaller, completion())).toEqual({
       ok: false,
       reason: "signupNotConfigured",
@@ -207,7 +205,20 @@ describe("connecting the organization's number", () => {
     expect(
       await organization.connectWhatsapp(adminCaller, { ...completion(), phoneNumberId: "../me" }),
     ).toEqual({ ok: false, reason: "invalidInput" });
-    expect(fakeMeta.requests).toEqual([]);
+    expect(await connection()).toBeNull();
+    expect(fakeChannel.holdsConnection(organizationId)).toBe(false);
+  });
+
+  it("keeps the number the channel connected when its answer is lost on the way back", async () => {
+    const finish = fakeChannel.finishSignup.bind(fakeChannel);
+    vi.spyOn(fakeChannel, "finishSignup").mockImplementationOnce(async (...args) => {
+      await finish(...args);
+      throw new Error("Network connection lost.");
+    });
+
+    expect(await organization.connectWhatsapp(adminCaller, completion())).toEqual({ ok: true });
+
+    expect(await connection()).toMatchObject({ state: "connected" });
   });
 
   it("refuses as invalid a finish the channel finds malformed", async () => {
@@ -319,9 +330,20 @@ describe("a connection Meta no longer accepts", () => {
       failureReason: "Error validating access token: the user has revoked access",
     });
     expect(settings.templateMissing).toBe("connectionFailed");
-    fakeMeta.requests = [];
+    const created = vi.spyOn(fakeChannel, "createTemplate");
     expect(await callMeta()).toEqual({ ok: false, reason: "connectionFailed" });
-    expect(fakeMeta.requests).toEqual([]);
+    expect(created).not.toHaveBeenCalled();
+  });
+
+  it("follows the channel when it answers that the connection failed before the event came", async () => {
+    vi.spyOn(fakeChannel, "templateNames").mockResolvedValueOnce({
+      ok: false,
+      reason: "connectionFailed",
+    });
+
+    expect(await callMeta()).toEqual({ ok: false, reason: "connectionFailed" });
+
+    expect(await connection()).toMatchObject({ state: "failed" });
   });
 
   it("stays connected when Meta refuses for another reason", async () => {
@@ -364,9 +386,22 @@ describe("disconnecting the number", () => {
     expect(settings.connection).toMatchObject({ state: "disconnected" });
     expect(settings.templateMissing).toBe("notConnected");
     expect(fakeChannel.holdsConnection(organizationId)).toBe(false);
-    fakeMeta.requests = [];
+    const created = vi.spyOn(fakeChannel, "createTemplate");
     expect(await callMeta()).toEqual({ ok: false, reason: "notConnected" });
-    expect(fakeMeta.requests).toEqual([]);
+    expect(created).not.toHaveBeenCalled();
+  });
+
+  it("follows the channel when it forgot the connection, and refreshes nothing", async () => {
+    fakeMeta.answerWith(200, { id: "594425479261596", status: "PENDING", category: "UTILITY" });
+    expectOk(await callMeta());
+    await fakeChannel.disconnect(organizationId);
+
+    expect(await organization.refreshWhatsappTemplates(adminCaller)).toEqual({
+      ok: false,
+      reason: "notConnected",
+    });
+
+    expect(await connection()).toMatchObject({ state: "disconnected" });
   });
 
   it("refuses when no number is connected", async () => {

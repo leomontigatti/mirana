@@ -11,8 +11,8 @@ import {
 } from "#/organization/organization.test-support.ts";
 import type { OrganizationStub } from "#/organization/organization.test-support.ts";
 
-// The object reaches Meta only through its Graph API client, whose HTTP calls
-// go to the fake Meta: each test reads the requests it received.
+// The object reaches Meta only through underthing's channel, faked over the
+// fake Meta: each test reads the requests it received.
 vi.mock(import("#/organization/whatsapp-channel.ts"), () => ({
   channelFor: () => fakeChannel,
 }));
@@ -26,15 +26,17 @@ beforeEach(async () => {
 });
 
 describe("the WhatsApp settings", () => {
-  it("log the setting the Worker misses, and show the admin none of it", async () => {
-    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
-    delete fakeMeta.settings.WHATSAPP_PHONE_NUMBER_ID;
+  it("show no signup, and log it, while the channel does not answer, and show the rest", async () => {
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    vi.spyOn(fakeChannel, "signupLaunch").mockRejectedValueOnce(new Error("unreachable"));
 
     const settings = expectOk(await organization.whatsappSettings(adminCaller));
 
-    expect(settings).not.toHaveProperty("missing");
-    expect(warn).toHaveBeenCalledWith(
-      expect.objectContaining({ message: expect.stringContaining("WHATSAPP_PHONE_NUMBER_ID") }),
+    expect(settings.signup).toBeNull();
+    expect(settings.connection).toMatchObject({ state: "connected" });
+    expect(error).toHaveBeenCalledWith(
+      expect.objectContaining({ message: "the channel did not answer the signup's launch" }),
     );
   });
 

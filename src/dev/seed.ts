@@ -41,6 +41,24 @@ export async function seedDevAccounts(env: WorkerEnv): Promise<void> {
 }
 
 /**
+ * Connects the made-up number the fake channel signs up (WHATSAPP_FAKE_CHANNEL),
+ * while none is: with the real channel, or none, signup refuses and the number
+ * stays to connect.
+ */
+async function connectDevNumber(organization: DurableObjectStub<Organization>) {
+  const admin = { userId: devPeople.admin.userId };
+  const settings = await organization.whatsappSettings(admin);
+  if (settings.ok && settings.connection) {
+    return;
+  }
+  await organization.connectWhatsapp(admin, {
+    code: "dev-signup",
+    phoneNumberId: fakeChannelNumber.phoneNumberId,
+    businessAccountId: fakeChannelNumber.businessAccountId,
+  });
+}
+
+/**
  * Fills a new dev organization's object with `src/dev/world.ts`, through the
  * object's own methods, so the seed obeys the rules a screen does; with `qa`,
  * which only `pnpm dev` passes, `src/dev/qa-world.ts` too. An object already
@@ -59,18 +77,14 @@ export async function seedDevOrganization(
   });
   if (!setUp.ok) {
     if (setUp.reason === "alreadySetUp") {
+      // An organization seeded before the channel has no number: it gets the fake one.
+      await connectDevNumber(organization);
       return;
     }
     throw new Error(`dev seed: setUp refused (${setUp.reason})`);
   }
   const admin = { userId: devPeople.admin.userId };
-  // The made-up number the fake channel connects (WHATSAPP_FAKE_CHANNEL); with
-  // the real channel, or none, signup refuses and the number stays to connect.
-  await organization.connectWhatsapp(admin, {
-    code: "dev-signup",
-    phoneNumberId: fakeChannelNumber.phoneNumberId,
-    businessAccountId: fakeChannelNumber.businessAccountId,
-  });
+  await connectDevNumber(organization);
   for (const role of ["receptionist", "practitioner"] as const) {
     accepted(
       `addMember ${role}`,

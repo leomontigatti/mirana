@@ -23,8 +23,8 @@ import { conversation, outboxMessage, whatsappMessage } from "#/organization/wha
 // templates, here the booking confirmation every organization starts with a
 // draft of. When each is queued is `template-messages.workers.test.ts`'s.
 
-// The object reaches Meta only through its Graph API client, whose HTTP calls
-// go to the fake Meta: each test reads the requests it received.
+// The object reaches Meta only through underthing's channel, faked over the
+// fake Meta: each test reads the requests it received.
 vi.mock(import("#/organization/whatsapp-channel.ts"), () => ({
   channelFor: () => fakeChannel,
 }));

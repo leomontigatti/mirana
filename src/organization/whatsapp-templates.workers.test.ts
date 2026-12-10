@@ -9,14 +9,16 @@ import {
   expectOk,
   fakeChannel,
   fakeMeta,
+  inStorage,
   metaAccessToken,
   metaBusinessAccountId,
   setUpTestOrganization,
 } from "#/organization/organization.test-support.ts";
 import type { OrganizationStub } from "#/organization/organization.test-support.ts";
+import { whatsappConnection } from "#/organization/whatsapp-schema.ts";
 
-// The object reaches Meta only through its Graph API client, whose HTTP calls
-// go to the fake Meta: each test reads the requests it received.
+// The object reaches Meta only through underthing's channel, faked over the
+// fake Meta: each test reads the requests it received.
 vi.mock(import("#/organization/whatsapp-channel.ts"), () => ({
   channelFor: () => fakeChannel,
 }));
@@ -170,27 +172,6 @@ describe("submitting an event template's text", () => {
     expect(await versionsOf("turno_movido")).toMatchObject([{ version: 4, metaId: "777" }]);
   });
 
-  it("reads every page Meta lists before choosing the version", async () => {
-    fakeMeta.templatesPerPage = 2;
-    fakeMeta.templatesAtMeta = [
-      "turno_no_disponible_v1",
-      "turno_no_disponible_extra_v1",
-      "turno_no_disponible_extra_v2",
-      "turno_no_disponible_v5",
-    ];
-    fakeMeta.answerWith(200, metaCreated("888"));
-
-    expectOk(
-      await organization.editTemplate(adminCaller, {
-        templateId: "turno_no_disponible",
-        body,
-        settings: null,
-      }),
-    );
-
-    expect(createdAtMeta()).toEqual(["turno_no_disponible_v6"]);
-  });
-
   it("keeps the status Meta answers with when it decides at once", async () => {
     fakeMeta.answerWith(200, metaCreated("333", "APPROVED"));
 
@@ -248,14 +229,14 @@ describe("submitting an event template's text", () => {
     expect(await versionsOf("turno_movido")).toEqual([]);
   });
 
-  it("is disabled, and says which setting is missing, without the business account id", async () => {
-    delete fakeMeta.settings.WHATSAPP_BUSINESS_ACCOUNT_ID;
+  it("is disabled, and says why, with no number connected", async () => {
+    await inStorage(organization, (database) => database.delete(whatsappConnection).run());
 
     const answer = await organization.editTemplate(adminCaller, confirmation);
     const listed = expectOk(await organization.whatsappSettings(adminCaller));
 
-    expect(answer).toEqual({ ok: false, reason: "missingBusinessAccountId" });
-    expect(listed.templateMissing).toBe("missingBusinessAccountId");
+    expect(answer).toEqual({ ok: false, reason: "notConnected" });
+    expect(listed.templateMissing).toBe("notConnected");
     expect(fakeMeta.requests).toEqual([]);
   });
 

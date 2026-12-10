@@ -366,11 +366,13 @@ async function sendQueued(
   }
   // It may have gone: counted as sent, with no message stored, so it never goes twice.
   if (!sent.ok && sent.reason === "outcomeUnknown") {
-    database
-      .update(outboxMessage)
-      .set({ state: "sent", attempts })
-      .where(eq(outboxMessage.id, id))
-      .run();
+    database.transaction((tx) =>
+      tx
+        .update(outboxMessage)
+        .set({ state: "sent", attempts })
+        .where(eq(outboxMessage.id, id))
+        .run(),
+    );
   }
 }
 

@@ -1,3 +1,4 @@
+import type { NotConnected } from "@underthing/contract";
 import { and, desc, eq, max, sql } from "drizzle-orm";
 
 import type { NotificationKind } from "#/lib/notifications.ts";
@@ -320,6 +321,13 @@ export async function refreshWhatsappTemplates(database: Database, cloud: Whatsa
   const reviews = await Promise.all(
     stored.map(async (row) => ({ row, review: await cloud.readTemplate(row.metaId) })),
   );
+  // The channel has no connection: nothing was read, which the admin is told.
+  const unread = reviews
+    .map(({ review }) => review)
+    .find((review): review is NotConnected => !review.ok && review.reason !== "metaRefused");
+  if (unread) {
+    return { ok: false, reason: unread.reason } as const;
+  }
   const failures: MetaError[] = [];
   database.transaction((tx) => {
     const written: {
@@ -328,7 +336,6 @@ export async function refreshWhatsappTemplates(database: Database, cloud: Whatsa
     }[] = [];
     for (const { row, review } of reviews) {
       if (!review.ok) {
-        // Not connected at the channel: nothing of Meta's to show, and the row keeps its status.
         if (review.reason === "metaRefused") {
           failures.push(review.metaError);
         }

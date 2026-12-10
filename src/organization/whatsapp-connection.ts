@@ -84,6 +84,16 @@ export class WhatsappNumber implements ChannelCustomer {
     return this.#row()?.businessAccountId ?? null;
   }
 
+  notConnectedAtChannel(reason: "notConnected" | "connectionFailed") {
+    this.#database.transaction((tx) =>
+      tx
+        .update(whatsappConnection)
+        .set({ state: reason === "connectionFailed" ? "failed" : "disconnected" })
+        .where(eq(whatsappConnection.state, "connected"))
+        .run(),
+    );
+  }
+
   /** What the settings show of the connection. */
   read() {
     const row = this.#row();
@@ -145,10 +155,9 @@ export class WhatsappNumber implements ChannelCustomer {
     }
     // Read before the channel's calls: a hold Meta puts on the new account meanwhile is not this one.
     const heldBefore = activeHold(this.#database, Date.now());
-    const finished = await this.#channel.finishSignup(organizationId, {
-      mode: "cloudApi",
-      ...parsed.data,
-    });
+    const finished = await this.#channel
+      .finishSignup(organizationId, { mode: "cloudApi", ...parsed.data })
+      .catch((error: unknown) => this.#finishedAnyway(organizationId, parsed.data, error));
     if (!finished.ok) {
       // The browser's finish was malformed: the popup's data, as `invalidInput` says.
       return finished.reason === "invalidFinish"
@@ -157,6 +166,19 @@ export class WhatsappNumber implements ChannelCustomer {
     }
     this.#store(acting, finished.connection, heldBefore);
     return { ok: true } as const;
+  }
+
+  /**
+   * The signup the channel stored, when its answer was lost on the way back:
+   * otherwise the channel would send from a number the object thinks is not
+   * connected. Throws `error` again when the channel has no such connection.
+   */
+  async #finishedAnyway(organizationId: string, asked: { phoneNumberId: string }, error: unknown) {
+    const connection = await this.#channel.connection(organizationId).catch(() => null);
+    if (connection?.phoneNumberId !== asked.phoneNumberId) {
+      throw error;
+    }
+    return { ok: true, connection } as const;
   }
 
   #store(acting: Acting, connection: Connection, heldBefore: ReturnType<typeof activeHold>) {

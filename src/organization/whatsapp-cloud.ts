@@ -27,6 +27,8 @@ export interface ChannelCustomer {
   missingSetting(): MissingSetting | null;
   /** Meta's id for the business account the number belongs to, or `null` while none is known. */
   businessAccountId(): string | null;
+  /** The channel answered that the number is not connected, or its connection failed: the copy follows it. */
+  notConnectedAtChannel(reason: NotConnected["reason"]): void;
 }
 
 export interface TemplateMessage {
@@ -88,6 +90,15 @@ export interface WhatsappCloud {
 
 const notConnected = { ok: false, reason: "notConnected" } as const;
 
+function isNotConnected(answer: unknown): answer is NotConnected {
+  return (
+    typeof answer === "object" &&
+    answer !== null &&
+    "reason" in answer &&
+    (answer.reason === "notConnected" || answer.reason === "connectionFailed")
+  );
+}
+
 /** Meta's WhatsApp id for a recipient: their number's digits, as Meta gives it. */
 function waIdOf(phone: string | null | undefined) {
   return phone ? phone.replace(/^\+/, "") : null;
@@ -101,9 +112,17 @@ export function whatsappCloudFor(
   channel: WhatsappChannel,
   customer: ChannelCustomer,
 ): WhatsappCloud {
-  function withCustomer<T>(call: (customerId: string) => Promise<T>) {
+  async function withCustomer<T>(call: (customerId: string) => Promise<T>) {
     const customerId = customer.customerId();
-    return customerId === null ? Promise.resolve(notConnected) : call(customerId);
+    if (customerId === null) {
+      return notConnected;
+    }
+    const answer = await call(customerId);
+    // Otherwise each due message would ask again, the copy still saying connected.
+    if (isNotConnected(answer)) {
+      customer.notConnectedAtChannel(answer.reason);
+    }
+    return answer;
   }
 
   async function sent(result: Promise<Awaited<ReturnType<WhatsappChannel["sendText"]>>>) {
