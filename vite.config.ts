@@ -700,7 +700,9 @@ export default defineConfig({
         // alarm); the setup and the dev sign-in's member list, which the Worker calls
         // before anyone signs in (src/server/organization-setup.ts,
         // src/server/sign-in.functions.ts); and Meta's webhook, which the Worker
-        // verified by its signature (src/server/whatsapp-webhook.ts).
+        // verified by its signature (src/server/whatsapp-webhook.ts), and the events
+        // underthing's channel delivers, which only a Worker bound to this one can call
+        // (src/server/channel-delivery.ts, ADR-0019).
         files: ["src/organization/organization*.ts"],
         rules: {
           "object/authorized-methods": [
@@ -715,6 +717,7 @@ export default defineConfig({
                 "activeMembers",
                 "storeWhatsappEvents",
                 "storeRejectedWebhookEvents",
+                "deliverChannelEvents",
               ],
             },
           ],

@@ -22,7 +22,8 @@ const dayMs = 24 * 60 * 60_000;
 const retentionMs = 30 * dayMs;
 
 /**
- * Keeps `rejected` sealed, a row per statement in one transaction. Refused by
+ * Keeps `rejected` sealed, a row per statement in one transaction, once per
+ * key when the channel gave one. Refused by
  * an object no organization was set up in, and, logged, while the Worker's
  * key is missing or not a key: an element is never stored in clear, and the
  * refusal has Meta send the call again once the key is set.
@@ -30,7 +31,7 @@ const retentionMs = 30 * dayMs;
 export async function keepRejectedWebhookEvents(
   database: Database,
   cipherOf: (organizationId: string) => Promise<OrganizationCipher | null>,
-  rejected: RejectedWebhookElement[],
+  rejected: (RejectedWebhookElement & { key?: string })[],
 ) {
   const organizationId = organizationIdIn(database);
   if (!organizationId) {
@@ -44,17 +45,23 @@ export async function keepRejectedWebhookEvents(
     return { ok: false, reason: "noEncryptionKey" } as const;
   }
   const sealed = await Promise.all(
-    rejected.map(async ({ element, issues }) => ({
+    rejected.map(async ({ key, element, issues }) => ({
+      key,
       element: await cipher.seal(element, "rejectedWebhookEvent"),
       issues,
     })),
   );
-  database.transaction((tx) => {
-    for (const row of sealed) {
-      tx.insert(rejectedWebhookEvent).values(row).run();
-    }
-  });
-  return { ok: true, stored: sealed.length } as const;
+  const stored = database.transaction((tx) =>
+    sealed.filter((row) =>
+      tx
+        .insert(rejectedWebhookEvent)
+        .values(row)
+        .onConflictDoNothing()
+        .returning({ id: rejectedWebhookEvent.id })
+        .get(),
+    ),
+  );
+  return { ok: true, stored: stored.length } as const;
 }
 
 export const rejectedWebhookEventsJob: Job = {

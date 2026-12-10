@@ -1,3 +1,5 @@
+import type { ChannelEvent } from "@underthing/contract";
+
 import type { CommunicationRulesInput } from "#/lib/communication-rules.ts";
 import type {
   LateReplyReference,
@@ -44,6 +46,7 @@ import { patientEditors } from "#/organization/members.ts";
 import type { Caller } from "#/organization/members.ts";
 import { OrganizationRuntime } from "#/organization/organization-runtime.ts";
 import { organizationIdIn } from "#/organization/whatsapp-connection.ts";
+import { storeChannelEvents } from "#/organization/channel-deliveries.ts";
 import { storeWhatsappEvents } from "#/organization/whatsapp-messages.ts";
 import { keepRejectedWebhookEvents } from "#/organization/rejected-webhook-events.ts";
 import { getWhatsappSettings } from "#/organization/whatsapp.ts";
@@ -71,6 +74,11 @@ export abstract class OrganizationWhatsapp extends OrganizationRuntime {
       return { ok: false, reason: "notSetUp" } as const;
     }
     return this.armingOnWrite(() => storeWhatsappEvents(this.database, events));
+  }
+
+  /** The events underthing's channel delivers (`src/server/channel-delivery.ts`, ADR-0019). */
+  deliverChannelEvents(delivered: readonly ChannelEvent[]) {
+    return this.armingOnWrite(() => storeChannelEvents(this.database, this.cipher, delivered));
   }
 
   /**

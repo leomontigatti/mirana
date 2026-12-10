@@ -40,11 +40,13 @@ src/
 ├── dev/               the dev organization: `world.ts` (its made-up data), `seed.ts` (fills it);
 │                      `fake-meta.ts` (Meta answered inside the Worker, for the browser suite),
 │                      `fake-meta-media.ts` (the made-up media it serves)
-├── server.ts          the Worker's entry: Start's handler, and the object class exported beside it
+├── server.ts          the Worker's entry: Start's handler, the object classes exported beside it, and
+│                      `WhatsappChannelProduct`, the entrypoint underthing's channel calls (ADR-0019)
 ├── lib/               shared pure helpers: `access.ts` (roles), validation, formatting, rules;
 │                      `dates.ts` (every date and time a person or the assistant reads),
 │                      `log.ts` (the app's one way to log, client and server)
 ├── server/            server-only modules that are not routes: `*.functions.ts` (server functions),
+│                      `channel-delivery.ts` (the channel's events, handed to the organization's object),
 │                      `whatsapp-directory.ts` (the one object shared across organizations,
 │                      mapping each WhatsApp number to its organization, ADR-0012),
 │                      `caller.ts` (the request-to-caller step: Better Auth's session or the dev sign-in),

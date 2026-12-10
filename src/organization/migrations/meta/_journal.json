@@ -330,6 +330,13 @@
       "when": 1796840031091,
       "tag": "0046_organization",
       "breakpoints": true
+    },
+    {
+      "idx": 47,
+      "version": "6",
+      "when": 1796914420915,
+      "tag": "0047_organization",
+      "breakpoints": true
     }
   ]
 }

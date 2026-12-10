@@ -1,0 +1,128 @@
+import type { ChannelEvent, IncomingMessage } from "@underthing/contract";
+
+import { isOneOf } from "#/lib/is-one-of.ts";
+import { whatsappMessageStatuses } from "#/lib/whatsapp-messages.ts";
+import type {
+  IncomingWhatsappMessage,
+  RejectedWebhookElement,
+  WhatsappEvents,
+} from "#/lib/whatsapp-messages.ts";
+import { templateStatusOf } from "#/lib/whatsapp-templates.ts";
+
+// The events underthing's channel delivers (ADR-0019), read into what the
+// organization's object stores. The contract only adds kinds within a
+// version, so a kind mirana does not store is skipped, not refused; the
+// coexistence practice's chat history and contacts are skipped unseen
+// (ADR-0020 § History and contacts stay out).
+
+/** A delivery's events in the object's terms, and the elements to keep sealed for a person to redrive. */
+interface ReadChannelEvents {
+  events: WhatsappEvents;
+  rejected: (RejectedWebhookElement & { key: string })[];
+}
+
+/**
+ * A message from a user Meta named by no phone: kept sealed, the whole event
+ * with the user's id, as mirana finds a conversation by phone.
+ */
+function phonelessRejected(message: IncomingMessage) {
+  return {
+    key: `phoneless:${message.whatsappId}`,
+    element: JSON.stringify(message),
+    issues: ["from.phone"],
+  };
+}
+
+/** The webhook fields of a coexistence number's chat history and contacts, which mirana keeps none of, readable or not. */
+const keepsNoneOf = new Set(["history", "smb_app_state_sync"]);
+
+function incomingOf(
+  message: IncomingMessage & { from: { phone: string } },
+): IncomingWhatsappMessage {
+  return {
+    whatsappId: message.whatsappId,
+    from: message.from.phone,
+    sentAt: message.sentAt,
+    type: message.type,
+    text: message.text,
+    payload: message.payload,
+    ...(message.reactsTo !== undefined && { reactsTo: message.reactsTo }),
+    ...(message.repliesTo !== undefined && { repliesTo: message.repliesTo }),
+    ...(message.buttonPayload !== undefined && { buttonPayload: message.buttonPayload }),
+  };
+}
+
+function hasPhone(
+  message: IncomingMessage,
+): message is IncomingMessage & { from: { phone: string } } {
+  return message.from.phone !== null;
+}
+
+type Kind = ChannelEvent["kind"];
+type EventOf<K extends Kind> = Extract<ChannelEvent, { kind: K }>;
+
+/** How each kind mirana stores is read; a kind not here is skipped. */
+type Readers = { [K in Kind]?: (event: EventOf<K>, read: ReadChannelEvents) => void };
+
+const readers: Readers = {
+  message(event, { events, rejected }) {
+    if (hasPhone(event)) {
+      events.messages.push(incomingOf(event));
+    } else {
+      rejected.push(phonelessRejected(event));
+    }
+  },
+  // A status mirana does not store, such as `deleted`, is skipped.
+  status(event, { events }) {
+    if (isOneOf(whatsappMessageStatuses, event.status)) {
+      events.statuses.push({ whatsappId: event.whatsappId, status: event.status, at: event.at });
+    }
+  },
+  // An event mirana does not store, such as `FLAGGED`, is skipped.
+  templateStatus(event, { events }) {
+    const status = templateStatusOf(event.event);
+    if (status) {
+      events.templateStatuses.push({ metaId: event.metaId, status, reason: event.reason });
+    }
+  },
+  // A warning of a move still to come changes nothing yet.
+  templateCategory(event, { events }) {
+    if (event.previousCategory !== null) {
+      events.templateCategories.push({ metaId: event.metaId, category: event.category });
+    }
+  },
+  restricted: (event, { events }) => void events.numberEvents.push(event),
+  unrestricted: (event, { events }) => void events.numberEvents.push(event),
+  disabled: (event, { events }) => void events.numberEvents.push(event),
+  reinstated: (event, { events }) => void events.numberEvents.push(event),
+  messagingLimit: (event, { events }) => void events.numberEvents.push(event),
+  rejected(event, { rejected }) {
+    if (event.field === null || !keepsNoneOf.has(event.field)) {
+      rejected.push({ key: event.key, element: event.element, issues: event.issues });
+    }
+  },
+};
+
+function readOne<K extends Kind>(event: EventOf<K>, read: ReadChannelEvents) {
+  // `Object.hasOwn`: a kind from a later contract version has no reader.
+  if (Object.hasOwn(readers, event.kind)) {
+    readers[event.kind]?.(event, read);
+  }
+}
+
+export function readChannelEvents(delivered: readonly ChannelEvent[]): ReadChannelEvents {
+  const read: ReadChannelEvents = {
+    events: {
+      messages: [],
+      statuses: [],
+      templateStatuses: [],
+      templateCategories: [],
+      numberEvents: [],
+    },
+    rejected: [],
+  };
+  for (const event of delivered) {
+    readOne(event, read);
+  }
+  return read;
+}
