@@ -63,6 +63,8 @@ export interface InboxMessage {
   judgement: MessageJudgement | null;
   /** The member who wrote an outgoing reply from the inbox, by name; `null` for the assistant's and the templates. */
   sentBy: string | null;
+  /** Whether staff typed it on the practice's phone, in the WhatsApp Business app (ADR-0020). */
+  fromPhone: boolean;
   /** A patient's voice note, photo, video or file, which the inbox opens from Meta; `null` for words alone. */
   media: MessageMedia | null;
   /** The patient's reaction shown under it, its emoji; `null` for none. */
@@ -142,6 +144,7 @@ export const messageColumns = {
   status: whatsappMessage.status,
   judgement: whatsappMessage.judgement,
   payload: whatsappMessage.payload,
+  sentFromPhone: whatsappMessage.sentFromPhone,
 };
 
 type MessageRow = Pick<typeof whatsappMessage.$inferSelect, keyof typeof messageColumns> & {
@@ -159,6 +162,7 @@ export function asRead(row: MessageRow, reaction: string | null = null): InboxMe
     status,
     judgement,
     sentBy: row.senderName ?? null,
+    fromPhone: row.sentFromPhone,
     media: messageMediaOf(row),
     reaction,
   };
@@ -385,8 +389,10 @@ function windowOf(lastIncomingAt: number | null): ConversationWindow {
 }
 
 export interface ConversationHold {
-  /** The member holding it, by name. */
-  holder: string;
+  /** The member holding it, by name; `null` while the practice's phone does. */
+  holder: string | null;
+  /** Whether the practice's phone holds it: a reply typed in the WhatsApp Business app (ADR-0020). */
+  fromPhone: boolean;
   /** When it goes back to the assistant on its own. */
   heldUntil: number;
   /** Whether the reader holds it. */
@@ -400,13 +406,23 @@ function holdOf(
   conversationId: string,
 ): ConversationHold | null {
   const row = database
-    .select({ heldBy: conversation.heldBy, heldUntil: conversation.heldUntil, name: member.name })
+    .select({
+      heldBy: conversation.heldBy,
+      heldByPhone: conversation.heldByPhone,
+      heldUntil: conversation.heldUntil,
+      name: member.name,
+    })
     .from(conversation)
-    .innerJoin(member, eq(member.userId, conversation.heldBy))
+    .leftJoin(member, eq(member.userId, conversation.heldBy))
     .where(eq(conversation.id, conversationId))
     .get();
-  if (!row?.heldBy || row.heldUntil === null) {
+  if (!row || row.heldUntil === null || (row.heldBy === null && !row.heldByPhone)) {
     return null;
   }
-  return { holder: row.name, heldUntil: row.heldUntil, mine: row.heldBy === acting.userId };
+  return {
+    holder: row.name,
+    fromPhone: row.heldByPhone,
+    heldUntil: row.heldUntil,
+    mine: row.heldBy !== null && row.heldBy === acting.userId,
+  };
 }

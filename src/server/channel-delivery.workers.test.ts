@@ -11,7 +11,7 @@ import {
 import type { OrganizationStub } from "#/organization/organization.test-support.ts";
 import { rejectedWebhookEvent } from "#/organization/webhook-schema.ts";
 import { WhatsappChannelProduct, deliverWhatsappEvents } from "#/server/channel-delivery.ts";
-import { deliveryTo, incomingText, whatsappUser } from "#/server/channel-delivery.test-support.ts";
+import { deliveryTo, incomingText, whatsappUser } from "#/test-support/channel.ts";
 
 /** Each conversation's phone and its messages' words, as the inbox lists and reads them. */
 async function inbox(organization: OrganizationStub) {

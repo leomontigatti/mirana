@@ -53,6 +53,7 @@ const messageColumns = {
   buttonPayload: whatsappMessage.buttonPayload,
   repliesTo: whatsappMessage.repliesTo,
   sentBy: whatsappMessage.sentBy,
+  sentFromPhone: whatsappMessage.sentFromPhone,
 };
 
 /**
@@ -130,7 +131,8 @@ export function asTurnMessages(read: TurnRead): TurnMessage[] {
     if (message.direction === "incoming") {
       return withoutMark(content);
     }
-    const written = message.sentBy ? `${staffReplyNote}\n${content}` : content;
+    const written =
+      message.sentBy || message.sentFromPhone ? `${staffReplyNote}\n${content}` : content;
     return read.withdrawn.has(message.id) ? `${written}\n${withdrawnReplyNote}` : written;
   };
   // The latest message so far: the history and the new messages are read

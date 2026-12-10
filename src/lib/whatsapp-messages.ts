@@ -40,6 +40,19 @@ export interface IncomingWhatsappMessage {
   buttonPayload?: string;
 }
 
+/** A message staff typed on the practice's phone, in the WhatsApp Business app beside mirana (ADR-0020). */
+export interface PhoneReply {
+  whatsappId: string;
+  /** The number it went to, E.164. */
+  to: string;
+  /** When Meta says it was sent, Unix milliseconds. */
+  sentAt: number;
+  type: string;
+  text: string | null;
+  /** The message as Meta sent it, JSON. */
+  payload: string;
+}
+
 export interface WhatsappStatusUpdate {
   whatsappId: string;
   status: WhatsappMessageStatus;

@@ -1,4 +1,4 @@
-import { and, eq, isNotNull, lte, min } from "drizzle-orm";
+import { and, eq, isNotNull, lte, min, or } from "drizzle-orm";
 
 import {
   maxReplyLength,
@@ -66,7 +66,12 @@ export function saveReturnTime(database: Database, acting: Acting, input: Return
 function readable(database: Writer, acting: Acting, conversationId: string) {
   const reader = readerOf(database, acting);
   const found = database
-    .select({ id: conversation.id, phone: conversation.phone, heldBy: conversation.heldBy })
+    .select({
+      id: conversation.id,
+      phone: conversation.phone,
+      heldBy: conversation.heldBy,
+      heldByPhone: conversation.heldByPhone,
+    })
     .from(conversation)
     .where(and(eq(conversation.id, conversationId), reader.visible))
     .get();
@@ -90,7 +95,7 @@ export function takeOverConversation(
     }
     const heldUntil = Date.now() + returnAfterHours(tx) * hourMs;
     tx.update(conversation)
-      .set({ heldBy: acting.userId, heldUntil })
+      .set({ heldBy: acting.userId, heldByPhone: false, heldUntil })
       .where(eq(conversation.id, found.id))
       .run();
     return { ok: true as const, heldUntil };
@@ -170,8 +175,8 @@ export async function replyToConversation(
 }
 
 /**
- * Gives a conversation `acting` holds back to the assistant, which says
- * nothing until the patient writes again.
+ * Gives a conversation `acting` or the practice's phone holds back to the
+ * assistant, which says nothing until the patient writes again.
  */
 export function returnConversation(
   database: Database,
@@ -187,7 +192,7 @@ export function returnConversation(
   if (!found) {
     return { ok: false as const, reason: "notFound" as const };
   }
-  if (found.heldBy !== acting.userId) {
+  if (found.heldBy !== acting.userId && !found.heldByPhone) {
     return { ok: false as const, reason: "notHolding" as const };
   }
   release(database, conversationId);
@@ -198,18 +203,21 @@ function release(database: Database, conversationId: string) {
   database.transaction((tx) =>
     tx
       .update(conversation)
-      .set({ heldBy: null, heldUntil: null })
+      .set({ heldBy: null, heldByPhone: false, heldUntil: null })
       .where(eq(conversation.id, conversationId))
       .run(),
   );
 }
+
+/** A conversation a member or the practice's phone holds. */
+const held = or(isNotNull(conversation.heldBy), eq(conversation.heldByPhone, true));
 
 /** When the next hold ends, or `null` when nobody holds a conversation. */
 function nextReturnAlarm(database: Database): number | null {
   const next = database
     .select({ at: min(conversation.heldUntil) })
     .from(conversation)
-    .where(isNotNull(conversation.heldBy))
+    .where(held)
     .get();
   return next?.at ?? null;
 }
@@ -219,11 +227,15 @@ function nextReturnAlarm(database: Database): number | null {
  * object's alarm. Nothing is sent; the assistant answers the patient's next message.
  */
 function returnDueConversations(database: Database) {
-  const ended = and(isNotNull(conversation.heldBy), lte(conversation.heldUntil, Date.now()));
+  const ended = and(held, lte(conversation.heldUntil, Date.now()));
   if (!database.select({ id: conversation.id }).from(conversation).where(ended).get()) {
     return;
   }
-  database.update(conversation).set({ heldBy: null, heldUntil: null }).where(ended).run();
+  database
+    .update(conversation)
+    .set({ heldBy: null, heldByPhone: false, heldUntil: null })
+    .where(ended)
+    .run();
 }
 
 /** The conversations a member holds, given back to the assistant when the hold ends. */

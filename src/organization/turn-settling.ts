@@ -147,11 +147,11 @@ function outcomeOf(
 ): SettledTurn["settled"] {
   const held = isHeld(tx, turn.conversationId);
   if (turn.judgement.emergency) {
-    if (held) {
-      notify(tx, [present(heldBy(tx, turn.conversationId), "A held conversation has a holder")], {
-        kind: "emergency",
-        conversationId: turn.conversationId,
-      });
+    // A member holding it is told; the phone has nobody to tell, and the
+    // emergency's handoff to the practitioner tells them.
+    const holder = held ? heldBy(tx, turn.conversationId) : null;
+    if (holder) {
+      notify(tx, [holder], { kind: "emergency", conversationId: turn.conversationId });
     }
     return "emergency";
   }
@@ -184,7 +184,7 @@ function repeatsTopic(wanted: HandoffWanted) {
   return !isOneOf(unansweredReasons, wanted.reason);
 }
 
-/** The member who holds `conversationId`, or `null` while the assistant does. */
+/** The member who holds `conversationId`, or `null` while the assistant or the practice's phone does. */
 function heldBy(tx: Writer, conversationId: string) {
   const row = tx
     .select({ heldBy: conversation.heldBy })

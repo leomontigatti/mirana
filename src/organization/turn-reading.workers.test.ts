@@ -18,6 +18,7 @@ function message(id: string, direction: Message["direction"], minute: number, te
     buttonPayload: null,
     repliesTo: null,
     sentBy: null,
+    sentFromPhone: false,
   } satisfies Message;
 }
 

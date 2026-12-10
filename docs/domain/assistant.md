@@ -263,6 +263,18 @@ person's latest reply. It takes the conversation back without a word, and answer
 the patient's next message. A handoff nobody answered stays open either way
 ([below](#handoff)).
 
+On a number that keeps the WhatsApp Business app beside mirana
+([ADR-0020](../adr/0020-coexistence-the-practice-keeps-the-whatsapp-business-app.md)),
+a reply staff type on the phone shows in the conversation as sent from the phone,
+and the phone holds the conversation the same way, taking it from a member who
+held it: the assistant stays silent and still judges, and its reply not sent yet
+is dropped. The return time counts from when Meta says the reply was typed, so
+one Meta delivers late holds for what is left of it, or not at all. Anyone who
+reads the conversation takes it from the phone or gives it back to the assistant.
+The phone cannot say who typed, so its reply closes an open handoff to reception,
+never one to the practitioner, and no handoff opened after it was typed. It
+opens or extends no window, and Meta does not bill it.
+
 ## Handoff
 
 The assistant hands a conversation to a person when:

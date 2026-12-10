@@ -132,6 +132,7 @@ describe("taking a conversation over", () => {
     expect((await read()).window.open).toBe(true);
     expect((await read()).hold).toEqual({
       holder: "Rita Paz",
+      fromPhone: false,
       heldUntil: Date.now() + 4 * hour,
       mine: false,
     });

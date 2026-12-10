@@ -90,7 +90,9 @@ export function settleReply(
     .where(
       and(
         eq(conversation.id, conversationId),
-        reply.writtenAt === undefined ? theirs : or(theirs, isNull(conversation.heldBy)),
+        reply.writtenAt === undefined
+          ? theirs
+          : or(theirs, and(isNull(conversation.heldBy), eq(conversation.heldByPhone, false))),
       ),
     )
     .run();

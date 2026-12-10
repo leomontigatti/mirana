@@ -10,7 +10,7 @@ import {
 import type { MediaKind, MessageMedia } from "#/lib/message-media.ts";
 import { practiceTimeZone } from "#/lib/dates.ts";
 import { reactionType } from "#/lib/reactions.ts";
-import type { ConversationSummary, InboxMessage } from "#/organization/inbox.ts";
+import type { ConversationHold, ConversationSummary, InboxMessage } from "#/organization/inbox.ts";
 
 // How the inbox writes a message, in the list and in the conversation.
 
@@ -109,8 +109,8 @@ export function mediaAction(media: MessageMedia, now: number) {
 }
 
 /**
- * Who wrote an outgoing message: a template, the member who replied, or the
- * assistant. None for the patient's: their side of the chat says it.
+ * Who wrote an outgoing message: a template, the member who replied, staff
+ * on the practice's phone, or the assistant. None for the patient's: their side of the chat says it.
  */
 export function messageSender(message: InboxMessage) {
   if (message.direction === "incoming") {
@@ -119,7 +119,18 @@ export function messageSender(message: InboxMessage) {
   if (message.type === "template") {
     return "Plantilla";
   }
+  if (message.fromPhone) {
+    return "Desde el teléfono";
+  }
   return message.sentBy ?? "Asistente";
+}
+
+/** Who answers the conversation: a member, the practice's phone, or the assistant. */
+export function holdLabel(hold: ConversationHold | null) {
+  if (!hold) {
+    return "Asistente";
+  }
+  return hold.fromPhone ? "Respondida desde el teléfono" : `Tomada por ${hold.holder}`;
 }
 
 /** The patients the conversation's number stands for, or none when it stands for no patient. */

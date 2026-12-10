@@ -15,7 +15,7 @@ import {
   takeOverConversation,
 } from "#/server/inbox.functions.ts";
 
-import { messageTime } from "#/routes/_app/conversaciones/-labels.ts";
+import { holdLabel, messageTime } from "#/routes/_app/conversaciones/-labels.ts";
 import { useInboxAction } from "#/routes/_app/conversaciones/-messages.tsx";
 
 // Who answers the conversation: the assistant, or the member who took it
@@ -55,16 +55,16 @@ export interface ReplyDraft {
   text: string;
 }
 
-/** Who answers the conversation, as the badge beside its title. */
+/** Who answers the conversation, as the badge beside its title (`holdLabel`). */
 export function HoldBadge({ hold }: { hold: ConversationHold | null }) {
-  return <Badge variant="secondary">{hold ? `Tomada por ${hold.holder}` : "Asistente"}</Badge>;
+  return <Badge variant="secondary">{holdLabel(hold)}</Badge>;
 }
 
-/** The page header's action on the hold: take the conversation over, or give it back once held. */
+/** The page header's actions on the hold: take the conversation over, or give it back once held; both while the practice's phone holds it. */
 export function HoldActions(props: { conversationId: string; hold: ConversationHold | null }) {
   const action = useHoldAction();
   const data = { conversationId: props.conversationId };
-  return props.hold?.mine ? (
+  const giveBack = (
     <Button
       variant="outline"
       disabled={action.running}
@@ -73,7 +73,8 @@ export function HoldActions(props: { conversationId: string; hold: ConversationH
       <BotIcon data-icon="inline-start" aria-hidden />
       Devolver al asistente
     </Button>
-  ) : (
+  );
+  const takeOver = (
     <Button
       variant="outline"
       disabled={action.running}
@@ -85,6 +86,15 @@ export function HoldActions(props: { conversationId: string; hold: ConversationH
       Tomar conversación
     </Button>
   );
+  if (props.hold?.fromPhone) {
+    return (
+      <>
+        {takeOver}
+        {giveBack}
+      </>
+    );
+  }
+  return props.hold?.mine ? giveBack : takeOver;
 }
 
 /** The reply's box, for the member who holds the conversation; nothing for anyone else. */
