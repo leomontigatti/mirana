@@ -1,4 +1,4 @@
-import { and, desc, eq, gte, isNotNull, isNull, ne, or, sql } from "drizzle-orm";
+import { and, desc, eq, gt, gte, isNotNull, isNull, ne, or, sql } from "drizzle-orm";
 
 import { inList } from "#/organization/database.ts";
 import type { Writer } from "#/organization/database.ts";
@@ -22,6 +22,25 @@ function kindOpen(tx: Writer, conversationId: string, forPractitioner: boolean) 
         eq(handoff.conversationId, conversationId),
         eq(handoff.state, "open"),
         eq(handoff.forPractitioner, forPractitioner),
+      ),
+    )
+    .get();
+  return found !== undefined;
+}
+
+/** Whether a handoff of `forPractitioner`'s kind opened in `conversationId` after `openedAt`, which replaced the one opened then. */
+function replacedSince(
+  tx: Writer,
+  handoffOf: { conversationId: string; forPractitioner: boolean; openedAt: number },
+) {
+  const found = tx
+    .select({ id: handoff.id })
+    .from(handoff)
+    .where(
+      and(
+        eq(handoff.conversationId, handoffOf.conversationId),
+        eq(handoff.forPractitioner, handoffOf.forPractitioner),
+        gt(handoff.createdAt, handoffOf.openedAt),
       ),
     )
     .get();
@@ -123,7 +142,15 @@ export function settleFailedReplies(tx: Writer, whatsappIds: string[]) {
       // to reception the practice's phone answered since is answered.
       const answered =
         !one.forPractitioner && phoneAnsweredSince(tx, reply.conversationId, one.createdAt);
-      if (!answered && !kindOpen(tx, reply.conversationId, one.forPractitioner)) {
+      // A failed phone reply reopens no handoff a newer one of its kind replaced.
+      const replaced =
+        reply.sentFromPhone &&
+        replacedSince(tx, {
+          conversationId: reply.conversationId,
+          forPractitioner: one.forPractitioner,
+          openedAt: one.createdAt,
+        });
+      if (!answered && !replaced && !kindOpen(tx, reply.conversationId, one.forPractitioner)) {
         tx.update(handoff)
           .set({ state: "open", closedAt: null, answeredBy: null })
           .where(eq(handoff.id, one.id))

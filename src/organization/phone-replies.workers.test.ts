@@ -70,6 +70,18 @@ function failed(whatsappId: string) {
   };
 }
 
+/** The receptionist's reply from the inbox, which Meta accepts as `whatsappId`. */
+async function repliedFromTheInbox(whatsappId: string, text: string) {
+  fakeMeta.answerNextWith(200, {
+    messaging_product: "whatsapp",
+    contacts: [{ input: "5491155550000", wa_id: "5491155550000" }],
+    messages: [{ id: whatsappId }],
+  });
+  expectOk(
+    await world.organization.replyToConversation(world.receptionist, { conversationId, text }),
+  );
+}
+
 /** Martina's conversation as `caller` reads it. */
 async function read(caller: Caller = adminCaller) {
   return expectOk(await world.organization.readConversation(caller, { conversationId }));
@@ -402,6 +414,24 @@ describe("a reply typed on the practice's phone", () => {
 
     await world.organization.deliverChannelEvents([failed("wamid.desde-el-telefono")]);
     expect(await openHandoffs()).toMatchObject([{ forPractitioner: false }]);
+  });
+
+  it("reopens no handoff a newer one replaced when a later phone reply fails", async () => {
+    await handedOff(false);
+    expectOk(await world.organization.takeOverConversation(world.receptionist, { conversationId }));
+    await repliedFromTheInbox("wamid.primera", "Ya te ayudo.");
+    expectOk(await world.organization.returnConversation(world.receptionist, { conversationId }));
+    await handedOff(false);
+    await world.organization.deliverChannelEvents([failed("wamid.primera")]);
+    expectOk(await world.organization.takeOverConversation(world.receptionist, { conversationId }));
+    await repliedFromTheInbox("wamid.segunda", "Decime.");
+    await world.organization.deliverChannelEvents([
+      echoedText("wamid.del-telefono", "Hola.", whatsappUser(martinaPhone)),
+    ]);
+
+    await world.organization.deliverChannelEvents([failed("wamid.del-telefono")]);
+
+    expect(await openHandoffs()).toEqual([]);
   });
 
   it("leaves a handoff to the practitioner open", async () => {
