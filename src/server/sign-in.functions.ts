@@ -2,7 +2,8 @@ import { createServerFn } from "@tanstack/react-start";
 import { deleteCookie, getRequest, setCookie } from "@tanstack/react-start/server";
 import * as z from "zod";
 
-import { seedDevAccounts, seedDevOrganization } from "#/dev/seed.ts";
+import { fakesChannel } from "#/dev/fake-channel.ts";
+import { connectDevNumber, seedDevAccounts, seedDevOrganization } from "#/dev/seed.ts";
 import { authFor } from "#/server/auth.ts";
 import { devOrganizationId, devUserCookie, organizationObject } from "#/server/caller.ts";
 import { currentAuthMode, forwardCookies, workerEnv } from "#/server/with-organization.ts";
@@ -22,6 +23,10 @@ async function seededDevMembers() {
   const organization = devOrganization();
   const members = await organization.activeMembers();
   if (members.length > 0) {
+    // A dev organization seeded before the channel has no number: it gets the fake one.
+    if (fakesChannel(workerEnv)) {
+      await connectDevNumber(organization);
+    }
     return members;
   }
   await seedDevOrganization(organization, devOrganizationId, { qa: import.meta.env.DEV });

@@ -84,12 +84,25 @@ export class WhatsappNumber implements ChannelCustomer {
     return this.#row()?.businessAccountId ?? null;
   }
 
-  notConnectedAtChannel(reason: "notConnected" | "connectionFailed") {
+  connectedAt() {
+    return this.#row()?.connectedAt ?? null;
+  }
+
+  notConnectedAtChannel(reason: "notConnected" | "connectionFailed", connectedAt: number | null) {
+    if (connectedAt === null) {
+      return;
+    }
     this.#database.transaction((tx) =>
       tx
         .update(whatsappConnection)
         .set({ state: reason === "connectionFailed" ? "failed" : "disconnected" })
-        .where(eq(whatsappConnection.state, "connected"))
+        // The connection the call went out with: one stored meanwhile is newer than the answer.
+        .where(
+          and(
+            eq(whatsappConnection.state, "connected"),
+            eq(whatsappConnection.connectedAt, connectedAt),
+          ),
+        )
         .run(),
     );
   }
@@ -174,8 +187,14 @@ export class WhatsappNumber implements ChannelCustomer {
    * connected. Throws `error` again when the channel has no such connection.
    */
   async #finishedAnyway(organizationId: string, asked: { phoneNumberId: string }, error: unknown) {
+    const before = this.#row()?.connectedAt;
     const connection = await this.#channel.connection(organizationId).catch(() => null);
-    if (connection?.phoneNumberId !== asked.phoneNumberId) {
+    // Only a connection made by this signup: not one the number had before, failed or not.
+    if (
+      connection?.phoneNumberId !== asked.phoneNumberId ||
+      connection.state !== "connected" ||
+      connection.connectedAt === before
+    ) {
       throw error;
     }
     return { ok: true, connection } as const;

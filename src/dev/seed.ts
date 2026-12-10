@@ -45,7 +45,7 @@ export async function seedDevAccounts(env: WorkerEnv): Promise<void> {
  * while none is: with the real channel, or none, signup refuses and the number
  * stays to connect.
  */
-async function connectDevNumber(organization: DurableObjectStub<Organization>) {
+export async function connectDevNumber(organization: DurableObjectStub<Organization>) {
   const admin = { userId: devPeople.admin.userId };
   const settings = await organization.whatsappSettings(admin);
   if (settings.ok && settings.connection) {
@@ -77,8 +77,6 @@ export async function seedDevOrganization(
   });
   if (!setUp.ok) {
     if (setUp.reason === "alreadySetUp") {
-      // An organization seeded before the channel has no number: it gets the fake one.
-      await connectDevNumber(organization);
       return;
     }
     throw new Error(`dev seed: setUp refused (${setUp.reason})`);

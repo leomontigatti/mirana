@@ -286,6 +286,9 @@ function workersRuntime(bindings: Record<string, string> = {}) {
           TEST_AUTH_MIGRATIONS: testAuthMigrations,
           ...bindings,
         },
+        // underthing's channel does not run beside the tests: they reach the fake
+        // one (`fake-channel.test-support.ts`), and this stands in for the binding.
+        serviceBindings: { CHANNEL: () => new Response(null, { status: 503 }) },
       },
     }),
   ];

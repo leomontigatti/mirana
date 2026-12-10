@@ -1,7 +1,7 @@
 import { eq } from "drizzle-orm";
 import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
-import type { ChannelEvent } from "@underthing/contract";
+import type { ChannelEvent, NotConnected } from "@underthing/contract";
 
 import type { Role } from "#/lib/access.ts";
 
@@ -12,6 +12,7 @@ import {
   expectOk,
   fakeChannel,
   fakeMeta,
+  inObject,
   inStorage,
   metaBusinessToken,
   setUpTestOrganization,
@@ -221,6 +222,19 @@ describe("connecting the organization's number", () => {
     expect(await connection()).toMatchObject({ state: "connected" });
   });
 
+  it("does not take the number's earlier connection for the one a lost answer made", async () => {
+    expectOk(await organization.connectWhatsapp(adminCaller, completion()));
+    vi.spyOn(fakeChannel, "finishSignup").mockRejectedValueOnce(
+      new Error("Network connection lost."),
+    );
+
+    await inObject(organization, (instance) =>
+      expect(instance.connectWhatsapp(adminCaller, completion())).rejects.toThrow(
+        "Network connection lost.",
+      ),
+    );
+  });
+
   it("refuses as invalid a finish the channel finds malformed", async () => {
     vi.spyOn(fakeChannel, "finishSignup").mockResolvedValueOnce({
       ok: false,
@@ -344,6 +358,23 @@ describe("a connection Meta no longer accepts", () => {
     expect(await callMeta()).toEqual({ ok: false, reason: "connectionFailed" });
 
     expect(await connection()).toMatchObject({ state: "failed" });
+  });
+
+  it("keeps a connection made while the channel answered for the one before", async () => {
+    let answer: (refusal: NotConnected) => void = () => {};
+    const answered = new Promise<NotConnected>((resolve) => {
+      answer = resolve;
+    });
+    vi.spyOn(fakeChannel, "templateNames").mockReturnValueOnce(answered);
+
+    await inObject(organization, async (instance) => {
+      const asked = instance.editTemplate(adminCaller, confirmation);
+      expectOk(await instance.connectWhatsapp(adminCaller, completion()));
+      answer({ ok: false, reason: "connectionFailed" });
+      expect(await asked).toEqual({ ok: false, reason: "connectionFailed" });
+    });
+
+    expect(await connection()).toMatchObject({ state: "connected" });
   });
 
   it("stays connected when Meta refuses for another reason", async () => {

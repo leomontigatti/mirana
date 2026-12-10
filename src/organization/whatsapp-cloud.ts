@@ -27,8 +27,14 @@ export interface ChannelCustomer {
   missingSetting(): MissingSetting | null;
   /** Meta's id for the business account the number belongs to, or `null` while none is known. */
   businessAccountId(): string | null;
-  /** The channel answered that the number is not connected, or its connection failed: the copy follows it. */
-  notConnectedAtChannel(reason: NotConnected["reason"]): void;
+  /** When the connection the copy holds was made, which names it; `null` with none. */
+  connectedAt(): number | null;
+  /**
+   * The channel answered a call made while the copy held the connection
+   * `connectedAt` that the number is not connected, or its connection failed:
+   * the copy follows it, unless it holds another connection since.
+   */
+  notConnectedAtChannel(reason: NotConnected["reason"], connectedAt: number | null): void;
 }
 
 export interface TemplateMessage {
@@ -117,10 +123,11 @@ export function whatsappCloudFor(
     if (customerId === null) {
       return notConnected;
     }
+    const connectedAt = customer.connectedAt();
     const answer = await call(customerId);
     // Otherwise each due message would ask again, the copy still saying connected.
     if (isNotConnected(answer)) {
-      customer.notConnectedAtChannel(answer.reason);
+      customer.notConnectedAtChannel(answer.reason, connectedAt);
     }
     return answer;
   }
