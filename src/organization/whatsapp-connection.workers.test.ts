@@ -366,6 +366,10 @@ describe("a connection Meta no longer accepts", () => {
       answer = resolve;
     });
     vi.spyOn(fakeChannel, "templateNames").mockReturnValueOnce(answered);
+    // The connection asked for, named apart from the one the signup below makes.
+    await inStorage(organization, (database) =>
+      database.update(whatsappConnection).set({ connectedAt: 1 }).run(),
+    );
 
     await inObject(organization, async (instance) => {
       const asked = instance.editTemplate(adminCaller, confirmation);
