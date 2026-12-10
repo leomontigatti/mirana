@@ -4,6 +4,7 @@ import { readChannelEvents } from "#/lib/channel-events.ts";
 
 import type { Database } from "#/organization/database.ts";
 import type { OrganizationCipher } from "#/organization/encryption.ts";
+import { storeMessageChanges } from "#/organization/message-changes.ts";
 import { storePhoneReplies } from "#/organization/phone-replies.ts";
 import { keepRejectedWebhookEvents } from "#/organization/rejected-webhook-events.ts";
 import { organizationIdIn } from "#/organization/whatsapp-connection.ts";
@@ -33,7 +34,7 @@ export async function storeChannelEvents(
   if (!organizationIdIn(database)) {
     return { ok: false, reason: "notSetUp" } as const;
   }
-  const { events, phoneReplies, rejected } = readChannelEvents(delivered);
+  const { events, phoneReplies, messageChanges, rejected } = readChannelEvents(delivered);
   if (rejected.length > 0) {
     const kept = await keepRejectedWebhookEvents(database, cipherOf, rejected);
     if (!kept.ok) {
@@ -52,5 +53,6 @@ export async function storeChannelEvents(
   if (ofEchoes.length > 0) {
     storeWhatsappEvents(database, { ...noEvents, statuses: ofEchoes });
   }
+  storeMessageChanges(database, messageChanges);
   return { ok: true } as const;
 }

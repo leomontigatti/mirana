@@ -47,7 +47,7 @@ function closeReceptionHandoffs(
  * or longer, as a member's taken after this reply does, nor once that time
  * has passed.
  */
-function holdForThePhone(tx: Writer, conversationId: string, sentAt: number) {
+export function holdForThePhone(tx: Writer, conversationId: string, sentAt: number) {
   const until = sentAt + returnAfterHours(tx) * hourMs;
   if (until <= Date.now()) {
     return;

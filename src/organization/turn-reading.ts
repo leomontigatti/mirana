@@ -87,6 +87,8 @@ export function readConversation(database: Database, conversationId: string) {
     .where(
       and(
         inConversation,
+        // A message deleted on WhatsApp is gone for both sides.
+        isNull(whatsappMessage.deletedAt),
         or(eq(whatsappMessage.direction, "outgoing"), isNotNull(whatsappMessage.judgement)),
       ),
     )

@@ -53,6 +53,20 @@ export interface PhoneReply {
   payload: string;
 }
 
+/**
+ * A message edited or deleted on WhatsApp (ADR-0020): by the patient, or by
+ * the business on the practice's phone. `edited` is its new content; `null`
+ * for a deletion.
+ */
+export interface MessageChange {
+  /** The WhatsApp id of the message it changes. */
+  originalId: string;
+  byBusiness: boolean;
+  /** When Meta says it happened, Unix milliseconds. */
+  at: number;
+  edited: { type: string; text: string | null; payload: string } | null;
+}
+
 export interface WhatsappStatusUpdate {
   whatsappId: string;
   status: WhatsappMessageStatus;

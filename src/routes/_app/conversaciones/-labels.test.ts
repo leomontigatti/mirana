@@ -44,11 +44,33 @@ describe("a message's text", () => {
       judgement: null,
       sentBy: null,
       fromPhone: false,
+      edited: false,
+      deleted: false,
       media: null,
       reaction: null,
     } as const;
 
     expect(messageText(unjudged)).toBe("me duele la muela");
+  });
+
+  it("says a message deleted on WhatsApp was deleted, whatever it was", () => {
+    const deleted = {
+      id: "1",
+      direction: "incoming",
+      sentAt: 0,
+      type: "image",
+      text: null,
+      status: null,
+      judgement: "notForPractitioner",
+      sentBy: null,
+      fromPhone: false,
+      edited: false,
+      deleted: true,
+      media: null,
+      reaction: null,
+    } as const;
+
+    expect(messageText(deleted)).toBe("Se eliminó este mensaje");
   });
 
   it("names a message with no words by its kind, such as a photo", () => {
@@ -62,6 +84,8 @@ describe("a message's text", () => {
       judgement: "notForPractitioner",
       sentBy: null,
       fromPhone: false,
+      edited: false,
+      deleted: false,
       media: null,
       reaction: null,
     } as const;
@@ -82,6 +106,8 @@ describe("a message's text", () => {
       judgement: "notForPractitioner",
       sentBy: null,
       fromPhone: false,
+      edited: false,
+      deleted: false,
       media: { kind: "document", filename: "Radiografía.pdf", availableUntil: 1 },
       reaction: null,
     } as const;
@@ -101,6 +127,8 @@ describe("a message's text", () => {
       judgement: "notForPractitioner",
       sentBy: null,
       fromPhone: false,
+      edited: false,
+      deleted: false,
       media: null,
       reaction: null,
     } as const;
@@ -120,6 +148,8 @@ describe("a message's text", () => {
       judgement: "notForPractitioner",
       sentBy: null,
       fromPhone: false,
+      edited: false,
+      deleted: false,
       media: null,
       reaction: null,
     } as const;
@@ -164,6 +194,8 @@ describe("who wrote a message", () => {
     judgement: null,
     sentBy: null,
     fromPhone: false,
+    edited: false,
+    deleted: false,
     media: null,
     reaction: null,
   } as const;

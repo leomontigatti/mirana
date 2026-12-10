@@ -75,6 +75,9 @@ export function byDay<Item>(items: Item[], at: (item: Item) => number, now: numb
 
 /** The message's words, or what stands in their place: a voice note's are its transcript. */
 export function messageText(message: InboxMessage) {
+  if (message.deleted) {
+    return "Se eliminó este mensaje";
+  }
   if (message.type === "audio") {
     if (message.text === null) {
       return "Nota de voz sin transcribir";

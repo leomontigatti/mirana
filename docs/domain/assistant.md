@@ -275,6 +275,14 @@ The phone cannot say who typed, so its reply closes an open handoff to reception
 never one to the practitioner, and no handoff opened after it was typed. It
 opens or extends no window, and Meta does not bill it.
 
+A message edited or deleted on WhatsApp shows as WhatsApp shows it: the new words,
+marked edited, or that it was deleted; the words it had stay in the audit log only.
+An edit starts no turn: one before the message's turn is what the turn reads, one
+after changes nothing the turn did, so a `sí` edited to `no` undoes no accepted
+change. A message deleted before its turn drops out of it, and the turn reads no
+deleted message. An edit or deletion staff make on the phone holds the conversation
+for the phone again, from when Meta says it was made.
+
 ## Handoff
 
 The assistant hands a conversation to a person when:

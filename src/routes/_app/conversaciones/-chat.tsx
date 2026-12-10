@@ -185,6 +185,7 @@ function MessageBubble({
   const text = <span>{messageText(message)}</span>;
   const footer = (
     <>
+      {message.edited && !message.deleted && "Editado "}
       {messageClock(message.sentAt)}
       <MessageStatus message={message} />
     </>
