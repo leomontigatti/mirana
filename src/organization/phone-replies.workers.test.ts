@@ -440,7 +440,7 @@ describe("a reply typed on the practice's phone", () => {
     expect(await openHandoffs()).toEqual([]);
   });
 
-  it("reopens no handoff a newer one replaced, closed without a reply, when its reply fails or the phone's delivered late fails", async () => {
+  it("reopens a handoff it answered when it fails, though a newer one opened and closed before the handoff reopened", async () => {
     await handedOff(false);
     expectOk(await world.organization.takeOverConversation(world.receptionist, { conversationId }));
     await repliedFromTheInbox("wamid.primera", "Ya te ayudo.");
@@ -449,15 +449,17 @@ describe("a reply typed on the practice's phone", () => {
     vi.setSystemTime(typedAt + 60_000);
     await handedOff(false);
     await closedWithoutReply();
-
+    vi.setSystemTime(Date.now() + 60_000);
     await world.organization.deliverChannelEvents([failed("wamid.primera")]);
-    expect(await openHandoffs()).toEqual([]);
-    // Typed before the newer handoff opened, and delivered after.
+    // Typed before the newer handoff opened, and delivered once the first reopened.
     await world.organization.deliverChannelEvents([
       echoedText("wamid.del-telefono", "Hola.", whatsappUser(martinaPhone), typedAt),
     ]);
-    await world.organization.deliverChannelEvents([failed("wamid.del-telefono")]);
     expect(await openHandoffs()).toEqual([]);
+
+    await world.organization.deliverChannelEvents([failed("wamid.del-telefono")]);
+
+    expect(await openHandoffs()).toMatchObject([{ forPractitioner: false }]);
   });
 
   it("keeps a handoff it answered closed when it fails, as an inbox reply answered it since", async () => {
