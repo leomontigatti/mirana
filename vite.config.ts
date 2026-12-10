@@ -206,12 +206,12 @@ const objectStorageImports = {
   message: objectStorageMessage,
 };
 const objectTableImports = { group: objectTables, message: objectStorageMessage };
-// The modules that own a system boundary, the only ones a test mocks: Meta's Graph
-// API, the assistant's model, the sign-in accounts, Workers AI's transcription, and
+// The modules that own a system boundary, the only ones a test mocks: underthing's
+// channel, which makes every call to Meta, the assistant's model, the sign-in accounts, Workers AI's transcription, and
 // the assistant's typing pause (a timer).
 const boundaryModules = {
   modules: [
-    "#/organization/graph-api.ts",
+    "#/organization/whatsapp-channel.ts",
     "#/organization/assistant-model.ts",
     "#/organization/accounts.ts",
     "#/organization/transcription.ts",
@@ -220,7 +220,7 @@ const boundaryModules = {
 };
 // Where a network call belongs, for the ban on the global `fetch` below.
 const fetchBan =
-  "A network call goes through the module that owns its boundary, where tests inject a fetcher: Meta's Graph API through src/organization/graph-api.ts (whatsappCloudFor, metaSignupFor), typed with its Fetcher. A new external service gets a module of its own, added to this rule's override in vite.config.ts.";
+  "A network call goes through the module that owns its boundary, which tests fake or inject a fetcher into: Meta only through underthing's channel, over its service binding (src/organization/whatsapp-channel.ts). A new external service gets a module of its own, added to this rule's override in vite.config.ts.";
 const fetchProperties = ["globalThis", "window", "self"].map((object) => ({
   object,
   property: "fetch",
@@ -527,15 +527,21 @@ export default defineConfig({
       },
       {
         // The modules that own a network boundary, and the operator's scripts.
-        files: ["src/organization/graph-api.ts", "src/lib/password-sign-in.ts", "scripts/**"],
+        files: ["src/lib/password-sign-in.ts", "scripts/**"],
         rules: {
           "no-restricted-globals": "off",
           "no-restricted-properties": ["error", ...sendProperties],
         },
       },
       {
-        // The one place a message is sent to Meta.
-        files: ["src/organization/sending.ts"],
+        // The one place a message is sent to Meta, the seam over the channel it sends
+        // through, and the fake channels, which stand in for underthing's.
+        files: [
+          "src/organization/sending.ts",
+          "src/organization/whatsapp-cloud.ts",
+          "src/organization/fake-channel.test-support.ts",
+          "src/dev/fake-channel.test.ts",
+        ],
         rules: {
           "no-restricted-properties": ["error", ...fetchProperties],
         },
@@ -699,10 +705,9 @@ export default defineConfig({
         // channel's socket, whose member the Worker's step in front set, and the
         // alarm); the setup and the dev sign-in's member list, which the Worker calls
         // before anyone signs in (src/server/organization-setup.ts,
-        // src/server/sign-in.functions.ts); and Meta's webhook, which the Worker
-        // verified by its signature (src/server/whatsapp-webhook.ts), and the events
-        // underthing's channel delivers, which only a Worker bound to this one can call
-        // (src/server/channel-delivery.ts, ADR-0019).
+        // src/server/sign-in.functions.ts); and the events underthing's channel
+        // delivers, which only a Worker bound to this one can call
+        // (src/server/channel-delivery.ts, ADR-0019), with the dev seed's own.
         files: ["src/organization/organization*.ts"],
         rules: {
           "object/authorized-methods": [

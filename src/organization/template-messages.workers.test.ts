@@ -7,6 +7,7 @@ import {
   adminCaller,
   at,
   expectOk,
+  fakeChannel,
   fakeMeta,
   inStorage,
   setUpBookingWorld,
@@ -19,15 +20,9 @@ import { outboxMessage } from "#/organization/whatsapp-schema.ts";
 // and dropped (docs/domain/messages.md § The organization's templates), read
 // through the outbox's rows and what the alarm sends.
 
-vi.mock(import("#/organization/graph-api.ts"), async (original) => {
-  const actual = await original();
-  return {
-    ...actual,
-    whatsappCloudFor: (connection) => actual.whatsappCloudFor(connection, fakeMeta.fetch),
-    metaSignupFor: () => actual.metaSignupFor(fakeMeta.signupSettings, fakeMeta.fetch),
-    configuredWhatsappSettings: () => fakeMeta.settings,
-  };
-});
+vi.mock(import("#/organization/whatsapp-channel.ts"), () => ({
+  channelFor: () => fakeChannel,
+}));
 
 const hours = (count: number) => count * 60 * 60_000;
 

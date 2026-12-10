@@ -100,8 +100,7 @@ const settingsKept: string[] = [
   "metaRefused",
   "alreadySubmitting",
   "connectionFailed",
-  "missingAccessToken",
-  "missingBusinessAccountId",
+  "notConnected",
 ];
 
 type RefusalSaid = { reason: string | null; metaMessage: string | null };

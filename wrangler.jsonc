@@ -1,6 +1,6 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
-  "name": "underthing",
+  "name": "mirana",
   "compatibility_date": "2026-10-20",
   "compatibility_flags": ["nodejs_compat"],
   // A custom entry, so the Durable Object class is exported beside Start's handler.
@@ -8,17 +8,26 @@
   "observability": { "enabled": true },
   // Served only on the custom domain, where the zone's sign-in rate-limiting rule runs
   // (docs/operations/infrastructure.md); a workers.dev address would get around it.
-  "routes": [{ "pattern": "app.underthing.dev", "custom_domain": true }],
+  "routes": [{ "pattern": "app.rubenssalud.com.ar", "custom_domain": true }],
   "workers_dev": false,
   "preview_urls": false,
   // One SQLite-backed object per organization, holding all its data (ADR-0008).
   "durable_objects": {
-    "bindings": [
-      { "name": "ORGANIZATION", "class_name": "Organization" },
-      // The one object that maps each connected WhatsApp number to its organization (ADR-0012).
-      { "name": "WHATSAPP_DIRECTORY", "class_name": "WhatsappDirectory" },
-    ],
+    "bindings": [{ "name": "ORGANIZATION", "class_name": "Organization" }],
   },
+  // underthing's channel (ADR-0019), which holds every Meta token and secret and
+  // makes every call to Meta; it delivers Meta's events to this Worker's
+  // ChannelProduct entrypoint (src/server/channel-delivery.ts). The props name
+  // mirana to the channel. The dev server and the browser suite answer it inside
+  // the Worker instead (WHATSAPP_FAKE_CHANNEL, src/dev/fake-channel.ts).
+  "services": [
+    {
+      "binding": "CHANNEL",
+      "service": "underthing-channel",
+      "entrypoint": "WhatsappChannel",
+      "props": { "product": "mirana", "contractVersion": 1 },
+    },
+  ],
   // Workers AI, which transcribes patients' voice notes (src/organization/transcription.ts).
   // It has no local simulator: `remote` says so, which quiets Wrangler's warning;
   // the dev server and the tests still turn remote bindings off (vite.config.ts).
@@ -37,6 +46,8 @@
   "migrations": [
     { "tag": "v1", "new_sqlite_classes": ["Organization"] },
     { "tag": "v2", "new_sqlite_classes": ["WhatsappDirectory"] },
+    // The WhatsApp directory went to underthing's channel (ADR-0019).
+    { "tag": "v3", "deleted_classes": ["WhatsappDirectory"] },
   ],
   // Secrets, never here: BETTER_AUTH_SECRET, which signs Better Auth's cookies
   // and picks its sign-in (`wrangler secret put`). Without it, only the dev
@@ -44,25 +55,10 @@
   // refuses (src/server/caller.ts).
   // SETUP_SECRET, also a secret, lets `pnpm setup:organization` create an
   // organization; without it the setup endpoint answers 404.
-  // Meta's WhatsApp webhook (/api/whatsapp): META_APP_SECRET (the app secret
-  // that signs each call) and WHATSAPP_VERIFY_TOKEN (the token set in Meta's
-  // app dashboard), both secrets; without either, its half answers 404.
-  // WHATSAPP_PHONE_NUMBER_ID (Meta's test number), WHATSAPP_BUSINESS_ACCOUNT_ID
-  // (the WhatsApp Business account it belongs to, which the settings page
-  // submits templates to and whose template status events the webhook stores)
-  // and WHATSAPP_ORGANIZATION_ID (the organization its messages and templates
-  // are stored in) are configuration, not secret, but are set the same way so a
-  // deploy does not drop them.
-  // WHATSAPP_ACCESS_TOKEN, a secret, is that number's access token, which the
-  // WhatsApp settings page sends templates with (src/organization/graph-api.ts);
-  // without it or the phone number id, the page shows sending disabled and
-  // why. It is never logged and never reaches the browser; the dashboard's
-  // temporary token lasts about a day, so prefer a system user's token. These
-  // names serve WHATSAPP_ORGANIZATION_ID only: a real practice connects its own
-  // number through Embedded Signup, which needs META_APP_ID and
-  // WHATSAPP_SIGNUP_CONFIG_ID (configuration, set the same way) and
-  // ORGANIZATION_ENCRYPTION_KEY, a secret: 32 random bytes in base64, from which
-  // each organization's key is derived to seal its token (src/organization/encryption.ts).
+  // ORGANIZATION_ENCRYPTION_KEY, a secret: 32 random bytes in base64, from
+  // which each organization's key is derived to seal what the app encrypts
+  // (src/organization/encryption.ts). No Meta setting or secret: the channel
+  // holds them all.
   // ANTHROPIC_API_KEY, a secret, is the patient assistant's model's key
   // (src/organization/assistant-model.ts); without it, patients' messages are
   // stored unjudged and the assistant does not answer.

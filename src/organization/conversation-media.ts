@@ -6,7 +6,7 @@ import { messageReferenceSchema } from "#/lib/whatsapp-messages.ts";
 import type { MessageReference } from "#/lib/whatsapp-messages.ts";
 
 import type { Database } from "#/organization/database.ts";
-import type { WhatsappCloud } from "#/organization/graph-api.ts";
+import type { WhatsappCloud } from "#/organization/whatsapp-cloud.ts";
 import { readerOf } from "#/organization/conversation-access.ts";
 import type { Acting } from "#/organization/members.ts";
 import { conversation, whatsappMessage } from "#/organization/whatsapp-schema.ts";
@@ -94,9 +94,10 @@ async function fromMeta(
     return null;
   });
   if (opened && !opened.ok) {
-    log.error("conversation-media", "Meta refused the message", {
+    log.error("conversation-media", "the channel did not serve the message", {
       messageId,
-      code: opened.metaError.code,
+      reason: opened.reason,
+      code: opened.reason === "metaRefused" ? opened.metaError.code : null,
     });
     return null;
   }

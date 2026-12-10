@@ -26,7 +26,7 @@ import type {
 import { recordAudit } from "#/organization/audit.ts";
 import { inList } from "#/organization/database.ts";
 import type { Database, Writer } from "#/organization/database.ts";
-import type { WhatsappCloud } from "#/organization/graph-api.ts";
+import type { WhatsappCloud } from "#/organization/whatsapp-cloud.ts";
 import type { Acting } from "#/organization/members.ts";
 import { rebuildTemplate } from "#/organization/template-messages.ts";
 import {
@@ -129,7 +129,7 @@ export function listTemplates(database: Database, cloud: WhatsappCloud) {
       followsTrato: !versions.has(row.id) && row.draft !== null && isDefaultDraft(row.draft),
     }))
     .sort(byListOrder);
-  return { missing: cloud.missingTemplateSetting(), templates };
+  return { missing: cloud.missingSetting(), templates };
 }
 
 /** The text and buttons of the latest version of template `templateId` submitted, whatever Meta said of it. */
@@ -197,7 +197,7 @@ export async function createTemplate(
   if (nameInUse(database, name, null)) {
     return nameTaken;
   }
-  const missing = cloud.missingTemplateSetting();
+  const missing = cloud.missingSetting();
   if (missing) {
     return { ok: false, reason: missing } as const;
   }
@@ -332,7 +332,7 @@ export async function editTemplate(
   if (!changed || !checked.ok) {
     return { ok: true, submitted: false } as const;
   }
-  const missing = cloud.missingTemplateSetting();
+  const missing = cloud.missingSetting();
   if (missing) {
     return { ok: false, reason: missing } as const;
   }

@@ -1,6 +1,5 @@
 import { DurableObject } from "cloudflare:workers";
 
-import { fakeMetaFetch, fakesMeta } from "#/dev/fake-meta.ts";
 import { errorClass, log } from "#/lib/log.ts";
 import { fakeModel, fakesModel } from "#/dev/fake-model.ts";
 import { accountsFor } from "#/organization/accounts.ts";
@@ -16,12 +15,8 @@ import type { Database } from "#/organization/database.ts";
 import { organizationCipher } from "#/organization/encryption.ts";
 import { LiveChannel } from "#/organization/live-channel.ts";
 import type { OrganizationCipher } from "#/organization/encryption.ts";
-import {
-  configuredWhatsappSettings,
-  metaSignupFor,
-  whatsappCloudFor,
-} from "#/organization/graph-api.ts";
-import type { WhatsappCloud } from "#/organization/graph-api.ts";
+import { whatsappCloudFor } from "#/organization/whatsapp-cloud.ts";
+import type { WhatsappCloud } from "#/organization/whatsapp-cloud.ts";
 import type { Job, JobServices } from "#/organization/jobs.ts";
 import { optOutRemindersJob } from "#/organization/opt-out-holds.ts";
 import { outboxJob } from "#/organization/outbox.ts";
@@ -31,8 +26,8 @@ import type { Acting, Caller, Refusal, Requirement } from "#/organization/member
 import type { EmailsInFlight } from "#/organization/staff.ts";
 import { transcriberFor } from "#/organization/transcription.ts";
 import type { Transcriber } from "#/organization/transcription.ts";
-import { organizationIdIn, WhatsappNumber } from "#/organization/whatsapp-connection.ts";
-import { whatsappDirectoryName } from "#/server/whatsapp-directory.ts";
+import { channelFor } from "#/organization/whatsapp-channel.ts";
+import { WhatsappNumber } from "#/organization/whatsapp-connection.ts";
 
 /**
  * The object's jobs, in the order the alarm runs them. A new job is one entry
@@ -69,10 +64,7 @@ export abstract class OrganizationRuntime extends DurableObject {
   protected readonly accounts: Accounts;
   /** The emails whose user a call is creating right now (`src/organization/staff.ts`). */
   protected readonly emailsInFlight: EmailsInFlight = new Set();
-  /**
-   * Meta's WhatsApp Cloud API (`src/organization/graph-api.ts`), through the
-   * organization's connected number, or the Worker's test number before one connects.
-   */
+  /** WhatsApp, through underthing's channel (`src/organization/whatsapp-cloud.ts`), as the organization's connected number. */
   protected readonly whatsapp: WhatsappCloud;
   /** The organization's number, connected through Embedded Signup (`src/organization/whatsapp-connection.ts`). */
   protected readonly number: WhatsappNumber;
@@ -101,30 +93,11 @@ export abstract class OrganizationRuntime extends DurableObject {
     this.transcriber = transcriberFor(env);
     this.cipher = (organizationId) =>
       organizationCipher(env.ORGANIZATION_ENCRYPTION_KEY, organizationId);
-    const directory = env.WHATSAPP_DIRECTORY.get(
-      env.WHATSAPP_DIRECTORY.idFromName(whatsappDirectoryName),
-    );
-    this.number = new WhatsappNumber(this.database, {
-      signup: metaSignupFor(env),
-      directory: {
-        check: (entry) => directory.check(entry),
-        claim: (entry) => directory.claim(entry),
-        release: (organizationId) => directory.release(organizationId),
-      },
-      cipher: this.cipher,
-    });
-    this.whatsapp = whatsappCloudFor(
-      {
-        settings: () =>
-          this.number.settings() ??
-          configuredWhatsappSettings(env, organizationIdIn(this.database)),
-        tokenRefused: (error, token) => this.number.tokenRefused(error, token),
-      },
-      fakesMeta(env) ? fakeMetaFetch : undefined,
-    );
+    const channel = channelFor(env);
+    this.number = new WhatsappNumber(this.database, channel);
+    this.whatsapp = whatsappCloudFor(channel, this.number);
     void ctx.blockConcurrencyWhile(async () => {
       await migrateDatabase(this.database);
-      await this.number.open();
       await this.#armAlarm();
     });
   }

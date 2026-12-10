@@ -65,9 +65,9 @@ export abstract class OrganizationWhatsapp extends OrganizationRuntime {
   readonly #sandboxTurns: SandboxTurnsRunning = { count: 0 };
 
   /**
-   * Meta's webhook, after the Worker checked its signature and found the
-   * organization (`src/server/whatsapp-webhook.ts`). Refused by an object no
-   * organization was set up in, so a stale mapping fails loudly.
+   * Meta's events in the object's own terms: what the dev seed writes, and
+   * the object's tests; underthing's channel delivers through
+   * `deliverChannelEvents`. Refused by an object no organization was set up in.
    */
   storeWhatsappEvents(events: WhatsappEvents) {
     if (!organizationIdIn(this.database)) {
@@ -82,9 +82,9 @@ export abstract class OrganizationWhatsapp extends OrganizationRuntime {
   }
 
   /**
-   * The elements of Meta's webhook call the Worker could not read
-   * (`src/organization/rejected-webhook-events.ts`), refused as
-   * `storeWhatsappEvents` refuses.
+   * Elements of Meta's webhook calls to keep sealed for a person to redrive
+   * (`src/organization/rejected-webhook-events.ts`), as `deliverChannelEvents`
+   * keeps them: for the object's tests.
    */
   storeRejectedWebhookEvents(rejected: RejectedWebhookElement[]) {
     return this.armingOnWrite(() =>

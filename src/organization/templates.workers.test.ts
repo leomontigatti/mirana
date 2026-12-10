@@ -16,6 +16,7 @@ import {
   adminCaller,
   auditEntriesFor,
   expectOk,
+  fakeChannel,
   fakeMeta,
   inStorage,
   setUpBookingWorld,
@@ -28,15 +29,9 @@ import { template } from "#/organization/whatsapp-schema.ts";
 // its own, created, named, timed and deleted while never sent, and the event
 // templates, whose text alone is written.
 
-vi.mock(import("#/organization/graph-api.ts"), async (original) => {
-  const actual = await original();
-  return {
-    ...actual,
-    whatsappCloudFor: (connection) => actual.whatsappCloudFor(connection, fakeMeta.fetch),
-    metaSignupFor: () => actual.metaSignupFor(fakeMeta.signupSettings, fakeMeta.fetch),
-    configuredWhatsappSettings: () => fakeMeta.settings,
-  };
-});
+vi.mock(import("#/organization/whatsapp-channel.ts"), () => ({
+  channelFor: () => fakeChannel,
+}));
 
 const body =
   "Hola {{paciente}}, traé tus estudios a tu turno del {{fecha}} a las {{hora}}. Consultorios Prueba";

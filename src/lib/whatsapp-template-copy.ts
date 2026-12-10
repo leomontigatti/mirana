@@ -95,17 +95,13 @@ export function rejectionText(reason: string) {
   return rejectionLabels.get(reason) ?? reason;
 }
 
-const connectNumber = "Conectá el número de la organización.";
-
 export const templateRefusalMessages = {
   unauthenticated: "Tu sesión terminó. Ingresá de nuevo.",
   forbidden: "Solo un administrador puede usar la configuración de WhatsApp.",
   mustChangePassword: "Elegí una contraseña nueva para continuar.",
   invalidInput: "Revisá el texto de la plantilla.",
   connectionFailed: "La conexión del número de WhatsApp falló. Conectalo de nuevo.",
-  // What the Worker misses is logged for whoever runs it (`src/organization/whatsapp.ts`).
-  missingAccessToken: connectNumber,
-  missingBusinessAccountId: connectNumber,
+  notConnected: "Conectá el número de la organización.",
 };
 
 /** Why the assistant's review of a text has no notes to show, in a plain message: it blocks nothing. */

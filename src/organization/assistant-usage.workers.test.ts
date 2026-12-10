@@ -5,6 +5,7 @@ import { assistantModelId } from "#/lib/assistant.ts";
 import {
   afterTheWait,
   at,
+  fakeChannel,
   fakeMeta,
   patientWrites,
   recordedModelUsage,
@@ -22,15 +23,9 @@ import {
 // The model is scripted at its port, reporting the
 // tokens each of its calls used; Meta is faked at its HTTP boundary.
 
-vi.mock(import("#/organization/graph-api.ts"), async (original) => {
-  const actual = await original();
-  return {
-    ...actual,
-    whatsappCloudFor: (connection) => actual.whatsappCloudFor(connection, fakeMeta.fetch),
-    metaSignupFor: () => actual.metaSignupFor(fakeMeta.signupSettings, fakeMeta.fetch),
-    configuredWhatsappSettings: () => fakeMeta.settings,
-  };
-});
+vi.mock(import("#/organization/whatsapp-channel.ts"), () => ({
+  channelFor: () => fakeChannel,
+}));
 
 vi.mock(import("#/organization/assistant-model.ts"), async (original) => ({
   ...(await original()),

@@ -8,6 +8,7 @@ import {
   afterTheWait,
   at,
   expectOk,
+  fakeChannel,
   fakeMeta,
   patientWrites,
   scriptedModel,
@@ -21,15 +22,9 @@ import type { Caller } from "#/organization/members.ts";
 // boundary and the model scripted at its port; the clock is moved by hand,
 // from 18:00 in the practice's zone (Buenos Aires, UTC-3).
 
-vi.mock(import("#/organization/graph-api.ts"), async (original) => {
-  const actual = await original();
-  return {
-    ...actual,
-    whatsappCloudFor: (connection) => actual.whatsappCloudFor(connection, fakeMeta.fetch),
-    metaSignupFor: () => actual.metaSignupFor(fakeMeta.signupSettings, fakeMeta.fetch),
-    configuredWhatsappSettings: () => fakeMeta.settings,
-  };
-});
+vi.mock(import("#/organization/whatsapp-channel.ts"), () => ({
+  channelFor: () => fakeChannel,
+}));
 
 vi.mock(import("#/organization/assistant-model.ts"), async (original) => ({
   ...(await original()),

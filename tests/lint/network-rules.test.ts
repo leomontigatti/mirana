@@ -28,7 +28,7 @@ export const bracketed = () => globalThis["fetch"]("https://example.com");
 export const { fetch: destructured } = globalThis;
 `;
 
-const ownFetches = `import type { Fetcher } from "#/organization/graph-api.ts";
+const ownFetches = `import type { Fetcher } from "#/organization/meta-graph.test-support.ts";
 
 declare const handler: { fetch(request: Request): Promise<Response> };
 declare const fakeMeta: { fetch: Fetcher };
@@ -53,7 +53,7 @@ describe("Network lint rules", { timeout: 30_000 }, () => {
       .flatMap((source, index) => (source.startsWith("export") ? [index + 1] : []));
     expect([...new Set(found.map(line))]).toEqual(lines);
     expect(lines).toHaveLength(8);
-    expect(found.map(text).join()).toContain("graph-api.ts");
+    expect(found.map(text).join()).toContain("whatsapp-channel.ts");
   });
 
   const ownProbe = probes.probe("own-fetch.ts", ownFetches);
@@ -62,10 +62,10 @@ describe("Network lint rules", { timeout: 30_000 }, () => {
     expect(fetches(ownProbe)).toEqual([]);
   });
 
-  const boundary = probes.existing("src/organization/graph-api.ts");
+  const boundary = probes.existing("src/lib/password-sign-in.ts");
   const script = probes.existing("scripts/setup-organization.ts");
 
-  it("accept the global fetch in the Graph API module and in a script", () => {
+  it("accept the global fetch in a boundary module and in a script", () => {
     expect(fetches(boundary, script)).toEqual([]);
   });
 });

@@ -1,54 +1,26 @@
-import { eq } from "drizzle-orm";
-import { log } from "#/lib/log.ts";
+import type { Connection, WhatsappChannel } from "@underthing/contract";
+import { and, eq } from "drizzle-orm";
+import type { RefusedToken } from "#/lib/channel-events.ts";
+import { errorClass, log } from "#/lib/log.ts";
 
 import { signupCompletionSchema } from "#/lib/whatsapp.ts";
 import type { SignupCompletion } from "#/lib/whatsapp.ts";
 
 import { recordAudit } from "#/organization/audit.ts";
-import type { Database } from "#/organization/database.ts";
-import type { OrganizationCipher, SealedPurpose } from "#/organization/encryption.ts";
-import type {
-  ConnectedNumber,
-  GraphApiSettings,
-  MetaError,
-  MetaSignup,
-} from "#/organization/graph-api.ts";
+import type { Database, Writer } from "#/organization/database.ts";
 import type { Acting } from "#/organization/members.ts";
 import { organization } from "#/organization/schema.ts";
+import type { ChannelCustomer, MissingSetting } from "#/organization/whatsapp-cloud.ts";
 import { whatsappConnection } from "#/organization/whatsapp-schema.ts";
 import { activeHold, endHold, forgetOtherRestrictions } from "#/organization/whatsapp-limits.ts";
-import type { ClaimResult, DirectoryEntry } from "#/server/whatsapp-directory.ts";
 
 // The organization's WhatsApp number, connected through Meta's Embedded
-// Signup v4 (ADR-0010 § A new number, owned by the practice): the popup
-// returns a code, and the Worker exchanges it for the organization's business
-// token, registers the number for the Cloud API and subscribes the Meta
-// app (underthing's, ADR-0018) to the account's webhooks. The token and the
-// number's PIN are sealed with the organization's key and never leave the
-// object; the WhatsApp directory (ADR-0012) maps the number to the
-// organization for the webhook.
+// Signup v4 (ADR-0010 § A new number, owned by the practice), which
+// underthing's channel finishes (ADR-0019): the popup returns a code, and the
+// channel exchanges it, registers the number, subscribes its app to the
+// account and keeps the token. The object keeps a copy of the connection the
+// channel answered, which says whether the number sends without a call.
 // Who may call each is the object's concern: an admin.
-
-/** The directory, through the object's stub of it. */
-export interface DirectoryWrites {
-  /** Whether `entry` could be claimed, without claiming it. */
-  check(entry: DirectoryEntry): Promise<ClaimResult>;
-  claim(entry: DirectoryEntry): Promise<ClaimResult>;
-  release(organizationId: string): Promise<void>;
-}
-
-export interface ConnectionServices {
-  signup: MetaSignup;
-  directory: DirectoryWrites;
-  /** The organization's cipher, or `null` when the Worker has no key. */
-  cipher(organizationId: string): Promise<OrganizationCipher | null>;
-}
-
-/** The connected number's token, opened from its sealed copy, which says which row it belongs to. */
-interface OpenedToken {
-  sealed: string;
-  token: string;
-}
 
 type ConnectionRow = typeof whatsappConnection.$inferSelect;
 
@@ -58,128 +30,61 @@ export function organizationIdIn(database: Database): string | null {
   return database.select({ id: organization.id }).from(organization).get()?.id ?? null;
 }
 
-/** A two-step verification PIN of 6 digits, for registering a number. */
-function newPin() {
-  const [value = 0] = crypto.getRandomValues(new Uint32Array(1));
-  return String(value % 1_000_000).padStart(6, "0");
+/**
+ * Meta refused the token of the connection `refused` names: when it is still
+ * the connected one, the connection shows as failed with Meta's words until an
+ * admin connects again. One the object no longer has changes nothing.
+ */
+export function failRefusedConnection(tx: Writer, refused: RefusedToken) {
+  tx.update(whatsappConnection)
+    .set({ state: "failed", failureReason: refused.message })
+    .where(
+      and(
+        eq(whatsappConnection.state, "connected"),
+        eq(whatsappConnection.phoneNumberId, refused.phoneNumberId),
+        eq(whatsappConnection.connectedAt, refused.connectedAt),
+      ),
+    )
+    .run();
 }
 
 /**
- * The organization's number, over its connection row: what the object sends
- * from, and connecting or disconnecting it. It holds the connected number's
- * token opened in memory, and lets one connection change run at a time, since
- * a change awaits Meta between its check and its write.
+ * The organization's number, over its connection row, the object's copy of the
+ * channel's connection: what the object sends from, and connecting or
+ * disconnecting it. It lets one connection change run at a time, since a change
+ * awaits the channel between its check and its write.
  */
-export class WhatsappNumber {
+export class WhatsappNumber implements ChannelCustomer {
   readonly #database: Database;
-  readonly #services: ConnectionServices;
-  #opened: OpenedToken | null = null;
+  readonly #channel: WhatsappChannel;
   #changing = false;
 
-  constructor(database: Database, services: ConnectionServices) {
+  constructor(database: Database, channel: WhatsappChannel) {
     this.#database = database;
-    this.#services = services;
+    this.#channel = channel;
   }
 
   #row(): ConnectionRow | null {
     return this.#database.select().from(whatsappConnection).get() ?? null;
   }
 
-  /**
-   * Opens the connected number's sealed token, when the object starts. A
-   * token the Worker's key no longer opens (the key changed) leaves the
-   * connection failed, to be connected again. A key that is missing or not a
-   * key is the Worker's setting to fix: the connection is left as it is, and
-   * sends nothing until the key is back. Neither keeps the object from starting.
-   */
-  async open() {
-    const row = this.#row();
-    const organizationId = organizationIdIn(this.#database);
-    if (row?.state !== "connected" || !row.accessToken || !organizationId) {
-      return;
-    }
-    const cipher = await this.#usableCipher(organizationId);
-    if (!cipher) {
-      return;
-    }
-    const token = await this.#opening(
-      cipher,
-      organizationId,
-      row.accessToken,
-      "whatsappAccessToken",
-    );
-    if (token) {
-      this.#opened = { sealed: row.accessToken, token };
-    } else {
-      // No words of Meta's: the settings say the stored connection could not be used.
-      this.#fail(null);
-    }
+  customerId() {
+    return organizationIdIn(this.#database);
   }
 
-  /** The organization's cipher, or `null`, logged, when the Worker's key is missing or not a key. */
-  async #usableCipher(organizationId: string) {
-    try {
-      const cipher = await this.#services.cipher(organizationId);
-      if (!cipher) {
-        log.error("whatsapp-connection", "ORGANIZATION_ENCRYPTION_KEY is not set");
-      }
-      return cipher;
-    } catch {
-      log.error("whatsapp-connection", "ORGANIZATION_ENCRYPTION_KEY is not a usable key");
+  missingSetting(): MissingSetting | null {
+    const state = this.#row()?.state;
+    if (state === "connected") {
       return null;
     }
+    return state === "failed" ? "connectionFailed" : "notConnected";
   }
 
-  /** `sealed` opened, or `null` when the key does not open it. */
-  async #opening(
-    cipher: OrganizationCipher,
-    organizationId: string,
-    sealed: string,
-    purpose: SealedPurpose,
-  ) {
-    try {
-      return await cipher.open(sealed, purpose);
-    } catch {
-      // The cipher's error says nothing more than that it did not open.
-      log.error("whatsapp-connection", "a sealed value did not open", { organizationId });
-      return null;
-    }
+  businessAccountId() {
+    return this.#row()?.businessAccountId ?? null;
   }
 
-  /** The connected number can no longer send: Meta's words, or `null` when they are not Meta's. */
-  #fail(reason: string | null) {
-    this.#opened = null;
-    this.#database.transaction((tx) =>
-      tx
-        .update(whatsappConnection)
-        .set({ state: "failed", failureReason: reason, accessToken: null })
-        .where(eq(whatsappConnection.state, "connected"))
-        .run(),
-    );
-  }
-
-  /**
-   * The number the object sends from, or `null` before any number connected,
-   * when the Worker's configured test number applies. A connection that is
-   * not connected, or whose token is not open, sends nothing.
-   */
-  settings(): GraphApiSettings | null {
-    const row = this.#row();
-    if (!row) {
-      return null;
-    }
-    const connected = row.state === "connected";
-    // A connected number whose token is not open lacks the Worker's key: its token is missing, not failed.
-    const opened = this.#opened?.sealed === row.accessToken ? this.#opened?.token : undefined;
-    return {
-      WHATSAPP_ACCESS_TOKEN: connected ? opened : undefined,
-      WHATSAPP_PHONE_NUMBER_ID: row.phoneNumberId,
-      WHATSAPP_BUSINESS_ACCOUNT_ID: row.businessAccountId,
-      connectionFailed: !connected,
-    };
-  }
-
-  /** What the settings show of the connection: never its token or PIN. */
+  /** What the settings show of the connection. */
   read() {
     const row = this.#row();
     if (!row) {
@@ -189,26 +94,23 @@ export class WhatsappNumber {
     return { displayNumber, messagingLimit, state, failureReason, updatedAt };
   }
 
-  /** What the browser launches Embedded Signup with, or `null` while the Worker misses a setting. */
-  launch() {
-    return this.#services.signup.launch();
-  }
-
-  /** The signup setting the Worker misses, if any, which keeps `launch()` empty. */
-  missingSignupSetting() {
-    return this.#services.signup.missingSetting();
-  }
-
   /**
-   * Meta refused `token`: it expired, or the business revoked it. When it is
-   * still the connected number's, the connection shows as failed with Meta's
-   * words, and its token is dropped, until an admin connects again. A refusal
-   * of an earlier token, answered late, changes nothing.
+   * What the browser launches Embedded Signup with, or `null`, logged, while
+   * the channel misses a setting or does not answer.
    */
-  tokenRefused(error: MetaError, token: string) {
-    if (this.#opened?.token === token) {
-      this.#fail(error.message);
+  async launch() {
+    const launch = await this.#channel.signupLaunch().catch((error: unknown) => {
+      log.error("whatsapp-connection", "the channel did not answer the signup's launch", {
+        error: errorClass(error),
+      });
+      return null;
+    });
+    if (!launch) {
+      log.warn("whatsapp-connection", "the channel gives no signup launch", {
+        setting: "signupNotConfigured",
+      });
     }
+    return launch;
   }
 
   /** Runs one connection change, refusing another while it runs. */
@@ -225,10 +127,8 @@ export class WhatsappNumber {
   }
 
   /**
-   * Completes Embedded Signup for `input`'s number, as `acting`. The directory
-   * maps the number before Meta starts sending its events; when Meta refuses
-   * registering or subscribing, it maps the organization's earlier number
-   * again, and nothing is stored.
+   * Completes Embedded Signup for `input`'s number, as `acting`, through the
+   * channel; nothing is stored when it refuses.
    */
   connect(acting: Acting, input: SignupCompletion) {
     return this.#oneAtATime(() => this.#connect(acting, input));
@@ -240,148 +140,69 @@ export class WhatsappNumber {
       return { ok: false, reason: "invalidInput" } as const;
     }
     const organizationId = organizationIdIn(this.#database);
-    const cipher = organizationId ? await this.#usableCipher(organizationId) : null;
-    if (!organizationId || !cipher || !this.launch()) {
+    if (!organizationId || !(await this.launch())) {
       return { ok: false, reason: "signupNotConfigured" } as const;
     }
-    // Read before Meta's calls: a hold Meta puts on the new account meanwhile is not this one.
+    // Read before the channel's calls: a hold Meta puts on the new account meanwhile is not this one.
     const heldBefore = activeHold(this.#database, Date.now());
-    const { code, phoneNumberId, businessAccountId } = parsed.data;
-    const entry = { phoneNumberId, businessAccountId, organizationId };
-    const free = await this.#services.directory.check(entry);
-    if (!free.ok) {
-      return free;
+    const finished = await this.#channel.finishSignup(organizationId, {
+      mode: "cloudApi",
+      ...parsed.data,
+    });
+    if (!finished.ok) {
+      // The browser's finish was malformed: the popup's data, as `invalidInput` says.
+      return finished.reason === "invalidFinish"
+        ? ({ ok: false, reason: "invalidInput" } as const)
+        : finished;
     }
-    const found = await this.#accountNumber(code, phoneNumberId, businessAccountId);
-    if (!found.ok) {
-      return found;
-    }
-    const pin = await this.#pinFor(cipher, organizationId, phoneNumberId);
-    const joined = await this.#claimedWhile(entry, () => this.#joinAtMeta(found.token, entry, pin));
-    if (!joined.ok) {
-      return joined;
-    }
-    const sealed = {
-      accessToken: await cipher.seal(found.token, "whatsappAccessToken"),
-      pin: await cipher.seal(pin, "whatsappPin"),
-    };
-    this.#store(acting, entry, found.number, sealed, heldBefore);
-    this.#opened = { sealed: sealed.accessToken, token: found.token };
+    this.#store(acting, finished.connection, heldBefore);
     return { ok: true } as const;
   }
 
-  /** The business token for `code`, and the number, read from the account Meta signed up. */
-  async #accountNumber(code: string, phoneNumberId: string, businessAccountId: string) {
-    const { signup } = this.#services;
-    const exchanged = await signup.exchangeCode(code);
-    if (!exchanged.ok) {
-      return exchanged;
-    }
-    const { token } = exchanged;
-    const read = await signup.readNumber(token, businessAccountId, phoneNumberId);
-    if (!read.ok) {
-      return read;
-    }
-    return read.number
-      ? ({ ok: true, token, number: read.number } as const)
-      : ({ ok: false, reason: "numberNotInAccount" } as const);
-  }
-
-  /** Registers the number and subscribes the app to its account's webhooks. */
-  async #joinAtMeta(token: string, entry: DirectoryEntry, pin: string) {
-    const { signup } = this.#services;
-    const registered = await signup.registerNumber(token, entry.phoneNumberId, pin);
-    return registered.ok ? signup.subscribeApp(token, entry.businessAccountId) : registered;
-  }
-
-  /**
-   * Runs `work` with `entry` claimed in the directory. When `work` is refused
-   * or throws, the directory maps the organization's earlier number again, or
-   * none; `#oneAtATime` keeps the earlier number from changing meanwhile.
-   */
-  async #claimedWhile<T extends { ok: boolean }>(entry: DirectoryEntry, work: () => Promise<T>) {
-    const previous = this.#row();
-    const claimed = await this.#services.directory.claim(entry);
-    if (!claimed.ok) {
-      return claimed;
-    }
-    const restore = () =>
-      previous && previous.state !== "disconnected"
-        ? this.#services.directory.claim({ ...previous, organizationId: entry.organizationId })
-        : this.#services.directory.release(entry.organizationId);
-    try {
-      const result = await work();
-      if (!result.ok) {
-        await restore();
-      }
-      return result;
-    } catch (error) {
-      await restore();
-      throw error;
-    }
-  }
-
-  /**
-   * The PIN the number was registered with before, since Meta asks for it
-   * again; a new one for another number, or when the stored one does not open.
-   */
-  async #pinFor(cipher: OrganizationCipher, organizationId: string, phoneNumberId: string) {
-    const row = this.#row();
-    const stored =
-      row?.phoneNumberId === phoneNumberId && row.pin
-        ? await this.#opening(cipher, organizationId, row.pin, "whatsappPin")
-        : null;
-    return stored ?? newPin();
-  }
-
-  #store(
-    acting: Acting,
-    entry: DirectoryEntry,
-    number: ConnectedNumber,
-    sealed: { accessToken: string; pin: string },
-    heldBefore: ReturnType<typeof activeHold>,
-  ) {
+  #store(acting: Acting, connection: Connection, heldBefore: ReturnType<typeof activeHold>) {
     const previous = this.#row();
     const values = {
-      businessAccountId: entry.businessAccountId,
-      phoneNumberId: entry.phoneNumberId,
-      displayNumber: number.displayNumber,
-      messagingLimit: number.messagingLimit,
-      state: "connected" as const,
-      failureReason: null,
-      ...sealed,
+      mode: connection.mode,
+      businessAccountId: connection.businessAccountId,
+      phoneNumberId: connection.phoneNumberId,
+      displayNumber: connection.displayNumber,
+      messagingLimit: connection.messagingLimit,
+      state: connection.state === "connected" ? ("connected" as const) : ("failed" as const),
+      failureReason: connection.failureReason,
+      connectedAt: connection.connectedAt,
       connectedBy: acting.userId,
     };
+    const accountChanged = previous?.businessAccountId !== connection.businessAccountId;
     this.#database.transaction((tx) => {
       tx.insert(whatsappConnection)
         .values({ id: connectionId, ...values })
         .onConflictDoUpdate({ target: whatsappConnection.id, set: values })
         .run();
-      if (previous && previous.businessAccountId !== entry.businessAccountId) {
+      if (previous && accountChanged) {
         forgetOtherRestrictions(tx);
       }
-      if (heldBefore && previous?.businessAccountId !== entry.businessAccountId) {
+      if (heldBefore && accountChanged) {
         endHold(tx, heldBefore);
       }
       recordAudit(tx, acting.userId, {
         action: previous ? "update" : "create",
         entityType: "whatsappConnection",
-        entityId: entry.phoneNumberId,
+        entityId: connection.phoneNumberId,
         patientId: null,
         before: previous && { phoneNumberId: previous.phoneNumberId, state: previous.state },
         after: {
-          phoneNumberId: entry.phoneNumberId,
-          businessAccountId: entry.businessAccountId,
-          state: "connected",
+          phoneNumberId: connection.phoneNumberId,
+          businessAccountId: connection.businessAccountId,
+          state: values.state,
         },
       });
     });
   }
 
   /**
-   * Disconnects the number, as `acting`: its token is dropped and the
-   * directory forgets it, so its events reach no one until a number connects
-   * again. Its sealed PIN is kept, which registering the number again needs.
+   * Disconnects the number, as `acting`: the channel forgets the connection and
+   * its token, so the number's events reach no one until a number connects
+   * again. The channel keeps its PIN, which registering the number again needs.
    */
   disconnect(acting: Acting) {
     return this.#oneAtATime(() => this.#disconnect(acting));
@@ -393,12 +214,9 @@ export class WhatsappNumber {
     if (!row || row.state === "disconnected" || !organizationId) {
       return { ok: false, reason: "notConnected" } as const;
     }
-    await this.#services.directory.release(organizationId);
-    this.#opened = null;
+    await this.#channel.disconnect(organizationId);
     this.#database.transaction((tx) => {
-      tx.update(whatsappConnection)
-        .set({ state: "disconnected", failureReason: null, accessToken: null })
-        .run();
+      tx.update(whatsappConnection).set({ state: "disconnected", failureReason: null }).run();
       recordAudit(tx, acting.userId, {
         action: "update",
         entityType: "whatsappConnection",

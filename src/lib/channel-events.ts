@@ -17,6 +17,14 @@ import { templateStatusOf } from "#/lib/whatsapp-templates.ts";
 // coexistence practice's chat history and contacts are skipped unseen
 // (ADR-0020 § History and contacts stay out).
 
+/** The channel's word that Meta refused a connection's token (the contract's `TokenRefused`). */
+export interface RefusedToken {
+  phoneNumberId: string;
+  /** The refused connection's `connectedAt`, which tells it from a later signup of the same number. */
+  connectedAt: number;
+  message: string;
+}
+
 /** A delivery's events in the object's terms, and the elements to keep sealed for a person to redrive. */
 interface ReadChannelEvents {
   events: WhatsappEvents;
@@ -24,6 +32,8 @@ interface ReadChannelEvents {
   phoneReplies: PhoneReply[];
   /** The messages edited or deleted on WhatsApp. */
   messageChanges: MessageChange[];
+  /** The connections whose token Meta refused. */
+  refusedTokens: RefusedToken[];
   rejected: (RejectedWebhookElement & { key: string })[];
 }
 
@@ -127,6 +137,10 @@ const readers: Readers = {
   reinstated: (event, { events }) => void events.numberEvents.push(event),
   messagingLimit: (event, { events }) => void events.numberEvents.push(event),
   otherRestrictions: (event, { events }) => void events.numberEvents.push(event),
+  tokenRefused(event, { refusedTokens }) {
+    const { phoneNumberId, connectedAt, message } = event;
+    refusedTokens.push({ phoneNumberId, connectedAt, message });
+  },
   rejected(event, { rejected }) {
     if (event.field === null || !keepsNoneOf.has(event.field)) {
       rejected.push({ key: event.key, element: event.element, issues: event.issues });
@@ -152,6 +166,7 @@ export function readChannelEvents(delivered: readonly ChannelEvent[]): ReadChann
     },
     phoneReplies: [],
     messageChanges: [],
+    refusedTokens: [],
     rejected: [],
   };
   for (const event of delivered) {

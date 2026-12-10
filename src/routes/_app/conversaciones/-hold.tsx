@@ -39,6 +39,8 @@ const refusals = {
   notConnected: "El número de WhatsApp no está conectado.",
   numberHeld: "Meta limitó el número por ahora: probá más tarde.",
   sendFailed: "WhatsApp no aceptó el mensaje. Probá de nuevo.",
+  sendUnconfirmed:
+    "WhatsApp no confirmó si el mensaje salió: si lo enviás de nuevo, el paciente puede recibirlo dos veces.",
   tooLong: "Acortá la respuesta: con tu nombre supera el largo que acepta WhatsApp.",
 };
 

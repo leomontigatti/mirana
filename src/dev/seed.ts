@@ -7,6 +7,7 @@ import { devOrganizationId } from "#/server/caller.ts";
 import type { WorkerEnv } from "#/server/caller.ts";
 
 import { accepted } from "#/dev/accepted.ts";
+import { fakeChannelNumber } from "#/dev/fake-channel.ts";
 import { seedQaData } from "#/dev/qa-seed.ts";
 import { qaPractitioner } from "#/dev/qa-world.ts";
 
@@ -63,6 +64,13 @@ export async function seedDevOrganization(
     throw new Error(`dev seed: setUp refused (${setUp.reason})`);
   }
   const admin = { userId: devPeople.admin.userId };
+  // The made-up number the fake channel connects (WHATSAPP_FAKE_CHANNEL); with
+  // the real channel, or none, signup refuses and the number stays to connect.
+  await organization.connectWhatsapp(admin, {
+    code: "dev-signup",
+    phoneNumberId: fakeChannelNumber.phoneNumberId,
+    businessAccountId: fakeChannelNumber.businessAccountId,
+  });
   for (const role of ["receptionist", "practitioner"] as const) {
     accepted(
       `addMember ${role}`,

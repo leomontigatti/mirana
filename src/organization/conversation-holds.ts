@@ -13,7 +13,7 @@ import type { ConversationReference } from "#/lib/whatsapp-messages.ts";
 
 import { recordAudit } from "#/organization/audit.ts";
 import type { Database, Writer } from "#/organization/database.ts";
-import type { WhatsappCloud } from "#/organization/graph-api.ts";
+import type { WhatsappCloud } from "#/organization/whatsapp-cloud.ts";
 import { readerOf } from "#/organization/conversation-access.ts";
 import { queueLateReply } from "#/organization/late-replies.ts";
 import { returnAfterHours, settleReply } from "#/organization/personal-replies.ts";
@@ -168,11 +168,17 @@ export async function replyToConversation(
   const sent = await send(database, cloud, message, (tx, stored) => {
     settleReply(tx, { answerer: found.answerer, conversationId, since: sendingFrom }, stored);
   });
-  if (!sent.ok) {
-    // Meta was not reached or refused it: the member is told and tries again.
-    return { ok: false as const, reason: "sendFailed" as const };
+  return sent.ok ? { ok: true as const, held: false } : notSent(sent.reason);
+}
+
+/** What the member is told of a reply that did not go. */
+function notSent(reason: string) {
+  // It may have gone: the member is told it might reach the patient twice.
+  if (reason === "outcomeUnknown") {
+    return { ok: false as const, reason: "sendUnconfirmed" as const };
   }
-  return { ok: true as const, held: false };
+  // The channel was not reached, or Meta refused it: the member is told and tries again.
+  return { ok: false as const, reason: "sendFailed" as const };
 }
 
 /**

@@ -8,7 +8,7 @@ import type {
   SendResult,
   TemplateMessage,
   WhatsappCloud,
-} from "#/organization/graph-api.ts";
+} from "#/organization/whatsapp-cloud.ts";
 import { activeHold, holdOnRefusal } from "#/organization/whatsapp-limits.ts";
 import {
   isHeld,
@@ -55,10 +55,15 @@ type Unreachable =
 
 export type Reach = { ok: true } | Unreachable;
 
-/** Why a send did not go: it could not go now, Meta was not reached, or Meta refused it. */
+/**
+ * Why a send did not go: it could not go now, the channel was not reached,
+ * Meta's answer never came (`outcomeUnknown`: it may have gone, so it is never
+ * sent again as if refused), or Meta refused it.
+ */
 export type SendFailure =
   | Unreachable
   | { ok: false; reason: "notReached" }
+  | { ok: false; reason: "outcomeUnknown" }
   /** Refused for a limit on the number, which is now held. */
   | { ok: false; reason: "limited" }
   | { ok: false; reason: "refused"; metaError: MetaError };
@@ -163,6 +168,10 @@ export async function send(
   );
   if (!answer) {
     return { ok: false, reason: "notReached" };
+  }
+  if (!answer.ok && answer.reason !== "metaRefused") {
+    // The channel's copy of the connection changed before the object's did.
+    return answer.reason === "outcomeUnknown" ? answer : { ok: false, reason: "notConnected" };
   }
   if (!answer.ok) {
     return holdOnRefusal(database, answer.metaError)

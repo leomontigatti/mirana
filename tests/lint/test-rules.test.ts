@@ -26,9 +26,9 @@ const markedLines = (source: string) =>
 
 const mocks = `import { vi } from "vite-plus/test";
 
-const target = "#/organization/graph-api.ts";
+const target = "#/organization/whatsapp-channel.ts";
 
-vi.mock(import("#/organization/graph-api.ts"));
+vi.mock(import("#/organization/whatsapp-channel.ts"));
 vi.mock("#/organization/assistant-model.ts");
 vi.doMock(import("#/organization/accounts.ts"));
 vi.mock(import("#/organization/appointments.ts")); // found

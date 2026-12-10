@@ -6,7 +6,7 @@ import { people, seededIncomingMessages, storageStateOf } from "./world.test-sup
 // Taking a conversation over from the inbox as reception walks it: take over
 // the unknown number's conversation, which has no handoff, reply to it under
 // one's name, and give it back to the assistant. Meta is answered inside the
-// Worker (`src/dev/fake-meta.ts`); this spec alone changes a conversation.
+// Worker (`src/dev/fake-channel.ts`); this spec alone changes a conversation.
 
 test.use({ storageState: storageStateOf("receptionist") });
 

@@ -1,7 +1,7 @@
-import type { GraphApiSettings, SignupSettings } from "#/organization/graph-api.ts";
+import type { WhatsappChannel } from "@underthing/contract";
+
 import type { Caller } from "#/organization/members.ts";
 import type { Organization } from "#/organization/organization.ts";
-import type { WhatsappDirectory } from "#/server/whatsapp-directory.ts";
 
 // The request-to-caller step (#131): the one place a request becomes a caller
 // and an organization's object. The organization comes from the verified
@@ -14,10 +14,14 @@ import type { WhatsappDirectory } from "#/server/whatsapp-directory.ts";
  * (`src/worker-env.d.ts`). Written by hand: nothing checks it against
  * `wrangler.jsonc` or the secrets a deploy sets.
  */
-export interface WorkerEnv extends Omit<GraphApiSettings, "connectionFailed">, SignupSettings {
+export interface WorkerEnv {
   ORGANIZATION: DurableObjectNamespace<Organization>;
-  /** The one object mapping each connected WhatsApp number to its organization (ADR-0012). */
-  WHATSAPP_DIRECTORY: DurableObjectNamespace<WhatsappDirectory>;
+  /**
+   * underthing's channel (ADR-0019), which holds every Meta token and secret:
+   * the service binding to its `WhatsappChannel` entrypoint. Absent where the
+   * fake channel runs instead (`src/organization/whatsapp-channel.ts`).
+   */
+  CHANNEL?: WhatsappChannel;
   /** Better Auth's users, accounts and sessions (`src/server/auth.ts`). */
   AUTH_DB: D1Database;
   /** A secret: signs Better Auth's cookies; its presence picks the Better Auth sign-in (`authMode`). */
@@ -29,23 +33,14 @@ export interface WorkerEnv extends Omit<GraphApiSettings, "connectionFailed">, S
   DEV_SIGN_IN?: string;
   /** The bearer token the setup script sends; with none, setup is not served (`organization-setup.ts`). */
   SETUP_SECRET?: string;
-  /** Meta's app secret, which signs each webhook call; with none, the webhook is not served (`whatsapp-webhook.ts`). */
-  META_APP_SECRET?: string;
-  /** The token Meta's webhook verification sends back, as set in Meta's app dashboard. */
-  WHATSAPP_VERIFY_TOKEN?: string;
-  /** Meta's test number's phone number id, until Embedded Signup (#159) connects each organization's own. */
-  WHATSAPP_PHONE_NUMBER_ID?: string;
-  /** The test number's WhatsApp Business account id, whose template status events the webhook stores. */
-  WHATSAPP_BUSINESS_ACCOUNT_ID?: string;
-  /** The organization whose object the test number's messages are stored in. */
-  WHATSAPP_ORGANIZATION_ID?: string;
+  /** A secret: 32 random bytes in base64, from which each organization's key is derived (`src/organization/encryption.ts`). */
   ORGANIZATION_ENCRYPTION_KEY?: string;
   /** A secret: the assistant's model's API key (`src/organization/assistant-model.ts`). */
   ANTHROPIC_API_KEY?: string;
   /** Workers AI, which transcribes voice notes (`src/organization/transcription.ts`). */
   AI?: Ai;
-  /** `"true"` answers Meta's calls inside the Worker, for the browser suite (`src/dev/fake-meta.ts`). */
-  WHATSAPP_FAKE_META?: string;
+  /** `"true"` answers the channel's calls inside the Worker, for the browser suite and the dev server (`src/dev/fake-channel.ts`). */
+  WHATSAPP_FAKE_CHANNEL?: string;
   /** `"true"` fakes the assistant's model inside the Worker, for a browser check (`src/dev/fake-model.ts`). */
   ASSISTANT_FAKE_MODEL?: string;
 }

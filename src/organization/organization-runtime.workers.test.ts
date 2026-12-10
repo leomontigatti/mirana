@@ -7,6 +7,7 @@ import {
   adminCaller,
   at,
   expectOk,
+  fakeChannel,
   fakeMeta,
   inStorage,
   patientWrites,
@@ -21,15 +22,9 @@ import type { OrganizationStub } from "#/organization/organization.test-support.
 // made it, and never after one that only read. What each job does when the
 // alarm fires is its own suite's.
 
-vi.mock(import("#/organization/graph-api.ts"), async (original) => {
-  const actual = await original();
-  return {
-    ...actual,
-    whatsappCloudFor: (connection) => actual.whatsappCloudFor(connection, fakeMeta.fetch),
-    metaSignupFor: () => actual.metaSignupFor(fakeMeta.signupSettings, fakeMeta.fetch),
-    configuredWhatsappSettings: () => fakeMeta.settings,
-  };
-});
+vi.mock(import("#/organization/whatsapp-channel.ts"), () => ({
+  channelFor: () => fakeChannel,
+}));
 
 vi.mock(import("#/organization/assistant-model.ts"), async (original) => ({
   ...(await original()),

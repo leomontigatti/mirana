@@ -11,6 +11,7 @@ import {
   afterTheWait as afterWait,
   at,
   expectOk,
+  fakeChannel,
   fakeMeta,
   inStorage,
   patientReacts,
@@ -25,15 +26,9 @@ import { conversation, whatsappMessage } from "#/organization/whatsapp-schema.ts
 // the model reads of them, the yes a 👍 on the latest proposal gives, and the
 // inbox showing each under the message it reacts to.
 
-vi.mock(import("#/organization/graph-api.ts"), async (original) => {
-  const actual = await original();
-  return {
-    ...actual,
-    whatsappCloudFor: (connection) => actual.whatsappCloudFor(connection, fakeMeta.fetch),
-    metaSignupFor: () => actual.metaSignupFor(fakeMeta.signupSettings, fakeMeta.fetch),
-    configuredWhatsappSettings: () => fakeMeta.settings,
-  };
-});
+vi.mock(import("#/organization/whatsapp-channel.ts"), () => ({
+  channelFor: () => fakeChannel,
+}));
 
 vi.mock(import("#/organization/assistant-model.ts"), async (original) => ({
   ...(await original()),

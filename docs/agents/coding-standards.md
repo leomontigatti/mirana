@@ -88,10 +88,10 @@ maps to copy. The service itself says nothing a user reads.
 Accept dependencies instead of constructing external ones inside a module. Return
 values rather than hiding behaviour behind side effects.
 
-A network call goes through the module that owns its boundary, which takes a
-`Fetcher` its tests inject: Meta's Graph API through `src/organization/graph-api.ts`
-(`whatsappCloudFor`, `metaSignupFor`). A new external service gets a module of its
-own. Lint rejects the global `fetch` anywhere else (`no-restricted-globals` and
+A network call goes through the module that owns its boundary, which its tests
+fake or inject a `Fetcher` into: Meta only through underthing's channel, over the
+`CHANNEL` service binding (`src/organization/whatsapp-channel.ts`, ADR-0019). A new
+external service gets a module of its own. Lint rejects the global `fetch` anywhere else (`no-restricted-globals` and
 `no-restricted-properties`); the boundary modules and `scripts/` are the override
 that turns both off in `vite.config.ts`, and a new boundary module is added there.
 
@@ -232,7 +232,7 @@ These come from [ADR-0008](../adr/0008-cloudflare-workers-one-object-per-organiz
   `object/authorized-methods` rejects a public method that is not one `this.as(…)`,
   except the entry points its list in `vite.config.ts` names, with why: the Durable
   Object's handlers, the setup and dev sign-in calls made before anyone signs in, and
-  Meta's verified webhook.
+  the events underthing's channel delivers.
 - **A method is one line**: `this.as(caller, requirement, (acting) => …)` into an
   area module in `src/organization/`. The runtime sets the object's alarm after any
   call that opened a transaction, so no method chooses whether to set it; a job is

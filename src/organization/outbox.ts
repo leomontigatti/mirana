@@ -12,7 +12,7 @@ import type { TemplateButtons } from "#/lib/whatsapp-templates.ts";
 
 import { inList, notInList } from "#/organization/database.ts";
 import type { Database, Writer } from "#/organization/database.ts";
-import type { MetaError, TemplateMessage, WhatsappCloud } from "#/organization/graph-api.ts";
+import type { MetaError, TemplateMessage, WhatsappCloud } from "#/organization/whatsapp-cloud.ts";
 import {
   appointment,
   guardian,
@@ -40,15 +40,16 @@ import type { Job } from "#/organization/jobs.ts";
 //
 // A message may go more than once, when Meta accepts it but the object never
 // learns so. If the object is evicted mid-send, the row stays queued as it was
-// and the next alarm may send it again. If the call throws after Meta took the
-// request (Meta's fetcher gives up after 15 s, or the connection drops,
-// `graph-api.ts`), the attempt counts as failed and, unless it was the last
-// one, a later alarm may send it again. Meta's send takes no idempotency key, so
-// neither case can tell whether Meta took it. A `sending` state written before the call would
-// only move the window: a message left `sending` would have to go again (the
-// same duplicate) or be dropped (a reminder silently lost). The window is one
-// Graph API round trip, and each lost outcome can cost one repeated message
-// the patient can see.
+// and the next alarm may send it again. If the call to underthing's channel
+// throws (the channel was not reached, or the call broke on the way back), the
+// attempt counts as failed and, unless it was the last one, a later alarm may
+// send it again. Meta's send takes no idempotency key, so neither case can tell
+// whether Meta took it. When the channel reached Meta and its answer never came
+// (`outcomeUnknown`), the message counts as sent with none stored, and never
+// goes again. A `sending` state written before the call would only move the
+// window: a message left `sending` would have to go again (the same duplicate)
+// or be dropped (a reminder silently lost). The window is one round trip to the
+// channel, and each lost outcome can cost one repeated message the patient can see.
 
 /**
  * Drops every queued message to `patientId`: in the transaction that turns
@@ -362,6 +363,14 @@ async function sendQueued(
   // what a send threw stays out of its failure, since it can carry the request.
   if (!sent.ok && (sent.reason === "refused" || sent.reason === "notReached")) {
     recordFailure(database, id, attempts, sent.reason === "refused" ? sent.metaError : null);
+  }
+  // It may have gone: counted as sent, with no message stored, so it never goes twice.
+  if (!sent.ok && sent.reason === "outcomeUnknown") {
+    database
+      .update(outboxMessage)
+      .set({ state: "sent", attempts })
+      .where(eq(outboxMessage.id, id))
+      .run();
   }
 }
 

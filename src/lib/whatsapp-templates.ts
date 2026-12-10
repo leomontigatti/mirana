@@ -229,5 +229,5 @@ export function versionOf(templateId: string, metaName: string): number | null {
  */
 export function templateExamples(body: string, organizationName: string) {
   const values = templateValues({ ...sampleAppointment, organizationName });
-  return variablesIn(body).map((name) => ({ param_name: name, example: values[name] }));
+  return variablesIn(body).map((name) => ({ name, example: values[name] }));
 }

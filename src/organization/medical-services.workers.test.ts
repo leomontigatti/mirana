@@ -8,6 +8,7 @@ import {
   adminCaller,
   auditEntriesFor,
   expectOk,
+  fakeChannel,
   fakeMeta,
   inStorage,
   setUpTestOrganization,
@@ -16,14 +17,9 @@ import {
 import { member } from "#/organization/schema.ts";
 
 // Meta answers the template submission the care instructions are measured against.
-vi.mock(import("#/organization/graph-api.ts"), async (original) => {
-  const actual = await original();
-  return {
-    ...actual,
-    whatsappCloudFor: (connection) => actual.whatsappCloudFor(connection, fakeMeta.fetch),
-    configuredWhatsappSettings: () => fakeMeta.settings,
-  };
-});
+vi.mock(import("#/organization/whatsapp-channel.ts"), () => ({
+  channelFor: () => fakeChannel,
+}));
 
 beforeEach(() => {
   fakeMeta.reset();

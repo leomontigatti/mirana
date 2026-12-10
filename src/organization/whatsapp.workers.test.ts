@@ -5,6 +5,7 @@ import {
   addRefusedAdmin,
   adminCaller,
   expectOk,
+  fakeChannel,
   fakeMeta,
   setUpTestOrganization,
 } from "#/organization/organization.test-support.ts";
@@ -12,15 +13,9 @@ import type { OrganizationStub } from "#/organization/organization.test-support.
 
 // The object reaches Meta only through its Graph API client, whose HTTP calls
 // go to the fake Meta: each test reads the requests it received.
-vi.mock(import("#/organization/graph-api.ts"), async (original) => {
-  const actual = await original();
-  return {
-    ...actual,
-    whatsappCloudFor: (connection) => actual.whatsappCloudFor(connection, fakeMeta.fetch),
-    metaSignupFor: () => actual.metaSignupFor(fakeMeta.signupSettings, fakeMeta.fetch),
-    configuredWhatsappSettings: () => fakeMeta.settings,
-  };
-});
+vi.mock(import("#/organization/whatsapp-channel.ts"), () => ({
+  channelFor: () => fakeChannel,
+}));
 
 let organization: OrganizationStub;
 

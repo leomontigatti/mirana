@@ -1,6 +1,6 @@
 import { vi } from "vite-plus/test";
 
-import { fakeMeta } from "#/organization/graph-api.test-support.ts";
+import { fakeMeta } from "#/organization/fake-meta.test-support.ts";
 
 // The `workers` project's setup file, so every object test has it: the
 // assistant's typing pause goes to the fake Meta, which records it and

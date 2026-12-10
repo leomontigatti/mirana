@@ -7,6 +7,7 @@ import {
   answeringNotice,
   at,
   expectOk,
+  fakeChannel,
   fakeMeta,
   inStorage,
   setUpBookingWorld,
@@ -23,15 +24,9 @@ import { metaTemplateName } from "#/lib/whatsapp-templates.ts";
 // 09:00 there is 12:00Z; 2099-01-05 and 2099-01-12 are Mondays, and Juan works
 // from 09:00 to 11:00 every Monday from the first.
 
-vi.mock(import("#/organization/graph-api.ts"), async (original) => {
-  const actual = await original();
-  return {
-    ...actual,
-    whatsappCloudFor: (connection) => actual.whatsappCloudFor(connection, fakeMeta.fetch),
-    metaSignupFor: () => actual.metaSignupFor(fakeMeta.signupSettings, fakeMeta.fetch),
-    configuredWhatsappSettings: () => fakeMeta.settings,
-  };
-});
+vi.mock(import("#/organization/whatsapp-channel.ts"), () => ({
+  channelFor: () => fakeChannel,
+}));
 
 let world: Awaited<ReturnType<typeof setUpBookingWorld>>;
 let medicalServiceId: string;

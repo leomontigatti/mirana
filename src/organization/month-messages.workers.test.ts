@@ -5,6 +5,7 @@ import type { WhatsappMessageStatus } from "#/lib/whatsapp-messages.ts";
 import {
   adminCaller,
   expectOk,
+  fakeChannel,
   fakeMeta,
   inStorage,
   metaBusinessAccountId,
@@ -20,14 +21,9 @@ import { conversation, whatsappMessage } from "#/organization/whatsapp-schema.ts
 // and an approved template, so a test writes the outgoing rows as the
 // sending code stores them, and Meta's statuses arrive through the webhook's method.
 
-vi.mock(import("#/organization/graph-api.ts"), async (original) => {
-  const actual = await original();
-  return {
-    ...actual,
-    whatsappCloudFor: (connection) => actual.whatsappCloudFor(connection, fakeMeta.fetch),
-    configuredWhatsappSettings: () => fakeMeta.settings,
-  };
-});
+vi.mock(import("#/organization/whatsapp-channel.ts"), () => ({
+  channelFor: () => fakeChannel,
+}));
 
 const patientPhone = "+5493515551234";
 

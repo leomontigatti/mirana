@@ -19,7 +19,7 @@ import {
   whatsappMessageDirections,
   whatsappMessageStatuses,
 } from "#/lib/whatsapp-messages.ts";
-import { connectionStates, numberHoldReasons } from "#/lib/whatsapp.ts";
+import { connectionModes, connectionStates, numberHoldReasons } from "#/lib/whatsapp.ts";
 import { timingKinds } from "#/lib/template-timing.ts";
 import {
   templateButtonKinds,
@@ -251,10 +251,10 @@ export const whatsappTemplate = sqliteTable(
 );
 
 /**
- * The organization's WhatsApp number, as Embedded Signup connected it
- * (`src/organization/whatsapp-connection.ts`): one row at most. The token and
- * the PIN are sealed with the organization's key (`src/organization/encryption.ts`),
- * never stored in clear, and dropped when the number is disconnected.
+ * The organization's WhatsApp number, as underthing's channel connected it
+ * through Embedded Signup (`src/organization/whatsapp-connection.ts`): one row
+ * at most, the object's copy of the channel's connection. The channel keeps
+ * the token and the PIN; the object holds neither.
  */
 export const whatsappConnection = sqliteTable(
   "whatsapp_connection",
@@ -270,9 +270,10 @@ export const whatsappConnection = sqliteTable(
     state: text("state", { enum: connectionStates }).notNull(),
     /** Meta's words on a failed connection. */
     failureReason: text("failure_reason"),
-    accessToken: text("access_token"),
-    /** The number's two-step verification PIN, set when it was registered. */
-    pin: text("pin"),
+    /** A new number on the Cloud API alone, or the practice's WhatsApp Business app number kept beside it. */
+    mode: text("mode", { enum: connectionModes }).notNull().default("cloudApi"),
+    /** When the channel connected it, which names the connection in the channel's events. */
+    connectedAt: instant("connected_at").notNull().default(0),
     /** The admin who connected it. */
     connectedBy: text("connected_by").notNull(),
     ...timestamps,

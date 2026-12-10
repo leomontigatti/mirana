@@ -14,8 +14,8 @@ src/
 │   └── api/           `setup.ts` (creates an organization, behind SETUP_SECRET),
 │                      `auth/$.ts` (Better Auth's endpoints),
 │                      `live.ts` (a member's live WebSocket, handed to the object by `src/server/live-socket.ts`),
-│                      `whatsapp.ts` (Meta's WhatsApp webhook, behind Meta's signature; its body is parsed
-│                      only in `src/server/whatsapp-webhook.ts`),
+│                      `fake-channel.ts` (a delivery to the dev organization, served only where the fake
+│                      channel runs, for the browser suite: `src/server/fake-channel-delivery.ts`),
 │                      `conversaciones/…/mensajes/$messageId.ts` (a patient's media, streamed from Meta)
 ├── components/        shared pieces: `app-form.tsx` (`useAppForm` and its field components),
 │   │                  `date-time-input.tsx` and `date-time-text.ts` (a date typed as `dd/mm/aaaa`, a time as `HH:mm`),
@@ -33,13 +33,15 @@ src/
 ├── organization/      the organization's Durable Object (ADR-0008): `organization.ts` (the class, one
 │   │                  RPC method per operation) over `organization-whatsapp.ts` (its WhatsApp
 │   │                  methods) over `organization-runtime.ts` (its storage, services, alarm and
-│   │                  `as()`, the authorization every method goes through), one module per area
+│   │                  `as()`, the authorization every method goes through), `whatsapp-channel.ts` and
+│                  `whatsapp-cloud.ts` (underthing's channel, through the `CHANNEL` binding, and the
+│                  object's seam over it, ADR-0019), one module per area
 │   │                  (`members.ts`, `audit.ts`, …), `conversation-access.ts` (who reads a WhatsApp
 │   │                  conversation and who answers its handoffs, ADR-0013), `encryption.ts` (the organization's key), `live-channel.ts` and `live-topics.ts` (the members' WebSockets and the topics a write signals, ADR-0016),
 │   │                  the `*schema.ts` files `drizzle.organization.config.ts` lists (its SQLite schema) and `migrations/` (generated, applied on start)
 ├── dev/               the dev organization: `world.ts` (its made-up data), `seed.ts` (fills it);
-│                      `fake-meta.ts` (Meta answered inside the Worker, for the browser suite),
-│                      `fake-meta-media.ts` (the made-up media it serves)
+│                      `fake-channel.ts` (underthing's channel answered inside the Worker, for the
+│                      dev server and the browser suite), `fake-channel-media.ts` (the made-up media it serves)
 ├── server.ts          the Worker's entry: Start's handler, the object classes exported beside it, and
 │                      `ChannelProduct`, the entrypoint underthing's channel calls (ADR-0019)
 ├── lib/               shared pure helpers: `access.ts` (roles), validation, formatting, rules;
@@ -47,8 +49,6 @@ src/
 │                      `log.ts` (the app's one way to log, client and server)
 ├── server/            server-only modules that are not routes: `*.functions.ts` (server functions),
 │                      `channel-delivery.ts` (the channel's events, handed to the organization's object),
-│                      `whatsapp-directory.ts` (the one object shared across organizations,
-│                      mapping each WhatsApp number to its organization, ADR-0012),
 │                      `caller.ts` (the request-to-caller step: Better Auth's session or the dev sign-in),
 │                      `auth.ts` (Better Auth, with its D1 schema `auth-schema.ts` and `auth-migrations/`),
 │                      `with-organization.ts` (the step in front of each server function)

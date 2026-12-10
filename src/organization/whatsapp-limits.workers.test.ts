@@ -11,6 +11,7 @@ import {
   adminCaller,
   at,
   expectOk,
+  fakeChannel,
   fakeMeta,
   inStorage,
   setUpBookingWorld,
@@ -24,15 +25,9 @@ import { outboxMessage, whatsappConnection } from "#/organization/whatsapp-schem
 // number, every admin is told at once, and the outbox's messages wait instead
 // of failing, to go once the number or the template can be used again.
 
-vi.mock(import("#/organization/graph-api.ts"), async (original) => {
-  const actual = await original();
-  return {
-    ...actual,
-    whatsappCloudFor: (connection) => actual.whatsappCloudFor(connection, fakeMeta.fetch),
-    metaSignupFor: () => actual.metaSignupFor(fakeMeta.signupSettings, fakeMeta.fetch),
-    configuredWhatsappSettings: () => fakeMeta.settings,
-  };
-});
+vi.mock(import("#/organization/whatsapp-channel.ts"), () => ({
+  channelFor: () => fakeChannel,
+}));
 
 type TemplateKey = "confirmation" | "reminder" | "careInstructions" | "turno_no_disponible";
 

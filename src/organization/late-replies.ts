@@ -13,7 +13,7 @@ import type { Answerer } from "#/organization/conversation-access.ts";
 import { organizationName } from "#/organization/members.ts";
 import { inList } from "#/organization/database.ts";
 import type { Database, Writer } from "#/organization/database.ts";
-import type { WhatsappCloud } from "#/organization/graph-api.ts";
+import type { WhatsappCloud } from "#/organization/whatsapp-cloud.ts";
 import type { Acting } from "#/organization/members.ts";
 import { notifiedPatientOf, notify } from "#/organization/notifications.ts";
 import { settleReply } from "#/organization/personal-replies.ts";
@@ -449,7 +449,7 @@ async function deliver(database: Database, cloud: WhatsappCloud, waiting: Waitin
     });
     return null;
   });
-  if (!sent || (!sent.ok && sent.reason === "notReached")) {
+  if (!sent || (!sent.ok && (sent.reason === "notReached" || sent.reason === "outcomeUnknown"))) {
     notDelivered(database, waiting, "answered", "unconfirmed");
   }
   if (sent && !sent.ok && sent.reason === "refused") {

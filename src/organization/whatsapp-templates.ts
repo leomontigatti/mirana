@@ -23,7 +23,7 @@ import type {
 import { recordAudit } from "#/organization/audit.ts";
 import type { Database, Writer } from "#/organization/database.ts";
 import { recordIfNotOlder } from "#/organization/event-times.ts";
-import type { MetaError, WhatsappCloud } from "#/organization/graph-api.ts";
+import type { MetaError, WhatsappCloud } from "#/organization/whatsapp-cloud.ts";
 import { organizationName } from "#/organization/members.ts";
 import type { Acting } from "#/organization/members.ts";
 import { notifyAdmins } from "#/organization/notifications.ts";
@@ -300,7 +300,7 @@ export function storeTemplateCategory(tx: Writer, update: WhatsappTemplateCatego
  * Meta's refusal is returned.
  */
 export async function refreshWhatsappTemplates(database: Database, cloud: WhatsappCloud) {
-  const missing = cloud.missingTemplateSetting();
+  const missing = cloud.missingSetting();
   if (missing) {
     return { ok: false, reason: missing } as const;
   }
@@ -328,7 +328,10 @@ export async function refreshWhatsappTemplates(database: Database, cloud: Whatsa
     }[] = [];
     for (const { row, review } of reviews) {
       if (!review.ok) {
-        failures.push(review.metaError);
+        // Not connected at the channel: nothing of Meta's to show, and the row keeps its status.
+        if (review.reason === "metaRefused") {
+          failures.push(review.metaError);
+        }
         continue;
       }
       const status = templateStatusOf(review.status);

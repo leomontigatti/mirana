@@ -13,6 +13,7 @@ import {
   afterTheWait,
   at,
   expectOk,
+  fakeChannel,
   fakeMeta,
   inStorage,
   patientWrites,
@@ -32,15 +33,9 @@ import { outboxMessage, proposal } from "#/organization/whatsapp-schema.ts";
 // use. The model is scripted at its port; Meta is faked at its HTTP boundary,
 // answering every call with an error, and no test expects a call to it.
 
-vi.mock(import("#/organization/graph-api.ts"), async (original) => {
-  const actual = await original();
-  return {
-    ...actual,
-    whatsappCloudFor: (connection) => actual.whatsappCloudFor(connection, fakeMeta.fetch),
-    metaSignupFor: () => actual.metaSignupFor(fakeMeta.signupSettings, fakeMeta.fetch),
-    configuredWhatsappSettings: () => fakeMeta.settings,
-  };
-});
+vi.mock(import("#/organization/whatsapp-channel.ts"), () => ({
+  channelFor: () => fakeChannel,
+}));
 
 vi.mock(import("#/organization/assistant-model.ts"), async (original) => ({
   ...(await original()),

@@ -1,7 +1,7 @@
-import type { Fetcher } from "#/organization/graph-api.ts";
+import type { Fetcher } from "#/organization/meta-graph.test-support.ts";
 
 // Meta's media host, the second half of a media download through the Graph
-// API (`graph-api.ts`): the Graph API describes a patient's media with a link
+// API (`meta-graph.test-support.ts`): the Graph API describes a patient's media with a link
 // that lasts five minutes, and the bytes come from that link, streamed, with
 // the number's token, which goes to Meta's own hosts only.
 
@@ -53,7 +53,6 @@ export async function fromMediaHost(
     throw new Error(`Meta's media host answered ${response.status}`);
   }
   return {
-    // oxlint-disable-next-line typescript/no-unsafe-assignment -- Workers types a fetched body as `ReadableStream<any>`; its chunks are bytes.
     body: response.body,
     partial: response.status === 206,
     length: response.headers.get("content-length"),

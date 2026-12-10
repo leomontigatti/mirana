@@ -12,6 +12,7 @@ import {
   at,
   expectOk,
   fakeAccounts,
+  fakeChannel,
   fakeMeta,
   inStorage,
   setUpBookingWorld,
@@ -27,15 +28,9 @@ vi.mock(import("#/organization/accounts.ts"), async (original) => ({
   accountsFor: () => fakeAccounts,
 }));
 
-vi.mock(import("#/organization/graph-api.ts"), async (original) => {
-  const actual = await original();
-  return {
-    ...actual,
-    whatsappCloudFor: (connection) => actual.whatsappCloudFor(connection, fakeMeta.fetch),
-    metaSignupFor: () => actual.metaSignupFor(fakeMeta.signupSettings, fakeMeta.fetch),
-    configuredWhatsappSettings: () => fakeMeta.settings,
-  };
-});
+vi.mock(import("#/organization/whatsapp-channel.ts"), () => ({
+  channelFor: () => fakeChannel,
+}));
 
 let world: Awaited<ReturnType<typeof setUpBookingWorld>>;
 

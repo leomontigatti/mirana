@@ -10,6 +10,7 @@ import {
   adminCaller,
   at,
   expectOk,
+  fakeChannel,
   fakeMeta,
   inStorage,
   setUpBookingWorld,
@@ -24,15 +25,9 @@ import { handoff, handoffRecipient, whatsappMessage } from "#/organization/whats
 
 // The booking confirmation reaches Meta through the Graph API client, whose
 // HTTP calls go to the fake Meta.
-vi.mock(import("#/organization/graph-api.ts"), async (original) => {
-  const actual = await original();
-  return {
-    ...actual,
-    whatsappCloudFor: (connection) => actual.whatsappCloudFor(connection, fakeMeta.fetch),
-    metaSignupFor: () => actual.metaSignupFor(fakeMeta.signupSettings, fakeMeta.fetch),
-    configuredWhatsappSettings: () => fakeMeta.settings,
-  };
-});
+vi.mock(import("#/organization/whatsapp-channel.ts"), () => ({
+  channelFor: () => fakeChannel,
+}));
 
 const martinaPhone = "+5491155550000";
 const symptoms = "Me duele mucho la muela desde ayer";
