@@ -41,6 +41,17 @@ function answeredHandoffs(
   );
 }
 
+/** Closes the handoffs `handoffIds` as answered by the message `answeredBy`, dropping the replies they held. */
+export function closeAnswered(tx: Writer, handoffIds: string[], answeredBy: string) {
+  if (handoffIds.length === 0) {
+    return;
+  }
+  tx.update(handoff)
+    .set({ state: "closed", closedAt: Date.now(), heldReply: null, heldBecause: null, answeredBy })
+    .where(inList(handoff.id, handoffIds))
+    .run();
+}
+
 /**
  * Settles the reply `sending.ts` stored once Meta accepted it, in its
  * transaction: closes the open handoffs its writer may answer, and runs
@@ -66,23 +77,11 @@ export function settleReply(
   // Read after the send: a handoff may have opened while Meta answered.
   const answered = answeredHandoffs(tx, conversationId, reply);
   answeredByPerson(tx, conversationId, reply.writtenAt ?? reply.since);
-  if (answered.length > 0) {
-    tx.update(handoff)
-      .set({
-        state: "closed",
-        closedAt: Date.now(),
-        heldReply: null,
-        heldBecause: null,
-        answeredBy: stored.id,
-      })
-      .where(
-        inList(
-          handoff.id,
-          answered.map((one) => one.id),
-        ),
-      )
-      .run();
-  }
+  closeAnswered(
+    tx,
+    answered.map((one) => one.id),
+    stored.id,
+  );
   // Still theirs unless someone took it over while Meta answered.
   const theirs = eq(conversation.heldBy, writtenBy);
   tx.update(conversation)
@@ -90,7 +89,9 @@ export function settleReply(
     .where(
       and(
         eq(conversation.id, conversationId),
-        reply.writtenAt === undefined ? theirs : or(theirs, isNull(conversation.heldBy)),
+        reply.writtenAt === undefined
+          ? theirs
+          : or(theirs, and(isNull(conversation.heldBy), eq(conversation.heldByPhone, false))),
       ),
     )
     .run();

@@ -1,4 +1,10 @@
-import type { ChannelEvent, Delivery, IncomingMessage, WhatsappUser } from "@underthing/contract";
+import type {
+  ChannelEvent,
+  Delivery,
+  EchoedMessage,
+  IncomingMessage,
+  WhatsappUser,
+} from "@underthing/contract";
 import { contractVersion } from "@underthing/contract";
 
 // The fake of underthing's channel (ADR-0019) on the side that calls mirana:
@@ -22,6 +28,24 @@ export function incomingText(
     whatsappId,
     from,
     profileName: null,
+    sentAt,
+    type: "text",
+    text,
+    payload: JSON.stringify({ id: whatsappId, type: "text", text: { body: text } }),
+  };
+}
+
+/** A text the business typed to `to` in the WhatsApp Business app, at Meta's `sentAt`. */
+export function echoedText(
+  whatsappId: string,
+  text: string,
+  to: WhatsappUser,
+  sentAt = Date.now(),
+): EchoedMessage {
+  return {
+    kind: "echo",
+    whatsappId,
+    to,
     sentAt,
     type: "text",
     text,

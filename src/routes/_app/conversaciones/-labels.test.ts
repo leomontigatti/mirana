@@ -4,6 +4,7 @@ import {
   byDay,
   conversationName,
   dayLabel,
+  holdLabel,
   mediaAction,
   messageClock,
   messageSender,
@@ -42,6 +43,7 @@ describe("a message's text", () => {
       status: null,
       judgement: null,
       sentBy: null,
+      fromPhone: false,
       media: null,
       reaction: null,
     } as const;
@@ -59,6 +61,7 @@ describe("a message's text", () => {
       status: null,
       judgement: "notForPractitioner",
       sentBy: null,
+      fromPhone: false,
       media: null,
       reaction: null,
     } as const;
@@ -78,6 +81,7 @@ describe("a message's text", () => {
       status: null,
       judgement: "notForPractitioner",
       sentBy: null,
+      fromPhone: false,
       media: { kind: "document", filename: "Radiografía.pdf", availableUntil: 1 },
       reaction: null,
     } as const;
@@ -96,6 +100,7 @@ describe("a message's text", () => {
       status: null,
       judgement: "notForPractitioner",
       sentBy: null,
+      fromPhone: false,
       media: null,
       reaction: null,
     } as const;
@@ -114,6 +119,7 @@ describe("a message's text", () => {
       status: null,
       judgement: "notForPractitioner",
       sentBy: null,
+      fromPhone: false,
       media: null,
       reaction: null,
     } as const;
@@ -157,6 +163,7 @@ describe("who wrote a message", () => {
     status: "sent",
     judgement: null,
     sentBy: null,
+    fromPhone: false,
     media: null,
     reaction: null,
   } as const;
@@ -169,6 +176,22 @@ describe("who wrote a message", () => {
     expect(messageSender({ ...reply, sentBy: "Rita Paz" })).toBe("Rita Paz");
     expect(messageSender(reply)).toBe("Asistente");
     expect(messageSender({ ...reply, type: "template" })).toBe("Plantilla");
+  });
+
+  it("names the practice's phone for a reply staff typed there, not the assistant", () => {
+    expect(messageSender({ ...reply, fromPhone: true })).toBe("Desde el teléfono");
+  });
+});
+
+describe("who answers the conversation", () => {
+  const hold = { holder: "Rita Paz", fromPhone: false, heldUntil: 0, mine: false };
+
+  it("names the member holding it, the practice's phone, or the assistant", () => {
+    expect(holdLabel(hold)).toBe("Tomada por Rita Paz");
+    expect(holdLabel({ ...hold, holder: null, fromPhone: true })).toBe(
+      "Respondida desde el teléfono",
+    );
+    expect(holdLabel(null)).toBe("Asistente");
   });
 });
 

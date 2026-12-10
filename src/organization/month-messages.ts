@@ -41,6 +41,8 @@ export function monthMessages(database: Writer) {
     .where(
       and(
         eq(whatsappMessage.direction, "outgoing"),
+        // What staff typed on the phone is free (ADR-0020).
+        eq(whatsappMessage.sentFromPhone, false),
         inList(whatsappMessage.status, ["delivered", "read"]),
         gte(whatsappMessage.sentAt, from),
         lt(whatsappMessage.sentAt, until),

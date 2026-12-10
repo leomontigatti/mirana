@@ -112,6 +112,7 @@ class SandboxRun {
   readonly outlet: ReplyOutlet = {
     sandbox: true,
     write: (work) => this.step(work),
+    personAnswered: () => false,
     mayGo: () => true,
     say: (text, { whole }) => Promise.resolve({ said: splitReply(text, { whole }), all: true }),
   };

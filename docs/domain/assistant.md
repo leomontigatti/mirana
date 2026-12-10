@@ -263,6 +263,18 @@ person's latest reply. It takes the conversation back without a word, and answer
 the patient's next message. A handoff nobody answered stays open either way
 ([below](#handoff)).
 
+On a number that keeps the WhatsApp Business app beside mirana
+([ADR-0020](../adr/0020-coexistence-the-practice-keeps-the-whatsapp-business-app.md)),
+a reply staff type on the phone shows in the conversation as sent from the phone,
+and the phone holds the conversation the same way, taking it from a member who
+held it: the assistant stays silent and still judges, and its reply not sent yet
+is dropped. The return time counts from when Meta says the reply was typed, so
+one Meta delivers late holds for what is left of it, or not at all. Anyone who
+reads the conversation takes it from the phone or gives it back to the assistant.
+The phone cannot say who typed, so its reply closes an open handoff to reception,
+never one to the practitioner, and no handoff opened after it was typed. It
+opens or extends no window, and Meta does not bill it.
+
 ## Handoff
 
 The assistant hands a conversation to a person when:
@@ -357,7 +369,10 @@ told at once, and their reply goes through the reopen template.
 
 A handoff is open until a person's reply reaches the patient, or a person closes it
 without a reply when nothing is left to answer. A reply Meta reports as failed
-never reached the patient: the handoff it closed opens again, the reply keeps
+never reached the patient: the handoff it closed opens again, unless one of its
+kind is open, or, for one to reception, another person's reply written since it
+opened reached the patient, or, for a phone reply, a newer one of its kind opened
+and closed after it; the reply keeps
 `No entregado` in the conversation, and its writer is told (`Tu respuesta a
 {paciente} no se entregó`), with a link to the conversation. Whether its notification was read
 does not matter, and going back to the assistant does not close it. The inbox lists

@@ -37,7 +37,7 @@ import {
 // message or calls a model.
 
 /** The conversation with `phone`, created on its first message. */
-function conversationWith(tx: Writer, phone: string): string {
+export function conversationWith(tx: Writer, phone: string): string {
   const created = tx
     .insert(conversation)
     .values({ phone })
@@ -91,7 +91,7 @@ export function patientsReachedAt(tx: Writer, phone: string) {
  * registered or given this number as a contact joins, and one whose messages
  * went elsewhere leaves, so the number is never taken for theirs.
  */
-function linkPatients(tx: Writer, conversationId: string, phone: string) {
+export function linkPatients(tx: Writer, conversationId: string, phone: string) {
   const patients = patientsReachedAt(tx, phone).all();
   tx.delete(conversationPatient)
     .where(eq(conversationPatient.conversationId, conversationId))
@@ -277,6 +277,8 @@ export function storeOutgoing(
     rulesVersion?: number;
     /** For a member's reply from the inbox: who wrote it. */
     sentBy?: string;
+    /** For a member's reply: when it was written. */
+    writtenAt?: number;
   },
 ) {
   const stored = tx
@@ -291,6 +293,7 @@ export function storeOutgoing(
       sentAt: Date.now(),
       rulesVersion: message.rulesVersion,
       sentBy: message.sentBy,
+      writtenAt: message.writtenAt,
     })
     .returning({ id: whatsappMessage.id })
     .get();
@@ -406,12 +409,16 @@ export function lastIncomingAt(database: Writer, conversationId: string) {
   return last?.at ?? null;
 }
 
-/** Whether a member holds `conversationId` (`conversation-holds.ts`), so the assistant stays silent in it and changes nothing. */
+/**
+ * Whether a member (`conversation-holds.ts`) or the practice's phone
+ * (`phone-replies.ts`) holds `conversationId`, so the assistant stays silent
+ * in it and changes nothing.
+ */
 export function isHeld(database: Writer, conversationId: string) {
   const found = database
-    .select({ heldBy: conversation.heldBy })
+    .select({ heldBy: conversation.heldBy, heldByPhone: conversation.heldByPhone })
     .from(conversation)
     .where(eq(conversation.id, conversationId))
     .get();
-  return found?.heldBy != null;
+  return found?.heldBy != null || found?.heldByPhone === true;
 }

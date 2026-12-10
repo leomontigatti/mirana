@@ -37,7 +37,15 @@ export type OutgoingMessage =
       /** Goes though a member holds the conversation: the answer to a patient's tap (ADR-0014). */
       whoeverHolds?: boolean;
     }
-  | { kind: "person"; conversationId: string; phone: string; text: string; sentBy: string }
+  | {
+      kind: "person";
+      conversationId: string;
+      phone: string;
+      text: string;
+      sentBy: string;
+      /** When it was written: the send began, or the late reply was. */
+      writtenAt: number;
+    }
   | { kind: "template"; template: TemplateMessage; text: string };
 
 /** Why a message may not go now. */
@@ -125,7 +133,7 @@ function storedAs(message: OutgoingMessage, accepted: { messageId: string; waId:
     payload: JSON.stringify({ text: message.text }),
     ...(message.kind === "assistant"
       ? { rulesVersion: message.rulesVersion }
-      : { sentBy: message.sentBy }),
+      : { sentBy: message.sentBy, writtenAt: message.writtenAt }),
   };
 }
 

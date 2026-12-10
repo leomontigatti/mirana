@@ -78,7 +78,13 @@ export const conversation = sqliteTable("conversation", {
    * silent in it; none while the assistant holds it.
    */
   heldBy: text("held_by").references(() => member.userId),
-  /** When it goes back to the assistant on its own, while a member holds it. */
+  /**
+   * Whether the practice's phone holds it: a reply typed in the WhatsApp
+   * Business app beside mirana (`src/organization/phone-replies.ts`,
+   * ADR-0020); never while a member holds it.
+   */
+  heldByPhone: flag("held_by_phone").notNull().default(false),
+  /** When it goes back to the assistant on its own, while a member or the phone holds it. */
   heldUntil: instant("held_until"),
   ...timestamps,
 });
@@ -149,6 +155,13 @@ export const whatsappMessage = sqliteTable(
     rulesVersion: integer("rules_version"),
     /** The member whose reply from the inbox it is; none for the assistant's and the templates. */
     sentBy: text("sent_by").references(() => member.userId),
+    /** Whether staff typed it on the practice's phone, in the WhatsApp Business app (ADR-0020). */
+    sentFromPhone: flag("sent_from_phone").notNull().default(false),
+    /**
+     * When a person's reply was written: an inbox reply's send began, a late
+     * reply was written, a phone's was typed as Meta says; none for the rest.
+     */
+    writtenAt: instant("written_at"),
     ...timestamps,
   },
   (table) => [index("whatsapp_message_conversation_idx").on(table.conversationId, table.sentAt)],

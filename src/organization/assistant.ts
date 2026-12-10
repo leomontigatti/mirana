@@ -425,6 +425,7 @@ async function runTurn(
     phone: read.phone,
     rulesVersion: turn.rules.version,
     mayReply: () => mayReply(database, cloud, replying),
+    answering: answerable.map((message) => message.id),
   });
   return async () => {
     await answerTurn(database, model, outlet, {

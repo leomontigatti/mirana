@@ -1,9 +1,10 @@
-import type { ChannelEvent, IncomingMessage } from "@underthing/contract";
+import type { ChannelEvent, EchoedMessage, IncomingMessage } from "@underthing/contract";
 
 import { isOneOf } from "#/lib/is-one-of.ts";
 import { whatsappMessageStatuses } from "#/lib/whatsapp-messages.ts";
 import type {
   IncomingWhatsappMessage,
+  PhoneReply,
   RejectedWebhookElement,
   WhatsappEvents,
 } from "#/lib/whatsapp-messages.ts";
@@ -18,18 +19,20 @@ import { templateStatusOf } from "#/lib/whatsapp-templates.ts";
 /** A delivery's events in the object's terms, and the elements to keep sealed for a person to redrive. */
 interface ReadChannelEvents {
   events: WhatsappEvents;
+  /** The messages staff typed on the practice's phone (ADR-0020). */
+  phoneReplies: PhoneReply[];
   rejected: (RejectedWebhookElement & { key: string })[];
 }
 
 /**
- * A message from a user Meta named by no phone: kept sealed, the whole event
- * with the user's id, as mirana finds a conversation by phone.
+ * A message from or to a user Meta named by no phone: kept sealed, the whole
+ * event with the user's id, as mirana finds a conversation by phone.
  */
-function phonelessRejected(message: IncomingMessage) {
+function phonelessRejected(message: IncomingMessage | EchoedMessage) {
   return {
     key: `phoneless:${message.whatsappId}`,
     element: JSON.stringify(message),
-    issues: ["from.phone"],
+    issues: [message.kind === "echo" ? "to.phone" : "from.phone"],
   };
 }
 
@@ -70,6 +73,14 @@ const readers: Readers = {
       events.messages.push(incomingOf(event));
     } else {
       rejected.push(phonelessRejected(event));
+    }
+  },
+  echo(event, { phoneReplies, rejected }) {
+    const { to, kind: _kind, ...reply } = event;
+    if (to.phone === null) {
+      rejected.push(phonelessRejected(event));
+    } else {
+      phoneReplies.push({ ...reply, to: to.phone });
     }
   },
   // A status mirana does not store, such as `deleted`, is skipped.
@@ -119,6 +130,7 @@ export function readChannelEvents(delivered: readonly ChannelEvent[]): ReadChann
       templateCategories: [],
       numberEvents: [],
     },
+    phoneReplies: [],
     rejected: [],
   };
   for (const event of delivered) {
