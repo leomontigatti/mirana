@@ -22,6 +22,7 @@ import {
   whatsappMessage,
 } from "#/organization/whatsapp-schema.ts";
 import { settleFailedReplies } from "#/organization/failed-replies.ts";
+import { appliesAt } from "#/organization/event-times.ts";
 import { storeNumberEvent } from "#/organization/whatsapp-limits.ts";
 import {
   storeTemplateCategory,
@@ -341,6 +342,9 @@ function storeStatus(database: Database, tx: Writer, update: WhatsappStatusUpdat
 
 /** Puts `update` on its template, and warns the admins when the version stopped going. */
 function storeTemplateUpdate(tx: Writer, update: WhatsappTemplateStatusUpdate) {
+  if (!appliesAt(tx, `templateStatus:${update.metaId}`, update.at)) {
+    return { metaId: update.metaId, updated: false };
+  }
   const { changed, ...stored } = storeTemplateStatus(tx, update);
   if (changed) {
     warnOfStoppedTemplate(tx, changed, update);
@@ -372,6 +376,9 @@ export function storeWhatsappEvents(database: Database, events: WhatsappEvents) 
         .map((update) => update.whatsappId),
     );
     for (const update of events.templateCategories) {
+      if (!appliesAt(tx, `templateCategory:${update.metaId}`, update.at)) {
+        continue;
+      }
       const changed = storeTemplateCategory(tx, update);
       if (changed) {
         warnOfRecategorizedTemplate(tx, changed);

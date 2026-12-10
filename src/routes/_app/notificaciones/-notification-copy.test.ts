@@ -296,6 +296,28 @@ describe("a restriction of the number", () => {
   });
 });
 
+describe("a restriction of another kind", () => {
+  const restricted: NotificationFacts = {
+    ...facts,
+    kind: "numberOtherRestricted",
+    detail: "RESTRICTED_CUSTOMER_INITIATED_MESSAGING",
+    until: null,
+    handoff: null,
+  };
+
+  it("says what Meta keeps the account from doing, until Meta lifts it", () => {
+    expect(notificationText(restricted)).toBe(
+      "La cuenta no puede responder a los pacientes hasta que Meta levante la restricción.",
+    );
+  });
+
+  it("names one mirana does not know by Meta's word for it", () => {
+    expect(notificationText({ ...restricted, detail: "RESTRICTED_SOMETHING_NEW" })).toBe(
+      "Meta la informa como RESTRICTED_SOMETHING_NEW.",
+    );
+  });
+});
+
 describe("a template's notification", () => {
   it("names the template without its version number (#185)", () => {
     expect(

@@ -300,6 +300,18 @@ export const whatsappNumberHold = sqliteTable(
 );
 
 /**
+ * A restriction of another kind than business-started messaging that Meta
+ * says is in force on the account, by Meta's word for it
+ * (`RESTRICTED_CUSTOMER_INITIATED_MESSAGING`): the list Meta sent last
+ * (`whatsapp-limits.ts`), so each new one warns the admins once.
+ */
+export const whatsappOtherRestriction = sqliteTable("whatsapp_other_restriction", {
+  type: text("type").primaryKey(),
+  /** `null`: until Meta lifts it. */
+  until: instant("until"),
+});
+
+/**
  * A message to a patient, queued in the transaction that changed its
  * appointment and sent by the object's alarm once due (`src/lib/outbox.ts`).
  * Who it goes to and what it says are read when it is sent, from the

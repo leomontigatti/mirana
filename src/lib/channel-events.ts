@@ -110,13 +110,15 @@ const readers: Readers = {
   templateStatus(event, { events }) {
     const status = templateStatusOf(event.event);
     if (status) {
-      events.templateStatuses.push({ metaId: event.metaId, status, reason: event.reason });
+      const { metaId, reason, at } = event;
+      events.templateStatuses.push({ metaId, status, reason, at });
     }
   },
   // A warning of a move still to come changes nothing yet.
   templateCategory(event, { events }) {
     if (event.previousCategory !== null) {
-      events.templateCategories.push({ metaId: event.metaId, category: event.category });
+      const { metaId, category, at } = event;
+      events.templateCategories.push({ metaId, category, at });
     }
   },
   restricted: (event, { events }) => void events.numberEvents.push(event),
@@ -124,6 +126,7 @@ const readers: Readers = {
   disabled: (event, { events }) => void events.numberEvents.push(event),
   reinstated: (event, { events }) => void events.numberEvents.push(event),
   messagingLimit: (event, { events }) => void events.numberEvents.push(event),
+  otherRestrictions: (event, { events }) => void events.numberEvents.push(event),
   rejected(event, { rejected }) {
     if (event.field === null || !keepsNoneOf.has(event.field)) {
       rejected.push({ key: event.key, element: event.element, issues: event.issues });

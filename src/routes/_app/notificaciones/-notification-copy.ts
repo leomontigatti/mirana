@@ -70,10 +70,27 @@ function template(facts: NotificationFacts) {
   return facts.templateName ?? "una plantilla";
 }
 
+/** What a restriction of another kind keeps the account from doing, by Meta's word for it. */
+const otherRestrictions = new Map([
+  ["RESTRICTED_CUSTOMER_INITIATED_MESSAGING", "La cuenta no puede responder a los pacientes"],
+  ["RESTRICTED_ADD_PHONE_NUMBER_ACTION", "La cuenta no puede agregar números"],
+]);
+
+function otherRestrictionText(type: string | null, until: number | null) {
+  const what = otherRestrictions.get(type ?? "");
+  if (!what) {
+    return `Meta la informa como ${type ?? "una restricción sin nombre"}.`;
+  }
+  return until === null
+    ? `${what} hasta que Meta levante la restricción.`
+    : `${what} hasta el ${day(until)}.`;
+}
+
 /** The titles that say the same whatever the event held. */
 const fixedTitles: Partial<Record<NotificationKind, string>> = {
   numberRestricted: "Meta restringió el número de WhatsApp",
   numberDisabled: "Meta deshabilitó la cuenta de WhatsApp",
+  numberOtherRestricted: "Meta restringió la cuenta de WhatsApp",
   numberRateLimited: "Meta frenó los envíos del número de WhatsApp",
   messagingLimitLowered: "Meta bajó el límite de mensajes del número",
   handoff: "Te derivaron una conversación de WhatsApp",
@@ -153,6 +170,8 @@ export function notificationText(facts: NotificationFacts): string {
       return facts.until === null
         ? "El número no puede iniciar conversaciones hasta que Meta levante la restricción."
         : `El número no puede iniciar conversaciones hasta el ${day(facts.until)}.`;
+    case "numberOtherRestricted":
+      return otherRestrictionText(facts.detail, facts.until);
     case "numberRateLimited":
       return `Meta rechazó envíos por exceso de mensajes. mirana vuelve a intentar el ${day(facts.until ?? Date.now())}.`;
     case "messagingLimitLowered":

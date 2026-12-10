@@ -10,7 +10,7 @@ import {
 } from "#/organization/organization.test-support.ts";
 import type { OrganizationStub } from "#/organization/organization.test-support.ts";
 import { rejectedWebhookEvent } from "#/organization/webhook-schema.ts";
-import { WhatsappChannelProduct, deliverWhatsappEvents } from "#/server/channel-delivery.ts";
+import { ChannelProduct, deliverWhatsappEvents } from "#/server/channel-delivery.ts";
 import { deliveryTo, incomingText, whatsappUser } from "#/test-support/channel.ts";
 
 /** Each conversation's phone and its messages' words, as the inbox lists and reads them. */
@@ -49,7 +49,7 @@ const aKindFromALaterContract: ChannelEvent = JSON.parse('{"kind":"aKindFromALat
 describe("the channel's delivery of an organization's events", () => {
   it("stores a message in the conversation of the phone it came from, through the Worker's entrypoint", async () => {
     const { organizationId, organization } = await setUpTestOrganization();
-    const product = new WhatsappChannelProduct(createExecutionContext(), env);
+    const product = new ChannelProduct(createExecutionContext(), env);
 
     const result = await product.deliverWhatsappEvents(
       deliveryTo(organizationId, [incomingText("wamid.hola", "Hola, quería confirmar el turno")]),

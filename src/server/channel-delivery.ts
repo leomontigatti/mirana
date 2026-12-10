@@ -1,5 +1,9 @@
 import { WorkerEntrypoint } from "cloudflare:workers";
-import type { ChannelProduct, Delivery, DeliveryResult } from "@underthing/contract";
+import type {
+  ChannelProduct as ProductEntrypoint,
+  Delivery,
+  DeliveryResult,
+} from "@underthing/contract";
 import { contractVersion } from "@underthing/contract";
 
 import { log } from "#/lib/log.ts";
@@ -34,8 +38,12 @@ export async function deliverWhatsappEvents(
   return result.ok ? { ok: true } : { ok: false, reason: result.reason };
 }
 
-/** What underthing's WhatsApp channel calls, through its service binding to this Worker; `src/server.ts` exports it. */
-export class WhatsappChannelProduct extends WorkerEntrypoint<WorkerEnv> implements ChannelProduct {
+/**
+ * What underthing's WhatsApp channel calls, through its service binding to
+ * this Worker: the contract names it, and the channel's `wrangler.jsonc`
+ * binds that name. `src/server.ts` exports it.
+ */
+export class ChannelProduct extends WorkerEntrypoint<WorkerEnv> implements ProductEntrypoint {
   deliverWhatsappEvents(delivery: Delivery) {
     return deliverWhatsappEvents(this.env, delivery);
   }

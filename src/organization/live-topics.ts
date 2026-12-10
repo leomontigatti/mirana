@@ -24,7 +24,7 @@ import {
   timeOff,
 } from "#/organization/schema.ts";
 import { modelUsage, transcriptionUsage } from "#/organization/assistant-usage-schema.ts";
-import { messageChange, rejectedWebhookEvent } from "#/organization/webhook-schema.ts";
+import { eventTime, messageChange, rejectedWebhookEvent } from "#/organization/webhook-schema.ts";
 import {
   communicationRules,
   conversation,
@@ -40,6 +40,7 @@ import {
   whatsappConnection,
   whatsappMessage,
   whatsappNumberHold,
+  whatsappOtherRestriction,
   whatsappTemplate,
 } from "#/organization/whatsapp-schema.ts";
 import { lateReply } from "#/organization/late-reply-schema.ts";
@@ -93,6 +94,7 @@ export const silentTables: readonly SQLiteTable[] = [
   auditLog,
   communicationRules,
   coverage,
+  eventTime,
   insurer,
   medicalServiceTemplate,
   modelUsage,
@@ -103,6 +105,7 @@ export const silentTables: readonly SQLiteTable[] = [
   transcriptionUsage,
   whatsappConnection,
   whatsappNumberHold,
+  whatsappOtherRestriction,
 ];
 
 /** The topics a transaction that wrote the tables named `tables` changes. */

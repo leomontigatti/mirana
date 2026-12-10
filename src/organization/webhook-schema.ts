@@ -57,3 +57,14 @@ export const messageChange = sqliteTable(
     index("message_change_created_idx").on(table.createdAt),
   ],
 );
+
+/**
+ * The newest Meta time applied for each thing an event about a template or
+ * the number updates (`src/organization/event-times.ts`): an event strictly
+ * older is one Meta repeated, and is dropped.
+ */
+export const eventTime = sqliteTable("event_time", {
+  /** What the event updates, such as `disabled` or `templateStatus:<Meta id>`. */
+  thing: text("thing").primaryKey(),
+  at: instant("at").notNull(),
+});

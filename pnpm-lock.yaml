@@ -207,8 +207,8 @@ importers:
         specifier: ^9.3.1
         version: 9.3.1(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@underthing/contract':
-        specifier: github:leomontigatti/underthing#contract-v1.0&path:/contract
-        version: https://codeload.github.com/leomontigatti/underthing/tar.gz/5554d5bf470ae9a07bfa86b7122265dde1a6320a#path:/contract
+        specifier: github:leomontigatti/underthing#contract-v1.1&path:/contract
+        version: https://codeload.github.com/leomontigatti/underthing/tar.gz/cfcf8b8a27b04c2b9d8b34dd60247f3f2d0c35d4#path:/contract
       better-auth:
         specifier: ^1.7.29
         version: 1.7.29(@opentelemetry/api@1.10.0)(@tanstack/react-start@1.170.0(@types/react@19.3.3)(@voidzero-dev/vite-plus-core@8.3.8001(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(typescript@7.0.2)(yaml@2.9.1))(esbuild@0.28.2)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(supports-color@10.2.2))(drizzle-kit@0.31.11)(drizzle-orm@0.45.4(@cloudflare/workers-types@5.20261129.1)(@libsql/client@0.18.0)(@opentelemetry/api@1.10.0)(kysely@0.29.9)(pg@8.23.1))(pg@8.23.1)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(vitest@5.1.1)
@@ -3607,9 +3607,9 @@ packages:
     resolution: {integrity: sha512-KZlacW7zFdcIOAcpNiV5U9fy0Tfgw7xdEc4rVyuUtQS+UR1Sn32PXuAz+AJ70Y0yzTWh62/pEEpFmWUJl6YySw==}
     engines: {node: '>=22.0.0'}
 
-  '@underthing/contract@https://codeload.github.com/leomontigatti/underthing/tar.gz/5554d5bf470ae9a07bfa86b7122265dde1a6320a#path:/contract':
-    resolution: {gitHosted: true, integrity: sha512-MorHxZvpDhTrpXw1jrLqHgIT5k8GCrdVXR3p5dtsn/AdLQq2eVou9FeomnGa28DWYDb13iG2Bjh0YsUDSqqqyw==, path: /contract, tarball: https://codeload.github.com/leomontigatti/underthing/tar.gz/5554d5bf470ae9a07bfa86b7122265dde1a6320a}
-    version: 1.0.0
+  '@underthing/contract@https://codeload.github.com/leomontigatti/underthing/tar.gz/cfcf8b8a27b04c2b9d8b34dd60247f3f2d0c35d4#path:/contract':
+    resolution: {gitHosted: true, integrity: sha512-wZT8eZ9Ll/6W4JlY7IJvESVrzeC3LjUUI1RgZ0ypm2i5Y9BUs4dn36hQoJKsHZd9SiShYTovE+Pu2KO3P4L8Vw==, path: /contract, tarball: https://codeload.github.com/leomontigatti/underthing/tar.gz/cfcf8b8a27b04c2b9d8b34dd60247f3f2d0c35d4}
+    version: 1.1.0
 
   '@vercel/oidc@3.2.0':
     resolution: {integrity: sha512-UycprH3T6n3jH0k44NHMa7pnFHGu/N05MjojYr+Mc6I7obkoLIJujSWwin1pCvdy/eOxrI/l3uDLQsmcrOb4ug==}
@@ -10008,7 +10008,7 @@ snapshots:
       - supports-color
     optional: true
 
-  '@underthing/contract@https://codeload.github.com/leomontigatti/underthing/tar.gz/5554d5bf470ae9a07bfa86b7122265dde1a6320a#path:/contract': {}
+  '@underthing/contract@https://codeload.github.com/leomontigatti/underthing/tar.gz/cfcf8b8a27b04c2b9d8b34dd60247f3f2d0c35d4#path:/contract': {}
 
   '@vercel/oidc@3.2.0': {}
 
