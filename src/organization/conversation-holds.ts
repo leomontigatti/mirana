@@ -163,6 +163,7 @@ export async function replyToConversation(
     phone: found.phone,
     text,
     sentBy: acting.userId,
+    writtenAt: sendingFrom,
   };
   const sent = await send(database, cloud, message, (tx, stored) => {
     settleReply(tx, { answerer: found.answerer, conversationId, since: sendingFrom }, stored);

@@ -5,6 +5,7 @@ import { splitReply, typingPauseOf } from "#/lib/reply-pacing.ts";
 import type { Database } from "#/organization/database.ts";
 import type { WhatsappCloud } from "#/organization/graph-api.ts";
 import type { ReplyKind, ReplyOutlet, Said } from "#/organization/turn-answer.ts";
+import { inList } from "#/organization/database.ts";
 import { typingPause } from "#/organization/typing-pause.ts";
 import { reach, send } from "#/organization/sending.ts";
 import { whatsappMessage } from "#/organization/whatsapp-schema.ts";
@@ -25,18 +26,13 @@ export function maySend(database: Database, cloud: WhatsappCloud, conversationId
 
 const rowOrder = sql<number>`${whatsappMessage}.rowid`;
 
-/** The patient's latest message in `conversationId`: when Meta says they wrote it, and its row; `null` when they never wrote. */
-function lastWrote(database: Database, conversationId: string) {
+/** The newest of the patient's messages `messageIds`: when Meta says they wrote it, and its row; `null` for none. */
+function newestOf(database: Database, messageIds: readonly string[]) {
   return (
     database
       .select({ sentAt: whatsappMessage.sentAt, row: rowOrder })
       .from(whatsappMessage)
-      .where(
-        and(
-          eq(whatsappMessage.conversationId, conversationId),
-          eq(whatsappMessage.direction, "incoming"),
-        ),
-      )
+      .where(inList(whatsappMessage.id, [...messageIds]))
       .orderBy(desc(whatsappMessage.sentAt), desc(rowOrder))
       .get() ?? null
   );
@@ -45,7 +41,7 @@ function lastWrote(database: Database, conversationId: string) {
 /**
  * Whether a person answered the patient's message `after` in
  * `conversationId`, from the inbox or the practice's phone: a reply stored
- * after it and sent at its time or later, as Meta says, that did not fail.
+ * after it and written at its time or later, that did not fail.
  */
 function personRepliedAfter(
   database: Database,
@@ -59,7 +55,7 @@ function personRepliedAfter(
       and(
         eq(whatsappMessage.conversationId, conversationId),
         or(isNotNull(whatsappMessage.sentBy), eq(whatsappMessage.sentFromPhone, true)),
-        gte(whatsappMessage.sentAt, after.sentAt),
+        gte(whatsappMessage.writtenAt, after.sentAt),
         gt(rowOrder, after.row),
         or(isNull(whatsappMessage.status), ne(whatsappMessage.status, "failed")),
       ),
@@ -146,13 +142,15 @@ export function whatsappOutlet(
     rulesVersion: number;
     /** Whether the model's reply may go now (`assistant.ts`). */
     mayReply: () => boolean;
+    /** The patient's messages the turn answers. */
+    answering: readonly string[];
   },
 ): ReplyOutlet {
   const { conversationId } = turn;
   // A person who replied after the patient's messages the turn answers
   // answered them: nothing but an emergency goes, though they gave the
-  // conversation back meanwhile. Meta stamps in whole seconds, both sides.
-  const answering = lastWrote(database, conversationId);
+  // conversation back meanwhile. Meta stamps the patient's in whole seconds.
+  const answering = newestOf(database, turn.answering);
   const personAnswered = () =>
     answering !== null && personRepliedAfter(database, conversationId, answering);
   const mayGo = (kind: ReplyKind) => {

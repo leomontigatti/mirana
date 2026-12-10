@@ -157,6 +157,11 @@ export const whatsappMessage = sqliteTable(
     sentBy: text("sent_by").references(() => member.userId),
     /** Whether staff typed it on the practice's phone, in the WhatsApp Business app (ADR-0020). */
     sentFromPhone: flag("sent_from_phone").notNull().default(false),
+    /**
+     * When a person's reply was written: an inbox reply's send began, a late
+     * reply was written, a phone's was typed as Meta says; none for the rest.
+     */
+    writtenAt: instant("written_at"),
     ...timestamps,
   },
   (table) => [index("whatsapp_message_conversation_idx").on(table.conversationId, table.sentAt)],

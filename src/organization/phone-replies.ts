@@ -98,6 +98,7 @@ function storePhoneReply(tx: Writer, reply: PhoneReply) {
       payload: reply.payload,
       sentAt: reply.sentAt,
       sentFromPhone: true,
+      writtenAt: reply.sentAt,
     })
     .returning({ id: whatsappMessage.id })
     .get();

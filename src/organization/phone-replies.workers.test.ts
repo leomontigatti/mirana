@@ -7,6 +7,7 @@ import {
   at,
   expectOk,
   fakeMeta,
+  patientReacts,
   patientWrites,
   scriptedModel,
   setUpBookingWorld,
@@ -211,6 +212,59 @@ describe("a reply typed on the practice's phone", () => {
     ]);
   });
 
+  it("drops the assistant's reply to a question the phone answered while the model read it, though the patient took back a reaction since", async () => {
+    const asked = await writes("cuándo es mi turno?");
+    await patientReacts(world.organization, { from: martinaPhone, reactsTo: asked, emoji: "👍" });
+    let reading!: () => void;
+    let release!: () => void;
+    const inModel = new Promise<void>((resolve) => {
+      reading = resolve;
+    });
+    const released = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    scriptedModel.script(async (one) => {
+      one.call("judge_messages", { healthQuestion: false, emergency: false });
+      reading();
+      await released;
+      return "El lunes a las 09:00.";
+    });
+    const ran = turn();
+    await runInDurableObject(world.organization, () => inModel);
+
+    await typedOnThePhone("Sí, el lunes a las 9.");
+    expectOk(await world.organization.returnConversation(world.receptionist, { conversationId }));
+    vi.setSystemTime(Date.now() + 1_000);
+    await patientReacts(world.organization, { from: martinaPhone, reactsTo: asked, emoji: "" });
+    release();
+    await ran;
+
+    expect(fakeMeta.textsSent()).toEqual([]);
+  });
+
+  it("lets the assistant answer a message an inbox reply written before it did not", async () => {
+    expectOk(await world.organization.takeOverConversation(world.receptionist, { conversationId }));
+    const releaseSend = fakeMeta.holdNext();
+    const replying = world.organization.replyToConversation(world.receptionist, {
+      conversationId,
+      text: "Te confirmo mañana.",
+    });
+    await fakeMeta.received(world.organization, 1);
+    vi.setSystemTime(Date.now() + 1_000);
+    await writes("y a qué hora?");
+    releaseSend();
+    expectOk(await replying);
+    expectOk(await world.organization.returnConversation(world.receptionist, { conversationId }));
+    scriptedModel.script((one) => {
+      one.call("judge_messages", { healthQuestion: false, emergency: false });
+      return "A las 12:00.";
+    });
+
+    await turn();
+
+    expect(fakeMeta.textsSent().map((sent) => sent.text)).toContain("A las 12:00.");
+  });
+
   it("leaves a failed turn's messages to the assistant, which answers an emergency among them", async () => {
     await writes("me caí y me sangra mucho la boca, no para");
     scriptedModel.script(() => {
@@ -304,6 +358,36 @@ describe("a reply typed on the practice's phone", () => {
     await handedOff(false);
 
     await typedOnThePhone("Hola, decime.");
+
+    expect(await openHandoffs()).toEqual([]);
+  });
+
+  it("keeps a handoff to reception it answered closed when an earlier inbox reply fails", async () => {
+    await handedOff(false);
+    expectOk(await world.organization.takeOverConversation(world.receptionist, { conversationId }));
+    fakeMeta.answerNextWith(200, {
+      messaging_product: "whatsapp",
+      contacts: [{ input: "5491155550000", wa_id: "5491155550000" }],
+      messages: [{ id: "wamid.desde-el-inbox" }],
+    });
+    expectOk(
+      await world.organization.replyToConversation(world.receptionist, {
+        conversationId,
+        text: "Ya te ayudo.",
+      }),
+    );
+    await typedOnThePhone("Hola, ya te ayudo por acá.");
+
+    await world.organization.deliverChannelEvents([
+      {
+        kind: "status",
+        whatsappId: "wamid.desde-el-inbox",
+        status: "failed",
+        at: Date.now(),
+        recipient: whatsappUser(martinaPhone),
+        errors: [{ code: 131026, title: "Message undeliverable" }],
+      },
+    ]);
 
     expect(await openHandoffs()).toEqual([]);
   });

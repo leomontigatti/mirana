@@ -277,6 +277,8 @@ export function storeOutgoing(
     rulesVersion?: number;
     /** For a member's reply from the inbox: who wrote it. */
     sentBy?: string;
+    /** For a member's reply: when it was written. */
+    writtenAt?: number;
   },
 ) {
   const stored = tx
@@ -291,6 +293,7 @@ export function storeOutgoing(
       sentAt: Date.now(),
       rulesVersion: message.rulesVersion,
       sentBy: message.sentBy,
+      writtenAt: message.writtenAt,
     })
     .returning({ id: whatsappMessage.id })
     .get();

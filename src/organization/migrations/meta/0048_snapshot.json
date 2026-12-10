@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "fc99eea3-302d-4d91-ba3a-38ef1e4463d5",
+  "id": "4f399a46-2e0b-477a-a927-b3e99cd8e329",
   "prevId": "02c79e42-291b-4deb-83ab-a41e8b20d699",
   "tables": {
     "appointment": {
@@ -3111,6 +3111,13 @@
           "notNull": true,
           "autoincrement": false,
           "default": false
+        },
+        "written_at": {
+          "name": "written_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
         },
         "created_at": {
           "name": "created_at",

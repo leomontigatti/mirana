@@ -426,6 +426,7 @@ async function deliver(database: Database, cloud: WhatsappCloud, waiting: Waitin
     phone: waiting.phone,
     text: waiting.text,
     sentBy: waiting.writtenBy,
+    writtenAt: waiting.createdAt,
   };
   const sent = await send(database, cloud, message, (tx, stored) => {
     const answerer = { memberId: waiting.writtenBy, keepsRecords: waiting.keepsRecords };
