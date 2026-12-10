@@ -61,6 +61,27 @@ describe("the channel's delivery of an organization's events", () => {
     ]);
   });
 
+  it("keeps a message's WhatsApp id, which a later reaction to it names", async () => {
+    const { organizationId, organization } = await setUpTestOrganization();
+    const reaction = {
+      ...incomingText("wamid.reaccion", "👍"),
+      type: "reaction",
+      reactsTo: "wamid.hola",
+    };
+
+    await deliverWhatsappEvents(
+      env,
+      deliveryTo(organizationId, [incomingText("wamid.hola", "Hola")]),
+    );
+    await deliverWhatsappEvents(env, deliveryTo(organizationId, [reaction]));
+
+    const [listed] = expectOk(await organization.listConversations(adminCaller, {})).conversations;
+    const read = expectOk(
+      await organization.readConversation(adminCaller, { conversationId: listed!.id }),
+    );
+    expect(read.messages).toMatchObject([{ text: "Hola", reaction: "👍" }]);
+  });
+
   it("keeps a message and an unreadable element once when the same delivery comes twice", async () => {
     const { organizationId, organization } = await setUpTestOrganization();
     const delivery = deliveryTo(organizationId, [
