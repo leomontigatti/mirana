@@ -36,7 +36,7 @@ export function numberThing(event: WhatsappNumberEvent) {
  * applied, recording `at` when it is: not when one newer was. One without
  * Meta's time, from Meta's own webhook path, is applied as it arrives.
  */
-export function appliesAt(tx: Writer, thing: string, at: number | undefined) {
+export function recordIfNotOlder(tx: Writer, thing: string, at: number | undefined) {
   if (at === undefined) {
     return true;
   }

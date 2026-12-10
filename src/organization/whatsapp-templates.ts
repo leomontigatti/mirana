@@ -22,6 +22,7 @@ import type {
 
 import { recordAudit } from "#/organization/audit.ts";
 import type { Database, Writer } from "#/organization/database.ts";
+import { recordIfNotOlder } from "#/organization/event-times.ts";
 import type { MetaError, WhatsappCloud } from "#/organization/graph-api.ts";
 import { organizationName } from "#/organization/members.ts";
 import type { Acting } from "#/organization/members.ts";
@@ -347,6 +348,8 @@ export async function refreshWhatsappTemplates(database: Database, cloud: Whatsa
       if (changed) {
         written.push({ row, update });
         rebuildOnApproval(tx, row, status);
+        // Read now: an event Meta repeats from before is older.
+        recordIfNotOlder(tx, `templateStatus:${row.metaId}`, Date.now());
       }
     }
     // Once every version is written: what waits depends on the others' verdicts.

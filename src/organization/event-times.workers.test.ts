@@ -79,19 +79,28 @@ describe("a repeated older event about the number", () => {
   it("is applied on a tie, in the order the events arrive", async () => {
     await delivered({ kind: "restricted", until: null, at });
 
-    await delivered({ kind: "unrestricted", at }, { kind: "restricted", until: null, at });
+    await delivered({ kind: "unrestricted", at });
 
-    expect((await settings()).hold).toMatchObject({ reason: "restricted" });
+    expect((await settings()).hold).toBeNull();
   });
 });
 
 describe("a repeated older event about a template", () => {
-  it("gives back no status Meta changed since", async () => {
-    const templateId = await templateNamed(world.organization, "Confirmación del turno");
+  let templateId: string;
+
+  beforeEach(async () => {
+    templateId = await templateNamed(world.organization, "Confirmación del turno");
     await submitTemplate(world.organization, templateId, {
       status: "PENDING",
       metaId: "900000000000001",
     });
+  });
+
+  async function version() {
+    return (await settings()).templates.find((one) => one.id === templateId)?.versions[0];
+  }
+
+  it("gives back no status Meta changed since", async () => {
     const rejected = {
       kind: "templateStatus",
       metaId: "900000000000001",
@@ -104,15 +113,46 @@ describe("a repeated older event about a template", () => {
 
     await delivered(rejected);
 
-    const template = (await settings()).templates.find((one) => one.id === templateId);
-    expect(template?.versions).toEqual([expect.objectContaining({ status: "approved" })]);
+    expect(await version()).toMatchObject({ status: "approved" });
+  });
+
+  it("gives back no status a refresh from the settings read since", async () => {
+    const rejected = {
+      kind: "templateStatus",
+      metaId: "900000000000001",
+      event: "REJECTED",
+      reason: "INVALID_FORMAT",
+      at,
+    } as const;
+    await delivered(rejected);
+    fakeMeta.answerWith(200, { id: "900000000000001", status: "APPROVED" });
+    expectOk(await world.organization.refreshWhatsappTemplates(adminCaller));
+
+    await delivered(rejected);
+
+    expect(await version()).toMatchObject({ status: "approved" });
+  });
+
+  it("still moves its category when a newer move went to a category mirana does not know", async () => {
+    const moved = {
+      kind: "templateCategory",
+      metaId: "900000000000001",
+      previousCategory: "UTILITY",
+      category: "SOMETHING_NEW",
+      at: at + second,
+    } as const;
+    await delivered(moved);
+
+    await delivered({ ...moved, category: "MARKETING", at });
+
+    expect(await version()).toMatchObject({ category: "marketing" });
   });
 });
 
 describe("restrictions of other kinds", () => {
   const replies = { type: "RESTRICTED_CUSTOMER_INITIATED_MESSAGING", until: null };
 
-  it("warn every admin of each new one, once", async () => {
+  it("warn an admin of a new one, once", async () => {
     await delivered({ kind: "otherRestrictions", restrictions: [replies], at });
 
     await delivered({ kind: "otherRestrictions", restrictions: [replies], at: at + second });
@@ -125,6 +165,26 @@ describe("restrictions of other kinds", () => {
         until: null,
       }),
     ]);
+  });
+
+  it("warn an admin once of one Meta lists twice", async () => {
+    await delivered({ kind: "otherRestrictions", restrictions: [replies, replies], at });
+
+    expect(await notificationKinds()).toEqual(["numberOtherRestricted"]);
+  });
+
+  it("warn again of one put back after its time passed, though no update lifted it", async () => {
+    const until = Date.now() + 60 * 60 * second;
+    await delivered({ kind: "otherRestrictions", restrictions: [{ ...replies, until }], at });
+    vi.setSystemTime(until + second);
+
+    await delivered({
+      kind: "otherRestrictions",
+      restrictions: [{ ...replies, until: until + 60 * 60 * second }],
+      at: at + second,
+    });
+
+    expect(await notificationKinds()).toEqual(["numberOtherRestricted", "numberOtherRestricted"]);
   });
 
   it("warn again once Meta lifted one and put it back", async () => {
@@ -141,7 +201,9 @@ describe("restrictions of other kinds", () => {
     await delivered({ kind: "otherRestrictions", restrictions: [], at: at + second });
 
     await delivered({ kind: "otherRestrictions", restrictions: [replies], at });
+    // Put back, the newer update would find it in force and warn nobody.
+    await delivered({ kind: "otherRestrictions", restrictions: [replies], at: at + 2 * second });
 
-    expect(await notificationKinds()).toEqual(["numberOtherRestricted"]);
+    expect(await notificationKinds()).toEqual(["numberOtherRestricted", "numberOtherRestricted"]);
   });
 });

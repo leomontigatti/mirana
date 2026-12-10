@@ -5,7 +5,7 @@ import type { NumberHoldReason } from "#/lib/whatsapp.ts";
 import type { WhatsappNumberEvent } from "#/lib/whatsapp-messages.ts";
 
 import type { Database, Writer } from "#/organization/database.ts";
-import { appliesAt, numberThing } from "#/organization/event-times.ts";
+import { recordIfNotOlder, numberThing } from "#/organization/event-times.ts";
 import type { MetaError } from "#/organization/graph-api.ts";
 import { notifyAdmins } from "#/organization/notifications.ts";
 import {
@@ -72,7 +72,7 @@ export function waitingCount(tx: Writer, held: { templateId: string } | { until:
  * restriction: only its reinstatement lifts it.
  */
 export function storeNumberEvent(tx: Writer, event: WhatsappNumberEvent) {
-  if (!appliesAt(tx, numberThing(event), event.at)) {
+  if (!recordIfNotOlder(tx, numberThing(event), event.at)) {
     return;
   }
   switch (event.kind) {
@@ -117,11 +117,14 @@ function storeOtherRestrictions(
   tx: Writer,
   restrictions: readonly { type: string; until: number | null }[],
 ) {
-  const before = new Set(
+  const now = Date.now();
+  // One whose time passed is no longer in force, though no update said so.
+  const inForce = new Set(
     tx
-      .select({ type: whatsappOtherRestriction.type })
+      .select({ type: whatsappOtherRestriction.type, until: whatsappOtherRestriction.until })
       .from(whatsappOtherRestriction)
       .all()
+      .filter((one) => one.until === null || one.until > now)
       .map((one) => one.type),
   );
   tx.delete(whatsappOtherRestriction).run();
@@ -130,10 +133,16 @@ function storeOtherRestrictions(
       .values({ type, until })
       .onConflictDoUpdate({ target: whatsappOtherRestriction.type, set: { until } })
       .run();
-    if (!before.has(type)) {
+    if (!inForce.has(type)) {
+      inForce.add(type);
       notifyAdmins(tx, { kind: "numberOtherRestricted", detail: type, until });
     }
   }
+}
+
+/** Forgets the restrictions of other kinds an account the organization left had. */
+export function forgetOtherRestrictions(tx: Writer) {
+  tx.delete(whatsappOtherRestriction).run();
 }
 
 /** Puts the number's new limit on its connection; a lowered one warns the admins. */
