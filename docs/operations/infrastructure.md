@@ -85,7 +85,7 @@ that is committed.
 | Secret                        | What it does                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
 | ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `BETTER_AUTH_SECRET`          | Signs Better Auth's session cookies and picks its sign-in, with staff accounts in the `mirana-auth` D1 database (`src/server/auth.ts`). Without it a deployed Worker refuses every request (`src/server/caller.ts`).                                                                                                                                                                                                                                                                                                                 |
-| `BETTER_AUTH_URL`             | The app's address, `https://app.rubenssalud.com.ar`: Better Auth's base URL, so only that origin may sign in. Not secret, but set this way so dev and tests, which run on other addresses, never see it. Without it Better Auth takes each request's address and logs that the base URL is not set.                                                                                                                                                                                                                                  |
+| `BETTER_AUTH_URL`             | The app's full address, scheme included: `https://app.rubenssalud.com.ar`. Better Auth's base URL, the one origin its check lets a browser sign in from; a request with no `Origin` header, like `curl`, is not checked against it. A value without `https://` breaks every sign-in. Not secret, but set this way so dev and tests, which run on other addresses, never see it. Without it Better Auth takes each request's address and logs that the base URL is not set.                                                           |
 | `SETUP_SECRET`                | Lets `pnpm setup:organization` create an organization. Without it `/api/setup` answers 404. Remove it when no setup is pending.                                                                                                                                                                                                                                                                                                                                                                                                      |
 | `ORGANIZATION_ENCRYPTION_KEY` | 32 random bytes in base64 (`openssl rand -base64 32`). Each organization's key is derived from it and the organization's id (`src/organization/encryption.ts`), and seals what the app encrypts: today, the elements of Meta's events mirana could not store, kept 30 days for a person to redrive (`src/organization/rejected-webhook-events.ts`). Without it a delivery holding one is refused, and the channel and Meta send it again until the key is set. Never rotate it by replacing it: what it sealed would no longer open. |
 | `ANTHROPIC_API_KEY`           | The patient assistant's key for Claude Haiku 5.5 (`src/organization/assistant-model.ts`). Without it patients' messages are stored unjudged, the inbox withholds them, the assistant answers nobody, and a template's `Revisar` says the assistant is unavailable.                                                                                                                                                                                                                                                                   |
@@ -170,7 +170,8 @@ From a clean checkout of the commit to deploy, with `pnpm install` done:
    `CHANNEL` binding names; the one deploy before the channel exists is the move's (below).
 3. **Set the secrets** (above): `BETTER_AUTH_SECRET` (`openssl rand -base64 32`) and
    `BETTER_AUTH_URL` (the app's address) on the first deploy, and `SETUP_SECRET` when an
-   organization is to be created.
+   organization is to be created. A Worker deployed before `BETTER_AUTH_URL` existed
+   gets it once; it takes effect at once, since Better Auth also reads it on its own.
 4. **Create the organization**, its office and its first admin:
 
    ```sh
@@ -186,7 +187,7 @@ From a clean checkout of the commit to deploy, with `pnpm install` done:
    organization changes nothing and says so. Then
    `pnpm exec wrangler secret delete SETUP_SECRET`.
 
-5. **Check it**: sign in at `https://<worker url>/ingresar` as the admin.
+5. **Check it**: sign in at `<BETTER_AUTH_URL>/ingresar` as the admin.
 
 A later deploy applies the auth database's migrations first, which nothing applies on
 its own (it does nothing when none is new):

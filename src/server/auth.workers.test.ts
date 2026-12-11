@@ -136,19 +136,24 @@ describe("signing in at /api/auth", () => {
 
   it("with BETTER_AUTH_URL set, lets in a sign-in from that address and refuses one from another", async () => {
     const user = await addUser("org-a");
-    const urlEnv = { ...authEnv, BETTER_AUTH_URL: "https://app.mirana.test" };
-    const signInFrom = (origin: string) =>
-      handleAuthRequest(
-        new Request(`${origin}/api/auth/sign-in/email`, {
-          method: "POST",
-          headers: { "content-type": "application/json", origin },
-          body: JSON.stringify({ email: user.email, password: user.password }),
-        }),
-        urlEnv,
-      );
+    const workerEnv = { ...authEnv, BETTER_AUTH_URL: "https://app.mirana.test" };
 
-    expect((await signInFrom("https://app.mirana.test")).ok).toBe(true);
-    expect((await signInFrom("https://elsewhere.test")).status).toBe(403);
+    const own = await postToAuth(
+      "sign-in/email",
+      user,
+      {},
+      { from: "https://app.mirana.test", workerEnv },
+    );
+    const other = await postToAuth(
+      "sign-in/email",
+      user,
+      {},
+      { from: "https://elsewhere.test", workerEnv },
+    );
+
+    expect(own.status).toBe(200);
+    expect(other.status).toBe(403);
+    expect(other.headers.getSetCookie()).toEqual([]);
   });
 });
 
