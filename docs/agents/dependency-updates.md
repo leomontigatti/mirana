@@ -35,7 +35,8 @@ there are no seams to test first, only the steps below.
    `pnpm update <package>@<major>` resolves the newest version old enough, then
    `pnpm add -E <package>@<that version>` writes it back exact (the first command alone leaves the
    range `"<major>"`). `pnpm list --depth 0 --json` prints the version it resolved. `@playwright/test`
-   is one of them; the Chromium it installs follows it.
+   is one of them; the Chromium it installs follows it. So is `@playwright/cli`, the browser CLI
+   agents verify with ([verification.md](./verification.md#drive)).
 3. **Move the Vite+ overrides with `vite-plus`.** When step 1 moved `vite-plus`, set `vite@*` in
    `overrides` (`pnpm-workspace.yaml`) to the alias `vite-plus` itself names
    (`pnpm view vite-plus@<version> dependencies.vite`; since 1.7.0 the core's version encodes the
