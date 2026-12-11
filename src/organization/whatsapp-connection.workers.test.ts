@@ -381,6 +381,29 @@ describe("a connection Meta no longer accepts", () => {
     expect(await connection()).toMatchObject({ state: "connected" });
   });
 
+  it("keeps Meta's words from a refusal that comes after the channel answered the connection failed", async () => {
+    vi.spyOn(fakeChannel, "templateNames").mockResolvedValueOnce({
+      ok: false,
+      reason: "connectionFailed",
+    });
+    await callMeta();
+    const stored = await storedConnection();
+
+    expectOk(
+      await organization.deliverChannelEvents([
+        {
+          kind: "tokenRefused",
+          phoneNumberId: fakeMeta.signupNumber.phoneNumberId,
+          connectedAt: stored?.connectedAt ?? 0,
+          code: 190,
+          message: "Token expired",
+        },
+      ]),
+    );
+
+    expect(await connection()).toMatchObject({ state: "failed", failureReason: "Token expired" });
+  });
+
   it("stays connected when Meta refuses for another reason", async () => {
     fakeMeta.answerNextWith(400, { error: { message: "Recipient not allowed", code: 131030 } });
 

@@ -7,6 +7,7 @@ import { signupCompletionSchema } from "#/lib/whatsapp.ts";
 import type { SignupCompletion } from "#/lib/whatsapp.ts";
 
 import { recordAudit } from "#/organization/audit.ts";
+import { inList } from "#/organization/database.ts";
 import type { Database, Writer } from "#/organization/database.ts";
 import type { Acting } from "#/organization/members.ts";
 import { organization } from "#/organization/schema.ts";
@@ -32,15 +33,16 @@ export function organizationIdIn(database: Database): string | null {
 
 /**
  * Meta refused the token of the connection `refused` names: when it is still
- * the connected one, the connection shows as failed with Meta's words until an
- * admin connects again. One the object no longer has changes nothing.
+ * the object's, connected or failed already by the channel's answer to a call
+ * (which gives no words), the connection shows as failed with Meta's words
+ * until an admin connects again. One the object no longer has changes nothing.
  */
 export function failRefusedConnection(tx: Writer, refused: RefusedToken) {
   tx.update(whatsappConnection)
     .set({ state: "failed", failureReason: refused.message })
     .where(
       and(
-        eq(whatsappConnection.state, "connected"),
+        inList(whatsappConnection.state, ["connected", "failed"]),
         eq(whatsappConnection.phoneNumberId, refused.phoneNumberId),
         eq(whatsappConnection.connectedAt, refused.connectedAt),
       ),
