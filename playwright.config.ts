@@ -73,7 +73,7 @@ export default defineConfig({
       // Better Auth's tables in the server's own local D1, then the build with
       // its secret, and the setup secret the spec creates its organization with.
       command: [
-        `pnpm exec wrangler d1 migrations apply mirana-auth --local --persist-to ${e2e.real.stateDirectory}`,
+        `pnpm exec wrangler d1 migrations apply AUTH_DB --local --persist-to ${e2e.real.stateDirectory}`,
         "&& pnpm exec wrangler dev --local",
         `--port ${e2e.real.port}`,
         `--var BETTER_AUTH_SECRET:${e2e.real.authSecret}`,

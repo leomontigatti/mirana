@@ -59,11 +59,15 @@ accounts, sessions and rate-limit counters (`src/server/auth.ts`). Production's 
 and its id is the `database_id` in `wrangler.jsonc`. A new account or environment
 creates its own with `pnpm exec wrangler d1 create mirana-auth` and puts the id it
 prints there. Apply the migrations (`src/server/auth-migrations/`) before the deploy
-that needs them: `pnpm exec wrangler d1 migrations apply mirana-auth --remote`.
+that needs them: `pnpm exec wrangler d1 migrations apply AUTH_DB --remote`.
 
 Until 2026-12-11 the database was `underthing-auth`. D1 cannot rename a database, so
 `mirana-auth` was created, given the migrations, and loaded with the old one's rows,
 users first because the other tables reference them. Ids and sessions carried over.
+After the deploy that switched the binding, the two databases' `user`, `account`,
+`session` and `verification` rows were compared in full, so a password change or a
+sign-out made in between would have shown, and an existing session still signed in.
+Only then was `underthing-auth` deleted.
 
 Passwords: mirana's own checks (`src/lib/password-change.ts`) and Better Auth's
 limits are both 8 to 72; change them together. A password in a known breach is refused
@@ -181,13 +185,15 @@ From a clean checkout of the commit to deploy, with `pnpm install` done:
 
 A later deploy applies the auth database's migrations first, which nothing applies on
 its own (it does nothing when none is new):
-`pnpm exec wrangler d1 migrations apply mirana-auth --remote`; then steps 2 and 5. An
+`pnpm exec wrangler d1 migrations apply AUTH_DB --remote`; then steps 2 and 5. An
 object's schema change ships with its migration, which each object applies on its next
 start; a migration on `main` is never edited.
 
 Rollback: `pnpm exec wrangler rollback` returns to the previous version. An object
 that already ran a newer migration keeps its schema, so a rollback is only safe when
-the migration was additive.
+the migration was additive. Never roll back past the deploy that moved the auth database
+to `mirana-auth` (§ The auth database): the older version signs in against
+`underthing-auth`, which misses every change made since.
 
 ## Moving to the Worker mirana
 

@@ -57,7 +57,8 @@ instead of the dev sign-in.
 With `BETTER_AUTH_SECRET` in `.env.local` (any long random string, from
 `openssl rand -base64 32`), `pnpm dev` signs in through Better Auth on `/ingresar`, with
 email and password, against a local D1 database in `.wrangler/state/`
-(`src/server/auth.ts`). Create its tables once, and again after a migration:
+(`src/server/auth.ts`). Create its tables once, again after a migration, and again when
+the `database_id` in `wrangler.jsonc` changes, since Wrangler keeps a local database per id:
 
 ```sh
 pnpm auth:migrate                  # applies src/server/auth-migrations/ to the local D1
@@ -65,9 +66,8 @@ pnpm auth:migrate                  # applies src/server/auth-migrations/ to the 
 
 The sign-in page's first load seeds the dev organization as above and gives each of its
 members an account with the password `mirana-dev` (`devPassword` in `src/dev/world.ts`),
-for example `ana@prueba.example.com`, the admin. A local database seeded before the product
-was renamed mirana keeps the old password, `underthing-dev`: the seed never changes an
-existing account. Better Auth's schema is
+for example `ana@prueba.example.com`, the admin. The seed never changes an existing
+account. Better Auth's schema is
 `src/server/auth-schema.ts`: after changing it, `pnpm auth:generate` writes the migration.
 
 `pnpm install` installs the git hook dispatcher through `prepare`. To install without
