@@ -48,7 +48,7 @@ export function organizationIdIn(database: Database): string | null {
  * (which gives no words), the connection shows as failed with Meta's words
  * until an admin connects again. One the object no longer has changes nothing.
  */
-export function failRefusedConnection(tx: Writer, refused: RefusedToken) {
+function failRefusedConnection(tx: Writer, refused: RefusedToken) {
   tx.update(whatsappConnection)
     .set({ state: "failed", failureReason: refused.message })
     .where(
@@ -194,13 +194,18 @@ export class WhatsappNumber implements ChannelCustomer {
   }
 
   /**
-   * The number left the channel or came back to it, as `storeConnectionChange`
-   * says; counted, so an answer to a call made before is known to be older.
+   * The tokens Meta refused and the number's leavings and returns, in one
+   * transaction; the changes applied are counted once it commits, so an answer
+   * to a call made before them is known to be older.
    */
-  storeConnectionChange(tx: Writer, change: ConnectionChange) {
-    if (storeConnectionChange(tx, change)) {
-      this.#changesApplied += 1;
-    }
+  storeConnectionEvents(refused: readonly RefusedToken[], changes: readonly ConnectionChange[]) {
+    const applied = this.#database.transaction((tx) => {
+      for (const one of refused) {
+        failRefusedConnection(tx, one);
+      }
+      return changes.filter((change) => storeConnectionChange(tx, change)).length;
+    });
+    this.#changesApplied += applied;
   }
 
   heldConnection() {
