@@ -219,9 +219,9 @@ patient data to carry over.
    connect a test number from WhatsApp `Configuración` as `Un número nuevo` and check that
    a message reaches it, that a patient's reply shows in `Conversaciones`, and that
    removing the app from the test business disconnects the number in `Configuración` (the
-   channel's step 6). Then disconnect it and connect a test WhatsApp Business app's
-   number as `El número de la app de WhatsApp Business`: check that a reply typed on that
-   phone shows in its conversation and holds it.
+   channel's step 6). With that number disconnected, connect a test WhatsApp Business
+   app's number as `El número de la app de WhatsApp Business`: check that a reply typed on
+   that phone shows in its conversation and holds it.
 10. **Retire the old Worker** once nothing reaches it: `pnpm exec wrangler delete --name
     underthing`, then check in the dashboard that the Worker and its Durable Object
     namespaces are gone. Its Meta secrets go with it; the D1 database stays.
