@@ -213,6 +213,8 @@ function waitingReplies(database: Database) {
       reopenQueuedAt: outboxMessage.createdAt,
       reopenState: outboxMessage.state,
       reopenSentAt: whatsappMessage.sentAt,
+      /** When the template was counted sent: its time when the channel could not tell whether it went, and stored no message. */
+      reopenCountedAt: outboxMessage.updatedAt,
       reopenStatus: whatsappMessage.status,
     })
     .from(lateReply)
@@ -242,7 +244,9 @@ function chanceEndsAt(waiting: Waiting) {
   ) {
     return Date.now();
   }
-  return Math.max(waiting.reopenSentAt ?? 0, waiting.createdAt) + lateReplyChanceMs;
+  const wentAt =
+    waiting.reopenSentAt ?? (waiting.reopenState === "sent" ? waiting.reopenCountedAt : 0);
+  return Math.max(wentAt, waiting.createdAt) + lateReplyChanceMs;
 }
 
 /**

@@ -40,7 +40,7 @@ const refusals = {
   numberHeld: "Meta limitó el número por ahora: probá más tarde.",
   sendFailed: "WhatsApp no aceptó el mensaje. Probá de nuevo.",
   sendUnconfirmed:
-    "WhatsApp no confirmó si el mensaje salió: si lo enviás de nuevo, el paciente puede recibirlo dos veces.",
+    "WhatsApp no confirmó si el mensaje salió, y puede haberle llegado al paciente: escribilo de nuevo solo si hace falta.",
   tooLong: "Acortá la respuesta: con tu nombre supera el largo que acepta WhatsApp.",
 };
 
@@ -145,10 +145,16 @@ function ReplyForm(props: {
 
   async function submit(event: FormEvent) {
     event.preventDefault();
-    const sent = await run("reply-to-conversation", () =>
-      replyToConversation({ data: { conversationId: props.conversationId, text } }),
-    );
-    if (sent) {
+    let unconfirmed = false;
+    const sent = await run("reply-to-conversation", async () => {
+      const result = await replyToConversation({
+        data: { conversationId: props.conversationId, text },
+      });
+      unconfirmed = !result.ok && result.reason === "sendUnconfirmed";
+      return result;
+    });
+    // A reply that may have gone leaves the box, so Send does not offer it again.
+    if (sent || unconfirmed) {
       change("");
     }
   }

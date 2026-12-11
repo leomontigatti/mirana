@@ -482,7 +482,7 @@ describe("sending the booking confirmation", () => {
     expect(await storedMessages()).toEqual([]);
   });
 
-  it("counts a send that never reached the channel as an attempt, keeping what it threw out of the stored failure", async () => {
+  it("counts a send whose call to the channel threw as an attempt to retry, keeping what it threw out of the stored failure", async () => {
     await submitConfirmation("APPROVED");
     vi.spyOn(fakeChannel, "sendTemplate").mockRejectedValueOnce(
       new Error("Network connection lost."),

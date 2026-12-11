@@ -75,6 +75,11 @@ export class WhatsappNumber implements ChannelCustomer {
   }
 
   missingSetting(): MissingSetting | null {
+    // While a signup or a disconnection awaits the channel, the channel may already
+    // hold the next connection: nothing goes until the copy follows it.
+    if (this.#changing) {
+      return "notConnected";
+    }
     const state = this.#row()?.state;
     if (state === "connected") {
       return null;

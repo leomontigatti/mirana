@@ -177,7 +177,10 @@ the migration was additive.
 The cut-over from the Worker `underthing`, which calls Meta itself, to the Worker
 `mirana` beside underthing's channel (ADR-0019 § Consequences; underthing's README §
 The channel, whose steps 2, 3, 5 and 6 are the channel's). The two Workers bind each
-other, so the order matters. Each step needs the owner's go-ahead.
+other, so the order matters. Each step needs the owner's go-ahead. The channel's
+directory starts empty, which is safe while no practice has a number connected
+(ADR-0018): a number connected before the move signs up again through the channel
+before Meta's callback moves (step 8).
 
 `mirana` is a new Worker: its Durable Objects start empty, so the organization is set
 up again; the auth database is the same, so staff keep their accounts. There is no real

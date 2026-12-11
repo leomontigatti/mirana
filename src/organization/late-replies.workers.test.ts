@@ -584,6 +584,25 @@ describe("a person's reply after the window closed", () => {
     expect((await read()).lateReplies).toEqual([]);
   });
 
+  it("gives a whole chance from when its template was counted sent, though the channel could not tell whether it went", async () => {
+    await handedOffThenClosed();
+    expectOk(await replyAs(world.receptionist));
+    await pauseReopen();
+    vi.setSystemTime(Date.now() + 6 * day);
+    await runDurableObjectAlarm(world.organization);
+    await reopenStatus("approved");
+    vi.spyOn(fakeChannel, "sendTemplate").mockResolvedValueOnce({
+      ok: false,
+      reason: "outcomeUnknown",
+    });
+    await runDurableObjectAlarm(world.organization);
+
+    vi.setSystemTime(Date.now() + 2 * day);
+    await runDurableObjectAlarm(world.organization);
+
+    expect((await read()).lateReplies.map((one) => one.state)).toEqual(["waiting"]);
+  });
+
   it("is not delivered when its template cannot go for the template's whole chance, which is then dropped", async () => {
     await handedOffThenClosed();
     expectOk(await replyAs(world.receptionist));

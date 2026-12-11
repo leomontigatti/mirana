@@ -501,4 +501,17 @@ describe("one change at a time", () => {
     release();
     expect(await first).toEqual({ ok: true });
   });
+
+  it("sends nothing while a signup waits on the channel, which may hold the next number already", async () => {
+    const release = fakeMeta.holdNext();
+    const first = organization.connectWhatsapp(adminCaller, completion());
+    await fakeMeta.received(organization, fakeMeta.requests.length + 1);
+    const created = vi.spyOn(fakeChannel, "createTemplate");
+
+    expect(await callMeta()).toEqual({ ok: false, reason: "notConnected" });
+
+    expect(created).not.toHaveBeenCalled();
+    release();
+    expect(await first).toEqual({ ok: true });
+  });
 });
