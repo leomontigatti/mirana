@@ -23,9 +23,11 @@ const day = 60 * 60 * 24;
 /** Sign-in attempts one client address may make in a minute. */
 export const signInRateLimit = { window: 60, max: 10 };
 
-function createAuth(secret: string, database: D1Database) {
+function createAuth(secret: string, database: D1Database, baseURL: string | undefined) {
   return betterAuth({
     secret,
+    // Production's address; without it Better Auth takes each request's own (dev, tests).
+    baseURL,
     database: drizzleAdapter(drizzle(database), { provider: "sqlite", schema }),
     emailAndPassword: {
       enabled: true,
@@ -82,7 +84,7 @@ export function authFor(env: WorkerEnv): Auth {
     if (!env.BETTER_AUTH_SECRET) {
       throw new Error("Better Auth needs BETTER_AUTH_SECRET");
     }
-    auth = createAuth(env.BETTER_AUTH_SECRET, env.AUTH_DB);
+    auth = createAuth(env.BETTER_AUTH_SECRET, env.AUTH_DB, env.BETTER_AUTH_URL);
     built.set(env, auth);
   }
   return auth;
