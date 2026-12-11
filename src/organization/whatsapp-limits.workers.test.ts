@@ -481,6 +481,7 @@ describe("a hold on the number and what changes it", () => {
 
     expectOk(
       await world.organization.connectWhatsapp(adminCaller, {
+        mode: "cloudApi",
         code: "signup-code",
         phoneNumberId: fakeMeta.signupNumber.phoneNumberId,
         businessAccountId: fakeMeta.signupNumber.businessAccountId,
@@ -499,6 +500,7 @@ describe("a hold on the number and what changes it", () => {
     const release = fakeMeta.holdSignupStep("subscribe");
     const before = fakeMeta.requests.length;
     const connecting = world.organization.connectWhatsapp(adminCaller, {
+      mode: "cloudApi",
       code: "signup-code",
       phoneNumberId: fakeMeta.signupNumber.phoneNumberId,
       businessAccountId: fakeMeta.signupNumber.businessAccountId,

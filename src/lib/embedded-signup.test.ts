@@ -12,8 +12,24 @@ describe("Embedded Signup's message to the page", () => {
   it("reads the number and the account a finished signup connected", () => {
     expect(signupEventOf("https://www.facebook.com", finish)).toEqual({
       kind: "finished",
-      phoneNumberId: "106540352242922",
-      businessAccountId: "102290129340398",
+      finished: {
+        mode: "cloudApi",
+        phoneNumberId: "106540352242922",
+        businessAccountId: "102290129340398",
+      },
+    });
+  });
+
+  it("reads the account of a WhatsApp Business app number, whose number Meta does not name", () => {
+    const appFinish = JSON.stringify({
+      type: "WA_EMBEDDED_SIGNUP",
+      event: "FINISH_WHATSAPP_BUSINESS_APP_ONBOARDING",
+      data: { waba_id: "102290129340398" },
+    });
+
+    expect(signupEventOf("https://www.facebook.com", appFinish)).toEqual({
+      kind: "finished",
+      finished: { mode: "coexistence", businessAccountId: "102290129340398" },
     });
   });
 
@@ -59,14 +75,18 @@ describe("Embedded Signup's message to the page", () => {
 describe("how Embedded Signup ended", () => {
   const finished = {
     kind: "finished",
-    phoneNumberId: "106540352242922",
-    businessAccountId: "102290129340398",
+    finished: {
+      mode: "cloudApi",
+      phoneNumberId: "106540352242922",
+      businessAccountId: "102290129340398",
+    },
   } as const;
 
   it("completes with the code and the number, whichever came first", () => {
     expect(signupOutcomeOf("the-code", finished)).toEqual({
       kind: "completed",
       completion: {
+        mode: "cloudApi",
         code: "the-code",
         phoneNumberId: "106540352242922",
         businessAccountId: "102290129340398",

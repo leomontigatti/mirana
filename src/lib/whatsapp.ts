@@ -10,13 +10,29 @@ export type ConnectionState = (typeof connectionStates)[number];
 
 /** How a number is connected: a new one on the Cloud API alone, or the WhatsApp Business app's kept beside it (the contract's `ConnectionMode`). */
 export const connectionModes = ["cloudApi", "coexistence"] as const;
+export type ConnectionMode = (typeof connectionModes)[number];
 
 /** What Embedded Signup's popup returns, which the Worker completes the connection with. */
-export const signupCompletionSchema = z.object({
-  code: z.string().trim().min(1).max(2048),
-  phoneNumberId: z.string().regex(/^\d{1,32}$/),
-  businessAccountId: z.string().regex(/^\d{1,32}$/),
-});
+const metaId = z.string().regex(/^\d{1,32}$/);
+
+/**
+ * What the signup popup returned (ADR-0020 § Connecting and disconnecting): a
+ * new number names itself; a WhatsApp Business app number's finish names only
+ * the account, whose number the channel reads.
+ */
+export const signupCompletionSchema = z.discriminatedUnion("mode", [
+  z.object({
+    mode: z.literal("cloudApi"),
+    code: z.string().trim().min(1).max(2048),
+    phoneNumberId: metaId,
+    businessAccountId: metaId,
+  }),
+  z.object({
+    mode: z.literal("coexistence"),
+    code: z.string().trim().min(1).max(2048),
+    businessAccountId: metaId,
+  }),
+]);
 
 export type SignupCompletion = z.input<typeof signupCompletionSchema>;
 

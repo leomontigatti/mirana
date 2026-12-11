@@ -31,10 +31,16 @@ vi.mock(import("#/organization/whatsapp-channel.ts"), () => ({
 let organization: OrganizationStub;
 let organizationId: string;
 
+/** What the signup popup returns for the fake Meta's account when the practice shares its WhatsApp Business app's number. */
+function appCompletion() {
+  const { businessAccountId } = fakeMeta.signupNumber;
+  return { mode: "coexistence", code: "signup-code", businessAccountId } as const;
+}
+
 /** What the signup popup returns for the fake Meta's number. */
 function completion() {
   const { phoneNumberId, businessAccountId } = fakeMeta.signupNumber;
-  return { code: "signup-code", phoneNumberId, businessAccountId };
+  return { mode: "cloudApi", code: "signup-code", phoneNumberId, businessAccountId } as const;
 }
 
 const confirmation = {
@@ -96,6 +102,33 @@ describe("connecting the organization's number", () => {
     expect(JSON.stringify(await organization.whatsappSettings(adminCaller))).not.toContain(
       metaBusinessToken,
     );
+  });
+
+  it("connects the WhatsApp Business app's number, named by its account alone, without registering it", async () => {
+    expect(await organization.connectWhatsapp(adminCaller, appCompletion())).toEqual({ ok: true });
+
+    expect(await connection()).toMatchObject({
+      mode: "coexistence",
+      displayNumber: "+54 9 351 555-0100",
+      state: "connected",
+    });
+    expect(await storedConnection()).toMatchObject({
+      mode: "coexistence",
+      phoneNumberId: fakeMeta.signupNumber.phoneNumberId,
+    });
+    expect(fakeMeta.requests.filter((request) => request.url.endsWith("/register"))).toEqual([]);
+  });
+
+  it("keeps the app's number the channel connected when its answer is lost on the way back", async () => {
+    const finish = fakeChannel.finishSignup.bind(fakeChannel);
+    vi.spyOn(fakeChannel, "finishSignup").mockImplementationOnce(async (...args) => {
+      await finish(...args);
+      throw new Error("Network connection lost.");
+    });
+
+    expect(await organization.connectWhatsapp(adminCaller, appCompletion())).toEqual({ ok: true });
+
+    expect(await connection()).toMatchObject({ mode: "coexistence", state: "connected" });
   });
 
   it("calls the channel as the organization, which reaches the connected number's account", async () => {

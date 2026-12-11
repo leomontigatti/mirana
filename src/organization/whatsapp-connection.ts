@@ -241,8 +241,8 @@ export class WhatsappNumber implements ChannelCustomer {
     if (!row) {
       return null;
     }
-    const { displayNumber, messagingLimit, state, failureReason, updatedAt } = row;
-    return { displayNumber, messagingLimit, state, failureReason, updatedAt };
+    const { mode, displayNumber, messagingLimit, state, failureReason, updatedAt } = row;
+    return { mode, displayNumber, messagingLimit, state, failureReason, updatedAt };
   }
 
   /**
@@ -302,7 +302,10 @@ export class WhatsappNumber implements ChannelCustomer {
     // Read before the channel's calls: a hold Meta puts on the new account meanwhile is not this one.
     const heldBefore = activeHold(this.#database, Date.now());
     const finished = await this.#channel
-      .finishSignup(organizationId, { mode: "cloudApi", ...parsed.data })
+      .finishSignup(organizationId, {
+        phoneNumberId: null,
+        ...parsed.data,
+      })
       .catch((error: unknown) => this.#finishedAnyway(organizationId, parsed.data, error));
     if (!finished.ok) {
       // The browser's finish was malformed: the popup's data, as `invalidInput` says.
@@ -319,12 +322,16 @@ export class WhatsappNumber implements ChannelCustomer {
    * otherwise the channel would send from a number the object thinks is not
    * connected. Throws `error` again when the channel has no such connection.
    */
-  async #finishedAnyway(organizationId: string, asked: { phoneNumberId: string }, error: unknown) {
+  async #finishedAnyway(organizationId: string, asked: SignupCompletion, error: unknown) {
     const before = this.#row()?.connectedAt;
     const connection = await this.#channel.connection(organizationId).catch(() => null);
     // Only a connection made by this signup: not one the number had before, failed or not.
+    // A WhatsApp Business app number's finish names only the account.
     if (
-      connection?.phoneNumberId !== asked.phoneNumberId ||
+      !connection ||
+      connection.mode !== asked.mode ||
+      connection.businessAccountId !== asked.businessAccountId ||
+      ("phoneNumberId" in asked && connection.phoneNumberId !== asked.phoneNumberId) ||
       connection.state !== "connected" ||
       connection.connectedAt === before
     ) {

@@ -53,6 +53,7 @@ export async function connectDevNumber(organization: DurableObjectStub<Organizat
     return;
   }
   await organization.connectWhatsapp(admin, {
+    mode: "cloudApi",
     code: "dev-signup",
     phoneNumberId: fakeChannelNumber.phoneNumberId,
     businessAccountId: fakeChannelNumber.businessAccountId,

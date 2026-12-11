@@ -217,9 +217,15 @@ _Avoid_: chatbot, agent, AI
 
 **`whatsappConnection`** — ui: "Conexión de WhatsApp"
 The `organization`'s WhatsApp number on Meta's Cloud API, owned by the
-`organization` and used only through mirana, through which the `assistant` and the
-`organization`'s `template`s reach `patient`s.
+`organization`, through which the `assistant` and the `organization`'s `template`s
+reach `patient`s.
 _Avoid_: WhatsApp account, instance, session, channel
+
+**`connectionMode`** — ui: "Modo"
+How the `whatsappConnection`'s number is used: `cloudApi` (`Un número nuevo`), only
+through mirana, or `coexistence` (`El número de la app de WhatsApp Business`), shared
+with the practice's WhatsApp Business app (ADR-0020).
+_Avoid_: type, kind, plan
 
 **`conversationWindow`** — ui: "Ventana de conversación"
 The 24 hours after a `patient`'s last message, inside which the `assistant` and staff
