@@ -78,7 +78,9 @@ export abstract class OrganizationWhatsapp extends OrganizationRuntime {
 
   /** The events underthing's channel delivers (`src/server/channel-delivery.ts`, ADR-0019). */
   deliverChannelEvents(delivered: readonly ChannelEvent[]) {
-    return this.armingOnWrite(() => storeChannelEvents(this.database, this.cipher, delivered));
+    return this.armingOnWrite(() =>
+      storeChannelEvents(this.database, this.number, this.cipher, delivered),
+    );
   }
 
   /**

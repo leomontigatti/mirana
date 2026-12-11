@@ -7,11 +7,8 @@ import type { OrganizationCipher } from "#/organization/encryption.ts";
 import { applyWaitingChanges, storeMessageChanges } from "#/organization/message-changes.ts";
 import { storePhoneReplies } from "#/organization/phone-replies.ts";
 import { keepRejectedWebhookEvents } from "#/organization/rejected-webhook-events.ts";
-import {
-  failRefusedConnection,
-  organizationIdIn,
-  storeConnectionChange,
-} from "#/organization/whatsapp-connection.ts";
+import { failRefusedConnection, organizationIdIn } from "#/organization/whatsapp-connection.ts";
+import type { WhatsappNumber } from "#/organization/whatsapp-connection.ts";
 import { storeWhatsappEvents } from "#/organization/whatsapp-messages.ts";
 
 // What underthing's channel delivers to the organization (ADR-0019), stored
@@ -32,6 +29,7 @@ const noEvents = {
 
 export async function storeChannelEvents(
   database: Database,
+  number: WhatsappNumber,
   cipherOf: (organizationId: string) => Promise<OrganizationCipher | null>,
   delivered: readonly ChannelEvent[],
 ) {
@@ -67,7 +65,7 @@ export async function storeChannelEvents(
         failRefusedConnection(tx, refused);
       }
       for (const change of connectionChanges) {
-        storeConnectionChange(tx, change);
+        number.storeConnectionChange(tx, change);
       }
     });
   }

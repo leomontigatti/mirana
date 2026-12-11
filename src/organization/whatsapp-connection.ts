@@ -9,7 +9,7 @@ import type { SignupCompletion } from "#/lib/whatsapp.ts";
 import { recordAudit } from "#/organization/audit.ts";
 import { inList } from "#/organization/database.ts";
 import type { Database, Writer } from "#/organization/database.ts";
-import { newestApplied, olderThanApplied, recordApplied } from "#/organization/event-times.ts";
+import { olderThanApplied, recordApplied } from "#/organization/event-times.ts";
 import type { Acting } from "#/organization/members.ts";
 import { notifyAdmins } from "#/organization/notifications.ts";
 import { organization } from "#/organization/schema.ts";
@@ -122,16 +122,16 @@ function changed(row: ConnectionRow, change: ConnectionChange) {
  * no longer comes back from on its own. A number the practice or Meta removed
  * is connected again by signup. The channel delivers no event of an earlier
  * connection; one older than the newest applied is dropped, and one that
- * changes nothing does not count as applied.
+ * changes nothing does not count as applied. Says whether it changed the row.
  */
-export function storeConnectionChange(tx: Writer, change: ConnectionChange) {
+function storeConnectionChange(tx: Writer, change: ConnectionChange) {
   const row = tx.select().from(whatsappConnection).get();
   if (!row || olderThanApplied(tx, "connection", change.at)) {
-    return;
+    return false;
   }
   const after = changed(row, change);
-  if (!after) {
-    return;
+  if (!after || (after.state === row.state && after.failureReason === row.failureReason)) {
+    return false;
   }
   recordApplied(tx, "connection", change.at);
   tx.update(whatsappConnection).set(after).run();
@@ -147,6 +147,7 @@ export function storeConnectionChange(tx: Writer, change: ConnectionChange) {
       waiting: waitingCount(tx, { until: null }),
     });
   }
+  return true;
 }
 
 /**
@@ -159,6 +160,8 @@ export class WhatsappNumber implements ChannelCustomer {
   readonly #database: Database;
   readonly #channel: WhatsappChannel;
   #changing = false;
+  /** The leavings and returns applied since the object started, which no call outlives. */
+  #changesApplied = 0;
 
   constructor(database: Database, channel: WhatsappChannel) {
     this.#database = database;
@@ -190,11 +193,19 @@ export class WhatsappNumber implements ChannelCustomer {
     return this.#row()?.businessAccountId ?? null;
   }
 
+  /**
+   * The number left the channel or came back to it, as `storeConnectionChange`
+   * says; counted, so an answer to a call made before is known to be older.
+   */
+  storeConnectionChange(tx: Writer, change: ConnectionChange) {
+    if (storeConnectionChange(tx, change)) {
+      this.#changesApplied += 1;
+    }
+  }
+
   heldConnection() {
     const row = this.#row();
-    return row
-      ? { connectedAt: row.connectedAt, changedAt: newestApplied(this.#database, "connection") }
-      : null;
+    return row ? { connectedAt: row.connectedAt, changesApplied: this.#changesApplied } : null;
   }
 
   notConnectedAtChannel(reason: "notConnected" | "connectionFailed", held: HeldConnection | null) {
@@ -203,7 +214,7 @@ export class WhatsappNumber implements ChannelCustomer {
     }
     this.#database.transaction((tx) => {
       // The number left or came back while the call was out: the answer is older.
-      if (newestApplied(tx, "connection") !== held.changedAt) {
+      if (this.#changesApplied !== held.changesApplied) {
         return;
       }
       tx.update(whatsappConnection)

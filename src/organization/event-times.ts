@@ -32,7 +32,7 @@ export function numberThing(event: WhatsappNumberEvent) {
 }
 
 /** The newest Meta time applied to `thing`, or `0` when none was. */
-export function newestApplied(tx: Writer, thing: string) {
+function newestApplied(tx: Writer, thing: string) {
   return (
     tx.select({ at: eventTime.at }).from(eventTime).where(eq(eventTime.thing, thing)).get()?.at ?? 0
   );

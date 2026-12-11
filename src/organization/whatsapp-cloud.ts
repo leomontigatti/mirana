@@ -41,8 +41,8 @@ export interface ChannelCustomer {
 export interface HeldConnection {
   /** When it was made, which names it. */
   connectedAt: number;
-  /** Meta's time of the newest leaving or return applied to it, `0` with none. */
-  changedAt: number;
+  /** How many leavings and returns the copy had applied. */
+  changesApplied: number;
 }
 
 export interface TemplateMessage {

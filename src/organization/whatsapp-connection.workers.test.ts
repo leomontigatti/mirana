@@ -732,6 +732,48 @@ describe("the number leaving the channel (ADR-0020 § Connecting and disconnecti
     expect(await connection()).toMatchObject({ state: "connected" });
   });
 
+  it("keeps a number that left and came back within one second while a call was out", async () => {
+    await deliver(
+      { kind: "accountOffboarded", at: 10 * second },
+      { kind: "accountReconnected", at: 10 * second },
+    );
+    let answer: (refusal: NotConnected) => void = () => {};
+    vi.spyOn(fakeChannel, "templateNames").mockReturnValueOnce(
+      new Promise<NotConnected>((resolve) => {
+        answer = resolve;
+      }),
+    );
+
+    await inObject(organization, async (instance) => {
+      const asked = instance.editTemplate(adminCaller, confirmation);
+      expectOk(
+        await instance.deliverChannelEvents([
+          { kind: "accountOffboarded", at: 10 * second },
+          { kind: "accountReconnected", at: 10 * second },
+        ]),
+      );
+      answer({ ok: false, reason: "connectionFailed" });
+      expect(await asked).toEqual({ ok: false, reason: "connectionFailed" });
+    });
+
+    expect(await connection()).toMatchObject({ state: "connected" });
+  });
+
+  it("takes Meta's reason for a removal that comes after a repeat of it", async () => {
+    await deliver(
+      { kind: "partnerRemoved", reason: null, initiatedBy: "USER", at: 10 * second },
+      { kind: "partnerRemoved", reason: null, initiatedBy: "USER", at: 30 * second },
+      {
+        kind: "partnerRemoved",
+        reason: "ACCOUNT_DISCONNECTED",
+        initiatedBy: "USER",
+        at: 20 * second,
+      },
+    );
+
+    expect(await connection()).toMatchObject({ failureReason: "ACCOUNT_DISCONNECTED" });
+  });
+
   it("forgets why it left once an admin disconnects it", async () => {
     await deliver({ kind: "accountOffboarded", at: 10 * second });
     expectOk(await organization.disconnectWhatsapp(adminCaller));
