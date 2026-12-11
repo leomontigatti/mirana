@@ -147,7 +147,7 @@ Scripts that call `scripts/*.ts` run under `tsx`.
   under `src/server/auth-migrations`. Offline. Commit what it writes, and never edit a
   migration that is already on `main`.
 - `auth:migrate` applies `src/server/auth-migrations` to the local `AUTH_DB` D1 database
-  in `.wrangler/state/` (`wrangler d1 migrations apply underthing-auth --local`), for
+  in `.wrangler/state/` (`wrangler d1 migrations apply AUTH_DB --local`), for
   `pnpm dev` with `BETTER_AUTH_SECRET` ([local-development.md](./local-development.md#signing-in-for-real)).
 - `setup:organization` ⚠️ runs `scripts/setup-organization.ts`: creates an organization,
   its office and its first admin, with `--url <worker url> --organization "<name>"

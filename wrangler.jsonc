@@ -38,8 +38,8 @@
   "d1_databases": [
     {
       "binding": "AUTH_DB",
-      "database_name": "underthing-auth",
-      "database_id": "0797a004-644a-40a6-aa15-026ddafc73f4",
+      "database_name": "mirana-auth",
+      "database_id": "ffdb5ee0-d463-457b-bf11-e28e0cd46d65",
       "migrations_dir": "src/server/auth-migrations",
     },
   ],

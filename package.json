@@ -48,7 +48,7 @@
     "prepare": "vp config --no-agent || true",
     "organization:generate": "node node_modules/drizzle-kit/bin.cjs generate --config drizzle.organization.config.ts --name organization",
     "auth:generate": "node node_modules/drizzle-kit/bin.cjs generate --config drizzle.auth.config.ts --name auth",
-    "auth:migrate": "wrangler d1 migrations apply underthing-auth --local",
+    "auth:migrate": "wrangler d1 migrations apply AUTH_DB --local",
     "test:workers": "vp test --run --project workers --project workers-auth"
   },
   "dependencies": {
