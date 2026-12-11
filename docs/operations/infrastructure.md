@@ -83,7 +83,14 @@ configuration, the webhook's verify token and every practice's token are the cha
 A practice connects its number from the WhatsApp `Configuración`'s `Conectar número`,
 which the channel finishes; mirana keeps a copy of the connection the channel answered
 (`src/organization/whatsapp-connection.ts`). Connecting a real practice needs Meta's App
-Review passed.
+Review passed. `El número de la app de WhatsApp Business` (coexistence) needs it even for
+a test: Meta offers it only to a Tech Provider or Solution Partner
+([Onboard WhatsApp Business app users](https://developers.facebook.com/documentation/business-messaging/whatsapp/embedded-signup/onboarding-business-app-users),
+§ Requirements), and the app becomes a Tech Provider when App Review grants advanced access
+to `whatsapp_business_messaging` and `whatsapp_business_management`. Until then Meta's
+signup refuses the number, saying the partner's app is not set up to connect WhatsApp
+Business app numbers. While the app is in development mode, `Un número nuevo` works for
+anyone with a role on the app.
 
 Voice notes are transcribed with Whisper (`@cf/openai/whisper-large-v3-turbo`) on
 Workers AI, through the `AI` binding in `wrangler.jsonc`
@@ -225,9 +232,10 @@ patient data to carry over.
    connect a test number from WhatsApp `Configuración` as `Un número nuevo` and check that
    a message reaches it, that a patient's reply shows in `Conversaciones`, and that
    removing the app from the test business disconnects the number in `Configuración` (the
-   channel's step 6). With that number disconnected, connect a test WhatsApp Business
-   app's number as `El número de la app de WhatsApp Business`: check that a reply typed on
-   that phone shows in its conversation and holds it.
+   channel's step 6). Once App Review has passed (§ Worker secrets: coexistence needs it),
+   with that number disconnected, connect a test WhatsApp Business app's number as
+   `El número de la app de WhatsApp Business`: check that a reply typed on that phone
+   shows in its conversation and holds it. Step 10 does not wait for this check.
 10. **Retire the old Worker** once nothing reaches it: `pnpm exec wrangler delete --name
     underthing`, then check in the dashboard that the Worker and its Durable Object
     namespaces are gone. Its Meta secrets go with it; the D1 database stays.
