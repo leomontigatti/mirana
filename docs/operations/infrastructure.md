@@ -63,19 +63,14 @@ that needs them: `pnpm exec wrangler d1 migrations apply AUTH_DB --remote`.
 
 The database was `underthing-auth` until 2026-12-11. D1 cannot rename a database, so
 `mirana-auth` was created, given the migrations, and loaded with the old one's rows,
-users first because the other tables reference them, which keeps every id and session.
-Until the deploy that switches the binding, the Worker still writes to
-`underthing-auth`, and the switch carries those writes over in one direction:
-
-1. Before the deploy, save `mirana-auth`'s `user`, `account`, `session` and
-   `verification` rows: the copy as it was made, since nothing writes to it yet.
-2. Deploy, then compare `underthing-auth`'s rows with that saved copy, not with the live
-   `mirana-auth`, which staff are writing to by then. What differs was written in
-   between. Apply only that to `mirana-auth`: a new or changed row, or a deleted one, such
-   as a sign-out. Where the live `mirana-auth` row differs from the saved copy too, both
-   databases wrote it: keep `mirana-auth`'s. Never copy anything from `mirana-auth` back.
-3. Check that an existing session still signs in, then delete `underthing-auth` and the
-   saved rows, and change this paragraph to say it was done.
+users first because the other tables reference them, which kept every id and session.
+Before the deploy that switched the binding, `mirana-auth`'s `user`, `account`,
+`session` and `verification` rows were saved. After it, `underthing-auth` was compared
+with that saved copy, not with the live `mirana-auth`; nothing had been written in
+between, so nothing was carried over. An existing session still signed in, and
+`underthing-auth` was deleted. A later move like it: carry the gap's writes one way,
+from the old database against the saved copy, deletions included, and keep the new
+database's row where both changed.
 
 Passwords: mirana's own checks (`src/lib/password-change.ts`) and Better Auth's
 limits are both 8 to 72; change them together. A password in a known breach is refused
@@ -200,8 +195,8 @@ start; a migration on `main` is never edited.
 Rollback: `pnpm exec wrangler rollback` returns to the previous version. An object
 that already ran a newer migration keeps its schema, so a rollback is only safe when
 the migration was additive. Never roll back past the deploy that moved the auth database
-to `mirana-auth` (§ The auth database): the older version signs in against
-`underthing-auth`, which misses every change made since.
+to `mirana-auth` (§ The auth database): the older version binds `underthing-auth`,
+which is deleted.
 
 ## Moving to the Worker mirana
 
