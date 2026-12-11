@@ -58,15 +58,24 @@ function conversationBy(tx: Writer, column: "phone" | "userId", value: string | 
  * The conversation with `user`, created on their first message: found by
  * Meta's user id first, then by phone (ADR-0020 § Who a message is from). An
  * event that names both fills in the one the conversation lacks, unless
- * another conversation has it already: the two stay apart.
+ * another conversation has it already: the two stay apart. A phone another
+ * user id had is a recycled number: the new user's conversation starts without
+ * it, so it goes to reception, and sees nothing of the old one's.
  */
 export function conversationWith(tx: Writer, user: NamedUser): string {
-  const found =
-    conversationBy(tx, "userId", user.userId) ?? conversationBy(tx, "phone", user.phone);
+  const byPhone = conversationBy(tx, "phone", user.phone);
+  // A phone another user id had is a recycled number: its conversation is not this user's.
+  const recycled =
+    user.userId !== null && Boolean(byPhone?.userId) && byPhone?.userId !== user.userId;
+  const found = conversationBy(tx, "userId", user.userId) ?? (recycled ? undefined : byPhone);
   if (!found) {
     return tx
       .insert(conversation)
-      .values({ phone: user.phone, userId: user.userId, username: user.username ?? null })
+      .values({
+        phone: recycled ? null : user.phone,
+        userId: user.userId,
+        username: user.username ?? null,
+      })
       .returning({ id: conversation.id })
       .get().id;
   }

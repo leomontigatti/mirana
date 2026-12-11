@@ -155,6 +155,21 @@ describe("finding a user's conversation", () => {
     );
   });
 
+  it("gives a recycled number's new user a conversation of their own, without the phone", async () => {
+    await deliver(message(user({ phone, userId: "AR.previous" })));
+
+    await deliver(message(user({ phone, userId })));
+
+    const stored = await conversations();
+    expect(stored).toHaveLength(2);
+    expect(stored).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ phone, userId: "AR.previous" }),
+        expect.objectContaining({ phone: null, userId }),
+      ]),
+    );
+  });
+
   it("stores a reply typed on the phone to a user named by id alone in their conversation", async () => {
     await deliver(message(user({ userId })));
 

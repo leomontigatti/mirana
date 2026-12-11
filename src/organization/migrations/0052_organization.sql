@@ -1,4 +1,8 @@
-PRAGMA foreign_keys=OFF;--> statement-breakpoint
+-- Edited by hand from drizzle-kit's output: the object's storage refuses
+-- `PRAGMA foreign_keys` and migrates inside a transaction, so the rebuild
+-- defers the foreign key checks instead, as in 0020; and the copy reads only
+-- the columns the old table has.
+PRAGMA defer_foreign_keys = on;--> statement-breakpoint
 CREATE TABLE `__new_conversation` (
 	`id` text PRIMARY KEY NOT NULL,
 	`phone` text,
@@ -20,6 +24,6 @@ CREATE TABLE `__new_conversation` (
 INSERT INTO `__new_conversation`("id", "phone", "assistant_due_at", "turn_claimed_until", "misunderstandings", "failed_turns", "held_by", "held_by_phone", "held_until", "created_at", "updated_at") SELECT "id", "phone", "assistant_due_at", "turn_claimed_until", "misunderstandings", "failed_turns", "held_by", "held_by_phone", "held_until", "created_at", "updated_at" FROM `conversation`;--> statement-breakpoint
 DROP TABLE `conversation`;--> statement-breakpoint
 ALTER TABLE `__new_conversation` RENAME TO `conversation`;--> statement-breakpoint
-PRAGMA foreign_keys=ON;--> statement-breakpoint
+PRAGMA defer_foreign_keys = off;--> statement-breakpoint
 CREATE UNIQUE INDEX `conversation_phone_unique` ON `conversation` (`phone`);--> statement-breakpoint
 CREATE UNIQUE INDEX `conversation_user_id_unique` ON `conversation` (`user_id`);
