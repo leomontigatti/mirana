@@ -61,13 +61,20 @@ creates its own with `pnpm exec wrangler d1 create mirana-auth` and puts the id 
 prints there. Apply the migrations (`src/server/auth-migrations/`) before the deploy
 that needs them: `pnpm exec wrangler d1 migrations apply AUTH_DB --remote`.
 
-Until 2026-12-11 the database was `underthing-auth`. D1 cannot rename a database, so
+The database was `underthing-auth` until 2026-12-11. D1 cannot rename a database, so
 `mirana-auth` was created, given the migrations, and loaded with the old one's rows,
-users first because the other tables reference them. Ids and sessions carried over.
-After the deploy that switched the binding, the two databases' `user`, `account`,
-`session` and `verification` rows were compared in full, so a password change or a
-sign-out made in between would have shown, and an existing session still signed in.
-Only then was `underthing-auth` deleted.
+users first because the other tables reference them, which keeps every id and session.
+Until the deploy that switches the binding, the Worker still writes to
+`underthing-auth`, and the switch carries those writes over in one direction:
+
+1. Before the deploy, save `mirana-auth`'s `user`, `account`, `session` and
+   `verification` rows: the copy as it was made, since nothing writes to it yet.
+2. Deploy, then compare `underthing-auth`'s rows with that saved copy, not with the live
+   `mirana-auth`, which staff are writing to by then. What differs was written in
+   between. Apply only that to `mirana-auth`: a new or changed row, or a deleted one, such
+   as a sign-out. Never copy anything from `mirana-auth` back.
+3. Check that an existing session still signs in, then delete `underthing-auth` and the
+   saved rows, and change this paragraph to say it was done.
 
 Passwords: mirana's own checks (`src/lib/password-change.ts`) and Better Auth's
 limits are both 8 to 72; change them together. A password in a known breach is refused

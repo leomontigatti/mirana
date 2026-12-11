@@ -58,7 +58,8 @@ With `BETTER_AUTH_SECRET` in `.env.local` (any long random string, from
 `openssl rand -base64 32`), `pnpm dev` signs in through Better Auth on `/ingresar`, with
 email and password, against a local D1 database in `.wrangler/state/`
 (`src/server/auth.ts`). Create its tables once, again after a migration, and again when
-the `database_id` in `wrangler.jsonc` changes, since Wrangler keeps a local database per id:
+the `database_id` in `wrangler.jsonc` changes: Wrangler keeps a local database per id, so
+the new one starts empty and the seed below gives its accounts the default password again:
 
 ```sh
 pnpm auth:migrate                  # applies src/server/auth-migrations/ to the local D1
