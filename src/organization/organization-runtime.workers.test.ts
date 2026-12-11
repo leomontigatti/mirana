@@ -103,7 +103,7 @@ describe("with a booking confirmation queued", () => {
     expect(await alarmOf(world.organization)).toBe(dueAt);
   });
 
-  it("keeps the alarm through a number change the channel failed, which an alarm ran during", async () => {
+  it("keeps an alarm through a number change the channel failed, even one that fired during it", async () => {
     let fail = (_error: Error) => {};
     vi.spyOn(fakeChannel, "disconnect").mockReturnValueOnce(
       new Promise((_resolve, reject) => {
@@ -114,13 +114,14 @@ describe("with a booking confirmation queued", () => {
     // On the instance: a throw across RPC fails the run (`inObject`).
     await runInDurableObject<Organization, void>(world.organization, async (instance, state) => {
       const disconnecting = instance.disconnectWhatsapp(adminCaller);
-      await instance.alarm();
       expect(await state.storage.getAlarm()).toBe(dueAt);
+      // The platform clears an alarm as it fires it.
+      await state.storage.deleteAlarm();
+      await instance.alarm();
+      expect(await state.storage.getAlarm()).not.toBeNull();
       fail(new Error("The channel is down"));
       await expect(disconnecting).rejects.toThrow("The channel is down");
     });
-
-    expect(await alarmOf(world.organization)).toBe(dueAt);
   });
 
   it("leaves the alarm as it was after reading the calendar", async () => {

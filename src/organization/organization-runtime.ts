@@ -50,6 +50,9 @@ const jobs: readonly Job[] = [
 /** The least the alarm waits after a job threw. */
 const afterFailureMs = 60_000;
 
+/** How soon the alarm looks again when it fired while the number was changing. */
+const changingRetryMs = 60_000;
+
 /**
  * What the organization's object runs on, under its RPC methods
  * (`organization.ts`): its SQLite storage, migrated before any call; the
@@ -164,11 +167,15 @@ export abstract class OrganizationRuntime extends DurableObject {
   /**
    * Sets the alarm to the earliest due item, no earlier than `#failedUntil`, or
    * clears it when nothing waits on time. While the number changes nothing is
-   * due, so the alarm stays as it was: a change that fails writes nothing that
-   * would set it again.
+   * due, and a change that fails writes nothing that would set the alarm
+   * again: it stays as it was, or, when it just fired, looks again shortly
+   * (the platform reads no alarm inside the handler of the one that fired).
    */
   async #armAlarm() {
     if (this.number.changing) {
+      if ((await this.ctx.storage.getAlarm()) === null) {
+        await this.ctx.storage.setAlarm(Date.now() + changingRetryMs);
+      }
       return;
     }
     const services = this.#jobServices();
