@@ -72,7 +72,8 @@ Until the deploy that switches the binding, the Worker still writes to
 2. Deploy, then compare `underthing-auth`'s rows with that saved copy, not with the live
    `mirana-auth`, which staff are writing to by then. What differs was written in
    between. Apply only that to `mirana-auth`: a new or changed row, or a deleted one, such
-   as a sign-out. Never copy anything from `mirana-auth` back.
+   as a sign-out. Where the live `mirana-auth` row differs from the saved copy too, both
+   databases wrote it: keep `mirana-auth`'s. Never copy anything from `mirana-auth` back.
 3. Check that an existing session still signs in, then delete `underthing-auth` and the
    saved rows, and change this paragraph to say it was done.
 
