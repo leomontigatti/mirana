@@ -25,7 +25,7 @@ import {
 } from "#/organization/organization.test-support.ts";
 import { lateReply } from "#/organization/late-reply-schema.ts";
 import type { Caller } from "#/organization/members.ts";
-import { conversation, outboxMessage, whatsappMessage } from "#/organization/whatsapp-schema.ts";
+import { outboxMessage, whatsappMessage } from "#/organization/whatsapp-schema.ts";
 
 // A person's reply written after the conversation's window closed
 // (docs/domain/assistant.md § Handoff), through the object's methods and its
@@ -286,10 +286,26 @@ describe("a person's reply after the window closed", () => {
   });
 
   it("sends its reopen template to the user id Meta named the patient by, which follows them to a new number", async () => {
-    await handedOffThenClosed();
-    await inStorage(world.organization, (database) =>
-      database.update(conversation).set({ userId: "AR.martina" }).run(),
+    // Meta names Martina by her user id too, which the conversation learns.
+    expectOk(
+      await world.organization.storeWhatsappEvents({
+        messages: [
+          {
+            whatsappId: "wamid.named",
+            from: { phone: martinaPhone, userId: "AR.martina", username: null },
+            sentAt: Date.now(),
+            type: "text",
+            text: "soy Martina",
+            payload: "{}",
+          },
+        ],
+        statuses: [],
+        templateStatuses: [],
+        templateCategories: [],
+        numberEvents: [],
+      }),
     );
+    await handedOffThenClosed();
 
     expect(expectOk(await replyAs(world.receptionist))).toEqual({ ok: true, held: true });
     await runDurableObjectAlarm(world.organization);

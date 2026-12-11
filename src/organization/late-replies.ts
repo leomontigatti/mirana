@@ -139,7 +139,8 @@ function reachedIds(tx: Writer, phone: string) {
 
 /**
  * The queued reopen template `outboxId` as it would go now (`outbox.ts`): to
- * its conversation's number, greeting the patients who accept WhatsApp;
+ * whom its conversation's replies go (`recipientOf`), greeting the patients
+ * its phone reaches who accept WhatsApp;
  * dropped when the patient wrote meanwhile, so the replies go without it, or
  * when no patient is left to send it to. `null` once it is not queued.
  */
