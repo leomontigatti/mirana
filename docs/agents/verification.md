@@ -32,13 +32,14 @@ When the launch fails, check in this order:
   browser suite (`pnpm test:e2e`) always runs on the dev sign-in.
 - **Port in use**: `pnpm dev:stop` stops this worktree's own server; a port held by another
   worktree's server is that thread's, so leave it.
-- **`node`, `pnpm` or `playwright-cli` not found**: the `SessionStart` warning names it; the user
-  fixes [PATH](./agent-configuration.md#the-agent-shells-path).
+- **`node` or `pnpm` not found**: the `SessionStart` warning names it; the user fixes
+  [PATH](./agent-configuration.md#the-agent-shells-path).
 
 ## Drive
 
-Drive with the Playwright CLI, `playwright-cli`. It is installed globally with
-a headless Chromium. Its scratch files go to `.playwright-cli/`, which is gitignored.
+Drive the system's Google Chrome with the Playwright CLI, a dev dependency:
+`pnpm exec playwright-cli`.
+Its scratch files go to `.playwright-cli/`, which is gitignored.
 
 - The design width is 1440 × 900; check the touched screen at 1280 too when it has a table or a
   dense row.
@@ -49,15 +50,16 @@ a headless Chromium. Its scratch files go to `.playwright-cli/`, which is gitign
   `playwright-cli` until `dialog-accept`. A `run-code` script that leaves such a form works in a
   new tab.
 
-1. `playwright-cli -s=<name> open "http://localhost:<port>/<path>"`, then `resize 1440 900`.
+1. `pnpm exec playwright-cli -s=<name> open "http://localhost:<port>/<path>"`, then
+   `resize 1440 900`.
 2. Drive with `goto`, `click`, `fill`, `select`, `press`, and confirm with `snapshot` (or
    `find "<text>"`). Assert on the snapshot; it is what the page exposes.
 3. Diagnose with `console` for errors, `requests` then `request <n>` for the network.
 4. Capture with `screenshot --filename=.playwright-cli/<what>-before.png` (`-reference` for an
    approved prototype variant, and `-after`).
 
-Quote any URL with a query string so the shell does not expand it. If `playwright-cli` is
-missing, stop and tell the user.
+Quote any URL with a query string so the shell does not expand it. No CLI: run `pnpm install`;
+no Chrome: stop and tell the user.
 
 ## Evidence
 
@@ -92,7 +94,7 @@ How the shared `prototype` skill's UI branch runs here.
 - `pnpm dev:stop` stops this worktree's dev server, found by its port and working directory.
   Never `pkill -f`.
 - Close each T3 preview tab (`t3_preview_close`) and `playwright-cli` session
-  (`playwright-cli -s=<name> close`) you opened: each holds a Chromium.
+  (`pnpm exec playwright-cli -s=<name> close`) you opened: each holds a Chromium.
 
 ## Feature map
 
@@ -218,7 +220,7 @@ As an admin, with more patients than a page holds, `/pacientes` pages with `Sigu
 
 Paths: `src/components/form-page.tsx`.
 
-As an admin, change a field in `/personal/nueva` or an office's page: `Descartar cambios` shows and asks before discarding. `Volver`, the sidebar and the browser's back ask too. While saving, the submit button shows a spinner and every button is disabled; a save goes back. With the save held slow (`playwright-cli run-code` delaying `**/_serverFn/**`), click a sidebar link while it runs, coming from the list and from a fresh load: the link's page opens once loaded, never the form or the list again, and no spinner stays. For the save that ends on another record: load patient B's `Editar`, reach patient A's `Editar` from it by clicking (sidebar `Pacientes`, the patient, `Editar`), hold A's save the same way, and jump back by history to B's (`history.go(-3)`, `Descartar cambios` when asked): B's page stays once the save ends. Reach A by clicking: with both pages opened by URL, the history jump is a full page load, which passes without the fix. A person's `Asignar` stays and shows `Listo`. Submit `/personal/nueva` empty: each error sits under its field, focus lands on the first one, and nothing shows above the form; an email already in use shows under `Correo`. A form's `Volver` and submit share one row at any width that fits them (an office's `Volver` and `Guardar` at 390 wide); at 390 an edited template's `Descartar cambios` and `Guardar y enviar a Meta` wrap under `Volver`, with no sideways scroll; at 1440 the three share one row.
+As an admin, change a field in `/personal/nueva` or an office's page: `Descartar cambios` shows and asks before discarding. `Volver`, the sidebar and the browser's back ask too. While saving, the submit button shows a spinner and every button is disabled; a save goes back. With the save held slow (`pnpm exec playwright-cli run-code` delaying `**/_serverFn/**`), click a sidebar link while it runs, coming from the list and from a fresh load: the link's page opens once loaded, never the form or the list again, and no spinner stays. For the save that ends on another record: load patient B's `Editar`, reach patient A's `Editar` from it by clicking (sidebar `Pacientes`, the patient, `Editar`), hold A's save the same way, and jump back by history to B's (`history.go(-3)`, `Descartar cambios` when asked): B's page stays once the save ends. Reach A by clicking: with both pages opened by URL, the history jump is a full page load, which passes without the fix. A person's `Asignar` stays and shows `Listo`. Submit `/personal/nueva` empty: each error sits under its field, focus lands on the first one, and nothing shows above the form; an email already in use shows under `Correo`. A form's `Volver` and submit share one row at any width that fits them (an office's `Volver` and `Guardar` at 390 wide); at 390 an edited template's `Descartar cambios` and `Guardar y enviar a Meta` wrap under `Volver`, with no sideways scroll; at 1440 the three share one row.
 
 ### A UI component
 

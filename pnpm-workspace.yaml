@@ -40,6 +40,9 @@ updateConfig:
 # approved all or none, most are of no use here, and the ones that are get
 # installed one by one (docs/agents/agent-configuration.md).
 permissions:
+  # Its skill teaches the commands docs/agents/verification.md already gives.
+  "@playwright/cli":
+    skills: false
   "@tanstack/ai":
     skills: false
   "@tanstack/react-router":
