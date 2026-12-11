@@ -295,6 +295,11 @@ export class WhatsappNumber implements ChannelCustomer {
     if (!parsed.success) {
       return { ok: false, reason: "invalidInput" } as const;
     }
+    // A practice changes how its number is used only by disconnecting it first (ADR-0020).
+    const row = this.#row();
+    if (row?.state === "connected" && row.mode !== parsed.data.mode) {
+      return { ok: false, reason: "modeChanges" } as const;
+    }
     const organizationId = organizationIdIn(this.#database);
     if (!organizationId || !(await this.launch())) {
       return { ok: false, reason: "signupNotConfigured" } as const;

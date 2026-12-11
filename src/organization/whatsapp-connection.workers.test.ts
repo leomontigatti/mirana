@@ -131,6 +131,49 @@ describe("connecting the organization's number", () => {
     expect(await connection()).toMatchObject({ mode: "coexistence", state: "connected" });
   });
 
+  it("connects the app's number in place of a new one only once that one is disconnected", async () => {
+    expectOk(await organization.connectWhatsapp(adminCaller, completion()));
+
+    expect(await organization.connectWhatsapp(adminCaller, appCompletion())).toEqual({
+      ok: false,
+      reason: "modeChanges",
+    });
+    expect(await connection()).toMatchObject({ mode: "cloudApi", state: "connected" });
+
+    expectOk(await organization.disconnectWhatsapp(adminCaller));
+    expect(await organization.connectWhatsapp(adminCaller, appCompletion())).toEqual({ ok: true });
+    expect(await connection()).toMatchObject({ mode: "coexistence" });
+  });
+
+  it("refuses the app's number when the account Meta signed up has no number", async () => {
+    expect(
+      await organization.connectWhatsapp(adminCaller, {
+        ...appCompletion(),
+        businessAccountId: "999999999999999",
+      }),
+    ).toEqual({ ok: false, reason: "numberNotInAccount" });
+    expect(await connection()).toBeNull();
+  });
+
+  it("does not take a new number the channel connected for the app's number a lost answer asked for", async () => {
+    const finish = fakeChannel.finishSignup.bind(fakeChannel);
+    vi.spyOn(fakeChannel, "finishSignup").mockImplementationOnce(async (customerId, asked) => {
+      await finish(customerId, {
+        ...completion(),
+        ...asked,
+        mode: "cloudApi",
+        phoneNumberId: fakeMeta.signupNumber.phoneNumberId,
+      });
+      throw new Error("Network connection lost.");
+    });
+
+    await inObject(organization, (instance) =>
+      expect(instance.connectWhatsapp(adminCaller, appCompletion())).rejects.toThrow(
+        "Network connection lost.",
+      ),
+    );
+  });
+
   it("calls the channel as the organization, which reaches the connected number's account", async () => {
     expectOk(await organization.connectWhatsapp(adminCaller, completion()));
     fakeMeta.requests = [];

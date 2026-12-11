@@ -136,15 +136,18 @@ class FakeChannel implements WhatsappChannel {
       throw new Error("The fake channel misses a signup setting: check signupLaunch() first");
     }
     const { code, businessAccountId } = finish;
-    const phoneNumberId = numberOf(finish);
-    if (!code.trim() || phoneNumberId === null || !/^\d+$/.test(businessAccountId)) {
+    if (malformed(finish)) {
       return { ok: false, reason: "invalidFinish" };
     }
-    if ((this.#numbers.get(phoneNumberId) ?? customerId) !== customerId) {
-      return { ok: false, reason: "numberTaken" };
+    const phoneNumberId = numberOf(finish);
+    if (phoneNumberId === null) {
+      // The channel reads the app's number from the account, with the token the code gives.
+      const exchanged = await signup.exchangeCode(code);
+      return exchanged.ok ? { ok: false, reason: "numberNotInAccount" } : exchanged;
     }
-    if ((this.#accounts.get(businessAccountId) ?? customerId) !== customerId) {
-      return { ok: false, reason: "accountTaken" };
+    const taken = this.#taken(customerId, phoneNumberId, businessAccountId);
+    if (taken) {
+      return { ok: false, reason: taken };
     }
     const exchanged = await signup.exchangeCode(code);
     if (!exchanged.ok) {
@@ -186,6 +189,16 @@ class FakeChannel implements WhatsappChannel {
     this.#accounts.set(businessAccountId, customerId);
     const { token: _token, ...shown } = connection;
     return { ok: true, connection: shown };
+  }
+
+  /** Which of the number and the account another customer holds, if either. */
+  #taken(customerId: string, phoneNumberId: string, businessAccountId: string) {
+    if ((this.#numbers.get(phoneNumberId) ?? customerId) !== customerId) {
+      return "numberTaken";
+    }
+    return (this.#accounts.get(businessAccountId) ?? customerId) !== customerId
+      ? "accountTaken"
+      : null;
   }
 
   async #register(signup: ReturnType<typeof metaSignupFor>, token: string, phoneNumberId: string) {
@@ -295,7 +308,15 @@ class FakeChannel implements WhatsappChannel {
   }
 }
 
-/** The number a message goes to: mirana sends by phone until conversations are keyed by user id. */
+/** A finish the popup could not have sent: no code, a new number not named, or an account id that is not Meta's. */
+function malformed(finish: Parameters<WhatsappChannel["finishSignup"]>[1]) {
+  return (
+    !finish.code.trim() ||
+    (finish.mode === "cloudApi" && finish.phoneNumberId === null) ||
+    !/^\d+$/.test(finish.businessAccountId)
+  );
+}
+
 /**
  * The number a signup connects: the one a new number's finish names, or for
  * the WhatsApp Business app's, whose finish names only the account, the fake
@@ -309,6 +330,7 @@ function numberOf(finish: Parameters<WhatsappChannel["finishSignup"]>[1]) {
   return finish.businessAccountId === businessAccountId ? phoneNumberId : null;
 }
 
+/** The phone a message goes to over Meta's Graph API, which the fake stands on: one by user id is kept apart. */
 function phoneOf(to: Recipient) {
   if (!("phone" in to)) {
     throw new Error("The fake channel sends by phone only");

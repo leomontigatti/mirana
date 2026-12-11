@@ -90,6 +90,7 @@ const refusalMessages = {
   numberTaken: "Ese número ya está conectado a otra organización.",
   accountTaken: "Esa cuenta de WhatsApp Business ya está conectada a otra organización.",
   alreadyChanging: "Otro administrador está cambiando el número. Esperá y recargá la página.",
+  modeChanges: "Para conectar el número de otra forma, desconectá primero el que está conectado.",
   notConnected: "No hay un número conectado.",
   metaRefused: "Meta rechazó la conexión.",
   signupFailed: "No se pudo completar el registro en Meta.",
@@ -152,8 +153,14 @@ export function NumberSection({ settings }: { settings: Settings }) {
   const connected = connection?.state === "connected";
   const { action, connect, loadAhead } = useConnect(signup);
   const [confirming, setConfirming] = useState(false);
-  // Neither picked: the practice chooses how the number is used (ADR-0020).
+  // Neither picked: the practice chooses how the number is used (ADR-0020),
+  // again each time the choice shows after a number was connected.
   const [mode, setMode] = useState<ConnectionMode | null>(null);
+  const [shownConnected, setShownConnected] = useState(connected);
+  if (shownConnected !== connected) {
+    setShownConnected(connected);
+    setMode(null);
+  }
 
   return (
     <RecordSection
@@ -213,6 +220,7 @@ function ModeChoice(props: {
   return (
     <FieldSet>
       <FieldLegend variant="label">Qué número conectás</FieldLegend>
+      {props.mode === null && <FieldDescription>Elegí uno para conectarlo.</FieldDescription>}
       <RadioGroup
         value={props.mode}
         onValueChange={(value) => {

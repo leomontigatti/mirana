@@ -216,9 +216,12 @@ patient data to carry over.
    webhook and deauthorize callbacks, and `app.rubenssalud.com.ar` in the JavaScript
    SDK's allowed domains, since mirana's page launches Embedded Signup).
 9. **Check it**: sign in at `https://app.rubenssalud.com.ar/ingresar` as the admin;
-   connect a test number from WhatsApp `Configuración` and check that a message reaches
-   it, that a patient's reply shows in `Conversaciones`, and that removing the app from the
-   test business disconnects the number in `Configuración` (the channel's step 6).
+   connect a test number from WhatsApp `Configuración` as `Un número nuevo` and check that
+   a message reaches it, that a patient's reply shows in `Conversaciones`, and that
+   removing the app from the test business disconnects the number in `Configuración` (the
+   channel's step 6). Then disconnect it and connect a test WhatsApp Business app's
+   number as `El número de la app de WhatsApp Business`: check that a reply typed on that
+   phone shows in its conversation and holds it.
 10. **Retire the old Worker** once nothing reaches it: `pnpm exec wrangler delete --name
     underthing`, then check in the dashboard that the Worker and its Durable Object
     namespaces are gone. Its Meta secrets go with it; the D1 database stays.

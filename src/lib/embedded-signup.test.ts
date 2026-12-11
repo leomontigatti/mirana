@@ -58,6 +58,19 @@ describe("Embedded Signup's message to the page", () => {
     ).toEqual({ kind: "failed", message: "Algo falló" });
   });
 
+  it("treats the app's finish without its account as not connecting one", () => {
+    const noAccount = JSON.stringify({
+      type: "WA_EMBEDDED_SIGNUP",
+      event: "FINISH_WHATSAPP_BUSINESS_APP_ONBOARDING",
+      data: {},
+    });
+
+    expect(signupEventOf("https://www.facebook.com", noAccount)).toEqual({
+      kind: "failed",
+      message: null,
+    });
+  });
+
   it("treats a finish without a number, such as an account only, as not connecting one", () => {
     const onlyAccount = JSON.stringify({
       type: "WA_EMBEDDED_SIGNUP",
