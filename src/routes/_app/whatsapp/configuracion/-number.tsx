@@ -14,7 +14,11 @@ import { connectWhatsapp, disconnectWhatsapp } from "#/server/whatsapp.functions
 import type { getWhatsappSettings } from "#/server/whatsapp.functions.ts";
 import { formatDateTime } from "#/lib/dates.ts";
 
-import { leftText } from "#/routes/_app/notificaciones/-notification-copy.ts";
+import {
+  comesBackText,
+  leftText,
+  returnsOnItsOwn,
+} from "#/routes/_app/notificaciones/-notification-copy.ts";
 import {
   loadFacebookSdk,
   runEmbeddedSignup,
@@ -177,7 +181,10 @@ function ConnectionNotices(props: { connection: Connection | null; canSignUp: bo
         <Alert variant="warning">
           <AlertTitle>El número se desconectó de mirana</AlertTitle>
           <AlertDescription>
-            {leftText(connection.failureReason)} Conectalo de nuevo para volver a enviar mensajes.
+            {leftText(connection.failureReason)}{" "}
+            {returnsOnItsOwn(connection.failureReason)
+              ? `${comesBackText}.`
+              : "Conectalo de nuevo para volver a enviar mensajes."}
           </AlertDescription>
         </Alert>
       )}

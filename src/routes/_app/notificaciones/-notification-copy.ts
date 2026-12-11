@@ -102,6 +102,13 @@ export function leftText(why: string | null) {
   );
 }
 
+/** Whether the number comes back on its own: an offboarded one does when the app connects it again. */
+export function returnsOnItsOwn(why: string | null) {
+  return why === "ACCOUNT_OFFBOARDED";
+}
+
+export const comesBackText = "Vuelve solo cuando se conecte de nuevo desde esa misma app";
+
 /** The titles that say the same whatever the event held. */
 const fixedTitles: Partial<Record<NotificationKind, string>> = {
   numberRestricted: "Meta restringió el número de WhatsApp",
@@ -182,7 +189,7 @@ const numberTexts = {
   numberRateLimited: ({ until }) =>
     `Meta rechazó envíos por exceso de mensajes. mirana vuelve a intentar el ${day(until ?? Date.now())}.`,
   numberLeft: ({ detail }) =>
-    `${leftText(detail)} Conectalo de nuevo en la configuración de WhatsApp: hasta entonces no sale ningún mensaje.`,
+    `${leftText(detail)} ${returnsOnItsOwn(detail) ? comesBackText : "Conectalo de nuevo en la configuración de WhatsApp"}: hasta entonces no sale ningún mensaje.`,
   messagingLimitLowered: ({ detail }) =>
     `Ahora puede iniciar conversaciones con hasta ${messagingLimitLabels.get(detail ?? "") ?? detail}.`,
 } satisfies Partial<Record<NotificationKind, (facts: NotificationFacts) => string>>;

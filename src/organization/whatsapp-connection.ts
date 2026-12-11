@@ -72,32 +72,50 @@ function leftOnItsOwn(row: Pick<ConnectionRow, "state" | "failureReason">) {
 }
 
 /**
+ * Whether the channel may have offboarded the number while the object knew it
+ * only as failed: a send the channel answered `connectionFailed` keeps no
+ * reason, and the channel answers so for a failed or an offboarded connection.
+ */
+function failedUnexplained(row: Pick<ConnectionRow, "state" | "failureReason">) {
+  return row.state === "failed" && row.failureReason === null;
+}
+
+/** The connection the channel can offboard, as the channel does: only one still sending. */
+function offboardable(row: Pick<ConnectionRow, "state" | "failureReason">) {
+  return row.state === "connected" || failedUnexplained(row);
+}
+
+/**
  * The number left the channel or came back to it (ADR-0020 § Connecting and
- * disconnecting). Leaving disconnects the connection, failed or not, keeping
- * Meta's word for why, and tells every active admin. Only a number that left
- * the platform comes back on its own; one the practice or Meta removed is
- * connected again by signup. The channel delivers no event of an earlier
- * connection, and one older than the newest applied is dropped.
+ * disconnecting), as the channel applies the same events: a removal
+ * disconnects the connection, failed or not, keeping Meta's word for why; an
+ * offboarding disconnects only one still sending; a reconnection undoes only
+ * an offboarding. Leaving tells every active admin. A number the practice or
+ * Meta removed is connected again by signup. The channel delivers no event of
+ * an earlier connection, and one older than the newest applied is dropped.
  */
 export function storeConnectionChange(tx: Writer, change: ConnectionChange) {
   if (!recordIfNotOlder(tx, "connection", change.at)) {
     return;
   }
-  if (change.kind === "accountReconnected") {
-    tx.update(whatsappConnection)
-      .set({ state: "connected", failureReason: null })
-      .where(
-        and(
-          eq(whatsappConnection.state, "disconnected"),
-          eq(whatsappConnection.failureReason, offboarded),
-        ),
-      )
-      .run();
+  const row = tx.select().from(whatsappConnection).get();
+  if (!row) {
     return;
   }
-  const row = tx.select().from(whatsappConnection).get();
+  if (change.kind === "accountReconnected") {
+    if (
+      (row.state === "disconnected" && row.failureReason === offboarded) ||
+      failedUnexplained(row)
+    ) {
+      tx.update(whatsappConnection).set({ state: "connected", failureReason: null }).run();
+    }
+    return;
+  }
   // An admin's disconnection is final: what Meta says after it changes nothing.
-  if (!row || (row.state === "disconnected" && !leftOnItsOwn(row))) {
+  if (row.state === "disconnected" && !leftOnItsOwn(row)) {
+    return;
+  }
+  if (change.kind === "accountOffboarded" && !offboardable(row)) {
     return;
   }
   const why = change.kind === "accountOffboarded" ? offboarded : (change.reason ?? partnerRemoved);

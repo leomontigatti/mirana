@@ -611,6 +611,53 @@ describe("the number leaving the channel (ADR-0020 § Connecting and disconnecti
     expect(await connection()).toMatchObject({ state: "disconnected" });
   });
 
+  it("keeps the removal when an offboarding and a reconnection come after it, as the channel does", async () => {
+    await deliver(
+      { kind: "partnerRemoved", reason: null, initiatedBy: "USER", at: 10 * second },
+      { kind: "accountOffboarded", at: 20 * second },
+      { kind: "accountReconnected", at: 30 * second },
+    );
+
+    expect(await connection()).toMatchObject({
+      state: "disconnected",
+      failureReason: "PARTNER_REMOVED",
+    });
+    expect((await notifications()).map((row) => row.kind)).toEqual(["numberLeft"]);
+  });
+
+  it("leaves a refused token failed when an offboarding comes", async () => {
+    fakeMeta.answerNextWith(401, { error: { message: "Token expired", code: 190 } });
+    await callMeta();
+    await deliverRefusedTokens();
+
+    await deliver({ kind: "accountOffboarded", at: 10 * second });
+
+    expect(await connection()).toMatchObject({ state: "failed", failureReason: "Token expired" });
+    expect(await notifications()).toEqual([]);
+  });
+
+  it("connects again a number a send found offboarded before the offboarding came", async () => {
+    vi.spyOn(fakeChannel, "templateNames").mockResolvedValueOnce({
+      ok: false,
+      reason: "connectionFailed",
+    });
+    await callMeta();
+
+    await deliver({ kind: "accountReconnected", at: 20 * second });
+    await deliver({ kind: "accountOffboarded", at: 10 * second });
+
+    expect(await connection()).toMatchObject({ state: "connected", failureReason: null });
+  });
+
+  it("keeps an admin's disconnection when Meta removes the number after it", async () => {
+    expectOk(await organization.disconnectWhatsapp(adminCaller));
+
+    await deliver({ kind: "partnerRemoved", reason: null, initiatedBy: "USER", at: 10 * second });
+
+    expect(await connection()).toMatchObject({ state: "disconnected", failureReason: null });
+    expect(await notifications()).toEqual([]);
+  });
+
   it("forgets why it left once an admin disconnects it", async () => {
     await deliver({ kind: "accountOffboarded", at: 10 * second });
     expectOk(await organization.disconnectWhatsapp(adminCaller));

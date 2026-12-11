@@ -339,9 +339,9 @@ describe("the number leaving's notification", () => {
     expect(left("PRIMARY_INACTIVITY")).toContain("14 días");
   });
 
-  it("says the number left from the Business app, and that nothing goes out until it is connected again", () => {
+  it("says the number left from the Business app, and comes back on its own when the app connects it again", () => {
     expect(left("ACCOUNT_OFFBOARDED")).toBe(
-      "El número dejó de usarse con mirana desde la app de WhatsApp Business. Conectalo de nuevo en la configuración de WhatsApp: hasta entonces no sale ningún mensaje.",
+      "El número dejó de usarse con mirana desde la app de WhatsApp Business. Vuelve solo cuando se conecte de nuevo desde esa misma app: hasta entonces no sale ningún mensaje.",
     );
   });
 
