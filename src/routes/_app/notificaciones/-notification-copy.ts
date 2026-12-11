@@ -86,6 +86,29 @@ function otherRestrictionText(type: string | null, until: number | null) {
     : `${what} hasta el ${day(until)}.`;
 }
 
+/** Why the number left, by Meta's word for it (`src/organization/whatsapp-connection.ts`). */
+const whyLeft = new Map([
+  [
+    "PRIMARY_INACTIVITY",
+    "Meta lo desconectó porque el teléfono principal no abrió WhatsApp Business en 14 días.",
+  ],
+  ["ACCOUNT_OFFBOARDED", "El número dejó de usarse con mirana desde la app de WhatsApp Business."],
+]);
+
+export function leftText(why: string | null) {
+  return (
+    whyLeft.get(why ?? "") ??
+    "Se quitó el acceso de mirana al número, desde la app de WhatsApp Business o desde Meta."
+  );
+}
+
+/** Whether the number comes back on its own: an offboarded one does when the app connects it again. */
+export function returnsOnItsOwn(why: string | null) {
+  return why === "ACCOUNT_OFFBOARDED";
+}
+
+export const comesBackText = "Vuelve solo cuando se conecte de nuevo desde esa misma app";
+
 /** The titles that say the same whatever the event held. */
 const fixedTitles: Partial<Record<NotificationKind, string>> = {
   numberRestricted: "Meta restringió el número de WhatsApp",
@@ -93,6 +116,7 @@ const fixedTitles: Partial<Record<NotificationKind, string>> = {
   numberOtherRestricted: "Meta restringió la cuenta de WhatsApp",
   numberRateLimited: "Meta frenó los envíos del número de WhatsApp",
   messagingLimitLowered: "Meta bajó el límite de mensajes del número",
+  numberLeft: "El número de WhatsApp se desconectó de mirana",
   handoff: "Te derivaron una conversación de WhatsApp",
 };
 
@@ -155,9 +179,30 @@ export function notificationTitle(facts: NotificationFacts): string {
   return fixedTitles[facts.kind] ?? titles[facts.kind]?.(facts) ?? "";
 }
 
+/** The texts of Meta's warnings about the number, from what the event held. */
+const numberTexts = {
+  numberRestricted: ({ until }) =>
+    until === null
+      ? "El número no puede iniciar conversaciones hasta que Meta levante la restricción."
+      : `El número no puede iniciar conversaciones hasta el ${day(until)}.`,
+  numberOtherRestricted: ({ detail, until }) => otherRestrictionText(detail, until),
+  numberRateLimited: ({ until }) =>
+    `Meta rechazó envíos por exceso de mensajes. mirana vuelve a intentar el ${day(until ?? Date.now())}.`,
+  numberLeft: ({ detail }) =>
+    `${leftText(detail)} ${returnsOnItsOwn(detail) ? comesBackText : "Conectalo de nuevo en la configuración de WhatsApp"}: hasta entonces no sale ningún mensaje.`,
+  messagingLimitLowered: ({ detail }) =>
+    `Ahora puede iniciar conversaciones con hasta ${messagingLimitLabels.get(detail ?? "") ?? detail}.`,
+} satisfies Partial<Record<NotificationKind, (facts: NotificationFacts) => string>>;
+
+const hasNumberText = (kind: NotificationKind): kind is keyof typeof numberTexts =>
+  Object.hasOwn(numberTexts, kind);
+
 export function notificationText(facts: NotificationFacts): string {
   if (hasFixedText(facts.kind)) {
     return fixedTexts[facts.kind];
+  }
+  if (hasNumberText(facts.kind)) {
+    return numberTexts[facts.kind](facts);
   }
   switch (facts.kind) {
     case "templateRejected":
@@ -166,16 +211,6 @@ export function notificationText(facts: NotificationFacts): string {
       return `Ya no se puede usar. ${resubmit}`;
     case "templateRecategorized":
       return `Cuesta más del doble que una de utilidad, así que mirana deja de enviarla. ${resubmit}`;
-    case "numberRestricted":
-      return facts.until === null
-        ? "El número no puede iniciar conversaciones hasta que Meta levante la restricción."
-        : `El número no puede iniciar conversaciones hasta el ${day(facts.until)}.`;
-    case "numberOtherRestricted":
-      return otherRestrictionText(facts.detail, facts.until);
-    case "numberRateLimited":
-      return `Meta rechazó envíos por exceso de mensajes. mirana vuelve a intentar el ${day(facts.until ?? Date.now())}.`;
-    case "messagingLimitLowered":
-      return `Ahora puede iniciar conversaciones con hasta ${messagingLimitLabels.get(facts.detail ?? "") ?? facts.detail}.`;
     case "handoff":
       return handoffText(facts.handoff);
     case "handoffReminder":

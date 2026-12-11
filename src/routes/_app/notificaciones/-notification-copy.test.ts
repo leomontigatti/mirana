@@ -331,3 +331,24 @@ describe("a template's notification", () => {
     ).toBe("Meta rechazó la plantilla Recordatorio");
   });
 });
+
+describe("the number leaving's notification", () => {
+  const left = (detail: string) => notificationText({ ...facts, kind: "numberLeft", detail });
+
+  it("names the 14-day rule when Meta disconnected an inactive phone", () => {
+    expect(left("PRIMARY_INACTIVITY")).toContain("14 días");
+  });
+
+  it("says the number left from the Business app, and comes back on its own when the app connects it again", () => {
+    expect(left("ACCOUNT_OFFBOARDED")).toBe(
+      "El número dejó de usarse con mirana desde la app de WhatsApp Business. Vuelve solo cuando se conecte de nuevo desde esa misma app: hasta entonces no sale ningún mensaje.",
+    );
+  });
+
+  it("says mirana's access was removed for any other word", () => {
+    expect(left("ACCOUNT_DISCONNECTED")).toMatch(/^Se quitó el acceso de mirana/);
+    expect(notificationTitle({ ...facts, kind: "numberLeft" })).toBe(
+      "El número de WhatsApp se desconectó de mirana",
+    );
+  });
+});

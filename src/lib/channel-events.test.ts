@@ -38,4 +38,18 @@ describe("reading the channel's events", () => {
 
     expect(events.templateCategories).toEqual([{ metaId: "1", category: "MARKETING" }]);
   });
+
+  it("reads the number leaving and coming back in the order delivered, with Meta's word and time", () => {
+    const { connectionChanges } = readChannelEvents([
+      { kind: "accountOffboarded", at: 1 },
+      { kind: "accountReconnected", at: 2 },
+      { kind: "partnerRemoved", reason: "PRIMARY_INACTIVITY", initiatedBy: "SYSTEM", at: 3 },
+    ]);
+
+    expect(connectionChanges).toEqual([
+      { kind: "accountOffboarded", reason: null, at: 1 },
+      { kind: "accountReconnected", reason: null, at: 2 },
+      { kind: "partnerRemoved", reason: "PRIMARY_INACTIVITY", at: 3 },
+    ]);
+  });
 });

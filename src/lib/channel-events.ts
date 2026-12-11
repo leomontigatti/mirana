@@ -25,6 +25,18 @@ export interface RefusedToken {
   message: string;
 }
 
+/**
+ * The number left the channel (`partnerRemoved`: the practice removed mirana,
+ * or Meta disconnected it; `accountOffboarded`: a coexistence number left the
+ * platform) or came back to it (`accountReconnected`), with Meta's word for why
+ * it left and when Meta says it happened (ADR-0020 § Connecting and disconnecting).
+ */
+export interface ConnectionChange {
+  kind: "partnerRemoved" | "accountOffboarded" | "accountReconnected";
+  reason: string | null;
+  at?: number;
+}
+
 /** A delivery's events in the object's terms, and the elements to keep sealed for a person to redrive. */
 interface ReadChannelEvents {
   events: WhatsappEvents;
@@ -34,6 +46,8 @@ interface ReadChannelEvents {
   messageChanges: MessageChange[];
   /** The connections whose token Meta refused. */
   refusedTokens: RefusedToken[];
+  /** The number leaving the channel or coming back, in the order delivered. */
+  connectionChanges: ConnectionChange[];
   rejected: (RejectedWebhookElement & { key: string })[];
 }
 
@@ -141,6 +155,9 @@ const readers: Readers = {
     const { phoneNumberId, connectedAt, message } = event;
     refusedTokens.push({ phoneNumberId, connectedAt, message });
   },
+  partnerRemoved(event, { connectionChanges }) {
+    connectionChanges.push({ kind: event.kind, reason: event.reason, at: event.at });
+  },
   rejected(event, { rejected }) {
     if (event.field === null || !keepsNoneOf.has(event.field)) {
       rejected.push({ key: event.key, element: event.element, issues: event.issues });
@@ -167,10 +184,16 @@ export function readChannelEvents(delivered: readonly ChannelEvent[]): ReadChann
     phoneReplies: [],
     messageChanges: [],
     refusedTokens: [],
+    connectionChanges: [],
     rejected: [],
   };
   for (const event of delivered) {
-    readOne(event, read);
+    // One type holds both kinds, which a reader by kind cannot name.
+    if (event.kind === "accountOffboarded" || event.kind === "accountReconnected") {
+      read.connectionChanges.push({ kind: event.kind, reason: null, at: event.at });
+    } else {
+      readOne(event, read);
+    }
   }
   return read;
 }
