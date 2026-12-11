@@ -33,6 +33,12 @@ with mirana's own Graph API path and webhook.
 Deploys are manual: a person runs them from a checkout of `main`. Pushing to `main`
 deploys nothing.
 
+Agents reach Cloudflare through the repo's Wrangler (`pnpm exec wrangler`) for everything
+`wrangler.jsonc` describes: deploys, secrets, D1 migrations, `wrangler tail`. For zone
+work outside it, such as DNS or the rate-limiting rule below, they use the `cf` CLI. The
+`cloudflare` MCP server is only for reading. The operator's `infra` repo, README
+§ Cloudflare, says which tool does what across projects.
+
 ## Status
 
 Deployed as `underthing`, with one organization, `rubens` ("Ruben's"), and no real
