@@ -10,6 +10,8 @@ export const notificationKinds = [
   "templateRecategorized",
   "numberRestricted",
   "numberDisabled",
+  /** Meta put a restriction of another kind on the account, by Meta's word for it in `detail`. */
+  "numberOtherRestricted",
   "numberRateLimited",
   "messagingLimitLowered",
   "handoff",

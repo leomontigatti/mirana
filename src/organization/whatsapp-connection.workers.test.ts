@@ -2,6 +2,8 @@ import { eq } from "drizzle-orm";
 import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { z } from "zod";
 
+import type { ChannelEvent } from "@underthing/contract";
+
 import type { Role } from "#/lib/access.ts";
 
 import {
@@ -221,6 +223,30 @@ describe("connecting the organization's number", () => {
     expect(await directory.organizationForNumber(first.phoneNumberId)).toBe(organizationId);
     expect(await directory.organizationForNumber("777")).toBeNull();
     expect(await connection()).toMatchObject({ state: "connected" });
+  });
+
+  it("warns of a restriction of another kind on the account it moves to, though the one it left had it", async () => {
+    const restricted: ChannelEvent = {
+      kind: "otherRestrictions",
+      restrictions: [{ type: "RESTRICTED_CUSTOMER_INITIATED_MESSAGING", until: null }],
+      at: Date.now(),
+    };
+    expectOk(await organization.connectWhatsapp(adminCaller, completion()));
+    await organization.deliverChannelEvents([restricted]);
+    fakeMeta.signupNumber = {
+      ...fakeMeta.signupNumber,
+      phoneNumberId: "777",
+      businessAccountId: "888",
+    };
+    expectOk(await organization.connectWhatsapp(adminCaller, completion()));
+
+    await organization.deliverChannelEvents([{ ...restricted, at: Date.now() + 1000 }]);
+
+    const listed = expectOk(await organization.listNotifications(adminCaller));
+    expect(listed.notifications.map((one) => one.kind)).toEqual([
+      "numberOtherRestricted",
+      "numberOtherRestricted",
+    ]);
   });
 
   it("refuses when the Worker misses a signup setting, and logs which", async () => {

@@ -76,7 +76,17 @@ export interface WhatsappStatusUpdate {
   at: number;
 }
 
-export interface WhatsappTemplateStatusUpdate {
+/**
+ * When Meta says an event about a template or the number happened, Unix
+ * milliseconds: Meta repeats whole webhook calls, so an older one can arrive
+ * after a newer one (`event-times.ts`). None from Meta's own webhook path,
+ * whose events apply in the order they arrive.
+ */
+interface EventTime {
+  at?: number;
+}
+
+export interface WhatsappTemplateStatusUpdate extends EventTime {
   metaId: string;
   status: TemplateStatus;
   /** Meta's reason for a rejection, such as `INVALID_FORMAT`. */
@@ -124,17 +134,22 @@ export type ConversationListOptions = z.input<typeof conversationListSchema>;
  * Meta's news about the organization's account or number, as the webhook
  * reads it (`account_update`, `phone_number_quality_update`): business-started
  * messages restricted until a time (`null`, until Meta lifts it) or no longer
- * restricted, the account disabled or reinstated, or a new messaging limit.
+ * restricted, the account disabled or reinstated, a new messaging limit, or
+ * the restrictions of other kinds in force, each by Meta's word for it
+ * (`RESTRICTED_CUSTOMER_INITIATED_MESSAGING`).
  */
-export type WhatsappNumberEvent =
+export type WhatsappNumberEvent = (
   | { kind: "restricted"; until: number | null }
   | { kind: "unrestricted" }
   | { kind: "disabled" }
   | { kind: "reinstated" }
-  | { kind: "messagingLimit"; limit: string };
+  | { kind: "messagingLimit"; limit: string }
+  | { kind: "otherRestrictions"; restrictions: { type: string; until: number | null }[] }
+) &
+  EventTime;
 
 /** Meta moved a template to another category, in Meta's word for it (`MARKETING`). */
-export interface WhatsappTemplateCategoryUpdate {
+export interface WhatsappTemplateCategoryUpdate extends EventTime {
   metaId: string;
   category: string;
 }

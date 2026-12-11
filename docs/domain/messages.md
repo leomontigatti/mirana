@@ -148,7 +148,10 @@ cancelled one, to book a new appointment in its place
 
 Meta can restrict or rate-limit the organization's number, reject a template, or
 move an approved one to another category. The admins are warned at once, in the
-app, with what is affected and how many messages are waiting.
+app, with what is affected and how many messages are waiting. A restriction of
+another kind, such as on replying to patients, warns them once too, by what it
+keeps the account from doing. Meta can repeat an older event after a newer one:
+it changes nothing the newer one decided.
 Nothing goes by another channel instead: the messages wait, and go out once the
 number or the template is usable again, less those no longer true, which are
 dropped:

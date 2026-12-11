@@ -5,12 +5,14 @@ import type { NumberHoldReason } from "#/lib/whatsapp.ts";
 import type { WhatsappNumberEvent } from "#/lib/whatsapp-messages.ts";
 
 import type { Database, Writer } from "#/organization/database.ts";
+import { recordIfNotOlder, numberThing } from "#/organization/event-times.ts";
 import type { MetaError } from "#/organization/graph-api.ts";
 import { notifyAdmins } from "#/organization/notifications.ts";
 import {
   outboxMessage,
   whatsappConnection,
   whatsappNumberHold,
+  whatsappOtherRestriction,
 } from "#/organization/whatsapp-schema.ts";
 
 // When Meta limits the number or a template (docs/domain/messages.md § When
@@ -70,6 +72,9 @@ export function waitingCount(tx: Writer, held: { templateId: string } | { until:
  * restriction: only its reinstatement lifts it.
  */
 export function storeNumberEvent(tx: Writer, event: WhatsappNumberEvent) {
+  if (!recordIfNotOlder(tx, numberThing(event), event.at)) {
+    return;
+  }
   switch (event.kind) {
     case "restricted": {
       if (activeHold(tx, Date.now())?.reason === "disabled") {
@@ -98,7 +103,46 @@ export function storeNumberEvent(tx: Writer, event: WhatsappNumberEvent) {
       return;
     case "messagingLimit":
       storeMessagingLimit(tx, event.limit);
+      return;
+    case "otherRestrictions":
+      storeOtherRestrictions(tx, event.restrictions);
   }
+}
+
+/**
+ * Keeps `restrictions`, the list of other kinds Meta says are in force now,
+ * and warns the admins of each one not in force before.
+ */
+function storeOtherRestrictions(
+  tx: Writer,
+  restrictions: readonly { type: string; until: number | null }[],
+) {
+  const now = Date.now();
+  // One whose time passed is no longer in force, though no update said so.
+  const inForce = new Set(
+    tx
+      .select({ type: whatsappOtherRestriction.type, until: whatsappOtherRestriction.until })
+      .from(whatsappOtherRestriction)
+      .all()
+      .filter((one) => one.until === null || one.until > now)
+      .map((one) => one.type),
+  );
+  tx.delete(whatsappOtherRestriction).run();
+  for (const { type, until } of restrictions.filter(({ until }) => until === null || until > now)) {
+    tx.insert(whatsappOtherRestriction)
+      .values({ type, until })
+      .onConflictDoUpdate({ target: whatsappOtherRestriction.type, set: { until } })
+      .run();
+    if (!inForce.has(type)) {
+      inForce.add(type);
+      notifyAdmins(tx, { kind: "numberOtherRestricted", detail: type, until });
+    }
+  }
+}
+
+/** Forgets the restrictions of other kinds an account the organization left had. */
+export function forgetOtherRestrictions(tx: Writer) {
+  tx.delete(whatsappOtherRestriction).run();
 }
 
 /** Puts the number's new limit on its connection; a lowered one warns the admins. */

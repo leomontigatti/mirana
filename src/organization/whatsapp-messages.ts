@@ -12,6 +12,7 @@ import { assistantWaitMs } from "#/lib/assistant.ts";
 import { phoneSpellings } from "#/lib/phones.ts";
 import { present } from "#/lib/present.ts";
 import { reactionType, takesBack } from "#/lib/reactions.ts";
+import { templateCategoryOf } from "#/lib/whatsapp-templates.ts";
 
 import { inList } from "#/organization/database.ts";
 import type { Database, Writer } from "#/organization/database.ts";
@@ -22,6 +23,7 @@ import {
   whatsappMessage,
 } from "#/organization/whatsapp-schema.ts";
 import { settleFailedReplies } from "#/organization/failed-replies.ts";
+import { recordIfNotOlder } from "#/organization/event-times.ts";
 import { storeNumberEvent } from "#/organization/whatsapp-limits.ts";
 import {
   storeTemplateCategory,
@@ -341,6 +343,9 @@ function storeStatus(database: Database, tx: Writer, update: WhatsappStatusUpdat
 
 /** Puts `update` on its template, and warns the admins when the version stopped going. */
 function storeTemplateUpdate(tx: Writer, update: WhatsappTemplateStatusUpdate) {
+  if (!recordIfNotOlder(tx, `templateStatus:${update.metaId}`, update.at)) {
+    return { metaId: update.metaId, updated: false };
+  }
   const { changed, ...stored } = storeTemplateStatus(tx, update);
   if (changed) {
     warnOfStoppedTemplate(tx, changed, update);
@@ -372,6 +377,11 @@ export function storeWhatsappEvents(database: Database, events: WhatsappEvents) 
         .map((update) => update.whatsappId),
     );
     for (const update of events.templateCategories) {
+      // A category mirana does not know changes nothing, so it records no time.
+      const known = templateCategoryOf(update.category) !== null;
+      if (!known || !recordIfNotOlder(tx, `templateCategory:${update.metaId}`, update.at)) {
+        continue;
+      }
       const changed = storeTemplateCategory(tx, update);
       if (changed) {
         warnOfRecategorizedTemplate(tx, changed);
