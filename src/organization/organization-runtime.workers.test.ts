@@ -17,6 +17,7 @@ import {
   templateNamed,
 } from "#/organization/organization.test-support.ts";
 import type { OrganizationStub } from "#/organization/organization.test-support.ts";
+import type { Organization } from "#/organization/organization.ts";
 
 // When the object's alarm is set: after any call that wrote, whichever method
 // made it, and never after one that only read. What each job does when the
@@ -98,6 +99,26 @@ describe("with a booking confirmation queued", () => {
     expectOk(
       await world.organization.createRoom(adminCaller, { officeId: world.office.id, name: "Box" }),
     );
+
+    expect(await alarmOf(world.organization)).toBe(dueAt);
+  });
+
+  it("keeps the alarm through a number change the channel failed, which an alarm ran during", async () => {
+    let fail = (_error: Error) => {};
+    vi.spyOn(fakeChannel, "disconnect").mockReturnValueOnce(
+      new Promise((_resolve, reject) => {
+        fail = reject;
+      }),
+    );
+
+    // On the instance: a throw across RPC fails the run (`inObject`).
+    await runInDurableObject<Organization, void>(world.organization, async (instance, state) => {
+      const disconnecting = instance.disconnectWhatsapp(adminCaller);
+      await instance.alarm();
+      expect(await state.storage.getAlarm()).toBe(dueAt);
+      fail(new Error("The channel is down"));
+      await expect(disconnecting).rejects.toThrow("The channel is down");
+    });
 
     expect(await alarmOf(world.organization)).toBe(dueAt);
   });

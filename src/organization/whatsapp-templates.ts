@@ -321,13 +321,10 @@ export async function refreshWhatsappTemplates(database: Database, cloud: Whatsa
   const reviews = await Promise.all(
     stored.map(async (row) => ({ row, review: await cloud.readTemplate(row.metaId) })),
   );
-  // The channel has no connection: nothing was read, which the admin is told.
+  // The channel lost the connection partway: what was read is kept, and the admin is told.
   const unread = reviews
     .map(({ review }) => review)
     .find((review): review is NotConnected => !review.ok && review.reason !== "metaRefused");
-  if (unread) {
-    return { ok: false, reason: unread.reason } as const;
-  }
   const failures: MetaError[] = [];
   database.transaction((tx) => {
     const written: {
@@ -370,7 +367,9 @@ export async function refreshWhatsappTemplates(database: Database, cloud: Whatsa
       warnOfStoppedTemplate(tx, row, update);
     }
   });
-  return { ok: true, failures } as const;
+  return unread
+    ? ({ ok: false, reason: unread.reason } as const)
+    : ({ ok: true, failures } as const);
 }
 
 const stoppedKinds: Partial<Record<TemplateStatus, NotificationKind>> = {

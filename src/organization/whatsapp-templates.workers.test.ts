@@ -395,6 +395,27 @@ describe("a template's versions", () => {
     }
   }
 
+  it("keep what a refresh read before the channel lost the connection, which the admin is told", async () => {
+    await submitVersions(2);
+    const read = fakeChannel.readTemplate.bind(fakeChannel);
+    vi.spyOn(fakeChannel, "readTemplate").mockImplementation((customerId, templateId) =>
+      templateId === "v1"
+        ? read(customerId, templateId)
+        : Promise.resolve({ ok: false, reason: "connectionFailed" } as const),
+    );
+    fakeMeta.answerWith(200, { id: "v1", status: "APPROVED" });
+
+    expect(await organization.refreshWhatsappTemplates(adminCaller)).toEqual({
+      ok: false,
+      reason: "connectionFailed",
+    });
+
+    expect(await versionsOf("turno_movido")).toMatchObject([
+      { version: 2, status: "pending" },
+      { version: 1, status: "approved" },
+    ]);
+  });
+
   it("are listed newest first, each with its body, its status and Meta's reason for a rejection", async () => {
     await submitVersions(3);
     await organization.storeWhatsappEvents(statusEvent("v1", "approved"));

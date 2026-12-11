@@ -163,9 +163,14 @@ export abstract class OrganizationRuntime extends DurableObject {
 
   /**
    * Sets the alarm to the earliest due item, no earlier than `#failedUntil`, or
-   * clears it when nothing waits on time.
+   * clears it when nothing waits on time. While the number changes nothing is
+   * due, so the alarm stays as it was: a change that fails writes nothing that
+   * would set it again.
    */
   async #armAlarm() {
+    if (this.number.changing) {
+      return;
+    }
     const services = this.#jobServices();
     const due = jobs.flatMap((job) => job.nextDue(this.database, services) ?? []);
     const next = due.length > 0 ? Math.max(Math.min(...due), this.#failedUntil) : null;

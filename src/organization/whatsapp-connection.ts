@@ -144,6 +144,11 @@ export class WhatsappNumber implements ChannelCustomer {
   }
 
   /** Runs one connection change, refusing another while it runs. */
+  /** Whether a connection change is waiting on the channel. */
+  get changing() {
+    return this.#changing;
+  }
+
   async #oneAtATime<T>(change: () => Promise<T>) {
     if (this.#changing) {
       return { ok: false, reason: "alreadyChanging" } as const;
