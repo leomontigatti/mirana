@@ -11,7 +11,7 @@ a custom domain in the `rubenssalud.com.ar` zone with no `workers.dev` address, 
 the app and holds one SQLite-backed Durable Object per organization (`ORGANIZATION`,
 class `Organization`), which keeps all of that organization's data and applies its own
 migrations when it starts. Staff sign in with Better Auth on the Worker, with their
-accounts and sessions in the `underthing-auth` D1 database (binding `AUTH_DB`)
+accounts and sessions in the `mirana-auth` D1 database (binding `AUTH_DB`)
 ([ADR-0017](../adr/0017-staff-sign-in-with-better-auth-on-d1.md)). There is no Clerk
 application or other sign-in vendor, and no server or container to run.
 
@@ -54,12 +54,16 @@ consent are still to be done before real patient data goes in.
 
 ## The auth database
 
-One D1 database per environment, `underthing-auth`, holds Better Auth's users,
+One D1 database per environment, `mirana-auth`, holds Better Auth's users,
 accounts, sessions and rate-limit counters (`src/server/auth.ts`). Production's exists,
 and its id is the `database_id` in `wrangler.jsonc`. A new account or environment
-creates its own with `pnpm exec wrangler d1 create underthing-auth` and puts the id it
+creates its own with `pnpm exec wrangler d1 create mirana-auth` and puts the id it
 prints there. Apply the migrations (`src/server/auth-migrations/`) before the deploy
-that needs them: `pnpm exec wrangler d1 migrations apply underthing-auth --remote`.
+that needs them: `pnpm exec wrangler d1 migrations apply mirana-auth --remote`.
+
+Until 2026-12-11 the database was `underthing-auth`. D1 cannot rename a database, so
+`mirana-auth` was created, given the migrations, and loaded with the old one's rows,
+users first because the other tables reference them. Ids and sessions carried over.
 
 Passwords: mirana's own checks (`src/lib/password-change.ts`) and Better Auth's
 limits are both 8 to 72; change them together. A password in a known breach is refused
@@ -73,7 +77,7 @@ that is committed.
 
 | Secret                        | What it does                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
 | ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `BETTER_AUTH_SECRET`          | Signs Better Auth's session cookies and picks its sign-in, with staff accounts in the `underthing-auth` D1 database (`src/server/auth.ts`). Without it a deployed Worker refuses every request (`src/server/caller.ts`).                                                                                                                                                                                                                                                                                                             |
+| `BETTER_AUTH_SECRET`          | Signs Better Auth's session cookies and picks its sign-in, with staff accounts in the `mirana-auth` D1 database (`src/server/auth.ts`). Without it a deployed Worker refuses every request (`src/server/caller.ts`).                                                                                                                                                                                                                                                                                                                 |
 | `SETUP_SECRET`                | Lets `pnpm setup:organization` create an organization. Without it `/api/setup` answers 404. Remove it when no setup is pending.                                                                                                                                                                                                                                                                                                                                                                                                      |
 | `ORGANIZATION_ENCRYPTION_KEY` | 32 random bytes in base64 (`openssl rand -base64 32`). Each organization's key is derived from it and the organization's id (`src/organization/encryption.ts`), and seals what the app encrypts: today, the elements of Meta's events mirana could not store, kept 30 days for a person to redrive (`src/organization/rejected-webhook-events.ts`). Without it a delivery holding one is refused, and the channel and Meta send it again until the key is set. Never rotate it by replacing it: what it sealed would no longer open. |
 | `ANTHROPIC_API_KEY`           | The patient assistant's key for Claude Haiku 5.5 (`src/organization/assistant-model.ts`). Without it patients' messages are stored unjudged, the inbox withholds them, the assistant answers nobody, and a template's `Revisar` says the assistant is unavailable.                                                                                                                                                                                                                                                                   |
@@ -107,7 +111,7 @@ lockout: anyone who knew a receptionist's email could otherwise lock her out.
 
 - **The app's own limit.** Better Auth counts sign-in attempts per client address,
   10 a minute (`signInRateLimit` in `src/server/auth.ts`), in the `rate_limit` table of the
-  `underthing-auth` D1 database: Worker isolates share no memory. The address is
+  `mirana-auth` D1 database: Worker isolates share no memory. The address is
   Cloudflare's `CF-Connecting-IP` only; `X-Forwarded-For` is whatever the client sent. An
   attempt over the limit is answered 429 and the form says
   `Demasiados intentos. Esperá un minuto y probá de nuevo.` A clinic's staff behind one
@@ -177,7 +181,7 @@ From a clean checkout of the commit to deploy, with `pnpm install` done:
 
 A later deploy applies the auth database's migrations first, which nothing applies on
 its own (it does nothing when none is new):
-`pnpm exec wrangler d1 migrations apply underthing-auth --remote`; then steps 2 and 5. An
+`pnpm exec wrangler d1 migrations apply mirana-auth --remote`; then steps 2 and 5. An
 object's schema change ships with its migration, which each object applies on its next
 start; a migration on `main` is never edited.
 
@@ -216,7 +220,7 @@ patient data to carry over.
    step. No Meta name.
 4. **Set up `rubens` again**: § Deploy step 4 with `--url https://app.rubenssalud.com.ar
    --id rubens`, the same admin email, and a new starting password. The admin's account
-   in `underthing-auth` is adopted, as it belongs to `rubens` and the new object has no
+   in `mirana-auth` is adopted, as it belongs to `rubens` and the new object has no
    member yet (`src/organization/staff.ts`); add the other staff again the same way, from
    `Personal`. Then delete `SETUP_SECRET`.
 5. **The sign-in rule** (§ Brute-force limits) in the `rubenssalud.com.ar` zone, and its
@@ -274,5 +278,5 @@ appointment times, notes and anything else identifying. Concretely:
 - Workers logs (`observability` in `wrangler.jsonc`) are kept by Cloudflare: treat them
   as containing no patient data by construction, not by filtering.
 
-Staff identities (names, emails, password hashes) live in the `underthing-auth` D1
+Staff identities (names, emails, password hashes) live in the `mirana-auth` D1
 database; patients have no accounts, so no patient data is in it.
