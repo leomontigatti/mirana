@@ -40,6 +40,10 @@ class FakeChannel implements WhatsappChannel {
   #pins = new Map<string, string>();
   /** The `tokenRefused` events the channel would deliver, by customer, in order. */
   refusedTokens: { customerId: string; event: TokenRefused }[] = [];
+  /** The texts sent to a user by Meta's user id, by customer, in order. */
+  textsToUsers: { customerId: string; userId: string; text: string }[] = [];
+  /** The templates sent by user id, which Meta's Graph API the fake stands on cannot take. */
+  templatesToUsers: { customerId: string; userId: string; templateName: string }[] = [];
 
   #settingsOf(customerId: string): GraphApiSettings {
     const connection = this.#connections.get(customerId);
@@ -219,6 +223,19 @@ class FakeChannel implements WhatsappChannel {
     if (!("sendTemplate" in cloud)) {
       return Promise.resolve(cloud);
     }
+    // Meta's Graph API the fake stands on takes a phone; a send by user id is kept here instead.
+    if ("userId" in to) {
+      this.templatesToUsers.push({
+        customerId,
+        userId: to.userId,
+        templateName: message.templateName,
+      });
+      return Promise.resolve({
+        ok: true,
+        messageId: `wamid.${crypto.randomUUID()}`,
+        recipient: { phone: null, userId: to.userId, username: null },
+      } as const);
+    }
     return this.#sent(() => cloud.sendTemplate({ ...message, to: phoneOf(to) }));
   }
 
@@ -226,6 +243,16 @@ class FakeChannel implements WhatsappChannel {
     const cloud = this.#cloud(customerId, "number");
     if (!("sendText" in cloud)) {
       return Promise.resolve(cloud);
+    }
+    // Meta's Graph API the fake stands on takes a phone; a send by user id is kept here instead.
+    if ("userId" in to) {
+      this.textsToUsers.push({ customerId, userId: to.userId, text });
+      const recipient = { phone: null, userId: to.userId, username: null };
+      return Promise.resolve({
+        ok: true,
+        messageId: `wamid.${crypto.randomUUID()}`,
+        recipient,
+      } as const);
     }
     return this.#sent(() => cloud.sendText({ to: phoneOf(to), text }));
   }

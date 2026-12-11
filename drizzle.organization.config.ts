@@ -9,6 +9,7 @@ export default defineConfig({
   schema: [
     "./src/organization/schema.ts",
     "./src/organization/whatsapp-schema.ts",
+    "./src/organization/whatsapp-number-schema.ts",
     "./src/organization/assistant-usage-schema.ts",
     "./src/organization/webhook-schema.ts",
     "./src/organization/late-reply-schema.ts",

@@ -1,3 +1,4 @@
+import type { Recipient } from "@underthing/contract";
 import { and, asc, eq, gte, isNull, ne, or, sql } from "drizzle-orm";
 
 import { lateReplyChanceMs, lateReplyReferenceSchema } from "#/lib/conversation-holds.ts";
@@ -22,7 +23,8 @@ import { lateReply } from "#/organization/late-reply-schema.ts";
 import { conversation, outboxMessage, whatsappMessage } from "#/organization/whatsapp-schema.ts";
 import { reach, send } from "#/organization/sending.ts";
 import { approvedVersion } from "#/organization/whatsapp-templates.ts";
-import { lastIncomingAt, patientsReachedAt } from "#/organization/whatsapp-messages.ts";
+import { patientsReachedAt, recipientOf } from "#/organization/whatsapp-messages.ts";
+import { lastIncomingAt } from "#/organization/last-incoming.ts";
 import type { Job } from "#/organization/jobs.ts";
 
 // A person's reply written after the conversation's window closed
@@ -63,14 +65,16 @@ function greetedAt(tx: Writer, phone: string) {
 export function queueLateReply(
   database: Database,
   writer: Answerer,
-  reply: { conversationId: string; phone: string; text: string },
+  reply: { conversationId: string; phone: string | null; text: string },
 ) {
   const { conversationId } = reply;
   return database.transaction((tx) => {
     if (!approvedVersion(database, eventKindTemplates.reopenConversation)) {
       return { ok: false as const, reason: "noReopenTemplate" as const };
     }
-    if (!greetedAt(tx, reply.phone)) {
+    // A user Meta names by no phone is no patient's, and so gave no consent to a template.
+    const { phone } = reply;
+    if (phone === null || !greetedAt(tx, phone)) {
       return { ok: false as const, reason: "cannotReopen" as const };
     }
     const reopenId = reopenFor(tx, conversationId);
@@ -80,7 +84,7 @@ export function queueLateReply(
         writtenBy: writer.memberId,
         text: reply.text,
         keepsRecords: writer.keepsRecords,
-        patientIds: reachedIds(tx, reply.phone),
+        patientIds: reachedIds(tx, phone),
         reopenId,
       })
       .run();
@@ -135,14 +139,15 @@ function reachedIds(tx: Writer, phone: string) {
 
 /**
  * The queued reopen template `outboxId` as it would go now (`outbox.ts`): to
- * its conversation's number, greeting the patients who accept WhatsApp;
+ * whom its conversation's replies go (`recipientOf`), greeting the patients
+ * its phone reaches who accept WhatsApp;
  * dropped when the patient wrote meanwhile, so the replies go without it, or
  * when no patient is left to send it to. `null` once it is not queued.
  */
 export function reopenToSend(
   database: Database,
   outboxId: string,
-): { drop: OutboxDropReason } | { drop: null; to: string; paciente: string } | null {
+): { drop: OutboxDropReason } | { drop: null; to: Recipient; paciente: string } | null {
   const queued = database
     .select({ conversationId: conversation.id, phone: conversation.phone })
     .from(outboxMessage)
@@ -155,8 +160,12 @@ export function reopenToSend(
   if (isWindowOpen(lastIncomingAt(database, queued.conversationId), Date.now())) {
     return { drop: "answered" };
   }
-  const paciente = greetedAt(database, queued.phone);
-  return paciente ? { drop: null, to: queued.phone, paciente } : { drop: "noConsent" };
+  const { phone } = queued;
+  const paciente = phone === null ? null : greetedAt(database, phone);
+  // The consent is the phone's; the template goes where replies go, the user id first.
+  return phone !== null && paciente
+    ? { drop: null, to: recipientOf(database, queued.conversationId), paciente }
+    : { drop: "noConsent" };
 }
 
 /** The reopen template of `conversationId` not sent yet, as the patient will read it, for the inbox. */
@@ -419,7 +428,7 @@ async function deliver(database: Database, cloud: WhatsappCloud, waiting: Waitin
     return;
   }
   // A contact changed since it was written: the number may no longer hear about each patient.
-  const reachedNow = new Set(reachedIds(database, waiting.phone));
+  const reachedNow = new Set(waiting.phone === null ? [] : reachedIds(database, waiting.phone));
   if (!waiting.patientIds.every((id) => reachedNow.has(id))) {
     notDelivered(database, waiting, "answered");
     return;
@@ -427,7 +436,6 @@ async function deliver(database: Database, cloud: WhatsappCloud, waiting: Waitin
   const message = {
     kind: "person" as const,
     conversationId: waiting.conversationId,
-    phone: waiting.phone,
     text: waiting.text,
     sentBy: waiting.writtenBy,
     writtenAt: waiting.createdAt,

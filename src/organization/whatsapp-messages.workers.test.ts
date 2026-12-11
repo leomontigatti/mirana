@@ -1,3 +1,4 @@
+import { userWithPhone } from "#/lib/whatsapp-messages.ts";
 import { eq } from "drizzle-orm";
 import { describe, expect, it } from "vite-plus/test";
 
@@ -21,7 +22,7 @@ import {
 function incoming(from: string, whatsappId = `wamid.${crypto.randomUUID()}`) {
   return {
     whatsappId,
-    from,
+    from: userWithPhone(from),
     sentAt: Date.UTC(2099, 0, 5, 12),
     type: "text",
     text: "Hola, quería confirmar el turno",

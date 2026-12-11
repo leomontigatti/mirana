@@ -1,3 +1,4 @@
+import { userWithPhone } from "#/lib/whatsapp-messages.ts";
 import { practiceTimeZone } from "#/lib/dates.ts";
 import { today } from "#/lib/schedules.ts";
 
@@ -144,7 +145,7 @@ export async function seedDevOrganization(
     await organization.storeWhatsappEvents({
       messages: devIncomingMessages.map((message, index) => ({
         whatsappId: `wamid.dev-${index}`,
-        from: message.from,
+        from: userWithPhone(message.from),
         sentAt: Date.now() - message.minutesAgo * 60_000,
         type: "text",
         text: message.text,

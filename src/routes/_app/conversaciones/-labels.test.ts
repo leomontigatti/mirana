@@ -19,11 +19,22 @@ describe("who a conversation is with", () => {
       { id: "2", name: "Bruno Paz" },
     ];
 
-    expect(conversationName({ phone: "+5493515551234", patients })).toBe("Martina Paz, Bruno Paz");
+    expect(conversationName({ phone: "+5493515551234", username: null, patients })).toBe(
+      "Martina Paz, Bruno Paz",
+    );
   });
 
   it("falls back to the number, as stored, when it stands for no patient", () => {
-    expect(conversationName({ phone: "+5493515551234", patients: [] })).toBe("+5493515551234");
+    expect(conversationName({ phone: "+5493515551234", username: null, patients: [] })).toBe(
+      "+5493515551234",
+    );
+  });
+
+  it("says a user Meta gave no number of has none, by their username when Meta gave one", () => {
+    expect(conversationName({ phone: null, username: "martina.paz", patients: [] })).toBe(
+      "martina.paz (sin número)",
+    );
+    expect(conversationName({ phone: null, username: null, patients: [] })).toBe("Sin número");
   });
 
   it("names no one in the list's contact when the number stands for no patient", () => {

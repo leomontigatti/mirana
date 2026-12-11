@@ -37,12 +37,14 @@ import {
   outboxMessage,
   proposal,
   template,
-  whatsappConnection,
   whatsappMessage,
-  whatsappNumberHold,
-  whatsappOtherRestriction,
   whatsappTemplate,
 } from "#/organization/whatsapp-schema.ts";
+import {
+  whatsappConnection,
+  whatsappNumberHold,
+  whatsappOtherRestriction,
+} from "#/organization/whatsapp-number-schema.ts";
 import { lateReply } from "#/organization/late-reply-schema.ts";
 
 // The tables each live topic's reads come from: a committed write to one of

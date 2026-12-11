@@ -1,4 +1,4 @@
-import type { ChannelEvent, EchoedMessage, IncomingMessage } from "@underthing/contract";
+import type { ChannelEvent, IncomingMessage } from "@underthing/contract";
 
 import { isOneOf } from "#/lib/is-one-of.ts";
 import { whatsappMessageStatuses } from "#/lib/whatsapp-messages.ts";
@@ -51,27 +51,13 @@ interface ReadChannelEvents {
   rejected: (RejectedWebhookElement & { key: string })[];
 }
 
-/**
- * A message from or to a user Meta named by no phone: kept sealed, the whole
- * event with the user's id, as mirana finds a conversation by phone.
- */
-function phonelessRejected(message: IncomingMessage | EchoedMessage) {
-  return {
-    key: `phoneless:${message.whatsappId}`,
-    element: JSON.stringify(message),
-    issues: [message.kind === "echo" ? "to.phone" : "from.phone"],
-  };
-}
-
 /** The webhook fields of a coexistence number's chat history and contacts, which mirana keeps none of, readable or not. */
 const keepsNoneOf = new Set(["history", "smb_app_state_sync"]);
 
-function incomingOf(
-  message: IncomingMessage & { from: { phone: string } },
-): IncomingWhatsappMessage {
+function incomingOf(message: IncomingMessage): IncomingWhatsappMessage {
   return {
     whatsappId: message.whatsappId,
-    from: message.from.phone,
+    from: message.from,
     sentAt: message.sentAt,
     type: message.type,
     text: message.text,
@@ -82,12 +68,6 @@ function incomingOf(
   };
 }
 
-function hasPhone(
-  message: IncomingMessage,
-): message is IncomingMessage & { from: { phone: string } } {
-  return message.from.phone !== null;
-}
-
 type Kind = ChannelEvent["kind"];
 type EventOf<K extends Kind> = Extract<ChannelEvent, { kind: K }>;
 
@@ -95,20 +75,12 @@ type EventOf<K extends Kind> = Extract<ChannelEvent, { kind: K }>;
 type Readers = { [K in Kind]?: (event: EventOf<K>, read: ReadChannelEvents) => void };
 
 const readers: Readers = {
-  message(event, { events, rejected }) {
-    if (hasPhone(event)) {
-      events.messages.push(incomingOf(event));
-    } else {
-      rejected.push(phonelessRejected(event));
-    }
+  message(event, { events }) {
+    events.messages.push(incomingOf(event));
   },
-  echo(event, { phoneReplies, rejected }) {
-    const { to, kind: _kind, ...reply } = event;
-    if (to.phone === null) {
-      rejected.push(phonelessRejected(event));
-    } else {
-      phoneReplies.push({ ...reply, to: to.phone });
-    }
+  echo(event, { phoneReplies }) {
+    const { kind: _kind, ...reply } = event;
+    phoneReplies.push(reply);
   },
   edit(event, { messageChanges }) {
     const { whatsappId, originalId, byBusiness, at, type, text, payload } = event;

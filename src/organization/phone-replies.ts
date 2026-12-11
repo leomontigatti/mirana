@@ -5,7 +5,11 @@ import type { PhoneReply } from "#/lib/whatsapp-messages.ts";
 import type { Database, Writer } from "#/organization/database.ts";
 import { closeAnswered, returnAfterHours } from "#/organization/personal-replies.ts";
 import { messageChange } from "#/organization/webhook-schema.ts";
-import { conversationWith, linkPatients } from "#/organization/whatsapp-messages.ts";
+import {
+  conversationWith,
+  linkPatients,
+  conversationPhone,
+} from "#/organization/whatsapp-messages.ts";
 import { conversation, handoff, whatsappMessage } from "#/organization/whatsapp-schema.ts";
 
 // A reply staff typed on the practice's phone, in the WhatsApp Business app
@@ -97,7 +101,10 @@ function storePhoneReply(tx: Writer, reply: PhoneReply) {
     return;
   }
   const conversationId = conversationWith(tx, reply.to);
-  linkPatients(tx, conversationId, reply.to);
+  const phone = conversationPhone(tx, conversationId);
+  if (phone !== null) {
+    linkPatients(tx, conversationId, phone);
+  }
   const stored = tx
     .insert(whatsappMessage)
     .values({

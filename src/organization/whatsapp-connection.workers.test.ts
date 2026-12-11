@@ -19,7 +19,7 @@ import {
 } from "#/organization/organization.test-support.ts";
 import type { OrganizationStub } from "#/organization/organization.test-support.ts";
 import { auditLog } from "#/organization/schema.ts";
-import { whatsappConnection } from "#/organization/whatsapp-schema.ts";
+import { whatsappConnection } from "#/organization/whatsapp-number-schema.ts";
 
 // Embedded Signup's completion, through the object, with underthing's channel
 // faked over the fake Meta (`fake-channel.test-support.ts`): what the object

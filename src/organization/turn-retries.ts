@@ -9,7 +9,7 @@ import type { Database, Writer } from "#/organization/database.ts";
 import { addsToOpen, openHandoff, openHandoffsOf } from "#/organization/handoffs.ts";
 import type { HandoffWanted } from "#/organization/handoffs.ts";
 import { conversation, proposal, whatsappMessage } from "#/organization/whatsapp-schema.ts";
-import { lastIncomingAt } from "#/organization/whatsapp-messages.ts";
+import { lastIncomingAt } from "#/organization/last-incoming.ts";
 
 // A turn the model could not read (docs/domain/assistant.md § The conversation
 // window): the patient's messages stay unjudged and unanswered, and the turn

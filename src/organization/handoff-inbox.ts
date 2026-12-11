@@ -44,7 +44,10 @@ import {
 export interface OpenHandoff {
   id: string;
   conversationId: string;
-  phone: string;
+  /** `null` for a user Meta named by no phone yet (ADR-0020 § Who a message is from). */
+  phone: string | null;
+  /** Their WhatsApp username, when they adopted one. */
+  username: string | null;
   patients: { id: string; name: string }[];
   reason: HandoffReason;
   /** Whether it needs the practitioner, rather than reception. */
@@ -126,6 +129,7 @@ export function listOpenHandoffs(
       id: handoff.id,
       conversationId: handoff.conversationId,
       phone: conversation.phone,
+      username: conversation.username,
       reason: handoff.reason,
       forPractitioner: handoff.forPractitioner,
       createdAt: handoff.createdAt,

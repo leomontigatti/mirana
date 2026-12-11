@@ -285,6 +285,37 @@ describe("a person's reply after the window closed", () => {
     expect(await openHandoffs()).toHaveLength(1);
   });
 
+  it("sends its reopen template to the user id Meta named the patient by, which follows them to a new number", async () => {
+    // Meta names Martina by her user id too, which the conversation learns.
+    expectOk(
+      await world.organization.storeWhatsappEvents({
+        messages: [
+          {
+            whatsappId: "wamid.named",
+            from: { phone: martinaPhone, userId: "AR.martina", username: null },
+            sentAt: Date.now(),
+            type: "text",
+            text: "soy Martina",
+            payload: "{}",
+          },
+        ],
+        statuses: [],
+        templateStatuses: [],
+        templateCategories: [],
+        numberEvents: [],
+      }),
+    );
+    await handedOffThenClosed();
+
+    expect(expectOk(await replyAs(world.receptionist))).toEqual({ ok: true, held: true });
+    await runDurableObjectAlarm(world.organization);
+
+    expect(templatesSent()).toEqual([]);
+    expect(fakeChannel.templatesToUsers.filter((sent) => sent.userId === "AR.martina")).toEqual([
+      expect.objectContaining({ templateName: "reabrir_conversacion_v1" }),
+    ]);
+  });
+
   it("is held for a number that reaches more patients than one statement binds", async () => {
     await handedOffThenClosed();
     await world.addPatientsSharing(martinaPhone, 100);

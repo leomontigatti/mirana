@@ -18,7 +18,8 @@ import {
   submitTemplate,
   templateNamed,
 } from "#/organization/organization.test-support.ts";
-import { outboxMessage, whatsappConnection } from "#/organization/whatsapp-schema.ts";
+import { outboxMessage } from "#/organization/whatsapp-schema.ts";
+import { whatsappConnection } from "#/organization/whatsapp-number-schema.ts";
 
 // When Meta limits the number or a template (docs/domain/messages.md § When
 // Meta limits the number): the webhook's events change the template or the

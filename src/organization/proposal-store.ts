@@ -8,7 +8,7 @@ import { proposalExpiresAt } from "#/lib/proposals.ts";
 import type { Upcoming } from "#/organization/assistant-appointments.ts";
 import type { Database } from "#/organization/database.ts";
 import type { Acting } from "#/organization/members.ts";
-import { lastIncomingAt } from "#/organization/whatsapp-messages.ts";
+import { lastIncomingAt } from "#/organization/last-incoming.ts";
 import { conversation, proposal } from "#/organization/whatsapp-schema.ts";
 
 // A conversation's proposals as `proposals.ts` keeps them: who the assistant
@@ -77,12 +77,14 @@ export function storeProposal(
 
 /** The number of the proposal's conversation. */
 export function phoneOf(database: Database, conversationId: string) {
-  return present(
+  const { phone } = present(
     database
       .select({ phone: conversation.phone })
       .from(conversation)
       .where(eq(conversation.id, conversationId))
       .get(),
     "A proposal's conversation is stored",
-  ).phone;
+  );
+  // Only a turn proposes, and a conversation with no phone gets none (`turn-reading.ts`).
+  return present(phone, "A proposal's conversation has a phone");
 }

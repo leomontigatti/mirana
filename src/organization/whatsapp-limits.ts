@@ -8,12 +8,12 @@ import type { Database, Writer } from "#/organization/database.ts";
 import { recordIfNotOlder, numberThing } from "#/organization/event-times.ts";
 import type { MetaError } from "#/organization/whatsapp-cloud.ts";
 import { notifyAdmins } from "#/organization/notifications.ts";
+import { outboxMessage } from "#/organization/whatsapp-schema.ts";
 import {
-  outboxMessage,
   whatsappConnection,
   whatsappNumberHold,
   whatsappOtherRestriction,
-} from "#/organization/whatsapp-schema.ts";
+} from "#/organization/whatsapp-number-schema.ts";
 
 // When Meta limits the number or a template (docs/domain/messages.md § When
 // Meta limits the number): what Meta's events change, the warning every admin

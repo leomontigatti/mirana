@@ -1,3 +1,4 @@
+import { userWithPhone } from "#/lib/whatsapp-messages.ts";
 import { runDurableObjectAlarm } from "cloudflare:test";
 import { eq } from "drizzle-orm";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
@@ -45,7 +46,9 @@ async function patientWrites(text: string, from = martinaPhone) {
   const sentAt = Date.UTC(2099, 0, 5, 12, minutesIn);
   expectOk(
     await world.organization.storeWhatsappEvents({
-      messages: [{ whatsappId, from, sentAt, type: "text", text, payload: "{}" }],
+      messages: [
+        { whatsappId, from: userWithPhone(from), sentAt, type: "text", text, payload: "{}" },
+      ],
       statuses: [],
       templateStatuses: [],
       templateCategories: [],
@@ -344,7 +347,7 @@ describe("reading a conversation in the inbox", () => {
       await world.organization.storeWhatsappEvents({
         messages: Array.from({ length: 26 }, (_, index) => ({
           whatsappId: `wamid.page-${index}`,
-          from: `+54911555600${String(index).padStart(2, "0")}`,
+          from: userWithPhone(`+54911555600${String(index).padStart(2, "0")}`),
           sentAt: Date.UTC(2099, 0, 5, 12, index),
           type: "text",
           text: "Hola",

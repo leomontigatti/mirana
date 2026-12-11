@@ -1,3 +1,4 @@
+import { userWithPhone } from "#/lib/whatsapp-messages.ts";
 import { runDurableObjectAlarm } from "cloudflare:test";
 import { vi } from "vite-plus/test";
 
@@ -186,7 +187,9 @@ export async function patientWrites(
 ) {
   const whatsappId = `wamid.${crypto.randomUUID()}`;
   const stored = await organization.storeWhatsappEvents({
-    messages: [{ whatsappId, from, sentAt, type: "text", text, payload: "{}" }],
+    messages: [
+      { whatsappId, from: userWithPhone(from), sentAt, type: "text", text, payload: "{}" },
+    ],
     statuses: [],
     templateStatuses: [],
     templateCategories: [],
@@ -209,7 +212,7 @@ export async function patientReacts(
     messages: [
       {
         whatsappId,
-        from,
+        from: userWithPhone(from),
         sentAt,
         type: "reaction",
         text: emoji,
@@ -239,7 +242,7 @@ export async function patientTaps(
     messages: [
       {
         whatsappId,
-        from,
+        from: userWithPhone(from),
         sentAt: Date.now(),
         type: "button",
         text: label,
@@ -268,7 +271,14 @@ export async function patientSends(
   const whatsappId = `wamid.${crypto.randomUUID()}`;
   const stored = await organization.storeWhatsappEvents({
     messages: [
-      { whatsappId, from, sentAt: Date.now(), type, text: null, payload: '{"caption":"mirá"}' },
+      {
+        whatsappId,
+        from: userWithPhone(from),
+        sentAt: Date.now(),
+        type,
+        text: null,
+        payload: '{"caption":"mirá"}',
+      },
     ],
     statuses: [],
     templateStatuses: [],
@@ -348,7 +358,9 @@ export async function patientSpeaks(
     audio: { mime_type: "audio/ogg; codecs=opus", sha256: "x", id: mediaId, voice: true },
   });
   const stored = await organization.storeWhatsappEvents({
-    messages: [{ whatsappId, from, sentAt, type: "audio", text: null, payload }],
+    messages: [
+      { whatsappId, from: userWithPhone(from), sentAt, type: "audio", text: null, payload },
+    ],
     statuses: [],
     templateStatuses: [],
     templateCategories: [],

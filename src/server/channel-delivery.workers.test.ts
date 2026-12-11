@@ -97,7 +97,7 @@ describe("the channel's delivery of an organization's events", () => {
     expect(await keptRejected(organization)).toEqual([{ key: "3f1c", issues: ["timestamp"] }]);
   });
 
-  it("sets aside a message from a user Meta named by no phone, opening no conversation", async () => {
+  it("opens a conversation for a user Meta named by no phone, setting nothing aside", async () => {
     const { organizationId, organization } = await setUpTestOrganization();
 
     await deliverWhatsappEvents(
@@ -107,10 +107,8 @@ describe("the channel's delivery of an organization's events", () => {
       ]),
     );
 
-    expect(await inbox(organization)).toEqual([]);
-    expect(await keptRejected(organization)).toEqual([
-      { key: "phoneless:wamid.sin-numero", issues: ["from.phone"] },
-    ]);
+    expect(await inbox(organization)).toEqual([{ phone: null, texts: ["Hola"] }]);
+    expect(await keptRejected(organization)).toEqual([]);
   });
 
   it("stores nothing of the chat history or the contacts, readable or not, nor of a kind it does not know", async () => {

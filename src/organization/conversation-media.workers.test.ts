@@ -1,3 +1,4 @@
+import { userWithPhone } from "#/lib/whatsapp-messages.ts";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
 import {
@@ -52,7 +53,7 @@ async function patientSends(
       messages: [
         {
           whatsappId,
-          from: martinaPhone,
+          from: userWithPhone(martinaPhone),
           sentAt: now - (options.daysAgo ?? 0) * dayMs - 60_000,
           type,
           text: options.text ?? null,

@@ -1,3 +1,4 @@
+import type { WhatsappUser } from "@underthing/contract";
 import * as z from "zod";
 
 import type { TemplateStatus } from "#/lib/whatsapp-templates.ts";
@@ -20,11 +21,16 @@ export const mediaTypes = ["image", "document", "video"] as const;
 
 export type MediaType = (typeof mediaTypes)[number];
 
+/** A WhatsApp user Meta named by phone alone, E.164. */
+export function userWithPhone(phone: string): WhatsappUser {
+  return { phone, userId: null, username: null };
+}
+
 export interface IncomingWhatsappMessage {
   /** Meta's message id (`wamid.…`). */
   whatsappId: string;
-  /** The sender's number, E.164. */
-  from: string;
+  /** The sender, by phone (E.164), by Meta's user id, or both (ADR-0020 § Who a message is from). */
+  from: WhatsappUser;
   /** When Meta says it was sent, Unix milliseconds. */
   sentAt: number;
   /** Meta's message type: `text`, `image`, `audio`, … */
@@ -43,8 +49,8 @@ export interface IncomingWhatsappMessage {
 /** A message staff typed on the practice's phone, in the WhatsApp Business app beside mirana (ADR-0020). */
 export interface PhoneReply {
   whatsappId: string;
-  /** The number it went to, E.164. */
-  to: string;
+  /** The user it went to, by phone, by Meta's user id, or both. */
+  to: WhatsappUser;
   /** When Meta says it was sent, Unix milliseconds. */
   sentAt: number;
   type: string;

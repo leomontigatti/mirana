@@ -24,7 +24,8 @@ import {
 } from "#/organization/organization.test-support.ts";
 import { longPauseNote } from "#/lib/assistant.ts";
 import { splitPhone } from "#/lib/phones.ts";
-import { whatsappMessage, whatsappNumberHold } from "#/organization/whatsapp-schema.ts";
+import { whatsappMessage } from "#/organization/whatsapp-schema.ts";
+import { whatsappNumberHold } from "#/organization/whatsapp-number-schema.ts";
 
 // The object reaches Meta only through underthing's channel, faked over the
 // go to the fake Meta, and the model only through its port, scripted per test.

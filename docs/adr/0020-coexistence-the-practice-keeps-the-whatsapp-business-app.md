@@ -50,7 +50,8 @@ Meta names a WhatsApp user by phone and by a business-scoped user id, and coexis
 events (and, as usernames roll out, any event) may carry only the id. A conversation is
 found by the user id first, then by the phone; an event that carries both fills in the
 one the conversation lacks. A conversation has a phone, a user id, or both, and mirana
-sends to the phone when it has one, else to the id.
+sends to the id when it has one, which follows the person to a new number, else to the
+phone; a patient's appointment messages go to the patient's phone.
 
 A patient is still found by phone only: a user id is never on a patient's record. A
 conversation with no phone is that of a number of no patient, handed to reception
