@@ -214,7 +214,7 @@ patient data to carry over.
    `Personal`. Then delete `SETUP_SECRET`.
 5. **The sign-in rule** (§ Brute-force limits) in the `rubenssalud.com.ar` zone, and its
    check against the new address.
-6. **The channel**: underthing's README § The channel, steps 2 and 3 (its Secrets Store
+6. **The channel**: underthing's README § The channel, steps 2 and 3 (its secrets file
    and its deploy, which binds `mirana`).
 7. **Bind mirana to the channel**: with `wrangler.jsonc` as committed, `pnpm build` and
    `pnpm exec wrangler deploy`.
