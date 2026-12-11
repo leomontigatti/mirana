@@ -93,7 +93,10 @@ assistant never answers it, and never asks for a number to find a patient by
 ([ADR-0020](../adr/0020-coexistence-the-practice-keeps-the-whatsapp-business-app.md#who-a-message-is-from)).
 So is a new user id writing from a phone another user id wrote from before, a
 number Meta gave to someone else: their conversation starts without the phone,
-apart from the old one's. The assistant never tells a number
+apart from the old one's. A person who makes a new WhatsApp account on the same
+number looks the same, and reception finds their patient. Replies go to the
+user id when the conversation has one, which follows the person to a new
+number, and to the phone only when Meta named no id. The assistant never tells a number
 anything about a patient who is not theirs, and never anything clinical.
 
 Each turn judges only what it can see, and mirana decides who answers. The

@@ -15,6 +15,7 @@ import { activeHold, holdOnRefusal } from "#/organization/whatsapp-limits.ts";
 import {
   conversationWith,
   isHeld,
+  fillIn,
   recipientOf,
   storeOutgoing,
   whileSending,
@@ -120,13 +121,19 @@ function callMeta(
     : cloud.sendText({ to: recipientOf(database, message.conversationId), text: message.text });
 }
 
-/** The conversation a sent message is stored in: a template's, by the recipient as Meta names them, since their replies come from that phone. */
+/**
+ * The conversation a sent message is stored in: a template's, by the
+ * recipient as Meta names them, since their replies come from that phone; a
+ * reply's, its own.
+ */
 function conversationOf(
   tx: Writer,
   message: OutgoingMessage,
   recipient: WhatsappUser | null,
 ): string {
   if (message.kind !== "template") {
+    // Meta names whom it went to: the conversation learns the phone or the id it lacked.
+    fillIn(tx, message.conversationId, recipient);
     return message.conversationId;
   }
   return conversationWith(tx, {

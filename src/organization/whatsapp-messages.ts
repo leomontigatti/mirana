@@ -79,17 +79,35 @@ export function conversationWith(tx: Writer, user: NamedUser): string {
       .returning({ id: conversation.id })
       .get().id;
   }
+  fillIn(tx, found.id, user);
+  return found.id;
+}
+
+/**
+ * Fills in what Meta named `user` by and conversation `conversationId` lacks:
+ * a phone or a user id no other conversation has, and the latest username.
+ */
+export function fillIn(tx: Writer, conversationId: string, user: NamedUser | null) {
+  const row = tx
+    .select({ phone: conversation.phone, userId: conversation.userId })
+    .from(conversation)
+    .where(eq(conversation.id, conversationId))
+    .get();
+  if (!row || !user) {
+    return;
+  }
   const fills = {
-    ...(found.phone === null &&
+    ...(row.phone === null &&
       user.phone !== null &&
       !conversationBy(tx, "phone", user.phone) && { phone: user.phone }),
-    ...(found.userId === null && user.userId !== null && { userId: user.userId }),
+    ...(row.userId === null &&
+      user.userId !== null &&
+      !conversationBy(tx, "userId", user.userId) && { userId: user.userId }),
     ...(user.username && { username: user.username }),
   };
   if (Object.keys(fills).length > 0) {
-    tx.update(conversation).set(fills).where(eq(conversation.id, found.id)).run();
+    tx.update(conversation).set(fills).where(eq(conversation.id, conversationId)).run();
   }
-  return found.id;
 }
 
 /** The conversation's phone, or `null` for a user Meta named by no phone yet. */
@@ -104,7 +122,7 @@ export function conversationPhone(tx: Writer, conversationId: string) {
   ).phone;
 }
 
-/** Whom a message in `conversationId` goes to: its phone when it has one, else Meta's user id. */
+/** Whom a message in `conversationId` goes to: Meta's user id when it has one, else its phone. */
 export function recipientOf(tx: Writer, conversationId: string): Recipient {
   const row = present(
     tx
@@ -114,10 +132,11 @@ export function recipientOf(tx: Writer, conversationId: string): Recipient {
       .get(),
     "The conversation is stored",
   );
-  if (row.phone !== null) {
-    return { phone: row.phone };
+  // The user id follows the person to a new number; a phone may since be someone else's.
+  if (row.userId !== null) {
+    return { userId: row.userId };
   }
-  return { userId: present(row.userId, "A conversation names its user by phone or by id") };
+  return { phone: present(row.phone, "A conversation names its user by phone or by id") };
 }
 
 /**

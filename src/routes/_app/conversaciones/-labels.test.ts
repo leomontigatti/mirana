@@ -30,9 +30,9 @@ describe("who a conversation is with", () => {
     );
   });
 
-  it("names a user Meta gave no number of by their username, or says they have none", () => {
+  it("says a user Meta gave no number of has none, by their username when Meta gave one", () => {
     expect(conversationName({ phone: null, username: "martina.paz", patients: [] })).toBe(
-      "martina.paz",
+      "martina.paz (sin número)",
     );
     expect(conversationName({ phone: null, username: null, patients: [] })).toBe("Sin número");
   });

@@ -1,8 +1,9 @@
 import { eq } from "drizzle-orm";
-import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
 import type { ChannelEvent, WhatsappUser } from "@underthing/contract";
 
+import { afterTheWait, scriptedModel } from "#/organization/assistant-model.test-support.ts";
 import {
   adminCaller,
   expectOk,
@@ -20,6 +21,11 @@ import { conversation, whatsappMessage } from "#/organization/whatsapp-schema.ts
 // is a number of no patient's, handed to reception whatever it writes.
 vi.mock(import("#/organization/whatsapp-channel.ts"), () => ({
   channelFor: () => fakeChannel,
+}));
+
+vi.mock(import("#/organization/assistant-model.ts"), async (original) => ({
+  ...(await original()),
+  assistantModelFor: () => scriptedModel,
 }));
 
 let organization: OrganizationStub;
@@ -57,7 +63,6 @@ function conversations() {
         phone: conversation.phone,
         userId: conversation.userId,
         username: conversation.username,
-        assistantDueAt: conversation.assistantDueAt,
       })
       .from(conversation)
       .all(),
@@ -75,16 +80,29 @@ beforeEach(async () => {
 });
 
 describe("a user Meta names by no phone", () => {
-  it("gets a conversation of their own, handed to reception, with no turn of the assistant", async () => {
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    scriptedModel.reset();
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  /** What went out to anyone, by phone or by user id. */
+  function sentAnything() {
+    return (
+      fakeChannel.textsToUsers.some((sent) => sent.customerId === organizationId) ||
+      fakeMeta.requests.length > 0
+    );
+  }
+
+  it("gets a conversation of their own, handed to reception, which the assistant never answers", async () => {
     await deliver(message(user({ userId, username: "martina.paz" })));
+    await afterTheWait(organization);
 
     expect(await conversations()).toEqual([
-      expect.objectContaining({
-        phone: null,
-        userId,
-        username: "martina.paz",
-        assistantDueAt: null,
-      }),
+      expect.objectContaining({ phone: null, userId, username: "martina.paz" }),
     ]);
     expect(await openHandoffs()).toEqual([
       expect.objectContaining({
@@ -94,19 +112,17 @@ describe("a user Meta names by no phone", () => {
         username: "martina.paz",
       }),
     ]);
+    expect(scriptedModel.turns).toEqual([]);
+    expect(sentAnything()).toBe(false);
   });
 
-  it("is handed to reception once while its handoff is open", async () => {
+  it("is handed to reception once while its handoff is open, and never answered", async () => {
     await deliver(message(user({ userId })), message(user({ userId }), "¿Hay alguien?"));
+    await afterTheWait(organization);
 
     expect(await openHandoffs()).toHaveLength(1);
-    const judged = await inStorage(organization, (database) =>
-      database.select({ judgement: whatsappMessage.judgement }).from(whatsappMessage).all(),
-    );
-    expect(judged).toEqual([
-      { judgement: "notForPractitioner" },
-      { judgement: "notForPractitioner" },
-    ]);
+    expect(scriptedModel.turns).toEqual([]);
+    expect(sentAnything()).toBe(false);
   });
 
   it("is answered from the inbox by their user id", async () => {
@@ -168,6 +184,41 @@ describe("finding a user's conversation", () => {
         expect.objectContaining({ phone: null, userId }),
       ]),
     );
+  });
+
+  it("answers the number's earlier user by their user id once it is recycled, never the phone", async () => {
+    await deliver(message(user({ phone, userId: "AR.previous" })));
+    await deliver(message(user({ phone, userId })));
+    const earlier = (await conversations()).find((one) => one.userId === "AR.previous")?.id ?? "";
+    expectOk(await organization.takeOverConversation(adminCaller, { conversationId: earlier }));
+
+    expectOk(
+      await organization.replyToConversation(adminCaller, {
+        conversationId: earlier,
+        text: "Hola",
+      }),
+    );
+
+    expect(fakeChannel.textsToUsers.filter((sent) => sent.customerId === organizationId)).toEqual([
+      expect.objectContaining({ userId: "AR.previous" }),
+    ]);
+    expect(fakeMeta.requests).toEqual([]);
+  });
+
+  it("learns the user id Meta names a reply's recipient by", async () => {
+    await deliver(message(user({ phone })));
+    const conversationId = (await conversations())[0]?.id ?? "";
+    expectOk(await organization.takeOverConversation(adminCaller, { conversationId }));
+    vi.spyOn(fakeChannel, "sendText").mockResolvedValueOnce({
+      ok: true,
+      messageId: "wamid.reply",
+      recipient: user({ phone, userId }),
+    });
+
+    expectOk(await organization.replyToConversation(adminCaller, { conversationId, text: "Hola" }));
+    await deliver(message(user({ userId })));
+
+    expect(await conversations()).toEqual([expect.objectContaining({ phone, userId })]);
   });
 
   it("stores a reply typed on the phone to a user named by id alone in their conversation", async () => {
