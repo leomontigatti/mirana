@@ -25,7 +25,7 @@ import {
 } from "#/organization/organization.test-support.ts";
 import { lateReply } from "#/organization/late-reply-schema.ts";
 import type { Caller } from "#/organization/members.ts";
-import { outboxMessage, whatsappMessage } from "#/organization/whatsapp-schema.ts";
+import { conversation, outboxMessage, whatsappMessage } from "#/organization/whatsapp-schema.ts";
 
 // A person's reply written after the conversation's window closed
 // (docs/domain/assistant.md § Handoff), through the object's methods and its
@@ -283,6 +283,21 @@ describe("a person's reply after the window closed", () => {
       expect.objectContaining({ mine: true }),
     ]);
     expect(await openHandoffs()).toHaveLength(1);
+  });
+
+  it("sends its reopen template to the user id Meta named the patient by, which follows them to a new number", async () => {
+    await handedOffThenClosed();
+    await inStorage(world.organization, (database) =>
+      database.update(conversation).set({ userId: "AR.martina" }).run(),
+    );
+
+    expect(expectOk(await replyAs(world.receptionist))).toEqual({ ok: true, held: true });
+    await runDurableObjectAlarm(world.organization);
+
+    expect(templatesSent()).toEqual([]);
+    expect(fakeChannel.templatesToUsers.filter((sent) => sent.userId === "AR.martina")).toEqual([
+      expect.objectContaining({ templateName: "reabrir_conversacion_v1" }),
+    ]);
   });
 
   it("is held for a number that reaches more patients than one statement binds", async () => {

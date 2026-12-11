@@ -136,9 +136,10 @@ function conversationOf(
     fillIn(tx, message.conversationId, recipient);
     return message.conversationId;
   }
+  const { to } = message.template;
   return conversationWith(tx, {
-    phone: recipient?.phone ?? message.template.to,
-    userId: recipient?.userId ?? null,
+    phone: recipient?.phone ?? ("phone" in to ? to.phone : null),
+    userId: recipient?.userId ?? ("userId" in to ? to.userId : null),
   });
 }
 

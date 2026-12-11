@@ -48,8 +48,8 @@ export interface HeldConnection {
 }
 
 export interface TemplateMessage {
-  /** E.164. */
-  to: string;
+  /** By phone (E.164) for a patient's own messages; by user id for a conversation Meta named one for. */
+  to: Recipient;
   templateName: string;
   languageCode: string;
   /** The value of each named variable the template's body uses; none for a body without them. */
@@ -90,8 +90,8 @@ export interface WhatsappCloud {
   sendTemplate(message: TemplateMessage): Promise<SendResult>;
   /**
    * Sends free-form text, which Meta accepts only inside the conversation
-   * window (`src/lib/conversation-window.ts`): by phone or, to a user Meta
-   * names by no phone, by their user id.
+   * window (`src/lib/conversation-window.ts`): by the user id Meta named the
+   * person by, or by phone when it named none.
    */
   sendText(message: { to: Recipient; text: string }): Promise<SendResult>;
   /**
@@ -157,10 +157,8 @@ export function whatsappCloudFor(
   return {
     missingSetting: () => customer.missingSetting(),
     businessAccountId: () => customer.businessAccountId(),
-    sendTemplate: ({ to, ...message }) =>
-      withCustomer((customerId) =>
-        sent(channel.sendTemplate(customerId, { ...message, to: { phone: to } })),
-      ),
+    sendTemplate: (message) =>
+      withCustomer((customerId) => sent(channel.sendTemplate(customerId, message))),
     sendText: ({ to, text }) =>
       withCustomer((customerId) => sent(channel.sendText(customerId, { to, text }))),
     showTyping: (messageId) =>

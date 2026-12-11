@@ -294,7 +294,7 @@ function toSend(database: Database, id: string, kind: OutboxKind) {
   });
   return {
     drop: null,
-    to: queued.guardianPhone ?? queued.patientPhone,
+    to: { phone: queued.guardianPhone ?? queued.patientPhone },
     values,
     confirm: confirmPayload(queued.appointmentId, queued.startsAt),
   };
