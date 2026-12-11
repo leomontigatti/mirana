@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test"
 import {
   addRefusedAdmin,
   expectOk,
+  fakeChannel,
   fakeMeta,
   inStorage,
   setUpBookingWorld,
@@ -14,15 +15,9 @@ import { handoff, handoffRecipient } from "#/organization/whatsapp-schema.ts";
 // whoever reads the conversation, never stored, and gone once Meta deletes it,
 // seven days after it was sent. Meta is faked at its HTTP boundary.
 
-vi.mock(import("#/organization/graph-api.ts"), async (original) => {
-  const actual = await original();
-  return {
-    ...actual,
-    whatsappCloudFor: (connection) => actual.whatsappCloudFor(connection, fakeMeta.fetch),
-    metaSignupFor: () => actual.metaSignupFor(fakeMeta.signupSettings, fakeMeta.fetch),
-    configuredWhatsappSettings: () => fakeMeta.settings,
-  };
-});
+vi.mock(import("#/organization/whatsapp-channel.ts"), () => ({
+  channelFor: () => fakeChannel,
+}));
 
 const martinaPhone = "+5491155550000";
 const dayMs = 24 * 60 * 60_000;

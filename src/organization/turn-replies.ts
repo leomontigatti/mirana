@@ -3,7 +3,7 @@ import { and, desc, eq, gt, gte, isNotNull, isNull, ne, or, sql } from "drizzle-
 import { splitReply, typingPauseOf } from "#/lib/reply-pacing.ts";
 
 import type { Database } from "#/organization/database.ts";
-import type { WhatsappCloud } from "#/organization/graph-api.ts";
+import type { WhatsappCloud } from "#/organization/whatsapp-cloud.ts";
 import type { ReplyKind, ReplyOutlet, Said } from "#/organization/turn-answer.ts";
 import { inList } from "#/organization/database.ts";
 import { typingPause } from "#/organization/typing-pause.ts";

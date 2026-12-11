@@ -197,7 +197,6 @@ describe("the request-to-caller step, in dev", () => {
 describe("the sign-in mode", () => {
   const base = {
     ORGANIZATION: bindings.ORGANIZATION,
-    WHATSAPP_DIRECTORY: bindings.WHATSAPP_DIRECTORY,
     AUTH_DB: bindings.AUTH_DB,
   };
 

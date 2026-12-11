@@ -1,8 +1,7 @@
-// The organization's side of Meta's Graph API: the one small adapter over the
-// WhatsApp Cloud API (ADR-0010). The object calls it; its tests fake Meta at
-// `fetch`. It reads the number's settings on each call, and an access token
-// never leaves this module: no result, error or log line carries it, the
-// business token Embedded Signup returns included.
+// Meta's Graph API as underthing's channel calls it, for the fake channel of
+// the object's tests (`fake-channel.test-support.ts`): the adapter mirana ran
+// before the channel (ADR-0019), kept so the tests still read what reached
+// Meta from the fake Meta at `fetch` (`fake-meta.test-support.ts`).
 
 import {
   asFields,
@@ -15,19 +14,23 @@ import {
   templateAnswer,
   templateListAnswer,
   tokenAnswer,
-} from "#/organization/graph-api-answers.ts";
-import { fromMediaHost } from "#/organization/graph-api-media.ts";
-import type { MessageContent, MessageRequest } from "#/organization/graph-api-requests.ts";
-import type { MediaHostAnswer } from "#/organization/graph-api-media.ts";
-import { componentsToCreate, componentsToSend } from "#/organization/template-components.ts";
+} from "#/organization/meta-graph-answers.test-support.ts";
+import { fromMediaHost } from "#/organization/meta-graph-media.test-support.ts";
+import type {
+  MessageContent,
+  MessageRequest,
+} from "#/organization/meta-graph-requests.test-support.ts";
+import type { MediaHostAnswer } from "#/organization/meta-graph-media.test-support.ts";
+import type { MetaError, MetaRefusal, TemplateDraft } from "@underthing/contract";
+
+import {
+  componentsToCreate,
+  componentsToSend,
+} from "#/organization/meta-template-components.test-support.ts";
 
 const graphApiVersion = "v26.0";
 
-/**
- * The number the object sends from: the organization's connection
- * (`src/organization/whatsapp-connection.ts`), or the Worker's configured test
- * number (`wrangler.jsonc`) for the organization it is configured for.
- */
+/** The number the fake channel calls Meta for: a customer's signed-up connection, or the fake Meta's test number. */
 export interface GraphApiSettings {
   /** A secret: the WhatsApp number's access token. */
   WHATSAPP_ACCESS_TOKEN?: string;
@@ -35,24 +38,8 @@ export interface GraphApiSettings {
   WHATSAPP_PHONE_NUMBER_ID?: string;
   /** The WhatsApp Business account the number belongs to, which owns the templates. */
   WHATSAPP_BUSINESS_ACCOUNT_ID?: string;
-  /** The organization's connection is in error: Meta refused its token, or an admin disconnected it. */
+  /** The connection is in error: Meta refused its token. */
   connectionFailed?: boolean;
-}
-
-/**
- * The Worker's test number, for the one organization `WHATSAPP_ORGANIZATION_ID`
- * names: until Embedded Signup it stood in for every organization's number, and
- * it stays for development.
- */
-export function configuredWhatsappSettings(
-  env: GraphApiSettings & { WHATSAPP_ORGANIZATION_ID?: string },
-  organizationId: string | null,
-): GraphApiSettings {
-  if (!organizationId || env.WHATSAPP_ORGANIZATION_ID !== organizationId) {
-    return {};
-  }
-  const { WHATSAPP_ACCESS_TOKEN, WHATSAPP_PHONE_NUMBER_ID, WHATSAPP_BUSINESS_ACCOUNT_ID } = env;
-  return { WHATSAPP_ACCESS_TOKEN, WHATSAPP_PHONE_NUMBER_ID, WHATSAPP_BUSINESS_ACCOUNT_ID };
 }
 
 /** Where the client reads its settings, and whom it tells that Meta refused the token. */
@@ -62,14 +49,7 @@ export interface CloudConnection {
   tokenRefused(error: MetaError, token: string): void;
 }
 
-export type MissingSetting = "connectionFailed" | "missingAccessToken" | "missingPhoneNumberId";
-
-export type MissingTemplateSetting =
-  | "connectionFailed"
-  | "missingAccessToken"
-  | "missingBusinessAccountId";
-
-export interface TemplateMessage {
+interface TemplateMessage {
   /** E.164. */
   to: string;
   templateName: string;
@@ -80,27 +60,8 @@ export interface TemplateMessage {
   buttonPayloads?: { index: number; payload: string }[];
 }
 
-/** Meta's error, as it explains a refusal. */
-export interface MetaError {
-  code: number | null;
-  message: string;
-}
-
-type MetaRefusal = { ok: false; reason: "metaRefused"; metaError: MetaError };
-
 /** Meta's id for the message, and its WhatsApp id for the recipient, the number its replies come from. */
-export type SendResult = { ok: true; messageId: string; waId: string | null } | MetaRefusal;
-
-/** A template body to submit for review, with Meta's example for each of its variables. */
-export interface TemplateDraft {
-  /** The name at Meta: lowercase letters, digits and underscores. */
-  name: string;
-  languageCode: string;
-  body: string;
-  examples: { param_name: string; example: string }[];
-  /** Its quick-reply buttons' labels, in order; none for a template without buttons. */
-  buttons: readonly string[];
-}
+type SendResult = { ok: true; messageId: string; waId: string | null } | MetaRefusal;
 
 /** Meta's verdict on a template, in Meta's words: `PENDING`, `APPROVED`, `REJECTED`, … */
 export interface TemplateReview {
@@ -118,9 +79,7 @@ export type TemplateNamesResult = { ok: true; names: string[] } | MetaRefusal;
 /** A message's media as Meta streams it, all of it or the byte range asked for. */
 export type MediaStreamResult = ({ ok: true; mimeType: string } & MediaHostAnswer) | MetaRefusal;
 
-export interface WhatsappCloud {
-  /** The setting that keeps a send from being made, or `null` when none is missing. */
-  missingSetting(): MissingSetting | null;
+export interface GraphCloud {
   /** Sends an approved template, with its variables' values; requires every setting. */
   sendTemplate(message: TemplateMessage): Promise<SendResult>;
   /**
@@ -140,10 +99,6 @@ export interface WhatsappCloud {
    * asks for. Requires every setting.
    */
   openMedia(mediaId: string, range: string | null): Promise<MediaStreamResult>;
-  /** The setting that keeps templates from being submitted or read, or `null` when none is missing. */
-  missingTemplateSetting(): MissingTemplateSetting | null;
-  /** Meta's id for the business account the number belongs to, or `null` while none is known. */
-  businessAccountId(): string | null;
   /** Submits a utility template, with named variables and its quick-reply buttons, for Meta's review. */
   createTemplate(draft: TemplateDraft): Promise<TemplateCreateResult>;
   /** Meta's current verdict on the template `templateId`. */
@@ -153,19 +108,12 @@ export interface WhatsappCloud {
 }
 
 /** What a boundary module calls instead of the global `fetch`, so its tests inject one. */
-export type Fetcher = typeof fetch;
-
-/** The global `fetch`, given up after 15 seconds unless the call sets its own deadline (`graph-api-media.ts`). */
-const metaFetch: Fetcher = (input, init) =>
-  fetch(input, { ...init, signal: init?.signal ?? AbortSignal.timeout(15_000) });
+export type Fetcher = (input: RequestInfo | URL, init?: RequestInit) => Promise<Response>;
 
 /** Meta's codes for a token it no longer accepts: expired or invalidated (190), or a user who blocked the app (0). */
 const refusedTokenCodes = new Set([0, 190]);
 
-export function whatsappCloudFor(
-  connection: CloudConnection,
-  fetcher: Fetcher = metaFetch,
-): WhatsappCloud {
+export function graphCloudFor(connection: CloudConnection, fetcher: Fetcher): GraphCloud {
   /** Meta's answer to a call made with `token`, which is reported when Meta refused it. */
   async function answerOf(response: Response, token: string) {
     const answer = await metaAnswerOf(response);
@@ -178,7 +126,7 @@ export function whatsappCloudFor(
   async function openMedia(mediaId: string, range: string | null): Promise<MediaStreamResult> {
     const token = connection.settings().WHATSAPP_ACCESS_TOKEN;
     if (!token) {
-      throw new Error("The WhatsApp settings are incomplete: check missingSetting() first");
+      throw new Error("The WhatsApp settings are incomplete: the fake channel checks them first");
     }
     const authorization = `Bearer ${token}`;
     const described = await answerOf(
@@ -200,41 +148,13 @@ export function whatsappCloudFor(
     return { ok: true, mimeType, ...(await fromMediaHost(fetcher, url, authorization, range)) };
   }
 
-  function missingSetting(): MissingSetting | null {
-    const settings = connection.settings();
-    if (settings.connectionFailed) {
-      return "connectionFailed";
-    }
-    if (!settings.WHATSAPP_ACCESS_TOKEN) {
-      return "missingAccessToken";
-    }
-    if (!settings.WHATSAPP_PHONE_NUMBER_ID) {
-      return "missingPhoneNumberId";
-    }
-    return null;
-  }
-
-  function missingTemplateSetting(): MissingTemplateSetting | null {
-    const settings = connection.settings();
-    if (settings.connectionFailed) {
-      return "connectionFailed";
-    }
-    if (!settings.WHATSAPP_ACCESS_TOKEN) {
-      return "missingAccessToken";
-    }
-    if (!settings.WHATSAPP_BUSINESS_ACCOUNT_ID) {
-      return "missingBusinessAccountId";
-    }
-    return null;
-  }
-
-  /** The token and the account, for a call `missingTemplateSetting()` has cleared. */
+  /** The token and the account, which the fake channel checked are set. */
   function templateSettings() {
     const settings = connection.settings();
     const token = settings.WHATSAPP_ACCESS_TOKEN;
     const accountId = settings.WHATSAPP_BUSINESS_ACCOUNT_ID;
     if (!token || !accountId) {
-      throw new Error("The WhatsApp settings are incomplete: check missingTemplateSetting() first");
+      throw new Error("The WhatsApp settings are incomplete: the fake channel checks them first");
     }
     return { token, accountId };
   }
@@ -245,7 +165,7 @@ export function whatsappCloudFor(
     const token = settings.WHATSAPP_ACCESS_TOKEN;
     const phoneNumberId = settings.WHATSAPP_PHONE_NUMBER_ID;
     if (!token || !phoneNumberId) {
-      throw new Error("The WhatsApp settings are incomplete: check missingSetting() first");
+      throw new Error("The WhatsApp settings are incomplete: the fake channel checks them first");
     }
     const response = await fetcher(
       `https://graph.facebook.com/${graphApiVersion}/${encodeURIComponent(phoneNumberId)}/messages`,
@@ -277,8 +197,6 @@ export function whatsappCloudFor(
   }
 
   return {
-    missingSetting,
-    businessAccountId: () => connection.settings().WHATSAPP_BUSINESS_ACCOUNT_ID || null,
     sendTemplate({ to, templateName, languageCode, parameters = [], buttonPayloads = [] }) {
       const components = componentsToSend(parameters, buttonPayloads);
       return sendMessage(to, {
@@ -302,7 +220,6 @@ export function whatsappCloudFor(
       return answer.ok ? { ok: true } : answer;
     },
     openMedia,
-    missingTemplateSetting,
     async createTemplate({ name, languageCode, body, examples, buttons }) {
       const { token, accountId } = templateSettings();
       const response = await fetcher(
@@ -386,7 +303,7 @@ export interface SignupSettings {
 }
 
 /** A number Embedded Signup connected, as Meta describes it. */
-export interface ConnectedNumber {
+interface ConnectedNumber {
   /** As Meta formats it, such as `+54 9 351 555-0100`. */
   displayNumber: string;
   /** Meta's messaging limit, such as `TIER_250`; `null` when Meta gave none. */
@@ -396,7 +313,7 @@ export interface ConnectedNumber {
 type MetaDone = { ok: true } | MetaRefusal;
 
 /** Embedded Signup's calls, each made with the business token its code exchanges for. */
-export interface MetaSignup {
+interface MetaSignup {
   /** What the browser launches signup with, or `null` while a setting is missing. */
   launch(): { appId: string; configurationId: string } | null;
   /** The first setting `launch()` misses, for the Worker's log. */
@@ -415,7 +332,7 @@ export interface MetaSignup {
   subscribeApp(token: string, businessAccountId: string): Promise<MetaDone>;
 }
 
-export function metaSignupFor(settings: SignupSettings, fetcher: Fetcher = metaFetch): MetaSignup {
+export function metaSignupFor(settings: SignupSettings, fetcher: Fetcher): MetaSignup {
   const graph = `https://graph.facebook.com/${graphApiVersion}`;
   const bearer = (token: string) => ({ authorization: `Bearer ${token}` });
 

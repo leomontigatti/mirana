@@ -6,7 +6,7 @@ import type { WhatsappNumberEvent } from "#/lib/whatsapp-messages.ts";
 
 import type { Database, Writer } from "#/organization/database.ts";
 import { recordIfNotOlder, numberThing } from "#/organization/event-times.ts";
-import type { MetaError } from "#/organization/graph-api.ts";
+import type { MetaError } from "#/organization/whatsapp-cloud.ts";
 import { notifyAdmins } from "#/organization/notifications.ts";
 import {
   outboxMessage,

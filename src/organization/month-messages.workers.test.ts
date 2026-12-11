@@ -5,13 +5,18 @@ import type { WhatsappMessageStatus } from "#/lib/whatsapp-messages.ts";
 import {
   adminCaller,
   expectOk,
+  fakeChannel,
   fakeMeta,
   inStorage,
   metaBusinessAccountId,
   setUpTestOrganization,
 } from "#/organization/organization.test-support.ts";
 import type { OrganizationStub } from "#/organization/organization.test-support.ts";
-import { conversation, whatsappMessage } from "#/organization/whatsapp-schema.ts";
+import {
+  conversation,
+  whatsappConnection,
+  whatsappMessage,
+} from "#/organization/whatsapp-schema.ts";
 
 // The WhatsApp messages Meta bills the organization for this month, as the
 // WhatsApp settings show them (#294): the templates delivered, by category,
@@ -20,14 +25,9 @@ import { conversation, whatsappMessage } from "#/organization/whatsapp-schema.ts
 // and an approved template, so a test writes the outgoing rows as the
 // sending code stores them, and Meta's statuses arrive through the webhook's method.
 
-vi.mock(import("#/organization/graph-api.ts"), async (original) => {
-  const actual = await original();
-  return {
-    ...actual,
-    whatsappCloudFor: (connection) => actual.whatsappCloudFor(connection, fakeMeta.fetch),
-    configuredWhatsappSettings: () => fakeMeta.settings,
-  };
-});
+vi.mock(import("#/organization/whatsapp-channel.ts"), () => ({
+  channelFor: () => fakeChannel,
+}));
 
 const patientPhone = "+5493515551234";
 
@@ -154,7 +154,7 @@ describe("the link to the billing in WhatsApp Manager", () => {
   });
 
   it("has no account while none is known", async () => {
-    fakeMeta.settings = { ...fakeMeta.settings, WHATSAPP_BUSINESS_ACCOUNT_ID: undefined };
+    await inStorage(organization, (database) => database.delete(whatsappConnection).run());
 
     expect(expectOk(await organization.whatsappSettings(adminCaller)).businessAccountId).toBeNull();
   });

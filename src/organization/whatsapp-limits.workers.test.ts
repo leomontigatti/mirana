@@ -11,6 +11,7 @@ import {
   adminCaller,
   at,
   expectOk,
+  fakeChannel,
   fakeMeta,
   inStorage,
   setUpBookingWorld,
@@ -24,15 +25,9 @@ import { outboxMessage, whatsappConnection } from "#/organization/whatsapp-schem
 // number, every admin is told at once, and the outbox's messages wait instead
 // of failing, to go once the number or the template can be used again.
 
-vi.mock(import("#/organization/graph-api.ts"), async (original) => {
-  const actual = await original();
-  return {
-    ...actual,
-    whatsappCloudFor: (connection) => actual.whatsappCloudFor(connection, fakeMeta.fetch),
-    metaSignupFor: () => actual.metaSignupFor(fakeMeta.signupSettings, fakeMeta.fetch),
-    configuredWhatsappSettings: () => fakeMeta.settings,
-  };
-});
+vi.mock(import("#/organization/whatsapp-channel.ts"), () => ({
+  channelFor: () => fakeChannel,
+}));
 
 type TemplateKey = "confirmation" | "reminder" | "careInstructions" | "turno_no_disponible";
 
@@ -555,18 +550,7 @@ describe("a hold on the number and what changes it", () => {
 describe("the number's messaging limit", () => {
   function connectWithLimit(messagingLimit: string) {
     return inStorage(world.organization, (database) =>
-      database
-        .insert(whatsappConnection)
-        .values({
-          id: 1,
-          businessAccountId: "102290129340398",
-          phoneNumberId: "123456789012345",
-          displayNumber: "+54 9 351 555-0100",
-          messagingLimit,
-          state: "disconnected",
-          connectedBy: adminCaller.userId,
-        })
-        .run(),
+      database.update(whatsappConnection).set({ messagingLimit }).run(),
     );
   }
 

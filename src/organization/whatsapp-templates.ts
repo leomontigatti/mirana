@@ -1,3 +1,4 @@
+import type { NotConnected } from "@underthing/contract";
 import { and, desc, eq, max, sql } from "drizzle-orm";
 
 import type { NotificationKind } from "#/lib/notifications.ts";
@@ -23,7 +24,7 @@ import type {
 import { recordAudit } from "#/organization/audit.ts";
 import type { Database, Writer } from "#/organization/database.ts";
 import { recordIfNotOlder } from "#/organization/event-times.ts";
-import type { MetaError, WhatsappCloud } from "#/organization/graph-api.ts";
+import type { MetaError, WhatsappCloud } from "#/organization/whatsapp-cloud.ts";
 import { organizationName } from "#/organization/members.ts";
 import type { Acting } from "#/organization/members.ts";
 import { notifyAdmins } from "#/organization/notifications.ts";
@@ -300,7 +301,7 @@ export function storeTemplateCategory(tx: Writer, update: WhatsappTemplateCatego
  * Meta's refusal is returned.
  */
 export async function refreshWhatsappTemplates(database: Database, cloud: WhatsappCloud) {
-  const missing = cloud.missingTemplateSetting();
+  const missing = cloud.missingSetting();
   if (missing) {
     return { ok: false, reason: missing } as const;
   }
@@ -320,6 +321,10 @@ export async function refreshWhatsappTemplates(database: Database, cloud: Whatsa
   const reviews = await Promise.all(
     stored.map(async (row) => ({ row, review: await cloud.readTemplate(row.metaId) })),
   );
+  // The channel lost the connection partway: what was read is kept, and the admin is told.
+  const unread = reviews
+    .map(({ review }) => review)
+    .find((review): review is NotConnected => !review.ok && review.reason !== "metaRefused");
   const failures: MetaError[] = [];
   database.transaction((tx) => {
     const written: {
@@ -328,7 +333,9 @@ export async function refreshWhatsappTemplates(database: Database, cloud: Whatsa
     }[] = [];
     for (const { row, review } of reviews) {
       if (!review.ok) {
-        failures.push(review.metaError);
+        if (review.reason === "metaRefused") {
+          failures.push(review.metaError);
+        }
         continue;
       }
       const status = templateStatusOf(review.status);
@@ -360,7 +367,9 @@ export async function refreshWhatsappTemplates(database: Database, cloud: Whatsa
       warnOfStoppedTemplate(tx, row, update);
     }
   });
-  return { ok: true, failures } as const;
+  return unread
+    ? ({ ok: false, reason: unread.reason } as const)
+    : ({ ok: true, failures } as const);
 }
 
 const stoppedKinds: Partial<Record<TemplateStatus, NotificationKind>> = {

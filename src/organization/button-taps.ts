@@ -9,7 +9,7 @@ import { upcomingAppointments } from "#/organization/assistant-appointments.ts";
 import { currentCommunicationRules } from "#/organization/communication-rules.ts";
 import { inList } from "#/organization/database.ts";
 import type { Database } from "#/organization/database.ts";
-import type { WhatsappCloud } from "#/organization/graph-api.ts";
+import type { WhatsappCloud } from "#/organization/whatsapp-cloud.ts";
 import { hasRepliesBehind } from "#/organization/reopen-replies.ts";
 import { assistantActing } from "#/organization/proposal-store.ts";
 import { reach } from "#/organization/sending.ts";

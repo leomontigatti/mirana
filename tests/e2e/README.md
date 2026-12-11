@@ -43,9 +43,11 @@ auth database's migrations before it starts). The spec creates its own organizat
 password, replaces it on `/cambiar-contrasena` and signs out. A new password is checked
 against Have I Been Pwned, so this spec needs the network.
 
-Meta's Graph API is answered inside the Worker (`src/dev/fake-meta.ts`): `playwright.config.ts`
-turns it on with `WHATSAPP_FAKE_META` and gives the dev organization a made-up test number, so a
-reply from the inbox goes out. It runs only with no Better Auth secret, so never on a deployed Worker.
+underthing's channel is answered inside the Worker (`src/dev/fake-channel.ts`): `playwright.config.ts`
+turns it on with `WHATSAPP_FAKE_CHANNEL`, the dev seed connects a made-up number through it, so a
+reply from the inbox goes out, and a spec delivers a patient's message to the dev organization by
+posting it to `/api/fake-channel`, as the channel would. It runs only with no Better Auth secret,
+so never on a deployed Worker.
 
 No spec queries the database or calls the auth server.
 

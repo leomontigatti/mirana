@@ -8,6 +8,7 @@ import {
   afterTheWait,
   at,
   expectOk,
+  fakeChannel,
   fakeMeta,
   inStorage,
   patientWrites,
@@ -26,15 +27,9 @@ import { whatsappMessage } from "#/organization/whatsapp-schema.ts";
 // assistant when returned or after the admin's return time. Meta is faked at
 // its HTTP boundary and the model scripted at its port.
 
-vi.mock(import("#/organization/graph-api.ts"), async (original) => {
-  const actual = await original();
-  return {
-    ...actual,
-    whatsappCloudFor: (connection) => actual.whatsappCloudFor(connection, fakeMeta.fetch),
-    metaSignupFor: () => actual.metaSignupFor(fakeMeta.signupSettings, fakeMeta.fetch),
-    configuredWhatsappSettings: () => fakeMeta.settings,
-  };
-});
+vi.mock(import("#/organization/whatsapp-channel.ts"), () => ({
+  channelFor: () => fakeChannel,
+}));
 
 vi.mock(import("#/organization/assistant-model.ts"), async (original) => ({
   ...(await original()),
@@ -448,6 +443,20 @@ describe("a person's reply", () => {
 
     expect(await reply(world.receptionist, "Hola")).toEqual({ ok: false, reason: "sendFailed" });
     expect(await openHandoffs()).toHaveLength(1);
+  });
+
+  it("tells the member it may have gone when Meta's answer to it was lost, storing nothing", async () => {
+    expectOk(await takeOver(world.receptionist));
+    fakeMeta.loseNextTextAnswer();
+
+    expect(await reply(world.receptionist, "Hola")).toEqual({
+      ok: false,
+      reason: "sendUnconfirmed",
+    });
+    expect(fakeMeta.textsSent()).toHaveLength(1);
+    expect((await read()).messages.map((message) => message.text)).not.toContain(
+      "*Rita Paz*\nHola",
+    );
   });
 
   it("keeps a status Meta reports while the reply's send is still on its way", async () => {

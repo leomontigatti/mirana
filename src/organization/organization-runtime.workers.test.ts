@@ -7,6 +7,7 @@ import {
   adminCaller,
   at,
   expectOk,
+  fakeChannel,
   fakeMeta,
   inStorage,
   patientWrites,
@@ -16,20 +17,15 @@ import {
   templateNamed,
 } from "#/organization/organization.test-support.ts";
 import type { OrganizationStub } from "#/organization/organization.test-support.ts";
+import type { Organization } from "#/organization/organization.ts";
 
 // When the object's alarm is set: after any call that wrote, whichever method
 // made it, and never after one that only read. What each job does when the
 // alarm fires is its own suite's.
 
-vi.mock(import("#/organization/graph-api.ts"), async (original) => {
-  const actual = await original();
-  return {
-    ...actual,
-    whatsappCloudFor: (connection) => actual.whatsappCloudFor(connection, fakeMeta.fetch),
-    metaSignupFor: () => actual.metaSignupFor(fakeMeta.signupSettings, fakeMeta.fetch),
-    configuredWhatsappSettings: () => fakeMeta.settings,
-  };
-});
+vi.mock(import("#/organization/whatsapp-channel.ts"), () => ({
+  channelFor: () => fakeChannel,
+}));
 
 vi.mock(import("#/organization/assistant-model.ts"), async (original) => ({
   ...(await original()),
@@ -105,6 +101,27 @@ describe("with a booking confirmation queued", () => {
     );
 
     expect(await alarmOf(world.organization)).toBe(dueAt);
+  });
+
+  it("keeps an alarm through a number change the channel failed, even one that fired during it", async () => {
+    let fail = (_error: Error) => {};
+    vi.spyOn(fakeChannel, "disconnect").mockReturnValueOnce(
+      new Promise((_resolve, reject) => {
+        fail = reject;
+      }),
+    );
+
+    // On the instance: a throw across RPC fails the run (`inObject`).
+    await runInDurableObject<Organization, void>(world.organization, async (instance, state) => {
+      const disconnecting = instance.disconnectWhatsapp(adminCaller);
+      expect(await state.storage.getAlarm()).toBe(dueAt);
+      // The platform clears an alarm as it fires it.
+      await state.storage.deleteAlarm();
+      await instance.alarm();
+      expect(await state.storage.getAlarm()).not.toBeNull();
+      fail(new Error("The channel is down"));
+      await expect(disconnecting).rejects.toThrow("The channel is down");
+    });
   });
 
   it("leaves the alarm as it was after reading the calendar", async () => {

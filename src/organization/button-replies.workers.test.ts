@@ -9,6 +9,7 @@ import {
   at,
   auditEntriesFor,
   expectOk,
+  fakeChannel,
   fakeMeta,
   inStorage,
   patientTaps,
@@ -22,15 +23,9 @@ import { conversation, whatsappMessage } from "#/organization/whatsapp-schema.ts
 // confirms the appointment its payload names with no model call, and any tap
 // code cannot act on goes to the model as the patient's words.
 
-vi.mock(import("#/organization/graph-api.ts"), async (original) => {
-  const actual = await original();
-  return {
-    ...actual,
-    whatsappCloudFor: (connection) => actual.whatsappCloudFor(connection, fakeMeta.fetch),
-    metaSignupFor: () => actual.metaSignupFor(fakeMeta.signupSettings, fakeMeta.fetch),
-    configuredWhatsappSettings: () => fakeMeta.settings,
-  };
-});
+vi.mock(import("#/organization/whatsapp-channel.ts"), () => ({
+  channelFor: () => fakeChannel,
+}));
 
 vi.mock(import("#/organization/assistant-model.ts"), async (original) => ({
   ...(await original()),

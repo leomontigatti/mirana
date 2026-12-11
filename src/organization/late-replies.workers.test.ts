@@ -11,13 +11,14 @@ import {
   addRefusedAdmin,
   adminCaller,
   afterTheWait,
-  auditEntriesFor,
   at,
+  auditEntriesFor,
   expectOk,
+  fakeChannel,
   fakeMeta,
   inStorage,
-  patientWrites,
   patientTaps,
+  patientWrites,
   scriptedModel,
   setUpBookingWorld,
   submitTemplate,
@@ -34,15 +35,9 @@ import { outboxMessage, whatsappMessage } from "#/organization/whatsapp-schema.t
 // reply whose window closed meanwhile is dropped and the conversation handed
 // off. Meta is faked at its HTTP boundary and the model scripted at its port.
 
-vi.mock(import("#/organization/graph-api.ts"), async (original) => {
-  const actual = await original();
-  return {
-    ...actual,
-    whatsappCloudFor: (connection) => actual.whatsappCloudFor(connection, fakeMeta.fetch),
-    metaSignupFor: () => actual.metaSignupFor(fakeMeta.signupSettings, fakeMeta.fetch),
-    configuredWhatsappSettings: () => fakeMeta.settings,
-  };
-});
+vi.mock(import("#/organization/whatsapp-channel.ts"), () => ({
+  channelFor: () => fakeChannel,
+}));
 
 vi.mock(import("#/organization/assistant-model.ts"), async (original) => ({
   ...(await original()),
@@ -587,6 +582,25 @@ describe("a person's reply after the window closed", () => {
 
     expect(await replyAs(world.receptionist)).toEqual({ ok: false, reason: "noReopenTemplate" });
     expect((await read()).lateReplies).toEqual([]);
+  });
+
+  it("gives a whole chance from when its template was counted sent, though the channel could not tell whether it went", async () => {
+    await handedOffThenClosed();
+    expectOk(await replyAs(world.receptionist));
+    await pauseReopen();
+    vi.setSystemTime(Date.now() + 6 * day);
+    await runDurableObjectAlarm(world.organization);
+    await reopenStatus("approved");
+    vi.spyOn(fakeChannel, "sendTemplate").mockResolvedValueOnce({
+      ok: false,
+      reason: "outcomeUnknown",
+    });
+    await runDurableObjectAlarm(world.organization);
+
+    vi.setSystemTime(Date.now() + 2 * day);
+    await runDurableObjectAlarm(world.organization);
+
+    expect((await read()).lateReplies.map((one) => one.state)).toEqual(["waiting"]);
   });
 
   it("is not delivered when its template cannot go for the template's whole chance, which is then dropped", async () => {

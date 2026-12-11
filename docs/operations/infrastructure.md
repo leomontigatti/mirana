@@ -5,8 +5,8 @@ have no value and must not be guessed at.
 
 ## Shape
 
-One Cloudflare Worker, `underthing` (`wrangler.jsonc`), at <https://app.underthing.dev>,
-a custom domain in the `underthing.dev` zone with no `workers.dev` address, on Workers Paid, US$5/month
+One Cloudflare Worker, `mirana` (`wrangler.jsonc`), at <https://app.rubenssalud.com.ar>,
+a custom domain in the `rubenssalud.com.ar` zone with no `workers.dev` address, on Workers Paid, US$5/month
 ([ADR-0008](../adr/0008-cloudflare-workers-one-object-per-organization.md)). It serves
 the app and holds one SQLite-backed Durable Object per organization (`ORGANIZATION`,
 class `Organization`), which keeps all of that organization's data and applies its own
@@ -15,19 +15,29 @@ accounts and sessions in the `underthing-auth` D1 database (binding `AUTH_DB`)
 ([ADR-0017](../adr/0017-staff-sign-in-with-better-auth-on-d1.md)). There is no Clerk
 application or other sign-in vendor, and no server or container to run.
 
-The Worker, its D1 database and its address still carry the name the product had before
-it was renamed mirana ([ADR-0018](../adr/0018-product-named-mirana-underthing-the-channel.md)):
-`underthing` here is that deployment, not the underthing channel service. mirana moves to
-its own Worker at `app.rubenssalud.com.ar`, and Meta's webhook to underthing.dev, when the
-channel is split out.
+Everything that touches Meta goes through underthing's channel, the Worker
+`underthing-channel` at `channel.underthing.dev`
+([ADR-0019](../adr/0019-the-channel-contract-between-mirana-and-underthing.md)): mirana
+calls it through the `CHANNEL` service binding (entrypoint `WhatsappChannel`, props
+`{ "product": "mirana", "contractVersion": 1 }`), and it delivers Meta's events to mirana's
+`ChannelProduct` entrypoint (`src/server/channel-delivery.ts`) through its own binding
+`PRODUCT_MIRANA`. The channel holds the Meta app's secret, the webhook, each practice's
+token and the directory of numbers; mirana holds no Meta setting or secret. How the
+channel deploys is in underthing's README § The channel.
+
+The D1 database keeps the name the product had before it was renamed mirana
+([ADR-0018](../adr/0018-product-named-mirana-underthing-the-channel.md)). Until the move
+below is done, production still runs as the Worker `underthing` at app.underthing.dev,
+with mirana's own Graph API path and webhook.
 
 Deploys are manual: a person runs them from a checkout of `main`. Pushing to `main`
 deploys nothing.
 
 ## Status
 
-Deployed with one organization, `rubens` ("Ruben's"), and no real patient data yet. Still
-TBD:
+Deployed as `underthing`, with one organization, `rubens` ("Ruben's"), and no real
+patient data yet; the move to `mirana` and the channel (§ Moving to the Worker mirana) is
+written, not done. Still TBD:
 
 - Backups of the objects' storage beyond Cloudflare's own (below).
 - Alerting channel and who receives it.
@@ -55,43 +65,19 @@ Set with `pnpm exec wrangler secret put <NAME>`, which prompts for the value and
 deploys a new version with it. Never in `wrangler.jsonc`, the repository or a `.env`
 that is committed.
 
-| Secret                        | What it does                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
-| ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `BETTER_AUTH_SECRET`          | Signs Better Auth's session cookies and picks its sign-in, with staff accounts in the `underthing-auth` D1 database (`src/server/auth.ts`). Without it a deployed Worker refuses every request (`src/server/caller.ts`).                                                                                                                                                                                                                                                                                                                         |
-| `SETUP_SECRET`                | Lets `pnpm setup:organization` create an organization. Without it `/api/setup` answers 404. Remove it when no setup is pending.                                                                                                                                                                                                                                                                                                                                                                                                                  |
-| `META_APP_SECRET`             | Meta's app secret, which signs each call to the WhatsApp webhook (`/api/whatsapp`). Without it the webhook answers 404.                                                                                                                                                                                                                                                                                                                                                                                                                          |
-| `WHATSAPP_VERIFY_TOKEN`       | The verify token entered in Meta's app dashboard when the webhook is set up. Without it the verification answers 404.                                                                                                                                                                                                                                                                                                                                                                                                                            |
-| `WHATSAPP_ACCESS_TOKEN`       | The access token of `WHATSAPP_PHONE_NUMBER_ID`, which messages to patients go out with and the WhatsApp templates page (`/whatsapp/plantillas`) submits templates with. Without it the admin is told to connect the number, and the Worker logs the missing setting. Use a system user's token: the dashboard's temporary one expires after about a day.                                                                                                                                                                                         |
-| `ORGANIZATION_ENCRYPTION_KEY` | 32 random bytes in base64 (`openssl rand -base64 32`). Each organization's key is derived from it and the organization's id (`src/organization/encryption.ts`), and seals what the app encrypts: today, the token and PIN of the number connected through Embedded Signup. Without it a number cannot be connected, and a connected number sends nothing until it is back (its connection is kept). Never rotate it by replacing it: what it sealed would no longer open, and each connected number would show as failed, to be connected again. |
-| `ANTHROPIC_API_KEY`           | The patient assistant's key for Claude Haiku 5.5 (`src/organization/assistant-model.ts`). Without it patients' messages are stored unjudged, the inbox withholds them, the assistant answers nobody, and a template's `Revisar` says the assistant is unavailable.                                                                                                                                                                                                                                                                               |
+| Secret                        | What it does                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `BETTER_AUTH_SECRET`          | Signs Better Auth's session cookies and picks its sign-in, with staff accounts in the `underthing-auth` D1 database (`src/server/auth.ts`). Without it a deployed Worker refuses every request (`src/server/caller.ts`).                                                                                                                                                                                                                                                                                                             |
+| `SETUP_SECRET`                | Lets `pnpm setup:organization` create an organization. Without it `/api/setup` answers 404. Remove it when no setup is pending.                                                                                                                                                                                                                                                                                                                                                                                                      |
+| `ORGANIZATION_ENCRYPTION_KEY` | 32 random bytes in base64 (`openssl rand -base64 32`). Each organization's key is derived from it and the organization's id (`src/organization/encryption.ts`), and seals what the app encrypts: today, the elements of Meta's events mirana could not store, kept 30 days for a person to redrive (`src/organization/rejected-webhook-events.ts`). Without it a delivery holding one is refused, and the channel and Meta send it again until the key is set. Never rotate it by replacing it: what it sealed would no longer open. |
+| `ANTHROPIC_API_KEY`           | The patient assistant's key for Claude Haiku 5.5 (`src/organization/assistant-model.ts`). Without it patients' messages are stored unjudged, the inbox withholds them, the assistant answers nobody, and a template's `Revisar` says the assistant is unavailable.                                                                                                                                                                                                                                                                   |
 
-Three more names are configuration rather than secrets, set the same way so a deploy
-keeps them: `WHATSAPP_PHONE_NUMBER_ID`, Meta's test number (which the webhook
-expects and messages to patients go out from);
-`WHATSAPP_BUSINESS_ACCOUNT_ID`, the WhatsApp Business account that number belongs
-to, which the templates page submits templates to and whose template status events
-the webhook stores; and `WHATSAPP_ORGANIZATION_ID`, the organization its messages
-and templates are stored in. Without the account id the templates page shows
-submitting disabled, and the Worker logs which setting is missing. In Meta's app dashboard, the webhook's callback URL is
-`https://app.underthing.dev/api/whatsapp`; subscribe it to every field
-it reads (`src/server/whatsapp-webhook.ts`): `messages` (patients' messages and
-delivery statuses), `message_template_status_update` (a template's review),
-`template_category_update` (Meta moving a template to another category),
-`account_update` and `phone_number_quality_update` (Meta restricting or limiting the
-number). A field left out is never heard of, and nothing says so. These
-names serve that one organization only, for development and App Review; a real
-practice connects its own number through Embedded Signup.
-
-Embedded Signup, from the WhatsApp `Configuración`'s `Conectar número`, needs two more
-configuration names, set the same way, beside `META_APP_SECRET`: `META_APP_ID`, the
-Meta app's id, and `WHATSAPP_SIGNUP_CONFIG_ID`, the id of the Facebook Login for
-Business configuration created for Embedded Signup v4 in the app dashboard. Without
-either, the settings show connecting disabled, and the Worker logs which setting is
-missing. Each practice's business token is
-then stored in its organization's object, sealed with `ORGANIZATION_ENCRYPTION_KEY`,
-and its number is mapped to the organization in the WhatsApp directory
-([ADR-0012](../adr/0012-whatsapp-directory-durable-object.md)). Connecting a real
-practice needs Meta's App Review passed.
+No Meta name is set on mirana's Worker: the Meta app's id and secret, Embedded Signup's
+configuration, the webhook's verify token and every practice's token are the channel's.
+A practice connects its number from the WhatsApp `Configuración`'s `Conectar número`,
+which the channel finishes; mirana keeps a copy of the connection the channel answered
+(`src/organization/whatsapp-connection.ts`). Connecting a real practice needs Meta's App
+Review passed.
 
 Voice notes are transcribed with Whisper (`@cf/openai/whisper-large-v3-turbo`) on
 Workers AI, through the `AI` binding in `wrangler.jsonc`
@@ -114,8 +100,9 @@ lockout: anyone who knew a receptionist's email could otherwise lock her out.
   `Demasiados intentos. Esperá un minuto y probá de nuevo.` A clinic's staff behind one
   router share an address, and so share the 10.
 - **Cloudflare's rate-limiting rule**, which stops a flood before it reaches the Worker. It
-  is set by hand in the dashboard of the `underthing.dev` zone, where it is in place:
-  rules belong to a zone, and none run on `workers.dev`. So `wrangler.jsonc` serves the
+  is set by hand in the dashboard of the zone that serves the app: it is in place in
+  `underthing.dev`, and the move to `mirana` sets it again in `rubenssalud.com.ar`. Rules
+  belong to a zone, and none run on `workers.dev`. So `wrangler.jsonc` serves the
   Worker on its custom domain only (`workers_dev: false`), or that address would be a way
   around the rule.
 
@@ -136,8 +123,8 @@ Check it from a shell, with thirty bad sign-ins in a row:
 
 ```sh
 for attempt in $(seq 30); do
-  curl -s -o /dev/null -w '%{http_code}\n' -X POST https://app.underthing.dev/api/auth/sign-in/email \
-    -H 'content-type: application/json' -H 'origin: https://app.underthing.dev' \
+  curl -s -o /dev/null -w '%{http_code}\n' -X POST https://app.rubenssalud.com.ar/api/auth/sign-in/email \
+    -H 'content-type: application/json' -H 'origin: https://app.rubenssalud.com.ar' \
     -d '{"email":"nobody@example.com","password":"x"}'
 done
 ```
@@ -153,8 +140,9 @@ From a clean checkout of the commit to deploy, with `pnpm install` done:
    Worker.
 2. **Build and deploy**: `pnpm build`, then `pnpm exec wrangler deploy`. The build writes
    the deploy config wrangler picks up. The first deploy creates the Worker, the
-   `ORGANIZATION` binding and the object class (the `v1` migration in `wrangler.jsonc`),
-   and prints the Worker's URL.
+   `ORGANIZATION` binding and the object class (the migrations in `wrangler.jsonc`),
+   and prints the Worker's URL. It needs underthing's channel deployed, which the
+   `CHANNEL` binding names; the one deploy before the channel exists is the move's (below).
 3. **Set the secrets** (above): `BETTER_AUTH_SECRET` (`openssl rand -base64 32`) on the
    first deploy, and `SETUP_SECRET` when an organization is to be created.
 4. **Create the organization**, its office and its first admin:
@@ -183,6 +171,56 @@ start; a migration on `main` is never edited.
 Rollback: `pnpm exec wrangler rollback` returns to the previous version. An object
 that already ran a newer migration keeps its schema, so a rollback is only safe when
 the migration was additive.
+
+## Moving to the Worker mirana
+
+The cut-over from the Worker `underthing`, which calls Meta itself, to the Worker
+`mirana` beside underthing's channel (ADR-0019 § Consequences; underthing's README §
+The channel, whose steps 2, 3, 5 and 6 are the channel's). The two Workers bind each
+other, so the order matters. Each step needs the owner's go-ahead. The channel's
+directory starts empty, which is safe while no practice has a number connected
+(ADR-0018): a number connected before the move signs up again through the channel
+before Meta's callback moves (step 8).
+
+`mirana` is a new Worker: its Durable Objects start empty, so the organization is set
+up again; the auth database is the same, so staff keep their accounts. There is no real
+patient data to carry over.
+
+1. **The zone.** `rubenssalud.com.ar` must be a zone on the Cloudflare account, so the
+   deploy can attach `app.rubenssalud.com.ar` as the Worker's custom domain, which
+   creates its DNS record. Read `~/.t3/projects/infra/README.md` and `AGENTS.md` first.
+2. **Deploy mirana without its channel binding.** From a clean checkout of `main` (on
+   contract 1.1, which the channel requires): leave the `services` block out of
+   `wrangler.jsonc` for this one deploy, without committing the change, then
+   `pnpm build` and `pnpm exec wrangler deploy`. This creates the Worker `mirana`,
+   exporting `ChannelProduct`, at `app.rubenssalud.com.ar`. Its migrations create the
+   `Organization` class (`v1`) and create, then delete, the old directory's class
+   (`v2`, `v3`). Put the `services` block back.
+3. **Its secrets**, on the new Worker (`pnpm exec wrangler secret put <NAME>`):
+   `BETTER_AUTH_SECRET` (the same value as on `underthing`, or a new one, which signs
+   everyone out), `ORGANIZATION_ENCRYPTION_KEY` (`openssl rand -base64 32`: nothing
+   sealed with the old one moves), `ANTHROPIC_API_KEY`, and `SETUP_SECRET` for the next
+   step. No Meta name.
+4. **Set up `rubens` again**: § Deploy step 4 with `--url https://app.rubenssalud.com.ar
+   --id rubens`, the same admin email, and a new starting password. The admin's account
+   in `underthing-auth` is adopted, as it belongs to `rubens` and the new object has no
+   member yet (`src/organization/staff.ts`); add the other staff again the same way, from
+   `Personal`. Then delete `SETUP_SECRET`.
+5. **The sign-in rule** (§ Brute-force limits) in the `rubenssalud.com.ar` zone, and its
+   check against the new address.
+6. **The channel**: underthing's README § The channel, steps 2 and 3 (its Secrets Store
+   and its deploy, which binds `mirana`).
+7. **Bind mirana to the channel**: with `wrangler.jsonc` as committed, `pnpm build` and
+   `pnpm exec wrangler deploy`.
+8. **Meta's dashboard**: underthing's README § The channel, step 5 (the channel's
+   webhook and deauthorize callbacks, and `app.rubenssalud.com.ar` in the JavaScript
+   SDK's allowed domains, since mirana's page launches Embedded Signup).
+9. **Check it**: sign in at `https://app.rubenssalud.com.ar/ingresar` as the admin;
+   connect a test number from WhatsApp `Configuración` and check that a message reaches
+   it, and that a patient's reply shows in `Conversaciones` (the channel's step 6).
+10. **Retire the old Worker** once nothing reaches it: `pnpm exec wrangler delete --name
+    underthing`, then check in the dashboard that the Worker and its Durable Object
+    namespaces are gone. Its Meta secrets go with it; the D1 database stays.
 
 To remove a deployed copy (a test or measurement deploy):
 `pnpm exec wrangler delete`. Check in Cloudflare's dashboard that the Worker and its

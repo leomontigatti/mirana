@@ -17,7 +17,7 @@ import type {
 } from "#/organization/assistant-model.ts";
 import type { Organization } from "#/organization/organization.ts";
 import type { Transcriber, Transcript } from "#/organization/transcription.ts";
-import { fakeMeta, Waits } from "#/organization/graph-api.test-support.ts";
+import { fakeMeta, Waits } from "#/organization/fake-meta.test-support.ts";
 
 // The assistant's model scripted, for the organization object's tests
 // (`docs/agents/tdd-db.md`): a test writes what the model does in a turn,

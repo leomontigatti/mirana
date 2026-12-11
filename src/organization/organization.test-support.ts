@@ -13,10 +13,13 @@ import type { Database } from "#/organization/database.ts";
 import type { Organization } from "#/organization/organization.ts";
 import { auditLog, member } from "#/organization/schema.ts";
 import { modelUsage, transcriptionUsage } from "#/organization/assistant-usage-schema.ts";
-import { fakeMeta } from "#/organization/graph-api.test-support.ts";
-import { proposal } from "#/organization/whatsapp-schema.ts";
+import {
+  fakeMeta,
+  metaBusinessAccountId,
+  metaPhoneNumberId,
+} from "#/organization/fake-meta.test-support.ts";
+import { proposal, whatsappConnection } from "#/organization/whatsapp-schema.ts";
 import type { WorkerEnv } from "#/server/caller.ts";
-import { whatsappDirectoryName } from "#/server/whatsapp-directory.ts";
 
 // Fixtures for the organization object's tests (`*.workers.test.ts`): a fresh
 // object per call, set up with its first admin, and members by role.
@@ -32,20 +35,6 @@ export function freshOrganization() {
     organizationId,
     organization: bindings.ORGANIZATION.get(bindings.ORGANIZATION.idFromName(organizationId)),
   };
-}
-
-/** A WhatsApp directory of the test's own, shared with no other test. */
-export function freshWhatsappDirectory() {
-  return bindings.WHATSAPP_DIRECTORY.get(
-    bindings.WHATSAPP_DIRECTORY.idFromName(`directory-${crypto.randomUUID()}`),
-  );
-}
-
-/** The Worker's one WhatsApp directory, which the organization's object writes. */
-export function whatsappDirectory() {
-  return bindings.WHATSAPP_DIRECTORY.get(
-    bindings.WHATSAPP_DIRECTORY.idFromName(whatsappDirectoryName),
-  );
 }
 
 export const adminCaller = { userId: "user-admin" };
@@ -83,7 +72,11 @@ export async function answeringNotice<
   return (await save({ tellPatients, affected: asked.affected })) as T;
 }
 
-/** A fresh organization, set up with its office, "Sede Centro", and `adminCaller` as its first admin. */
+/**
+ * A fresh organization, set up with its office, "Sede Centro", and
+ * `adminCaller` as its first admin, its number connected: the fake Meta's
+ * test number, which the fake channel sends from (`fake-channel.test-support.ts`).
+ */
 export async function setUpTestOrganization() {
   const fresh = freshOrganization();
   const setUp = await fresh.organization.setUp({
@@ -95,6 +88,20 @@ export async function setUpTestOrganization() {
   if (!setUp.ok) {
     throw new Error(`setUp refused: ${setUp.reason}`);
   }
+  await inStorage(fresh.organization, (database) =>
+    database
+      .insert(whatsappConnection)
+      .values({
+        id: 1,
+        businessAccountId: metaBusinessAccountId,
+        phoneNumberId: metaPhoneNumberId,
+        displayNumber: "+54 9 351 555-0199",
+        messagingLimit: "TIER_250",
+        state: "connected",
+        connectedBy: adminCaller.userId,
+      })
+      .run(),
+  );
   return fresh;
 }
 
@@ -461,13 +468,15 @@ export function storedProposals(organization: OrganizationStub) {
 
 export { fakeAccounts } from "#/organization/accounts.test-support.ts";
 
+export { fakeChannel } from "#/organization/fake-channel.test-support.ts";
+
 export {
   fakeMeta,
   metaAccessToken,
   metaBusinessAccountId,
   metaBusinessToken,
   metaPhoneNumberId,
-} from "#/organization/graph-api.test-support.ts";
+} from "#/organization/fake-meta.test-support.ts";
 
 export {
   afterTheWait,

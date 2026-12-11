@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-// The shapes of Meta's Graph API answers, for `graph-api.ts`.
+// The shapes of Meta's Graph API answers, for `meta-graph.test-support.ts`.
 //
 // They are read leniently: a field Meta leaves out or sends in another
 // shape reads as `null`, a malformed entry of a list as `null` too, and a body

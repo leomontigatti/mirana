@@ -298,7 +298,6 @@ export type Probe = Database | Writer;
     "src/organization/database.ts",
     "src/server/auth.ts",
     "src/server/auth-schema.ts",
-    "src/server/whatsapp-webhook.workers.test.ts",
   ].map((file) => probes.existing(file));
 
   it("accept storage in the object, Better Auth's own D1 tables, and tests", () => {
@@ -313,9 +312,9 @@ export type Probe = Database | Writer;
   });
 
   const sending = probes.existing("src/organization/sending.ts");
-  const graphApi = probes.existing("src/organization/graph-api.ts");
+  const seam = probes.existing("src/organization/whatsapp-cloud.ts");
 
-  it("accept the sending module's calls and the Graph API's definitions", () => {
-    expect(sends(sending, graphApi)).toEqual([]);
+  it("accept the sending module's calls and the seam over the channel", () => {
+    expect(sends(sending, seam)).toEqual([]);
   });
 });

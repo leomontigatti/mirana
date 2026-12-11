@@ -6,6 +6,7 @@ import {
   addStaff,
   adminCaller,
   expectOk,
+  fakeChannel,
   fakeMeta,
   setUpTestOrganization,
 } from "#/organization/organization.test-support.ts";
@@ -19,15 +20,9 @@ import { serveMessageMedia } from "#/server/message-media.ts";
 // read, and the media goes to the browser as Meta streams it, never cached.
 // Meta is faked at its HTTP boundary.
 
-vi.mock(import("#/organization/graph-api.ts"), async (original) => {
-  const actual = await original();
-  return {
-    ...actual,
-    whatsappCloudFor: (connection) => actual.whatsappCloudFor(connection, fakeMeta.fetch),
-    metaSignupFor: () => actual.metaSignupFor(fakeMeta.signupSettings, fakeMeta.fetch),
-    configuredWhatsappSettings: () => fakeMeta.settings,
-  };
-});
+vi.mock(import("#/organization/whatsapp-channel.ts"), () => ({
+  channelFor: () => fakeChannel,
+}));
 
 const bindings: WorkerEnv = env;
 const martinaPhone = "+5491155550000";

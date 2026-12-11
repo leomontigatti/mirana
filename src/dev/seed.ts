@@ -7,6 +7,7 @@ import { devOrganizationId } from "#/server/caller.ts";
 import type { WorkerEnv } from "#/server/caller.ts";
 
 import { accepted } from "#/dev/accepted.ts";
+import { fakeChannelNumber } from "#/dev/fake-channel.ts";
 import { seedQaData } from "#/dev/qa-seed.ts";
 import { qaPractitioner } from "#/dev/qa-world.ts";
 
@@ -40,6 +41,24 @@ export async function seedDevAccounts(env: WorkerEnv): Promise<void> {
 }
 
 /**
+ * Connects the made-up number the fake channel signs up (WHATSAPP_FAKE_CHANNEL),
+ * while none is: with the real channel, or none, signup refuses and the number
+ * stays to connect.
+ */
+export async function connectDevNumber(organization: DurableObjectStub<Organization>) {
+  const admin = { userId: devPeople.admin.userId };
+  const settings = await organization.whatsappSettings(admin);
+  if (settings.ok && settings.connection) {
+    return;
+  }
+  await organization.connectWhatsapp(admin, {
+    code: "dev-signup",
+    phoneNumberId: fakeChannelNumber.phoneNumberId,
+    businessAccountId: fakeChannelNumber.businessAccountId,
+  });
+}
+
+/**
  * Fills a new dev organization's object with `src/dev/world.ts`, through the
  * object's own methods, so the seed obeys the rules a screen does; with `qa`,
  * which only `pnpm dev` passes, `src/dev/qa-world.ts` too. An object already
@@ -63,6 +82,7 @@ export async function seedDevOrganization(
     throw new Error(`dev seed: setUp refused (${setUp.reason})`);
   }
   const admin = { userId: devPeople.admin.userId };
+  await connectDevNumber(organization);
   for (const role of ["receptionist", "practitioner"] as const) {
     accepted(
       `addMember ${role}`,

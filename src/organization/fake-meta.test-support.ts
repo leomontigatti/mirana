@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import type { GraphApiSettings, SignupSettings } from "#/organization/graph-api.ts";
+import type { GraphApiSettings, SignupSettings } from "#/organization/meta-graph.test-support.ts";
 import type { Organization } from "#/organization/organization.ts";
 
 // Meta's Graph API faked at its HTTP boundary, for the organization object's
@@ -105,9 +105,9 @@ interface MetaRequest {
 type MetaAnswer = { status: number; body: unknown };
 
 /**
- * Meta's Graph API at its HTTP boundary: the object's real Graph API client
- * (`src/organization/graph-api.ts`) sends to `fetch` here, so a test reads the
- * requests it made and chooses Meta's answer.
+ * Meta's Graph API at its HTTP boundary: the fake channel's Graph API client
+ * (`meta-graph.test-support.ts`) sends to `fetch` here, so a test reads the
+ * requests the object's calls to the channel made, and chooses Meta's answer.
  */
 class FakeMeta {
   settings: GraphApiSettings = {};
@@ -298,7 +298,7 @@ class FakeMeta {
   /**
    * Meta takes the next free-form text, so the patient gets it, but its
    * answer never comes back: the connection drops, or the object's fetcher
-   * gives up waiting (`graph-api.ts`). Only a send Meta's own answer settles
+   * gives up waiting (`meta-graph.test-support.ts`). Only a send Meta's own answer settles
    * loses it: an answer `answerNextWith` queued is given first, and the loss waits.
    */
   loseNextTextAnswer() {
@@ -449,9 +449,10 @@ class FakeMeta {
 }
 
 /**
- * The Graph API a test installs, with `vi.mock(import("#/organization/graph-api.ts"), …)`
- * passing its `fetch` to the real clients, its `signupSettings` to `metaSignupFor`,
- * and its `settings` in place of the Worker's configured test number. A test
- * changes a signup setting in place: the object reads the same settings object.
+ * The Graph API behind the fake channel (`fake-channel.test-support.ts`): its
+ * `fetch` answers the channel's calls, its `signupSettings` are the channel's,
+ * and its `settings` are the test number each test organization sends from
+ * until it signs up a number of its own. A test changes a setting in place: the
+ * channel reads the same object.
  */
 export const fakeMeta = new FakeMeta();

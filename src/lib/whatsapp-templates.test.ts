@@ -139,10 +139,10 @@ describe("a template at Meta", () => {
       "Hola {{paciente}}, te escribimos de {{organizacion}}: el {{fecha}} a las {{hora}}. Gracias, {{paciente}}.";
 
     expect(templateExamples(body, "Consultorios Prueba")).toEqual([
-      { param_name: "paciente", example: "Lucía" },
-      { param_name: "organizacion", example: "Consultorios Prueba" },
-      { param_name: "fecha", example: "jueves 12 de noviembre" },
-      { param_name: "hora", example: "10:30" },
+      { name: "paciente", example: "Lucía" },
+      { name: "organizacion", example: "Consultorios Prueba" },
+      { name: "fecha", example: "jueves 12 de noviembre" },
+      { name: "hora", example: "10:30" },
     ]);
   });
 });

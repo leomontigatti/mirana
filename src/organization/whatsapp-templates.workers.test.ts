@@ -7,24 +7,21 @@ import {
   adminCaller,
   auditEntriesFor,
   expectOk,
+  fakeChannel,
   fakeMeta,
+  inStorage,
   metaAccessToken,
   metaBusinessAccountId,
   setUpTestOrganization,
 } from "#/organization/organization.test-support.ts";
 import type { OrganizationStub } from "#/organization/organization.test-support.ts";
+import { whatsappConnection } from "#/organization/whatsapp-schema.ts";
 
-// The object reaches Meta only through its Graph API client, whose HTTP calls
-// go to the fake Meta: each test reads the requests it received.
-vi.mock(import("#/organization/graph-api.ts"), async (original) => {
-  const actual = await original();
-  return {
-    ...actual,
-    whatsappCloudFor: (connection) => actual.whatsappCloudFor(connection, fakeMeta.fetch),
-    metaSignupFor: () => actual.metaSignupFor(fakeMeta.signupSettings, fakeMeta.fetch),
-    configuredWhatsappSettings: () => fakeMeta.settings,
-  };
-});
+// The object reaches Meta only through underthing's channel, faked over the
+// fake Meta: each test reads the requests it received.
+vi.mock(import("#/organization/whatsapp-channel.ts"), () => ({
+  channelFor: () => fakeChannel,
+}));
 
 const body =
   "Hola {{paciente}}, te escribimos de {{organizacion}}: tu turno con {{profesional}} es el {{fecha}} a las {{hora}}.";
@@ -175,27 +172,6 @@ describe("submitting an event template's text", () => {
     expect(await versionsOf("turno_movido")).toMatchObject([{ version: 4, metaId: "777" }]);
   });
 
-  it("reads every page Meta lists before choosing the version", async () => {
-    fakeMeta.templatesPerPage = 2;
-    fakeMeta.templatesAtMeta = [
-      "turno_no_disponible_v1",
-      "turno_no_disponible_extra_v1",
-      "turno_no_disponible_extra_v2",
-      "turno_no_disponible_v5",
-    ];
-    fakeMeta.answerWith(200, metaCreated("888"));
-
-    expectOk(
-      await organization.editTemplate(adminCaller, {
-        templateId: "turno_no_disponible",
-        body,
-        settings: null,
-      }),
-    );
-
-    expect(createdAtMeta()).toEqual(["turno_no_disponible_v6"]);
-  });
-
   it("keeps the status Meta answers with when it decides at once", async () => {
     fakeMeta.answerWith(200, metaCreated("333", "APPROVED"));
 
@@ -253,14 +229,14 @@ describe("submitting an event template's text", () => {
     expect(await versionsOf("turno_movido")).toEqual([]);
   });
 
-  it("is disabled, and says which setting is missing, without the business account id", async () => {
-    delete fakeMeta.settings.WHATSAPP_BUSINESS_ACCOUNT_ID;
+  it("is disabled, and says why, with no number connected", async () => {
+    await inStorage(organization, (database) => database.delete(whatsappConnection).run());
 
     const answer = await organization.editTemplate(adminCaller, confirmation);
     const listed = expectOk(await organization.whatsappSettings(adminCaller));
 
-    expect(answer).toEqual({ ok: false, reason: "missingBusinessAccountId" });
-    expect(listed.templateMissing).toBe("missingBusinessAccountId");
+    expect(answer).toEqual({ ok: false, reason: "notConnected" });
+    expect(listed.templateMissing).toBe("notConnected");
     expect(fakeMeta.requests).toEqual([]);
   });
 
@@ -418,6 +394,27 @@ describe("a template's versions", () => {
       );
     }
   }
+
+  it("keep what a refresh read before the channel lost the connection, which the admin is told", async () => {
+    await submitVersions(2);
+    const read = fakeChannel.readTemplate.bind(fakeChannel);
+    vi.spyOn(fakeChannel, "readTemplate").mockImplementation((customerId, templateId) =>
+      templateId === "v1"
+        ? read(customerId, templateId)
+        : Promise.resolve({ ok: false, reason: "connectionFailed" } as const),
+    );
+    fakeMeta.answerWith(200, { id: "v1", status: "APPROVED" });
+
+    expect(await organization.refreshWhatsappTemplates(adminCaller)).toEqual({
+      ok: false,
+      reason: "connectionFailed",
+    });
+
+    expect(await versionsOf("turno_movido")).toMatchObject([
+      { version: 2, status: "pending" },
+      { version: 1, status: "approved" },
+    ]);
+  });
 
   it("are listed newest first, each with its body, its status and Meta's reason for a rejection", async () => {
     await submitVersions(3);

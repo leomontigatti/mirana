@@ -1,6 +1,6 @@
 import type { AssistantModel } from "#/organization/assistant-model.ts";
 import type { Database } from "#/organization/database.ts";
-import type { WhatsappCloud } from "#/organization/graph-api.ts";
+import type { WhatsappCloud } from "#/organization/whatsapp-cloud.ts";
 import type { Transcriber } from "#/organization/transcription.ts";
 
 /** The services the object's jobs reach; each job reads what it needs. */

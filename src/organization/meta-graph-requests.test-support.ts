@@ -1,6 +1,6 @@
-import type { componentsToSend } from "#/organization/template-components.ts";
+import type { componentsToSend } from "#/organization/meta-template-components.test-support.ts";
 
-// The shapes of what `graph-api.ts` posts to a number's `/messages`.
+// The shapes of what `meta-graph.test-support.ts` posts to a number's `/messages`.
 
 /** A message's type and its body, as `/messages` takes them. */
 export type MessageContent =

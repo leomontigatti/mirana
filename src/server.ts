@@ -4,7 +4,6 @@ import { authMode } from "#/server/caller.ts";
 import type { WorkerEnv } from "#/server/caller.ts";
 
 export { Organization } from "#/organization/organization.ts";
-export { WhatsappDirectory } from "#/server/whatsapp-directory.ts";
 export { ChannelProduct } from "#/server/channel-delivery.ts";
 
 // The Worker: Start's handler, behind the check that refuses to serve a

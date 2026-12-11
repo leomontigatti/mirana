@@ -4,6 +4,7 @@ import {
   adminCaller,
   afterTheWait,
   expectOk,
+  fakeChannel,
   fakeMeta,
   patientWrites,
   scriptedModel,
@@ -16,15 +17,9 @@ import {
 // organization's data only. Meta is faked at its HTTP boundary and the model
 // scripted at its port.
 
-vi.mock(import("#/organization/graph-api.ts"), async (original) => {
-  const actual = await original();
-  return {
-    ...actual,
-    whatsappCloudFor: (connection) => actual.whatsappCloudFor(connection, fakeMeta.fetch),
-    metaSignupFor: () => actual.metaSignupFor(fakeMeta.signupSettings, fakeMeta.fetch),
-    configuredWhatsappSettings: () => fakeMeta.settings,
-  };
-});
+vi.mock(import("#/organization/whatsapp-channel.ts"), () => ({
+  channelFor: () => fakeChannel,
+}));
 
 vi.mock(import("#/organization/assistant-model.ts"), async (original) => ({
   ...(await original()),

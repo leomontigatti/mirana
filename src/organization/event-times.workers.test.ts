@@ -5,6 +5,7 @@ import type { ChannelEvent } from "@underthing/contract";
 import {
   adminCaller,
   expectOk,
+  fakeChannel,
   fakeMeta,
   setUpBookingWorld,
   submitTemplate,
@@ -17,15 +18,9 @@ import {
 // newest Meta time it applied, drops one strictly older, and applies a tie in
 // the order it arrives.
 
-vi.mock(import("#/organization/graph-api.ts"), async (original) => {
-  const actual = await original();
-  return {
-    ...actual,
-    whatsappCloudFor: (connection) => actual.whatsappCloudFor(connection, fakeMeta.fetch),
-    metaSignupFor: () => actual.metaSignupFor(fakeMeta.signupSettings, fakeMeta.fetch),
-    configuredWhatsappSettings: () => fakeMeta.settings,
-  };
-});
+vi.mock(import("#/organization/whatsapp-channel.ts"), () => ({
+  channelFor: () => fakeChannel,
+}));
 
 const second = 1000;
 

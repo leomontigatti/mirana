@@ -13,7 +13,7 @@ import type { Answerer } from "#/organization/conversation-access.ts";
 import { organizationName } from "#/organization/members.ts";
 import { inList } from "#/organization/database.ts";
 import type { Database, Writer } from "#/organization/database.ts";
-import type { WhatsappCloud } from "#/organization/graph-api.ts";
+import type { WhatsappCloud } from "#/organization/whatsapp-cloud.ts";
 import type { Acting } from "#/organization/members.ts";
 import { notifiedPatientOf, notify } from "#/organization/notifications.ts";
 import { settleReply } from "#/organization/personal-replies.ts";
@@ -213,6 +213,8 @@ function waitingReplies(database: Database) {
       reopenQueuedAt: outboxMessage.createdAt,
       reopenState: outboxMessage.state,
       reopenSentAt: whatsappMessage.sentAt,
+      /** When the template was counted sent: its time when the channel could not tell whether it went, and stored no message. */
+      reopenCountedAt: outboxMessage.updatedAt,
       reopenStatus: whatsappMessage.status,
     })
     .from(lateReply)
@@ -242,7 +244,9 @@ function chanceEndsAt(waiting: Waiting) {
   ) {
     return Date.now();
   }
-  return Math.max(waiting.reopenSentAt ?? 0, waiting.createdAt) + lateReplyChanceMs;
+  const wentAt =
+    waiting.reopenSentAt ?? (waiting.reopenState === "sent" ? waiting.reopenCountedAt : 0);
+  return Math.max(wentAt, waiting.createdAt) + lateReplyChanceMs;
 }
 
 /**
@@ -449,7 +453,7 @@ async function deliver(database: Database, cloud: WhatsappCloud, waiting: Waitin
     });
     return null;
   });
-  if (!sent || (!sent.ok && sent.reason === "notReached")) {
+  if (!sent || (!sent.ok && (sent.reason === "notReached" || sent.reason === "outcomeUnknown"))) {
     notDelivered(database, waiting, "answered", "unconfirmed");
   }
   if (sent && !sent.ok && sent.reason === "refused") {

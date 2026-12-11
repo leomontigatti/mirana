@@ -24,14 +24,18 @@ organization's data: the organization object's methods and the area modules in
 - **The sign-in accounts are faked**: `fakeAccounts` (`src/organization/accounts.test-support.ts`, re-exported by
   the fixtures below, with `vi.mock` of `#/organization/accounts.ts`) stands in for Better
   Auth's users; a test asserts on the users and metadata it holds.
-- **Meta is faked at its HTTP boundary**: `fakeMeta`, with `vi.mock` of
-  `#/organization/graph-api.ts` passing its `fetch` to the real `whatsappCloudFor` and
-  `metaSignupFor`, its `settings` in place of the Worker's configured test number and its
-  `signupSettings` to Embedded Signup, so a test asserts on the requests Meta received and
-  picks Meta's answer (`answerWith`, or `answerNextWith` for one request), holds a request
-  (`holdNext`) to run another call meanwhile, lists the account's templates from
-  `templatesAtMeta`, sets the number signup connects (`signupNumber`) and a refusal at
-  any of its steps (`signupRefusals`), and sets or unsets the WhatsApp settings per test.
+- **underthing's channel is faked, over Meta faked at its HTTP boundary**: `fakeChannel`
+  (`src/organization/fake-channel.test-support.ts`), with `vi.mock` of
+  `#/organization/whatsapp-channel.ts` returning it from `channelFor`, runs each call as the
+  channel does, with the Graph API client mirana had before the channel
+  (`meta-graph.test-support.ts`), against `fakeMeta`. A test asserts on the requests Meta
+  received and picks Meta's answer (`answerWith`, or `answerNextWith` for one request),
+  holds a request (`holdNext`) to run another call meanwhile, lists the account's templates
+  from `templatesAtMeta`, sets the number signup connects (`signupNumber`) and a refusal at
+  any of its steps (`signupRefusals`). Every organization `setUpTestOrganization` makes has
+  the fake Meta's test number (`settings`) connected; a Meta answer lost or unreadable is
+  the channel's `outcomeUnknown`, and a refused token is a `tokenRefused` event the test
+  delivers (`fakeChannel.refusedTokens`).
   `sendsInOrder` lists the texts and typing indicators sent, which always succeed. The
   assistant's typing pause (`src/organization/typing-pause.ts`) is mocked for every test file
   by the `workers` project's setup file: it returns at once, `typingPauses` lists the pauses,
@@ -39,9 +43,8 @@ organization's data: the organization object's methods and the area modules in
   A test that acts while the object is mid-call awaits the event, never a timer
   (`tests/no-sleep-poll`): `fakeMeta.received`, `textsReceived` and `typingPaused`, and
   `scriptedModel.turnsStarted`, take the object and resolve once the count is reached.
-  The factory reads `fakeMeta` only inside the functions it returns: `vi.mock` is hoisted
-  above the imports. The Worker's WhatsApp directory is real: `whatsappDirectory()`
-  reads what an object wrote, and `freshWhatsappDirectory()` is one of a test's own.
+  The factory reads `fakeChannel` only inside the function it returns: `vi.mock` is hoisted
+  above the imports.
 - **The alarm** runs when a test calls `runDurableObjectAlarm(organization)`. The runtime also
   fires a due alarm by itself, racing the test, so a test that sends from the outbox fakes the
   object's clock (`vi.useFakeTimers({ toFake: ["Date"] })` and `vi.setSystemTime`) to a time

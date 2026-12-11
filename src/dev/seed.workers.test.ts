@@ -1,9 +1,15 @@
-import { beforeAll, describe, expect, it } from "vite-plus/test";
+import { beforeAll, describe, expect, it, vi } from "vite-plus/test";
 
-import { seedDevAccounts, seedDevOrganization } from "#/dev/seed.ts";
+import { fakeChannel } from "#/dev/fake-channel.ts";
+import { connectDevNumber, seedDevAccounts, seedDevOrganization } from "#/dev/seed.ts";
 import { devPassword, devPatients, devPeople } from "#/dev/world.ts";
 import { qaPatients, qaPractitioner } from "#/dev/qa-world.ts";
-import { expectOk, freshOrganization } from "#/organization/organization.test-support.ts";
+import {
+  expectOk,
+  freshOrganization,
+  inStorage,
+} from "#/organization/organization.test-support.ts";
+import { whatsappConnection } from "#/organization/whatsapp-schema.ts";
 import { betterAuthSession } from "#/server/auth.ts";
 import { appRequest, applyAuthMigrations, authEnv, signIn } from "#/test-support/better-auth.ts";
 import { devOrganizationId, resolveCaller } from "#/server/caller.ts";
@@ -11,7 +17,16 @@ import { devOrganizationId, resolveCaller } from "#/server/caller.ts";
 // The dev seed runs every step through the object's methods and throws on a
 // refusal, so seeding a fresh object is the test that the data obeys the rules.
 
+// The fake channel `pnpm dev` runs on (`src/dev/fake-channel.ts`).
+vi.mock(import("#/organization/whatsapp-channel.ts"), () => ({
+  channelFor: () => fakeChannel,
+}));
+
 const admin = { userId: devPeople.admin.userId };
+
+async function connection(organization: ReturnType<typeof freshOrganization>["organization"]) {
+  return expectOk(await organization.whatsappSettings(admin)).connection;
+}
 
 describe("seedDevOrganization", () => {
   it("seeds the dev world alone without qa", async () => {
@@ -47,6 +62,28 @@ describe("seedDevOrganization", () => {
 
     const members = await organization.activeMembers();
     expect(members.map((member) => member.name)).toContain("Laura Prueba");
+  });
+});
+
+describe("connectDevNumber", () => {
+  it("connects the fake number of a dev organization seeded before the channel", async () => {
+    const { organization, organizationId } = freshOrganization();
+    await seedDevOrganization(organization, organizationId);
+    await inStorage(organization, (database) => database.delete(whatsappConnection).run());
+
+    await connectDevNumber(organization);
+
+    expect(await connection(organization)).toMatchObject({ state: "connected" });
+  });
+
+  it("leaves a number the developer disconnected as it is", async () => {
+    const { organization, organizationId } = freshOrganization();
+    await seedDevOrganization(organization, organizationId);
+    expectOk(await organization.disconnectWhatsapp(admin));
+
+    await connectDevNumber(organization);
+
+    expect(await connection(organization)).toMatchObject({ state: "disconnected" });
   });
 });
 

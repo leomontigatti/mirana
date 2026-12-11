@@ -8,6 +8,9 @@ export const connectionStates = ["connected", "failed", "disconnected"] as const
 
 export type ConnectionState = (typeof connectionStates)[number];
 
+/** How a number is connected: a new one on the Cloud API alone, or the WhatsApp Business app's kept beside it (the contract's `ConnectionMode`). */
+export const connectionModes = ["cloudApi", "coexistence"] as const;
+
 /** What Embedded Signup's popup returns, which the Worker completes the connection with. */
 export const signupCompletionSchema = z.object({
   code: z.string().trim().min(1).max(2048),

@@ -1,5 +1,3 @@
-import { createHmac } from "node:crypto";
-
 import { expect, test } from "@playwright/test";
 import type { APIRequestContext } from "@playwright/test";
 
@@ -7,52 +5,43 @@ import { pageAs, visit } from "./steps.test-support.ts";
 import { storageStateOf } from "./world.test-support.ts";
 
 // The inbox updates by itself (docs/adr/0016-live-updates-by-signal.md): a patient's message
-// arrives through Meta's webhook, and the open inbox and the open conversation
+// arrives as underthing's channel delivers it (here the fake channel's, `src/server/fake-channel-delivery.ts`), and the open inbox and the open conversation
 // of a signed-in member show it with no navigation. Other specs add messages
 // too, so the conversation is told apart by a number of its own.
 
 test.use({ storageState: storageStateOf("receptionist") });
 
-const appSecret = "e2e-app-secret";
-const phoneNumberId = "100000000000000";
 const patientNumber = "5493514777001";
 const firstText = "Hola, ¿tienen turno para el viernes?";
 const heldNumber = "5493514777002";
 const secondText = "Y también el sábado, si hay lugar";
 
-/** A patient's text message, signed and posted to the webhook as Meta does. */
+/** A patient's text message, delivered to the dev organization as the channel delivers it. */
 async function patientWrites(request: APIRequestContext, text: string, number = patientNumber) {
-  const body = JSON.stringify({
-    object: "whatsapp_business_account",
-    entry: [
-      {
-        id: "100000000000001",
-        changes: [
-          {
-            field: "messages",
-            value: {
-              messaging_product: "whatsapp",
-              metadata: { display_phone_number: "15550783881", phone_number_id: phoneNumberId },
-              contacts: [{ profile: { name: "Laura" }, wa_id: number }],
-              messages: [
-                {
-                  from: number,
-                  id: `wamid.live-inbox-${crypto.randomUUID()}`,
-                  timestamp: String(Math.floor(Date.now() / 1000)),
-                  type: "text",
-                  text: { body: text },
-                },
-              ],
-            },
-          },
-        ],
-      },
-    ],
-  });
-  const signature = `sha256=${createHmac("sha256", appSecret).update(body).digest("hex")}`;
-  const response = await request.post("/api/whatsapp", {
-    headers: { "x-hub-signature-256": signature, "content-type": "application/json" },
-    data: body,
+  const whatsappId = `wamid.live-inbox-${crypto.randomUUID()}`;
+  const response = await request.post("/api/fake-channel", {
+    data: {
+      contractVersion: 1,
+      // `devOrganizationId` in src/server/caller.ts.
+      customerId: "dev-organization",
+      events: [
+        {
+          kind: "message",
+          whatsappId,
+          from: { phone: `+${number}`, userId: null, username: null },
+          profileName: "Laura",
+          sentAt: Date.now(),
+          type: "text",
+          text,
+          payload: JSON.stringify({
+            from: number,
+            id: whatsappId,
+            type: "text",
+            text: { body: text },
+          }),
+        },
+      ],
+    },
   });
   expect(response.status()).toBe(200);
 }

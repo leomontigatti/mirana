@@ -92,6 +92,7 @@ pnpm model-check -config docs/research/everystate/OutboxAttendedAgain.cfg docs/r
 | `OutboxAttendedAgainSettleWhereQueued.cfg` | 12   | the send marking its row sent only while queued: the reused row goes again  |
 | `OutboxAttendedAgainEviction.cfg`          | 12   | eviction between Meta accepting and the settle, as in `OutboxSend.tla`      |
 | `OutboxAttendedAgainTimeout.cfg`           | 12   | a throw after Meta accepted: LEO-58                                         |
+| `OutboxAttendedAgainUnknown.cfg`           | 0    | the channel's `outcomeUnknown`, Meta took it or not: the row counts as sent |
 
 Bounds: 4 rows; a dropped or failed row nothing reads again is reused as a free slot, so the
 number of drops and requeues is not bounded. What it leaves out: moves and cancellations, which

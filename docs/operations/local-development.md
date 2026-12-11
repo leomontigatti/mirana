@@ -39,9 +39,18 @@ bindings off, so Workers AI's `AI` binding, which transcribes voice notes, is no
 reached, and a voice note waits untranscribed as it would while Workers AI is down.
 The object's tests fake transcription at its port.
 
+WhatsApp goes through underthing's channel (ADR-0019), which the dev server does not
+run: with `WHATSAPP_FAKE_CHANNEL=true` (`.env.example` sets it) the Worker answers the
+channel's calls itself (`src/dev/fake-channel.ts`). The seed connects the dev
+organization's made-up number through it (an organization seeded before the channel gets
+it at its next sign-in: sign out first), a message sent is accepted, and the media
+ids `src/dev/fake-channel-media.ts` names are served. Without it, every call goes to
+the `CHANNEL` binding, which reaches nothing unless underthing's channel runs beside
+the dev server, and the number stays to connect.
+
 `.env` is optional and gitignored. `.env.example` lists every variable the app reads:
-the port, and the secret to sign in through Better Auth locally instead of the dev
-sign-in.
+the port, the fake channel, and the secret to sign in through Better Auth locally
+instead of the dev sign-in.
 
 ## Signing in for real
 

@@ -8,6 +8,7 @@ import {
   adminCaller,
   at,
   expectOk,
+  fakeChannel,
   fakeMeta,
   inStorage,
   metaAccessToken,
@@ -22,17 +23,11 @@ import { conversation, outboxMessage, whatsappMessage } from "#/organization/wha
 // templates, here the booking confirmation every organization starts with a
 // draft of. When each is queued is `template-messages.workers.test.ts`'s.
 
-// The object reaches Meta only through its Graph API client, whose HTTP calls
-// go to the fake Meta: each test reads the requests it received.
-vi.mock(import("#/organization/graph-api.ts"), async (original) => {
-  const actual = await original();
-  return {
-    ...actual,
-    whatsappCloudFor: (connection) => actual.whatsappCloudFor(connection, fakeMeta.fetch),
-    metaSignupFor: () => actual.metaSignupFor(fakeMeta.signupSettings, fakeMeta.fetch),
-    configuredWhatsappSettings: () => fakeMeta.settings,
-  };
-});
+// The object reaches Meta only through underthing's channel, faked over the
+// fake Meta: each test reads the requests it received.
+vi.mock(import("#/organization/whatsapp-channel.ts"), () => ({
+  channelFor: () => fakeChannel,
+}));
 
 const confirmationBody =
   "Hola {{paciente}}, te escribimos de {{organizacion}}: tu turno con {{profesional}} quedó reservado para el {{fecha}} a las {{hora}} en {{domicilio}}.";
@@ -470,10 +465,28 @@ describe("sending the booking confirmation", () => {
     expect(await storedMessages()).toEqual([]);
   });
 
-  it("counts a send that never got Meta's answer as an attempt, keeping what it threw out of the stored failure", async () => {
+  it("counts a send whose outcome the channel does not know as sent, and never sends it again", async () => {
     await submitConfirmation("APPROVED");
-    // Meta's accepting a message without naming it makes the client throw.
+    // Meta's accepting a message without naming it: the channel cannot tell whether it went.
     fakeMeta.answerWith(200, {});
+    await bookMartina();
+
+    await runDurableObjectAlarm(world.organization);
+    laterOn();
+    await runDurableObjectAlarm(world.organization);
+
+    expect(sentToMeta()).toHaveLength(1);
+    expect(await outbox()).toEqual([
+      expect.objectContaining({ state: "sent", attempts: 1, whatsappMessageId: null }),
+    ]);
+    expect(await storedMessages()).toEqual([]);
+  });
+
+  it("counts a send whose call to the channel threw as an attempt to retry, keeping what it threw out of the stored failure", async () => {
+    await submitConfirmation("APPROVED");
+    vi.spyOn(fakeChannel, "sendTemplate").mockRejectedValueOnce(
+      new Error("Network connection lost."),
+    );
     await bookMartina();
 
     await runDurableObjectAlarm(world.organization);

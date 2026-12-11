@@ -1,52 +1,20 @@
-// The media the fake Meta (`fake-meta.ts`) serves, made up inside the Worker
-// so a browser check opens a photo, a file and a voice note with no Meta
+// The media the fake channel (`fake-channel.ts`) serves, made up inside the
+// Worker so a browser check opens a photo, a file and a voice note with no Meta
 // account and no real patient's media: a media id that names its kind
 // (`media-fake-image-1`, `media-fake-document-1`, `media-fake-audio-1`)
 // gets a drawn picture, a one-page PDF or a short tone. Any other id is one
 // Meta does not hold.
 
-const mediaHost = "lookaside.fbsbx.com";
+const kinds = new Map([
+  ["image", { mimeType: "image/png", make: picture }],
+  ["document", { mimeType: "application/pdf", make: () => Promise.resolve(onePagePdf()) }],
+  ["audio", { mimeType: "audio/wav", make: () => Promise.resolve(tone()) }],
+]);
 
-const kinds = {
-  image: { mimeType: "image/png", make: picture },
-  document: { mimeType: "application/pdf", make: () => Promise.resolve(onePagePdf()) },
-  audio: { mimeType: "audio/wav", make: () => Promise.resolve(tone()) },
-} as const;
-
-function kindOf(mediaId: string) {
-  const kind = /^media-fake-(image|document|audio)-[\w-]+$/.exec(mediaId)?.[1];
-  return kind ? kinds[kind as keyof typeof kinds] : null;
-}
-
-/** The fake Meta's answer to a request about media, or `null` for one that is not. */
-export async function fakeMediaAnswer(request: Request): Promise<Response | null> {
-  const url = new URL(request.url);
-  if (request.method !== "GET") {
-    return null;
-  }
-  if (url.hostname === mediaHost) {
-    const kind = kindOf(url.searchParams.get("mid") ?? "");
-    return kind
-      ? new Response(await kind.make(), { headers: { "content-type": kind.mimeType } })
-      : new Response("Not found", { status: 404 });
-  }
-  const mediaId = /^\/v[\d.]+\/(media-[\w-]+)$/.exec(url.pathname)?.[1];
-  if (url.hostname !== "graph.facebook.com" || !mediaId) {
-    return null;
-  }
-  const kind = kindOf(mediaId);
-  if (!kind) {
-    return Response.json(
-      { error: { message: "Unsupported get request.", code: 100 } },
-      { status: 400 },
-    );
-  }
-  return Response.json({
-    messaging_product: "whatsapp",
-    url: `https://${mediaHost}/whatsapp_business/attachments/?mid=${mediaId}`,
-    mime_type: kind.mimeType,
-    id: mediaId,
-  });
+/** The made-up media `mediaId` names, or `null` for an id Meta does not hold. */
+export async function fakeMedia(mediaId: string) {
+  const kind = kinds.get(/^media-fake-(image|document|audio)-[\w-]+$/.exec(mediaId)?.[1] ?? "");
+  return kind ? { mimeType: kind.mimeType, bytes: await kind.make() } : null;
 }
 
 const crcTable = Array.from({ length: 256 }, (_, n) => {

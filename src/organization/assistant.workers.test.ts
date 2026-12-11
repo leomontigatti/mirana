@@ -11,9 +11,10 @@ import { z } from "zod";
 import {
   adminCaller,
   afterTheWait as afterWait,
-  auditEntriesFor,
   at,
+  auditEntriesFor,
   expectOk,
+  fakeChannel,
   fakeMeta,
   inStorage,
   patientSends,
@@ -25,17 +26,11 @@ import { longPauseNote } from "#/lib/assistant.ts";
 import { splitPhone } from "#/lib/phones.ts";
 import { whatsappMessage, whatsappNumberHold } from "#/organization/whatsapp-schema.ts";
 
-// The object reaches Meta only through its Graph API client, whose HTTP calls
+// The object reaches Meta only through underthing's channel, faked over the
 // go to the fake Meta, and the model only through its port, scripted per test.
-vi.mock(import("#/organization/graph-api.ts"), async (original) => {
-  const actual = await original();
-  return {
-    ...actual,
-    whatsappCloudFor: (connection) => actual.whatsappCloudFor(connection, fakeMeta.fetch),
-    metaSignupFor: () => actual.metaSignupFor(fakeMeta.signupSettings, fakeMeta.fetch),
-    configuredWhatsappSettings: () => fakeMeta.settings,
-  };
-});
+vi.mock(import("#/organization/whatsapp-channel.ts"), () => ({
+  channelFor: () => fakeChannel,
+}));
 
 vi.mock(import("#/organization/assistant-model.ts"), async (original) => ({
   ...(await original()),

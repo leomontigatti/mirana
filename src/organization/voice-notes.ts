@@ -9,7 +9,7 @@ import { recordTranscription } from "#/organization/assistant-usage.ts";
 import type { CommunicationRules } from "#/organization/communication-rules.ts";
 import { inList } from "#/organization/database.ts";
 import type { Database } from "#/organization/database.ts";
-import type { WhatsappCloud } from "#/organization/graph-api.ts";
+import type { WhatsappCloud } from "#/organization/whatsapp-cloud.ts";
 import type { Transcriber } from "#/organization/transcription.ts";
 import { whatsappMessage } from "#/organization/whatsapp-schema.ts";
 
@@ -43,7 +43,11 @@ async function transcriptOf(cloud: WhatsappCloud, transcriber: Transcriber, payl
   }
   const media = await cloud.openMedia(parsed.data.audio.id, null);
   if (!media.ok) {
-    throw new AudioUnavailable(`Meta refused the media (code ${media.metaError.code})`);
+    throw new AudioUnavailable(
+      media.reason === "metaRefused"
+        ? `Meta refused the media (code ${media.metaError.code})`
+        : `the channel did not serve the media (${media.reason})`,
+    );
   }
   return transcriber.transcribe(await new Response(media.body).arrayBuffer(), media.mimeType);
 }

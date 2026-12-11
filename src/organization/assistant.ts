@@ -17,7 +17,7 @@ import { recordModelUsage } from "#/organization/assistant-usage.ts";
 import { currentCommunicationRules } from "#/organization/communication-rules.ts";
 import type { Database } from "#/organization/database.ts";
 import { answeredMessage, openHandoffsOf } from "#/organization/handoffs.ts";
-import type { WhatsappCloud } from "#/organization/graph-api.ts";
+import type { WhatsappCloud } from "#/organization/whatsapp-cloud.ts";
 import { proposalTools } from "#/organization/proposals.ts";
 import { reactionsOf } from "#/organization/reactions.ts";
 import { answerTap } from "#/organization/button-taps.ts";

@@ -11,6 +11,7 @@ CONSTANTS
   Rows,               \* outboxMessage rows the model may use
   MaxEvictions,       \* the object evicted mid-send (accepted in outbox.ts's header)
   MaxTimeouts,        \* a throw after Meta accepted (LEO-58)
+  MaxUnknown,         \* the channel's outcomeUnknown: Meta's answer lost, whether or not it took the message
   Reuse,              \* TRUE: marking attended again reuses the template's earlier unsent row (the fix)
   SettleWhereQueued   \* TRUE: mutation, the send marks its row sent only while it is still queued
 
@@ -28,9 +29,9 @@ VARIABLES
   batch,      \* the due rows sendDueMessages read at its start
   cur,        \* the row sendQueued is sending
   call,       \* the request at Meta: "none" | "pending" | "ok" | "refused"
-  evictions, timeouts
+  evictions, timeouts, unknown
 
-vars == <<row, accepted, status, consent, picked, passed, pc, batch, cur, call, evictions, timeouts>>
+vars == <<row, accepted, status, consent, picked, passed, pc, batch, cur, call, evictions, timeouts, unknown>>
 
 States == {"free", "queued", "sent", "dropped", "failed"}
 
@@ -86,9 +87,9 @@ Init ==
   /\ accepted = [t \in Templates |-> 0]
   /\ status = "booked" /\ consent = TRUE /\ picked = [t \in Templates |-> TRUE] /\ passed = FALSE
   /\ pc = "idle" /\ batch = {} /\ cur = NoRow /\ call = "none"
-  /\ evictions = 0 /\ timeouts = 0
+  /\ evictions = 0 /\ timeouts = 0 /\ unknown = 0
 
-Others == <<accepted, pc, batch, cur, call, evictions, timeouts>>
+Others == <<accepted, pc, batch, cur, call, evictions, timeouts, unknown>>
 
 (* ---- What drops and requeues rows, each one RPC's transaction ---- *)
 
@@ -155,7 +156,7 @@ Tick == ~passed /\ passed' = TRUE
 Due(r) == row[r].tpl = "after" \/ passed
 StillAbout(r) == IF row[r].tpl = "after" THEN status = "attended" ELSE status = "booked"
 Env == <<status, consent, picked, passed>>
-Ends == <<evictions, timeouts>>
+Ends == <<evictions, timeouts, unknown>>
 
 \* sendDueMessages reads every due queued row.
 AlarmStart ==
@@ -208,19 +209,26 @@ SettleRefused ==
 TimedOut ==
   /\ pc = "await" /\ call = "ok" /\ timeouts < MaxTimeouts /\ timeouts' = timeouts + 1
   /\ Failed(cur)
-  /\ Done /\ UNCHANGED <<accepted, batch, evictions>> /\ UNCHANGED Env
+  /\ Done /\ UNCHANGED <<accepted, batch, evictions, unknown>> /\ UNCHANGED Env
+
+\* The channel answers outcomeUnknown, whether Meta took the message (call "ok") or not: sendQueued
+\* marks the row sent, by id alone, with no message stored, and never sends it again.
+OutcomeUnknown ==
+  /\ pc = "await" /\ call \in {"ok", "refused"} /\ unknown < MaxUnknown /\ unknown' = unknown + 1
+  /\ row' = [row EXCEPT ![cur].st = "sent"]
+  /\ Done /\ UNCHANGED <<accepted, batch, evictions, timeouts>> /\ UNCHANGED Env
 
 \* The object evicted mid-alarm: the alarm runs again later.
 Evict ==
   /\ pc # "idle" /\ evictions < MaxEvictions /\ evictions' = evictions + 1
   /\ pc' = "idle" /\ batch' = {} /\ cur' = NoRow /\ call' = "none"
-  /\ UNCHANGED <<row, accepted, timeouts>> /\ UNCHANGED Env
+  /\ UNCHANGED <<row, accepted, timeouts, unknown>> /\ UNCHANGED Env
 
 Next ==
   \/ MarkAttended \/ UndoAttended \/ ConsentOff \/ ConsentOn \/ Tick
   \/ \E t \in Templates : RebuildTemplate(t) \/ Unpick(t) \/ Repick(t)
   \/ AlarmStart \/ AlarmEnd \/ \E r \in Rows : Pick(r)
-  \/ MetaAccepts \/ MetaRefuses \/ SettleSent \/ SettleRefused \/ TimedOut \/ Evict
+  \/ MetaAccepts \/ MetaRefuses \/ SettleSent \/ SettleRefused \/ TimedOut \/ OutcomeUnknown \/ Evict
 
 Spec == Init /\ [][Next]_vars
 
