@@ -27,14 +27,22 @@ export interface ChannelCustomer {
   missingSetting(): MissingSetting | null;
   /** Meta's id for the business account the number belongs to, or `null` while none is known. */
   businessAccountId(): string | null;
-  /** When the connection the copy holds was made, which names it; `null` with none. */
-  connectedAt(): number | null;
+  /** The connection the copy holds now; `null` with none. */
+  heldConnection(): HeldConnection | null;
   /**
-   * The channel answered a call made while the copy held the connection
-   * `connectedAt` that the number is not connected, or its connection failed:
-   * the copy follows it, unless it holds another connection since.
+   * The channel answered a call made while the copy held `held` that the
+   * number is not connected, or its connection failed: the copy follows it,
+   * unless it holds another connection since, or the number left or came back.
    */
-  notConnectedAtChannel(reason: NotConnected["reason"], connectedAt: number | null): void;
+  notConnectedAtChannel(reason: NotConnected["reason"], held: HeldConnection | null): void;
+}
+
+/** A connection as the copy held it when a call went out. */
+export interface HeldConnection {
+  /** When it was made, which names it. */
+  connectedAt: number;
+  /** Meta's time of the newest leaving or return applied to it, `0` with none. */
+  changedAt: number;
 }
 
 export interface TemplateMessage {
@@ -123,11 +131,11 @@ export function whatsappCloudFor(
     if (customerId === null) {
       return notConnected;
     }
-    const connectedAt = customer.connectedAt();
+    const held = customer.heldConnection();
     const answer = await call(customerId);
     // Otherwise each due message would ask again, the copy still saying connected.
     if (isNotConnected(answer)) {
-      customer.notConnectedAtChannel(answer.reason, connectedAt);
+      customer.notConnectedAtChannel(answer.reason, held);
     }
     return answer;
   }

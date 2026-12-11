@@ -521,6 +521,10 @@ describe("the number leaving the channel (ADR-0020 § Connecting and disconnecti
 
   beforeEach(async () => {
     expectOk(await organization.connectWhatsapp(adminCaller, completion()));
+    // Only a number shared with the WhatsApp Business app leaves the platform on its own.
+    await inStorage(organization, (database) =>
+      database.update(whatsappConnection).set({ mode: "coexistence" }).run(),
+    );
   });
 
   async function deliver(...events: ChannelEvent[]) {
@@ -531,7 +535,7 @@ describe("the number leaving the channel (ADR-0020 § Connecting and disconnecti
     return expectOk(await organization.listNotifications(adminCaller)).notifications;
   }
 
-  it("disconnects the number Meta removed, says why to every admin, and sends nothing", async () => {
+  it("disconnects the number Meta removed, tells the admins why, and sends nothing", async () => {
     await deliver({
       kind: "partnerRemoved",
       reason: "PRIMARY_INACTIVITY",
@@ -656,6 +660,76 @@ describe("the number leaving the channel (ADR-0020 § Connecting and disconnecti
 
     expect(await connection()).toMatchObject({ state: "disconnected", failureReason: null });
     expect(await notifications()).toEqual([]);
+  });
+
+  it("leaves a Cloud API number connected when an offboarding comes, as the channel does", async () => {
+    await inStorage(organization, (database) =>
+      database.update(whatsappConnection).set({ mode: "cloudApi" }).run(),
+    );
+
+    await deliver({ kind: "accountOffboarded", at: 10 * second });
+
+    expect(await connection()).toMatchObject({ state: "connected", failureReason: null });
+    expect(await notifications()).toEqual([]);
+  });
+
+  it("applies an older offboarding after a reconnection that changed nothing", async () => {
+    await deliver({ kind: "accountReconnected", at: 20 * second });
+    await deliver({ kind: "accountOffboarded", at: 10 * second });
+
+    expect(await connection()).toMatchObject({
+      state: "disconnected",
+      failureReason: "ACCOUNT_OFFBOARDED",
+    });
+  });
+
+  it("tells the admins once of a removal Meta names again with its reason", async () => {
+    await deliver(
+      { kind: "partnerRemoved", reason: null, initiatedBy: "USER", at: 10 * second },
+      {
+        kind: "partnerRemoved",
+        reason: "ACCOUNT_DISCONNECTED",
+        initiatedBy: "USER",
+        at: 10 * second,
+      },
+    );
+
+    expect(await connection()).toMatchObject({ failureReason: "ACCOUNT_DISCONNECTED" });
+    expect((await notifications()).map((row) => row.kind)).toEqual(["numberLeft"]);
+  });
+
+  it("tells the admins again when an offboarded number is removed, which no longer comes back on its own", async () => {
+    await deliver(
+      { kind: "accountOffboarded", at: 10 * second },
+      { kind: "partnerRemoved", reason: null, initiatedBy: "USER", at: 20 * second },
+    );
+
+    expect((await notifications()).map((row) => row.detail)).toEqual(
+      expect.arrayContaining(["ACCOUNT_OFFBOARDED", "PARTNER_REMOVED"]),
+    );
+  });
+
+  it("keeps a number that came back while a call answered for when it had left", async () => {
+    let answer: (refusal: NotConnected) => void = () => {};
+    vi.spyOn(fakeChannel, "templateNames").mockReturnValueOnce(
+      new Promise<NotConnected>((resolve) => {
+        answer = resolve;
+      }),
+    );
+
+    await inObject(organization, async (instance) => {
+      const asked = instance.editTemplate(adminCaller, confirmation);
+      expectOk(
+        await instance.deliverChannelEvents([
+          { kind: "accountOffboarded", at: 10 * second },
+          { kind: "accountReconnected", at: 20 * second },
+        ]),
+      );
+      answer({ ok: false, reason: "connectionFailed" });
+      expect(await asked).toEqual({ ok: false, reason: "connectionFailed" });
+    });
+
+    expect(await connection()).toMatchObject({ state: "connected" });
   });
 
   it("forgets why it left once an admin disconnects it", async () => {

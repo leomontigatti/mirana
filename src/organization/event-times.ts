@@ -31,26 +31,38 @@ export function numberThing(event: WhatsappNumberEvent) {
   }
 }
 
+/** The newest Meta time applied to `thing`, or `0` when none was. */
+export function newestApplied(tx: Writer, thing: string) {
+  return (
+    tx.select({ at: eventTime.at }).from(eventTime).where(eq(eventTime.thing, thing)).get()?.at ?? 0
+  );
+}
+
+/** Whether an event about `thing` that Meta says happened `at` came after one newer was applied. */
+export function olderThanApplied(tx: Writer, thing: string, at: number | undefined) {
+  return at !== undefined && at < newestApplied(tx, thing);
+}
+
+/** Records that an event about `thing` from `at` was applied. */
+export function recordApplied(tx: Writer, thing: string, at: number | undefined) {
+  if (at === undefined) {
+    return;
+  }
+  tx.insert(eventTime)
+    .values({ thing, at })
+    .onConflictDoUpdate({ target: eventTime.thing, set: { at } })
+    .run();
+}
+
 /**
  * Whether an event about `thing` that Meta says happened `at` is to be
  * applied, recording `at` when it is: not when one newer was. One without
  * Meta's time, from Meta's own webhook path, is applied as it arrives.
  */
 export function recordIfNotOlder(tx: Writer, thing: string, at: number | undefined) {
-  if (at === undefined) {
-    return true;
-  }
-  const newest = tx
-    .select({ at: eventTime.at })
-    .from(eventTime)
-    .where(eq(eventTime.thing, thing))
-    .get();
-  if (newest && at < newest.at) {
+  if (olderThanApplied(tx, thing, at)) {
     return false;
   }
-  tx.insert(eventTime)
-    .values({ thing, at })
-    .onConflictDoUpdate({ target: eventTime.thing, set: { at } })
-    .run();
+  recordApplied(tx, thing, at);
   return true;
 }
