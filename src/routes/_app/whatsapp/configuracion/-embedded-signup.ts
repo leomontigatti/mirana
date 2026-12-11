@@ -1,5 +1,6 @@
 import { signupEventOf, signupOutcomeOf } from "#/lib/embedded-signup.ts";
 import type { SignupEvent, SignupOutcome } from "#/lib/embedded-signup.ts";
+import type { ConnectionMode } from "#/lib/whatsapp.ts";
 
 // Meta's Embedded Signup v4, launched from the WhatsApp settings through
 // Facebook's JavaScript SDK
@@ -24,10 +25,28 @@ interface FacebookSdk {
       config_id: string;
       response_type: "code";
       override_default_response_type: true;
-      extras: { setup: Record<string, never> };
+      extras: SignupExtras;
     },
   ): void;
 }
+
+/** What the popup is told to set up: a new number, or the WhatsApp Business app's own. */
+type SignupExtras =
+  | { setup: Record<string, never> }
+  | {
+      setup: Record<string, never>;
+      featureType: "whatsapp_business_app_onboarding";
+      sessionInfoVersion: "3";
+    };
+
+const extrasFor: Record<ConnectionMode, SignupExtras> = {
+  cloudApi: { setup: {} },
+  coexistence: {
+    setup: {},
+    featureType: "whatsapp_business_app_onboarding",
+    sessionInfoVersion: "3",
+  },
+};
 
 declare global {
   interface Window {
@@ -69,10 +88,11 @@ export function loadFacebookSdk(appId: string): Promise<FacebookSdk> {
 }
 
 /**
- * Opens the signup popup and resolves once the admin finished, cancelled or
- * hit an error: completed only with both the code and the number.
+ * Opens the signup popup for `mode` and resolves once the admin finished,
+ * cancelled or hit an error: completed only with both the code and what the
+ * popup named.
  */
-export function runEmbeddedSignup(sdk: FacebookSdk, configurationId: string) {
+export function runEmbeddedSignup(sdk: FacebookSdk, configurationId: string, mode: ConnectionMode) {
   return new Promise<SignupOutcome>((resolve) => {
     let event: SignupEvent | null = null;
     let code: string | null | undefined;
@@ -115,7 +135,7 @@ export function runEmbeddedSignup(sdk: FacebookSdk, configurationId: string) {
         config_id: configurationId,
         response_type: "code",
         override_default_response_type: true,
-        extras: { setup: {} },
+        extras: extrasFor[mode],
       },
     );
   });

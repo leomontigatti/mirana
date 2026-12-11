@@ -6,10 +6,20 @@ import { Detail, RecordSection } from "#/components/record-section.tsx";
 import { Alert, AlertDescription, AlertTitle } from "#/components/ui/alert.tsx";
 import { Badge } from "#/components/ui/badge.tsx";
 import { Button } from "#/components/ui/button.tsx";
+import {
+  Field,
+  FieldContent,
+  FieldDescription,
+  FieldLabel,
+  FieldLegend,
+  FieldSet,
+  FieldTitle,
+} from "#/components/ui/field.tsx";
+import { RadioGroup, RadioGroupItem } from "#/components/ui/radio-group.tsx";
 import { Spinner } from "#/components/ui/spinner.tsx";
 import { practiceTimeZone } from "#/lib/dates.ts";
-import { messagingLimitLabels } from "#/lib/whatsapp.ts";
-import type { ConnectionState, NumberHoldReason } from "#/lib/whatsapp.ts";
+import { connectionModes, messagingLimitLabels } from "#/lib/whatsapp.ts";
+import type { ConnectionMode, ConnectionState, NumberHoldReason } from "#/lib/whatsapp.ts";
 import { connectWhatsapp, disconnectWhatsapp } from "#/server/whatsapp.functions.ts";
 import type { getWhatsappSettings } from "#/server/whatsapp.functions.ts";
 import { formatDateTime } from "#/lib/dates.ts";
@@ -37,6 +47,32 @@ const stateLabels: Record<ConnectionState, string> = {
   disconnected: "Desconectado",
 };
 
+/** How the number is used (ADR-0020): only through mirana, or shared with the WhatsApp Business app. */
+const modes: Record<ConnectionMode, { label: string; description: string }> = {
+  cloudApi: {
+    label: "Un número nuevo",
+    description:
+      "Solo lo usa mirana. En Meta elegís o creás la cuenta de WhatsApp Business, agregás el número y la forma de pago, que Meta le cobra a la organización.",
+  },
+  coexistence: {
+    label: "El número de la app de WhatsApp Business",
+    description:
+      "El consultorio lo sigue usando en el teléfono, y mirana escribe desde el mismo número. En Meta lo confirmás desde la app.",
+  },
+};
+
+/** What changes in the WhatsApp Business app once mirana shares its number (ADR-0020 § Connecting and disconnecting). */
+const appChanges = [
+  "Los grupos no se sincronizan, y las listas de difusión quedan solo para leer.",
+  "Se apagan los mensajes temporales, los de ver una vez y la ubicación en tiempo real.",
+  "Los dispositivos vinculados se vinculan de nuevo, y WhatsApp para Windows deja de funcionar.",
+  "Las listas automáticas y el agente de negocios de Meta tienen que estar apagados.",
+  "El número envía hasta 20 mensajes por segundo.",
+  "El teléfono principal tiene que abrir la app al menos cada 14 días: si no, Meta desconecta el número.",
+  "Una respuesta escrita desde el teléfono toma la conversación, y el asistente deja de responderla.",
+  "mirana no trae los chats ni los contactos anteriores.",
+];
+
 const stateVariants = {
   connected: "success",
   failed: "destructive",
@@ -54,6 +90,7 @@ const refusalMessages = {
   numberTaken: "Ese número ya está conectado a otra organización.",
   accountTaken: "Esa cuenta de WhatsApp Business ya está conectada a otra organización.",
   alreadyChanging: "Otro administrador está cambiando el número. Esperá y recargá la página.",
+  modeChanges: "Para conectar el número de otra forma, desconectá primero el que está conectado.",
   notConnected: "No hay un número conectado.",
   metaRefused: "Meta rechazó la conexión.",
   signupFailed: "No se pudo completar el registro en Meta.",
@@ -76,10 +113,11 @@ function useConnect(signup: Signup | null) {
     [appId],
   );
 
-  async function signUp(found: Signup) {
+  async function signUp(found: Signup, mode: ConnectionMode) {
     const outcome = await runEmbeddedSignup(
       await loadFacebookSdk(found.appId),
       found.configurationId,
+      mode,
     );
     if (outcome.kind !== "completed") {
       return outcome.kind === "cancelled"
@@ -92,13 +130,13 @@ function useConnect(signup: Signup | null) {
       : ({ ok: false, reason: "metaRefused", metaMessage: result.metaError.message } as const);
   }
 
-  async function connect() {
+  async function connect(mode: ConnectionMode) {
     if (!signup) {
       return;
     }
     let metaMessage: string | null = null;
     const done = await action.run(async () => {
-      const result = await signUp(signup);
+      const result = await signUp(signup, mode);
       metaMessage = "metaMessage" in result ? result.metaMessage : null;
       return result.ok ? result : { ok: false, reason: result.reason as Reason };
     });
@@ -115,6 +153,14 @@ export function NumberSection({ settings }: { settings: Settings }) {
   const connected = connection?.state === "connected";
   const { action, connect, loadAhead } = useConnect(signup);
   const [confirming, setConfirming] = useState(false);
+  // Neither picked: the practice chooses how the number is used (ADR-0020),
+  // again each time the choice shows after a number was connected.
+  const [mode, setMode] = useState<ConnectionMode | null>(null);
+  const [shownConnected, setShownConnected] = useState(connected);
+  if (shownConnected !== connected) {
+    setShownConnected(connected);
+    setMode(null);
+  }
 
   return (
     <RecordSection
@@ -127,8 +173,8 @@ export function NumberSection({ settings }: { settings: Settings }) {
         ) : (
           <Button
             ref={loadAhead}
-            disabled={!signup || action.pending}
-            onClick={() => void connect()}
+            disabled={!signup || !mode || action.pending}
+            onClick={() => mode && void connect(mode)}
           >
             {action.pending && <Spinner data-icon="inline-start" aria-hidden />}
             {connection ? "Conectar de nuevo" : "Conectar número"}
@@ -138,6 +184,9 @@ export function NumberSection({ settings }: { settings: Settings }) {
     >
       <div className="flex flex-col gap-4">
         <ConnectionNotices connection={connection} canSignUp={Boolean(signup) || connected} />
+        {!connected && signup && (
+          <ModeChoice mode={mode} onChange={setMode} disabled={action.pending} />
+        )}
         {settings.hold && <HoldNotice hold={settings.hold} />}
         {action.error && (
           <Alert variant="destructive">
@@ -159,18 +208,65 @@ export function NumberSection({ settings }: { settings: Settings }) {
   );
 }
 
-/** What to do before a number is connected, and why one cannot be, or stopped working. */
+/**
+ * How the number is to be used, picked before Meta's signup opens; sharing
+ * the WhatsApp Business app's number lists what changes in the app first.
+ */
+function ModeChoice(props: {
+  mode: ConnectionMode | null;
+  onChange: (mode: ConnectionMode) => void;
+  disabled: boolean;
+}) {
+  return (
+    <FieldSet>
+      <FieldLegend variant="label">Qué número conectás</FieldLegend>
+      {props.mode === null && <FieldDescription>Elegí uno para conectarlo.</FieldDescription>}
+      <RadioGroup
+        value={props.mode}
+        onValueChange={(value) => {
+          const picked = connectionModes.find((one) => one === value);
+          if (picked) {
+            props.onChange(picked);
+          }
+        }}
+        disabled={props.disabled}
+      >
+        {connectionModes.map((mode) => (
+          <FieldLabel key={mode} htmlFor={`mode-${mode}`}>
+            <Field orientation="horizontal">
+              <FieldContent>
+                <FieldTitle>{modes[mode].label}</FieldTitle>
+                <FieldDescription>{modes[mode].description}</FieldDescription>
+              </FieldContent>
+              <RadioGroupItem value={mode} id={`mode-${mode}`} />
+            </Field>
+          </FieldLabel>
+        ))}
+      </RadioGroup>
+      {props.mode === "coexistence" && (
+        <Alert variant="warning">
+          <AlertTitle>Qué cambia en la app de WhatsApp Business</AlertTitle>
+          <AlertDescription>
+            <ul className="list-disc pl-4">
+              {appChanges.map((change) => (
+                <li key={change}>{change}</li>
+              ))}
+            </ul>
+            <p className="mt-2">
+              Para cambiar de modo más adelante, desconectá el número y conectalo de nuevo.
+            </p>
+          </AlertDescription>
+        </Alert>
+      )}
+    </FieldSet>
+  );
+}
+
+/** Why a number cannot be connected, or stopped working. */
 function ConnectionNotices(props: { connection: Connection | null; canSignUp: boolean }) {
   const { connection } = props;
   return (
     <>
-      {!connection && (
-        <p className="text-muted-foreground text-sm">
-          Conectá el número nuevo de la organización desde Meta: ahí elegís o creás la cuenta de
-          WhatsApp Business, agregás el número y la forma de pago, que Meta le cobra a la
-          organización.
-        </p>
-      )}
       {!props.canSignUp && (
         <Alert variant="warning">
           <AlertTitle>No se puede conectar un número</AlertTitle>
@@ -227,8 +323,9 @@ function HoldNotice({ hold }: { hold: NonNullable<Settings["hold"]> }) {
 function ConnectionDetails({ connection }: { connection: Connection }) {
   const limit = connection.messagingLimit;
   return (
-    <dl className="grid gap-4 sm:grid-cols-3">
+    <dl className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
       <Detail label="Número" value={connection.displayNumber} />
+      <Detail label="Modo" value={modes[connection.mode].label} />
       <Detail
         label="Estado"
         value={
