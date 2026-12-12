@@ -133,6 +133,28 @@ describe("signing in at /api/auth", () => {
         .first(),
     ).toBeNull();
   });
+
+  it("with BETTER_AUTH_URL set, lets in a sign-in from that address and refuses one from another", async () => {
+    const user = await addUser("org-a");
+    const workerEnv = { ...authEnv, BETTER_AUTH_URL: "https://app.mirana.test" };
+
+    const own = await postToAuth(
+      "sign-in/email",
+      user,
+      {},
+      { from: "https://app.mirana.test", workerEnv },
+    );
+    const other = await postToAuth(
+      "sign-in/email",
+      user,
+      {},
+      { from: "https://elsewhere.test", workerEnv },
+    );
+
+    expect(own.status).toBe(200);
+    expect(other.status).toBe(403);
+    expect(other.headers.getSetCookie()).toEqual([]);
+  });
 });
 
 describe("the routes /api/auth serves", () => {

@@ -89,19 +89,20 @@ export function postToAuth(
   path: string,
   body: Record<string, string>,
   headers: Record<string, string> = {},
+  { from = origin, workerEnv = authEnv }: { from?: string; workerEnv?: WorkerEnv } = {},
 ) {
   return handleAuthRequest(
-    new Request(`${origin}/api/auth/${path}`, {
+    new Request(`${from}/api/auth/${path}`, {
       method: "POST",
       headers: {
         "content-type": "application/json",
-        origin,
+        origin: from,
         "cf-connecting-ip": randomAddress(),
         ...headers,
       },
       body: JSON.stringify(body),
     }),
-    authEnv,
+    workerEnv,
   );
 }
 

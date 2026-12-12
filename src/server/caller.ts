@@ -27,6 +27,12 @@ export interface WorkerEnv {
   /** A secret: signs Better Auth's cookies; its presence picks the Better Auth sign-in (`authMode`). */
   BETTER_AUTH_SECRET?: string;
   /**
+   * The deployed app's full address, `https://app.rubenssalud.com.ar`: Better Auth's base
+   * URL, the one origin its check lets a browser sign in from. Unset in dev and tests,
+   * where Better Auth takes the request's own (`src/server/auth.ts`).
+   */
+  BETTER_AUTH_URL?: string;
+  /**
    * `"true"` serves the dev sign-in from a build, for the browser suite, which
    * drives the production build with no keys. Never set on a deployed Worker.
    */
