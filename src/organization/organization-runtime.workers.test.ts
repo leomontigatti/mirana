@@ -121,6 +121,7 @@ describe("with a booking confirmation queued", () => {
       expect(await state.storage.getAlarm()).not.toBeNull();
       fail(new Error("The channel is down"));
       await expect(disconnecting).rejects.toThrow("The channel is down");
+      expect(await state.storage.getAlarm()).not.toBeNull();
     });
   });
 
