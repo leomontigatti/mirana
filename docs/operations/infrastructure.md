@@ -50,7 +50,8 @@ written, not done. Still TBD:
 
 Counsel confirmed on 2026-11-05 that the data may be stored in the United States, where
 Cloudflare creates the objects today (ADR-0008). The AAIP registration and patient
-consent are still to be done before real patient data goes in.
+consent are still to be done before real patient data goes in, and so is the wipe of the
+test data (§ Before real patient data).
 
 ## The auth database
 
@@ -259,6 +260,21 @@ patient data to carry over.
 To remove a deployed copy (a test or measurement deploy):
 `pnpm exec wrangler delete`. Check in Cloudflare's dashboard that the Worker and its
 Durable Object namespace are gone, and delete that copy's D1 database if it had its own.
+
+## Before real patient data
+
+The App Review recordings (#295) use test patients and test numbers, and mirana deletes
+no patient and no conversation ([patients.md](../domain/patients.md#never-deleted), #588).
+Once App Review has passed, and before the first real patient is registered, the test
+data goes with a wipe, which needs the owner's go-ahead:
+
+1. Disconnect every test number from WhatsApp `Configuración`, so the channel's
+   directory keeps none of them.
+2. Empty `rubens`'s object: patients, appointments, conversations, notifications, the
+   audit log and the rejected events all go. How it is emptied is settled with the
+   owner when it runs; nothing in the app does it.
+3. Set `rubens` up again as in § Moving to the Worker mirana, step 4. `mirana-auth`
+   stays, so staff keep their accounts.
 
 ## CPU
 
