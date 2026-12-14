@@ -5,8 +5,8 @@ import { fileURLToPath } from "node:url";
 
 // Every path the feature map names is still there.
 //
-// Each section of `docs/agents/verification.md` § Feature map opens with a
-// `Paths:` line, the files whose change calls for that section's flow. A file
+// Each section of the feature map (`docs/agents/feature-map-*.md`, which
+// `docs/agents/verification.md` § Feature map points to) opens with a `Paths:` line, the files whose change calls for that section's flow. A file
 // that is moved or renamed leaves its old name behind, and the section then
 // goes unread for the very change it was written for. This check moves that
 // failure to the commit that moves the file.
@@ -15,7 +15,8 @@ import { fileURLToPath } from "node:url";
 // `src/routes/`. A path ending in `/` is a directory, and a `*` stands for
 // part of one file name.
 
-const verificationDocPath = "docs/agents/verification.md";
+const docsDirectory = "docs/agents";
+const featureMapDocPattern = /^feature-map-.+\.md$/;
 const routesDirectory = "src/routes";
 
 type PathReference = {
@@ -66,14 +67,13 @@ function exists(rootDirectory: string, reference: string): boolean {
   });
 }
 
-export function checkVerificationPaths(
-  options: { contents?: string; rootDirectory?: string } = {},
-): PathReference[] {
+export function checkVerificationPaths(options: {
+  contents: string;
+  rootDirectory?: string;
+}): PathReference[] {
   const rootDirectory = options.rootDirectory ?? process.cwd();
-  const contents =
-    options.contents ?? readFileSync(path.join(rootDirectory, verificationDocPath), "utf8");
 
-  return contents
+  return options.contents
     .split("\n")
     .flatMap((line, index) =>
       line.startsWith("Paths:")
@@ -87,7 +87,14 @@ export function checkVerificationPaths(
 }
 
 function runVerificationPathsCheck(): void {
-  const missing = checkVerificationPaths();
+  const missing = readdirSync(docsDirectory)
+    .filter((fileName) => featureMapDocPattern.test(fileName))
+    .flatMap((fileName) => {
+      const docPath = path.join(docsDirectory, fileName);
+      return checkVerificationPaths({ contents: readFileSync(docPath, "utf8") }).map(
+        (reference) => `- ${docPath}:${reference.lineNumber} ${reference.path}`,
+      );
+    });
 
   if (missing.length === 0) {
     return;
@@ -95,10 +102,8 @@ function runVerificationPathsCheck(): void {
 
   throw new Error(
     [
-      `Paths in ${verificationDocPath} that match no file:`,
-      ...missing.map(
-        (reference) => `- ${verificationDocPath}:${reference.lineNumber} ${reference.path}`,
-      ),
+      "Paths in the feature map that match no file:",
+      ...missing,
       "",
       "Name the file where it is now, or drop the path when the file is gone.",
     ].join("\n"),
