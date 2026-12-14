@@ -323,8 +323,8 @@ importers:
         specifier: 0.160.0
         version: 0.160.0
       promptfoo:
-        specifier: 0.126.0
-        version: 0.126.0(@aws-sdk/credential-provider-node@3.972.102)(@aws-sdk/credential-providers@3.1189.0)(@cfworker/json-schema@4.1.8)(@cloudflare/workers-types@5.20261209.1)(@smithy/hash-node@4.5.2)(@smithy/signature-v4@5.7.6)(@types/json-schema@7.0.15)(@types/node@26.6.12)(kysely@0.29.9)(pg@8.23.1)(playwright@1.66.0)(socks@2.8.11)(supports-color@10.2.2)
+        specifier: 0.127.0
+        version: 0.127.0(@aws-sdk/credential-provider-node@3.972.102)(@aws-sdk/credential-providers@3.1189.0)(@cfworker/json-schema@4.1.8)(@cloudflare/workers-types@5.20261209.1)(@smithy/hash-node@4.5.2)(@smithy/signature-v4@5.7.6)(@types/json-schema@7.0.15)(@types/node@26.6.12)(kysely@0.29.9)(pg@8.23.1)(playwright@1.66.0)(socks@2.8.11)(supports-color@10.2.2)
       shadcn:
         specifier: ^4.24.1
         version: 4.24.1(supports-color@10.2.2)
@@ -385,8 +385,8 @@ packages:
       zod:
         optional: true
 
-  '@anthropic-ai/sdk@1.6.0':
-    resolution: {integrity: sha512-XqiO/46n8S6So8jQ/6/uNCkHntyW6QHHs1gZ+hlwTx1fWDr929g4VmwIXfdMVk7SuBWNdQvAlwyi1G3t6SEIuQ==}
+  '@anthropic-ai/sdk@1.12.0':
+    resolution: {integrity: sha512-0j9zwiQdkvr90LoiiBDUh7kae1lsNW2EqeE0vGceYne4BrmMDdDVoQ4KGOieUee0zWZbVJKsf/06JY8U5i63Xg==}
     hasBin: true
     peerDependencies:
       zod: ^3.25.0 || ^4.0.0
@@ -1437,8 +1437,8 @@ packages:
     resolution: {integrity: sha512-yL/sLrpmtDaFEiUj1osRP4TI2MDz1AddJL+jZ7KSqvBuliN4xqYY54IfdN8qD8Toa6g1iloph1fxQNkjOxrrpQ==}
     engines: {node: ^18.18.0 || ^20.9.0 || >=21.1.0}
 
-  '@fal-ai/client@1.10.1':
-    resolution: {integrity: sha512-c3AVeH31OioiI2J1BfW8Cryi1DhUYldnY3X35nv6xLMq3fU2NQOo+eYaR5mL2O8MoHHh+HzXdQuIyanIyeq+ug==}
+  '@fal-ai/client@1.11.0':
+    resolution: {integrity: sha512-LhnPaeYKTo5RFexkW4a7h85msg4SL+Dk3IFc1WEAlIBVF0QQX5+ucmoS6tePNK/zpC22ezp10riDn9Vkl0dNPQ==}
     engines: {node: '>=18.0.0'}
 
   '@fallow-cli/darwin-arm64@3.56.0':
@@ -1514,12 +1514,6 @@ packages:
 
   '@hono/node-server@2.1.11':
     resolution: {integrity: sha512-KzKz9vl4vvr1vgLHamj+g5uonbrj5NwAdO3yzOS6cd2HjALVeOgTgeZOyAzNxejbkfOOPIcvuf/Tg8l1pEFLog==}
-    engines: {node: '>=20'}
-    peerDependencies:
-      hono: ^4 || ^5.0.0-0
-
-  '@hono/node-server@2.1.6':
-    resolution: {integrity: sha512-p/KH9MnfNcsm3sR6x4lNgm5j+QN4Et8srKredl9DZfXiyZ1UQ3aQ2YVpFLbqktYN5JI+DB+VZFKM2PqE5hLKjQ==}
     engines: {node: '>=20'}
     peerDependencies:
       hono: ^4 || ^5.0.0-0
@@ -2023,6 +2017,12 @@ packages:
     resolution: {integrity: sha512-rnEcZtyZm/TLb0jmeeHpq4vRGFqUWjwx/6Jrlp3Bd41xAIDD6V27h8E+551bI6NjRIBybN74dUA5rWdKlKeD4A==}
     engines: {node: '>=20'}
 
+  '@modelcontextprotocol/node@2.1.2':
+    resolution: {integrity: sha512-IIcIqBpr6NCQQs5DgJTgvbSOAw+3iaR/uquqg+e0nXCdudfjPg/80x0TseUnQx14AUAtE4fsJCEpJKPyb6WPVA==}
+    engines: {node: '>=20'}
+    peerDependencies:
+      '@modelcontextprotocol/server': ^2.4.0
+
   '@modelcontextprotocol/sdk@1.32.2':
     resolution: {integrity: sha512-SWsVtH/0vULSQStoZ6xxH2K09Li8fXYTMC64ZeogCdpZ3XSi1eCPOByV1OpuJxuI3OcmHhosDWYyii07tpPsLw==}
     engines: {node: '>=18'}
@@ -2033,8 +2033,8 @@ packages:
       '@cfworker/json-schema':
         optional: true
 
-  '@modelcontextprotocol/server-filesystem@2.3.0':
-    resolution: {integrity: sha512-dnwDFqYi2Q3VbFDnVOUme4+81CzwHBj3OKeYEgZ6UkBp7rWSm5OKiidemgIF0kkt5AyAi6mHsqx0cfTZBP1DJQ==}
+  '@modelcontextprotocol/server-filesystem@2.4.0':
+    resolution: {integrity: sha512-BoT8Gws5MsetfAey4vDyuzy8WYQES6mGYLSShuqSNGAC0X0NBV4p78/R78KfW4RkxtWz+zxhS9jwhzJrQUTt2Q==}
     engines: {node: '>=24'}
     hasBin: true
 
@@ -2201,12 +2201,6 @@ packages:
     engines: {node: '>=22.15.0'}
     peerDependencies:
       '@opentelemetry/api': '>=1.0.0 <1.11.0'
-
-  '@opentelemetry/core@3.1.0':
-    resolution: {integrity: sha512-TS/6jqU5gilzjvjGnsTEKVFF/0MMAtBc2psxaX39IGCBYLat83/iHxYBWn+O6WB+pnyB0SwiH46rvTEp/OeYxA==}
-    engines: {node: '>=22.15.0'}
-    peerDependencies:
-      '@opentelemetry/api': '>=1.10.0 <1.11.0'
 
   '@opentelemetry/core@3.1.1':
     resolution: {integrity: sha512-6wc9r0zrTsAVOd/5UrZBsrHhXWNfwisolgWxd8o3Eu1HKIz8cAxQjOdGrrJB406ceFiGV+ckTcLdXzB+y/QVTA==}
@@ -3820,6 +3814,11 @@ packages:
 
   ajv-formats@3.0.1:
     resolution: {integrity: sha512-8iUql50EUR+uUcdRQ3HDqa6EVyo3docL8g5WJ3FNcWmu62IbkGUue/pEyLBW8VGKKucTPgqeks4fIU1DA4yowQ==}
+    peerDependencies:
+      ajv: ^8.0.0
+    peerDependenciesMeta:
+      ajv:
+        optional: true
 
   ajv@8.20.0:
     resolution: {integrity: sha512-Thbli+OlOj+iMPYFBVBfJ3OmCAnaSyNn4M1vz9T6Gka5Jt9ba/HIR56joy65tY6kx/FCF5VXNB819Y7/GUrBGA==}
@@ -5825,9 +5824,9 @@ packages:
   promise-limit@2.7.0:
     resolution: {integrity: sha512-7nJ6v5lnJsXwGprnGXga4wx6d1POjvi5Qmf1ivTRxTjH4Z/9Czja/UCMLVmB9N93GeWOU93XaFaEt6jbuoagNw==}
 
-  promptfoo@0.126.0:
-    resolution: {integrity: sha512-GllbvPz5KCur5KhOSXrgKCJ+6ofXNpeLowRxuyRaKRZL/gAB5pdxukwj4t8V9+rS3nclq9Qx1LbT3YEm8sxEXg==}
-    engines: {node: '>=22.22.0'}
+  promptfoo@0.127.0:
+    resolution: {integrity: sha512-ZsXkjO4BzlUKsoGug7UdUy2jbT01CBA7o5R5y6I+aslTf/F0pJD5A5D55KL9HLQQNtrvtRlJfGYHgD4LEz+gGQ==}
+    engines: {node: ^22.22.2 || ^24.15.0 || >=26}
     hasBin: true
     peerDependencies:
       '@anthropic-ai/claude-agent-sdk': '*'
@@ -6770,7 +6769,7 @@ snapshots:
     optionalDependencies:
       zod: 4.6.7
 
-  '@anthropic-ai/sdk@1.6.0(zod@4.6.7)':
+  '@anthropic-ai/sdk@1.12.0(zod@4.6.7)':
     dependencies:
       '@opentelemetry/api': 1.10.0
       json-schema-to-ts: 3.1.1
@@ -7912,7 +7911,7 @@ snapshots:
     dependencies:
       '@types/json-schema': 7.0.15
 
-  '@fal-ai/client@1.10.1':
+  '@fal-ai/client@1.11.0':
     dependencies:
       '@msgpack/msgpack': 3.1.3
       eventsource-parser: 1.1.2
@@ -7976,11 +7975,6 @@ snapshots:
       - utf-8-validate
 
   '@hono/node-server@2.1.11(hono@4.13.24)':
-    dependencies:
-      hono: 4.13.24
-    optional: true
-
-  '@hono/node-server@2.1.6(hono@4.13.24)':
     dependencies:
       hono: 4.13.24
 
@@ -8364,6 +8358,13 @@ snapshots:
     dependencies:
       zod: 4.6.7
 
+  '@modelcontextprotocol/node@2.1.2(@modelcontextprotocol/server@2.5.0)':
+    dependencies:
+      '@hono/node-server': 2.1.11(hono@4.13.24)
+      '@modelcontextprotocol/server': 2.5.0
+      hono: 4.13.24
+    optional: true
+
   '@modelcontextprotocol/sdk@1.32.2(@cfworker/json-schema@4.1.8)(supports-color@10.2.2)(zod@4.6.7)':
     dependencies:
       '@hono/node-server': 2.1.11(hono@4.13.24)
@@ -8389,8 +8390,9 @@ snapshots:
       - supports-color
     optional: true
 
-  '@modelcontextprotocol/server-filesystem@2.3.0':
+  '@modelcontextprotocol/server-filesystem@2.4.0':
     dependencies:
+      '@modelcontextprotocol/node': 2.1.2(@modelcontextprotocol/server@2.5.0)
       '@modelcontextprotocol/server': 2.5.0
       diff: 8.0.4
       minimatch: 11.0.12
@@ -8517,11 +8519,6 @@ snapshots:
   '@opentelemetry/context-async-hooks@3.1.2(@opentelemetry/api@1.10.0)':
     dependencies:
       '@opentelemetry/api': 1.10.0
-
-  '@opentelemetry/core@3.1.0(@opentelemetry/api@1.10.0)':
-    dependencies:
-      '@opentelemetry/api': 1.10.0
-      '@opentelemetry/semantic-conventions': 1.45.0
 
   '@opentelemetry/core@3.1.1(@opentelemetry/api@1.10.0)':
     dependencies:
@@ -11803,11 +11800,11 @@ snapshots:
 
   promise-limit@2.7.0: {}
 
-  promptfoo@0.126.0(@aws-sdk/credential-provider-node@3.972.102)(@aws-sdk/credential-providers@3.1189.0)(@cfworker/json-schema@4.1.8)(@cloudflare/workers-types@5.20261209.1)(@smithy/hash-node@4.5.2)(@smithy/signature-v4@5.7.6)(@types/json-schema@7.0.15)(@types/node@26.6.12)(kysely@0.29.9)(pg@8.23.1)(playwright@1.66.0)(socks@2.8.11)(supports-color@10.2.2):
+  promptfoo@0.127.0(@aws-sdk/credential-provider-node@3.972.102)(@aws-sdk/credential-providers@3.1189.0)(@cfworker/json-schema@4.1.8)(@cloudflare/workers-types@5.20261209.1)(@smithy/hash-node@4.5.2)(@smithy/signature-v4@5.7.6)(@types/json-schema@7.0.15)(@types/node@26.6.12)(kysely@0.29.9)(pg@8.23.1)(playwright@1.66.0)(socks@2.8.11)(supports-color@10.2.2):
     dependencies:
-      '@anthropic-ai/sdk': 1.6.0(zod@4.6.7)
+      '@anthropic-ai/sdk': 1.12.0(zod@4.6.7)
       '@apidevtools/json-schema-ref-parser': 16.1.1(@types/json-schema@7.0.15)
-      '@hono/node-server': 2.1.6(hono@4.13.24)
+      '@hono/node-server': 2.1.11(hono@4.13.24)
       '@inquirer/checkbox': 5.3.2(@types/node@26.6.12)
       '@inquirer/confirm': 6.4.2(@types/node@26.6.12)
       '@inquirer/core': 12.1.2(@types/node@26.6.12)
@@ -11818,7 +11815,7 @@ snapshots:
       '@libsql/client': 0.18.0
       '@opentelemetry/api': 1.10.0
       '@opentelemetry/context-async-hooks': 3.1.2(@opentelemetry/api@1.10.0)
-      '@opentelemetry/core': 3.1.0(@opentelemetry/api@1.10.0)
+      '@opentelemetry/core': 3.1.1(@opentelemetry/api@1.10.0)
       '@opentelemetry/exporter-trace-otlp-http': 0.301.2(@opentelemetry/api@1.10.0)
       '@opentelemetry/resources': 3.1.2(@opentelemetry/api@1.10.0)
       '@opentelemetry/sdk-trace': 3.1.2(@opentelemetry/api@1.10.0)
@@ -11890,9 +11887,9 @@ snapshots:
       '@azure/identity': 4.14.1(supports-color@10.2.2)
       '@azure/msal-node': 7.2.4
       '@azure/storage-blob': 12.34.0(supports-color@10.2.2)
-      '@fal-ai/client': 1.10.1
+      '@fal-ai/client': 1.11.0
       '@modelcontextprotocol/sdk': 1.32.2(@cfworker/json-schema@4.1.8)(supports-color@10.2.2)(zod@4.6.7)
-      '@modelcontextprotocol/server-filesystem': 2.3.0
+      '@modelcontextprotocol/server-filesystem': 2.4.0
       '@opencode-ai/sdk': 1.19.6
       '@smithy/node-http-handler': 4.14.2
       google-auth-library: 11.4.0(supports-color@10.2.2)
