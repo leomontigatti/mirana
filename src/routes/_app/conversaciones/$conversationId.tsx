@@ -29,10 +29,12 @@ import {
 import type { ReplyDraft } from "#/routes/_app/conversaciones/-hold.tsx";
 import {
   exampleHandoffs,
-  variantBHeader,
+  exampleSuggestion,
+  PrototypeReplyBox,
+  usableHeldReply,
   VariantA,
-  VariantB,
   variants,
+  WindowBadge,
 } from "#/routes/_app/conversaciones/-details-prototype.tsx";
 import type { HandoffStubs } from "#/routes/_app/conversaciones/-details-prototype.tsx";
 import { refusalMessages } from "#/routes/_app/conversaciones/-messages.tsx";
@@ -49,7 +51,7 @@ export const Route = createFileRoute("/_app/conversaciones/$conversationId")({
   validateSearch: z.object({
     mensaje: z.uuid().optional().catch(undefined),
     // PROTOTYPE (#605): which "Detalles" variant shows; none is today's page.
-    variant: z.enum(["A", "B"]).optional().catch(undefined),
+    variant: z.enum(["A"]).optional().catch(undefined),
   }),
   loader: ({ context, params }) =>
     context.queryClient.fetchQuery(conversationQuery(context.viewer, params.conversationId)),
@@ -72,12 +74,11 @@ function ConversationPage() {
   const { mensaje, variant } = Route.useSearch();
   const navigate = useNavigate({ from: Route.fullPath });
   const [draft, setDraft] = useState<ReplyDraft | null>(null);
-  // PROTOTYPE (#605): the stubbed handoffs, kept above the variants so a sheet's close keeps them.
+  // PROTOTYPE (#605): the stubbed handoffs, kept by the page so they outlive a reply.
   const [stubbed, setStubbed] = useState<{
     conversationId: string;
     handoffs: OpenHandoff[];
   } | null>(null);
-  const [sheetOpen, setSheetOpen] = useState(false);
   const [unsent, setUnsent] = useState({ conversationId: "", text: "" });
   const action = useHoldAction();
 
@@ -125,7 +126,7 @@ function ConversationPage() {
           handoff.id === id ? { ...handoff, heldReply: null, heldBecause: null } : handoff,
         ),
       ),
-    useReply: (text) => void putInReply(text),
+    answered: () => change((all) => all.filter((handoff) => !handoff.mayAnswer)),
   };
   // Offered only while an open handoff of this conversation still holds the
   // reply: once sent, dropped or its handoff closed, it never comes back.
@@ -145,6 +146,17 @@ function ConversationPage() {
     setUnsent({ conversationId: conversation.id, text });
   }
 
+  const messagesView = (
+    <ConversationChat
+      conversationId={conversation.id}
+      messages={messages}
+      queuedReopen={queuedReopen}
+      lateReplies={lateReplies}
+      withdrawnReplies={withdrawnReplies}
+      optOuts={optOuts}
+      highlighted={mensaje}
+    />
+  );
   const chat = (
     <>
       <ConversationChat
@@ -190,17 +202,25 @@ function ConversationPage() {
   if (variant === "A") {
     return (
       <div className="flex flex-col gap-6">
-        <VariantA {...details} chat={chat} />
-        {switcher}
-      </div>
-    );
-  }
-  if (variant === "B") {
-    const header = variantBHeader({ hold, handoffs: open, onOpen: () => setSheetOpen(true) });
-    return (
-      <div className="flex flex-col gap-6">
-        <PageHeader status={header.status} actions={header.actions} />
-        <VariantB {...details} chat={chat} open={sheetOpen} onOpenChange={setSheetOpen} />
+        <PageHeader status={<WindowBadge window={window} />} />
+        <VariantA
+          {...details}
+          chat={
+            <>
+              {messagesView}
+              <PrototypeReplyBox
+                key={conversation.id}
+                conversationId={conversation.id}
+                hold={hold}
+                window={window}
+                suggestion={usableHeldReply(open) ?? exampleSuggestion}
+                unsent={unsent.conversationId === conversation.id ? unsent.text : ""}
+                onUnsent={(text) => setUnsent({ conversationId: conversation.id, text })}
+                onSent={stubs.answered}
+              />
+            </>
+          }
+        />
         {switcher}
       </div>
     );

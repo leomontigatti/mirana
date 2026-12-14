@@ -1,42 +1,43 @@
-import { BotIcon, CheckIcon, ForwardIcon, HandIcon, PanelRightIcon } from "lucide-react";
+import { BotIcon, CheckIcon, ForwardIcon, HandIcon, SendHorizontalIcon } from "lucide-react";
 import { useState } from "react";
-import type { ReactNode } from "react";
+import type { FormEvent, ReactNode } from "react";
 
 import { ConfirmDialog } from "#/components/confirm-dialog.tsx";
-import { Alert, AlertAction, AlertDescription, AlertTitle } from "#/components/ui/alert.tsx";
 import { Badge } from "#/components/ui/badge.tsx";
 import { Button } from "#/components/ui/button.tsx";
 import { Card, CardContent, CardHeader, CardTitle } from "#/components/ui/card.tsx";
-import { Separator } from "#/components/ui/separator.tsx";
+import { Field, FieldDescription } from "#/components/ui/field.tsx";
 import {
-  Sheet,
-  SheetContent,
-  SheetDescription,
-  SheetHeader,
-  SheetTitle,
-} from "#/components/ui/sheet.tsx";
+  InputGroup,
+  InputGroupAddon,
+  InputGroupButton,
+  InputGroupInput,
+  InputGroupText,
+} from "#/components/ui/input-group.tsx";
+import { Separator } from "#/components/ui/separator.tsx";
+import { Spinner } from "#/components/ui/spinner.tsx";
+import { useNow } from "#/hooks/use-now.ts";
+import { maxReplyLength } from "#/lib/conversation-holds.ts";
 import { handoffReasonLabel } from "#/lib/handoff-copy.ts";
 import type { HeldReplyCheck } from "#/lib/handoffs.ts";
 import type { OpenHandoff } from "#/organization/handoff-inbox.ts";
-import type { ConversationHold } from "#/organization/inbox.ts";
+import type { ConversationHold, ConversationWindow } from "#/organization/inbox.ts";
+import { replyToConversation, takeOverConversation } from "#/server/inbox.functions.ts";
 
-import { HoldActions } from "#/routes/_app/conversaciones/-hold.tsx";
+import { HoldActions, useHoldAction } from "#/routes/_app/conversaciones/-hold.tsx";
 import { holdLabel } from "#/routes/_app/conversaciones/-labels.ts";
 
-// PROTOTYPE (#605), never merged: two variants of a "Detalles" panel that
+// PROTOTYPE (#605), never merged: a "Detalles" column beside the chat that
 // gathers the assistant's state on a conversation (who answers, each open
 // handoff, a held reply under its handoff), with "resolver" instead of
-// "cerrar". `?variant=A` is a column beside the chat, `?variant=B` a sheet
-// opened from the header. Taking over and giving back are the real actions;
-// resolving, passing and dropping are stubs on the page's state. A
-// conversation with no open handoff shows two made-up ones.
+// "cerrar"; and a one-line reply box always shown, where sending takes the
+// conversation over, and the assistant's suggestion (or a held reply) shows
+// as ghost text that Tab puts in. Taking over and replying are the real
+// actions; resolving, passing and dropping are stubs on the page's state. A
+// conversation with no open handoff shows two made-up ones, and the
+// assistant's suggestion is made up.
 
-export const variants = [
-  { key: "A", name: "Columna Detalles" },
-  { key: "B", name: "Hoja Detalles" },
-] as const;
-
-export type VariantKey = (typeof variants)[number]["key"];
+export const variants = [{ key: "A", name: "Columna Detalles" }] as const;
 
 /** Stand-ins for a conversation with no open handoff: a toothache held on the way to Juan, and a photo with reception. */
 export function exampleHandoffs(conversationId: string): OpenHandoff[] {
@@ -77,12 +78,17 @@ export function exampleHandoffs(conversationId: string): OpenHandoff[] {
   ];
 }
 
-/** The stubbed handoff actions the variants share; each changes only the page's state. */
+/** The made-up suggestion of the assistant when no held reply is the reader's to use. */
+export const exampleSuggestion =
+  "Hola, gracias por escribir. Ya le avisamos al profesional y te respondemos a la brevedad.";
+
+/** The stubbed handoff actions; each changes only the page's state. */
 export interface HandoffStubs {
   resolve: (handoffId: string) => void;
   pass: (handoffId: string) => void;
   drop: (handoffId: string) => void;
-  useReply: (text: string) => void;
+  /** A person's reply reached the patient: every handoff the reader may answer ends. */
+  answered: () => void;
 }
 
 export interface DetailsProps {
@@ -113,6 +119,12 @@ function NewBadge() {
   return <Badge variant="warning">Nuevo</Badge>;
 }
 
+/** The held reply the reader may send, which the reply box suggests; `null` when none. */
+export function usableHeldReply(handoffs: OpenHandoff[]) {
+  return handoffs.find((handoff) => handoff.heldReply !== null && handoff.mayUseHeldReply)
+    ?.heldReply;
+}
+
 /** Who answers: the assistant, or who took it over, with the hold's real actions. */
 function WhoAnswers(props: { conversationId: string; hold: ConversationHold | null }) {
   const answering = props.hold === null;
@@ -129,7 +141,7 @@ function WhoAnswers(props: { conversationId: string; hold: ConversationHold | nu
       </p>
       <p className="text-muted-foreground">
         {answering
-          ? "Contesta todo menos los temas derivados."
+          ? "Contesta todo menos los temas derivados. Si respondés, la conversación pasa a vos."
           : "El asistente no contesta mientras alguien tiene la conversación."}
       </p>
       <div className="flex flex-wrap gap-2">
@@ -164,17 +176,12 @@ function HandoffItem(props: { handoff: OpenHandoff; stubs: HandoffStubs }) {
           {handoff.heldBecause && (
             <p className="text-muted-foreground">{heldBecause[handoff.heldBecause]}</p>
           )}
-          <p className="whitespace-pre-wrap">{handoff.heldReply}</p>
-          <div className="flex flex-wrap gap-2">
-            {handoff.mayUseHeldReply && (
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => stubs.useReply(handoff.heldReply ?? "")}
-              >
-                Usar esta respuesta
-              </Button>
-            )}
+          {handoff.mayUseHeldReply ? (
+            <p>Está sugerida en la respuesta: Tab la completa para enviarla o corregirla.</p>
+          ) : (
+            <p className="whitespace-pre-wrap">{handoff.heldReply}</p>
+          )}
+          <div>
             <Button variant="ghost" size="sm" onClick={() => setDropping(true)}>
               Descartar
             </Button>
@@ -225,7 +232,7 @@ function HandoffItem(props: { handoff: OpenHandoff; stubs: HandoffStubs }) {
   );
 }
 
-/** Who answers, then each open handoff, divided: the body both variants share. */
+/** Who answers, then each open handoff, divided. */
 function DetailsBody(props: DetailsProps) {
   const sections: ReactNode[] = [
     <WhoAnswers key="hold" conversationId={props.conversationId} hold={props.hold} />,
@@ -249,7 +256,7 @@ function DetailsBody(props: DetailsProps) {
   );
 }
 
-/** A: a fixed column beside the chat on a wide screen, above it on a phone; the header keeps only the breadcrumbs. */
+/** A fixed column beside the chat on a wide screen, above it on a phone. */
 export function VariantA(props: DetailsProps & { chat: ReactNode }) {
   return (
     <div className="flex flex-col gap-6 lg:flex-row lg:items-start">
@@ -269,83 +276,116 @@ export function VariantA(props: DetailsProps & { chat: ReactNode }) {
   );
 }
 
-/** What the header's one badge says: who answers, and how many topics it leaves to a person. */
-function summary(hold: ConversationHold | null, handoffs: OpenHandoff[]) {
-  if (hold !== null) {
-    return holdLabel(hold);
-  }
-  if (handoffs.length === 0) {
-    return "Asistente";
-  }
-  return handoffs.length === 1
-    ? "Asistente · 1 derivación"
-    : `Asistente · ${handoffs.length} derivaciones`;
+/** How long the window stays open: `Quedan 21h 40m`. */
+function timeLeft(closesAt: number, now: number) {
+  const minutes = Math.max(0, Math.floor((closesAt - now) / 60_000));
+  return `Quedan ${Math.floor(minutes / 60)}h ${minutes % 60}m`;
 }
 
-/** B's header slots: one badge for the assistant's state and a `Detalles` button that opens the sheet. */
-export function variantBHeader(props: {
+/** The header's badge for the conversation window. */
+export function WindowBadge({ window }: { window: ConversationWindow }) {
+  return window.open ? (
+    <Badge variant="success">Ventana abierta</Badge>
+  ) : (
+    <Badge variant="warning">Ventana cerrada</Badge>
+  );
+}
+
+/**
+ * The reply box, always shown: sending takes the conversation over first when
+ * the reader does not hold it. The suggestion (a held reply the reader may
+ * use, else the assistant's) shows as ghost text in the empty box, and Tab
+ * puts it in.
+ */
+export function PrototypeReplyBox(props: {
+  conversationId: string;
   hold: ConversationHold | null;
-  handoffs: OpenHandoff[];
-  onOpen: () => void;
+  window: ConversationWindow;
+  suggestion: string | null;
+  unsent: string;
+  onUnsent: (text: string) => void;
+  onSent: () => void;
 }) {
-  const clinical = props.handoffs.some((handoff) => handoff.forPractitioner);
-  return {
-    status: (
-      <>
-        <Badge variant={props.handoffs.length > 0 ? "info" : "secondary"}>
-          {summary(props.hold, props.handoffs)}
-        </Badge>
-        {clinical && <Badge variant="info">Clínica</Badge>}
-      </>
-    ),
-    actions: (
-      <Button variant="outline" onClick={props.onOpen}>
-        <PanelRightIcon data-icon="inline-start" aria-hidden />
-        Detalles
-      </Button>
-    ),
-  };
-}
+  const { running, run } = useHoldAction();
+  const [text, setText] = useState(props.unsent);
+  const [used, setUsed] = useState<string | null>(null);
+  const now = useNow(30_000);
+  const suggestion = props.suggestion !== used ? props.suggestion : null;
 
-/** B: the chat takes the page; the details open in a sheet from the right, kept mounted by the page's state. */
-export function VariantB(
-  props: DetailsProps & { chat: ReactNode; open: boolean; onOpenChange: (open: boolean) => void },
-) {
-  const held = props.handoffs.filter((handoff) => handoff.heldReply !== null).length;
+  function change(next: string) {
+    setText(next);
+    props.onUnsent(next);
+  }
+
+  async function submit(event: FormEvent) {
+    event.preventDefault();
+    const data = { conversationId: props.conversationId };
+    if (
+      !props.hold?.mine &&
+      !(await run("take-over-conversation", () => takeOverConversation({ data })))
+    ) {
+      return;
+    }
+    let unconfirmed = false;
+    const sent = await run("reply-to-conversation", async () => {
+      const result = await replyToConversation({ data: { ...data, text } });
+      unconfirmed = !result.ok && result.reason === "sendUnconfirmed";
+      return result;
+    });
+    if (sent || unconfirmed) {
+      change("");
+      setUsed(props.suggestion);
+      props.onSent();
+    }
+  }
+
+  const { open, closesAt } = props.window;
+  const hint =
+    open && closesAt !== null
+      ? `Ventana abierta · ${timeLeft(closesAt, now)}`
+      : "Ventana cerrada · Le enviamos una plantilla para reabrirla";
+
   return (
-    <>
-      {props.handoffs.length > 0 && (
-        <Alert variant="info">
-          <AlertTitle>
-            {props.handoffs.length === 1
-              ? "El asistente deja 1 tema a una persona"
-              : `El asistente deja ${props.handoffs.length} temas a personas`}
-          </AlertTitle>
-          <AlertDescription>
-            {held > 0 ? "Retuvo una respuesta. " : ""}Lo demás lo sigue contestando.
-          </AlertDescription>
-          <AlertAction>
-            <Button variant="outline" size="sm" onClick={() => props.onOpenChange(true)}>
-              Ver detalles
-            </Button>
-          </AlertAction>
-        </Alert>
-      )}
-      {props.chat}
-      <Sheet open={props.open} onOpenChange={props.onOpenChange}>
-        <SheetContent side="right" className="overflow-y-auto">
-          <SheetHeader>
-            <div className="flex items-center gap-2">
-              <SheetTitle>Detalles</SheetTitle>
-              <NewBadge />
-            </div>
-            <SheetDescription>Qué contesta el asistente en esta conversación.</SheetDescription>
-          </SheetHeader>
-          <div className="px-4 pb-4">
-            <DetailsBody {...props} />
-          </div>
-        </SheetContent>
-      </Sheet>
-    </>
+    <form
+      method="post"
+      noValidate
+      className="flex flex-col gap-3"
+      onSubmit={(event) => void submit(event)}
+    >
+      <Field>
+        <InputGroup>
+          <InputGroupInput
+            id="reply"
+            name="reply"
+            aria-label="Respuesta"
+            aria-describedby="reply-hint"
+            autoComplete="off"
+            value={text}
+            maxLength={maxReplyLength}
+            placeholder={suggestion ?? "Escribí una respuesta"}
+            onChange={(event) => change(event.target.value)}
+            // oxlint-disable-next-line ui/no-key-handler -- PROTOTYPE (#605): Leo asked for Tab to accept the suggestion.
+            onKeyDown={(event) => {
+              if (event.key === "Tab" && !event.shiftKey && text === "" && suggestion) {
+                event.preventDefault();
+                change(suggestion);
+              }
+            }}
+          />
+          <InputGroupAddon align="inline-end">
+            {text === "" && suggestion && <InputGroupText>Tab</InputGroupText>}
+            <InputGroupButton
+              type="submit"
+              size="icon-xs"
+              aria-label="Enviar"
+              disabled={running || text.trim() === ""}
+            >
+              {running ? <Spinner aria-hidden /> : <SendHorizontalIcon aria-hidden />}
+            </InputGroupButton>
+          </InputGroupAddon>
+        </InputGroup>
+        <FieldDescription id="reply-hint">{hint}</FieldDescription>
+      </Field>
+    </form>
   );
 }

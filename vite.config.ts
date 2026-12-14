@@ -605,6 +605,8 @@ export default defineConfig({
           "src/routes/_app/cambiar-contrasena.tsx",
           "src/routes/_app/disponibilidad/index.tsx",
           "src/routes/_app/conversaciones/-hold.tsx",
+          // PROTOTYPE (#605): the always-shown reply box, as `-hold.tsx`'s.
+          "src/routes/_app/conversaciones/-details-prototype.tsx",
           "src/routes/_app/whatsapp/configuracion/prueba.tsx",
           "**/*.test.tsx",
         ],
