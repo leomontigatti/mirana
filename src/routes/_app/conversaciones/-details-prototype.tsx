@@ -24,7 +24,6 @@ import {
 import { Field } from "#/components/ui/field.tsx";
 import { InputGroup, InputGroupTextarea } from "#/components/ui/input-group.tsx";
 import { Kbd } from "#/components/ui/kbd.tsx";
-import { Separator } from "#/components/ui/separator.tsx";
 import { Spinner } from "#/components/ui/spinner.tsx";
 import { useNow } from "#/hooks/use-now.ts";
 import { maxReplyLength } from "#/lib/conversation-holds.ts";
@@ -327,11 +326,10 @@ export function DetailsLayout(props: DetailsProps & { chat: ReactNode }) {
           </div>
         </CardHeader>
         <CardContent>
-          <div className="flex flex-col gap-4 text-sm">
+          {/* Divided by borders, as the screens' lists and a card's footer are: a `Separator` is for toolbars and menus. */}
+          <div className="flex flex-col divide-y text-sm *:py-4 *:first:pt-0 *:last:pb-0">
             <WhoAnswers conversationId={props.conversationId} hold={props.hold} />
-            <Separator />
             <WindowSection window={props.window} />
-            <Separator />
             <HandoffsSection handoffs={props.handoffs} stubs={props.stubs} />
           </div>
         </CardContent>
