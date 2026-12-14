@@ -71,6 +71,18 @@ export interface HandoffDetail {
   medicalService?: string;
 }
 
+/**
+ * A handoff to reception a turn wanted while a person held the conversation,
+ * kept until the hold ends: `messageId` is the newest of the patient's
+ * messages it is about, so a person's reply after it answers it instead.
+ */
+export interface WaitingHandoff {
+  reason: HandoffReason;
+  appointmentId: string | null;
+  detail: HandoffDetail | null;
+  messageId: string;
+}
+
 export const handoffStates = ["open", "closed"] as const;
 
 export const handoffReferenceSchema = z.object({ handoffId: z.uuid() });

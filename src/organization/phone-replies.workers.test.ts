@@ -390,6 +390,18 @@ describe("a reply typed on the practice's phone", () => {
     expect(await openHandoffs()).toEqual([]);
   });
 
+  it("answers a handoff to reception that waited on a member's hold, which then opens nothing when given back (#597)", async () => {
+    expectOk(await world.organization.takeOverConversation(world.receptionist, { conversationId }));
+    await handedOff(false);
+    expect(await openHandoffs()).toEqual([]);
+    vi.setSystemTime(Date.now() + 60_000);
+
+    await typedOnThePhone("Hola, decime.");
+    expectOk(await world.organization.returnConversation(world.receptionist, { conversationId }));
+
+    expect(await openHandoffs()).toEqual([]);
+  });
+
   it("keeps a handoff to reception it answered closed when an earlier inbox reply fails, until it fails too", async () => {
     await handedOff(false);
     expectOk(await world.organization.takeOverConversation(world.receptionist, { conversationId }));

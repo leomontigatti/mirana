@@ -12,9 +12,9 @@ import type {
   WhatsappCloud,
 } from "#/organization/whatsapp-cloud.ts";
 import { activeHold, holdOnRefusal } from "#/organization/whatsapp-limits.ts";
+import { isHeld } from "#/organization/held.ts";
 import {
   conversationWith,
-  isHeld,
   fillIn,
   recipientOf,
   storeOutgoing,

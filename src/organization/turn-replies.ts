@@ -1,12 +1,12 @@
-import { and, desc, eq, gt, gte, isNotNull, isNull, ne, or, sql } from "drizzle-orm";
+import { and, desc, eq } from "drizzle-orm";
 
 import { splitReply, typingPauseOf } from "#/lib/reply-pacing.ts";
 
 import type { Database } from "#/organization/database.ts";
 import type { WhatsappCloud } from "#/organization/whatsapp-cloud.ts";
 import type { ReplyKind, ReplyOutlet, Said } from "#/organization/turn-answer.ts";
-import { inList } from "#/organization/database.ts";
 import { typingPause } from "#/organization/typing-pause.ts";
+import { newestOf, personReplyAfter } from "#/organization/person-answers.ts";
 import { reach, send } from "#/organization/sending.ts";
 import { whatsappMessage } from "#/organization/whatsapp-schema.ts";
 
@@ -22,67 +22,6 @@ import { whatsappMessage } from "#/organization/whatsapp-schema.ts";
  */
 export function maySend(database: Database, cloud: WhatsappCloud, conversationId: string) {
   return reach(database, cloud, { conversationId, whoeverHolds: false }).ok;
-}
-
-const rowOrder = sql<number>`${whatsappMessage}.rowid`;
-
-/** The newest of the patient's messages `messageIds`: when Meta says they wrote it, when it arrived, and its row; `null` for none. */
-function newestOf(database: Database, messageIds: readonly string[]) {
-  return (
-    database
-      .select({
-        sentAt: whatsappMessage.sentAt,
-        arrivedAt: whatsappMessage.createdAt,
-        row: rowOrder,
-      })
-      .from(whatsappMessage)
-      .where(inList(whatsappMessage.id, [...messageIds]))
-      .orderBy(desc(whatsappMessage.sentAt), desc(rowOrder))
-      .get() ?? null
-  );
-}
-
-/**
- * Whether a person answered the patient's message `after` in
- * `conversationId`, from the inbox or the practice's phone: a reply stored
- * after it, that did not fail, and was written once the patient's message
- * could be read. The phone's reply is stamped by Meta in whole seconds, as the
- * patient's is; the inbox's by mirana, from when its send began, so it
- * answers only a message that had arrived by then. A reply stored before
- * `written_at` existed counts from when it was stored.
- */
-function personRepliedAfter(
-  database: Database,
-  conversationId: string,
-  after: { sentAt: number; arrivedAt: number; row: number },
-) {
-  const replied = database
-    .select({ id: whatsappMessage.id })
-    .from(whatsappMessage)
-    .where(
-      and(
-        eq(whatsappMessage.conversationId, conversationId),
-        or(
-          and(
-            eq(whatsappMessage.sentFromPhone, true),
-            gte(whatsappMessage.writtenAt, after.sentAt),
-          ),
-          and(
-            isNotNull(whatsappMessage.sentBy),
-            gte(
-              sql`coalesce(${whatsappMessage.writtenAt}, ${whatsappMessage.sentAt})`,
-              after.arrivedAt,
-            ),
-          ),
-        ),
-        gt(rowOrder, after.row),
-        // A reply deleted on WhatsApp answered nothing.
-        isNull(whatsappMessage.deletedAt),
-        or(isNull(whatsappMessage.status), ne(whatsappMessage.status, "failed")),
-      ),
-    )
-    .get();
-  return replied !== undefined;
 }
 
 /** Marks the patient's latest message read and shows them typing; a failure only skips it. */
@@ -173,7 +112,7 @@ export function whatsappOutlet(
   // conversation back meanwhile. Meta stamps the patient's in whole seconds.
   const answering = newestOf(database, turn.answering);
   const personAnswered = () =>
-    answering !== null && personRepliedAfter(database, conversationId, answering);
+    answering !== null && personReplyAfter(database, conversationId, answering) !== undefined;
   const mayGo = (kind: ReplyKind) => {
     if (kind === "emergency") {
       return reach(database, cloud, { conversationId, whoeverHolds: true }).ok;

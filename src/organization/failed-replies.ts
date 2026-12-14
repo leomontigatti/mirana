@@ -4,6 +4,7 @@ import { alias } from "drizzle-orm/sqlite-core";
 import { inList } from "#/organization/database.ts";
 import type { Writer } from "#/organization/database.ts";
 import { notifiedPatientOf, notify } from "#/organization/notifications.ts";
+import { answeredRequest, openRecorded } from "#/organization/waiting-handoffs.ts";
 import { handoff, whatsappMessage } from "#/organization/whatsapp-schema.ts";
 
 // A person's reply that Meta reports as failed (docs/domain/assistant.md §
@@ -106,7 +107,12 @@ function closedBy(tx: Writer, reply: { id: string; conversationId: string }) {
     tx
       .select({
         id: handoff.id,
+        conversationId: handoff.conversationId,
+        reason: handoff.reason,
         forPractitioner: handoff.forPractitioner,
+        appointmentId: handoff.appointmentId,
+        detail: handoff.detail,
+        requestMessageId: handoff.requestMessageId,
         openedAt: handoff.createdAt,
         closedAt: handoff.closedAt,
         answeredFromPhone: answer.sentFromPhone,
@@ -171,15 +177,25 @@ function reopenClosedBy(tx: Writer, reply: { id: string; conversationId: string 
     // answered. One a phone reply answered, as it answers every handoff to
     // reception open when it went, stays closed once a newer one replaced it,
     // whichever reply's failure looks at it.
+    // One recorded answered before it ever opened goes by the patient's message
+    // it is about (`waiting-handoffs.ts`).
     const answered =
-      !one.forPractitioner && personAnsweredSince(tx, reply.conversationId, one.openedAt);
+      !one.forPractitioner &&
+      (one.requestMessageId === null
+        ? personAnsweredSince(tx, reply.conversationId, one.openedAt)
+        : answeredRequest(tx, reply.conversationId, one.requestMessageId));
     const superseded = one.answeredFromPhone && replaced(tx, reply.conversationId, one);
-    if (!answered && !superseded && !kindOpen(tx, reply.conversationId, one.forPractitioner)) {
-      tx.update(handoff)
-        .set({ state: "open", closedAt: null, answeredBy: null })
-        .where(eq(handoff.id, one.id))
-        .run();
+    if (answered || superseded || kindOpen(tx, reply.conversationId, one.forPractitioner)) {
+      continue;
     }
+    if (one.requestMessageId !== null) {
+      openRecorded(tx, { ...one, requestMessageId: one.requestMessageId, wanted: one });
+      continue;
+    }
+    tx.update(handoff)
+      .set({ state: "open", closedAt: null, answeredBy: null })
+      .where(eq(handoff.id, one.id))
+      .run();
   }
 }
 

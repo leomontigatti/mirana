@@ -11,7 +11,7 @@ import {
 
 import { formsOfAddress } from "#/lib/communication-rules.ts";
 import { handoffReasons, handoffStates, heldReplyChecks } from "#/lib/handoffs.ts";
-import type { HandoffDetail } from "#/lib/handoffs.ts";
+import type { HandoffDetail, WaitingHandoff } from "#/lib/handoffs.ts";
 import { outboxDropReasons, outboxKinds, outboxStates } from "#/lib/outbox.ts";
 import { proposalKinds } from "#/lib/proposals.ts";
 import {
@@ -92,6 +92,14 @@ export const conversation = sqliteTable(
     heldByPhone: flag("held_by_phone").notNull().default(false),
     /** When it goes back to the assistant on its own, while a member or the phone holds it. */
     heldUntil: instant("held_until"),
+    /**
+     * The handoff to reception a turn wanted while the conversation was held
+     * (`src/organization/waiting-handoffs.ts`), the newest one: decided when
+     * the hold ends, it opens unless a person's reply after the patient's
+     * message it is about (`messageId`) answered it. None while nothing
+     * waits.
+     */
+    waitingHandoff: text("waiting_handoff", { mode: "json" }).$type<WaitingHandoff>(),
     ...timestamps,
   },
   (table) => [
@@ -365,6 +373,12 @@ export const handoff = sqliteTable(
     closedBy: text("closed_by").references(() => member.userId),
     /** The person's reply that closed it, which reopens it if Meta reports it failed. */
     answeredBy: text("answered_by").references(() => whatsappMessage.id),
+    /**
+     * For one to reception a person's reply answered before it ever opened
+     * (`waiting-handoffs.ts`): the patient's message it is about, which a
+     * reply must come after to keep it closed. None once it opened.
+     */
+    requestMessageId: text("request_message_id"),
     /**
      * The assistant's reply a check held unsent: on a handoff to the
      * practitioner, for one who keeps clinical records to send or fix; on one

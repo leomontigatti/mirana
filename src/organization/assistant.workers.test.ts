@@ -1114,6 +1114,32 @@ describe("a message the model could not read", () => {
     expect(await judgementsShown()).toEqual(["notForPractitioner", "forPractitioner"]);
   });
 
+  it("waits on a member's hold past that time, and goes to reception when the hold ends (#597)", async () => {
+    await bookPatient("Martina", martinaPhone);
+    expectOk(await world.organization.saveReturnTime(adminCaller, { hours: 24 }));
+    const sentAt = Date.now();
+    await patientWrites("me duele la muela");
+    const [held] = expectOk(
+      await world.organization.listConversations(adminCaller, {}),
+    ).conversations;
+    expectOk(
+      await world.organization.takeOverConversation(world.receptionist, {
+        conversationId: held!.id,
+      }),
+    );
+    modelFails(100);
+    await afterTheWait();
+
+    await runAlarmsUntil(sentAt + 24 * hourMs - 1);
+    expect(await openHandoffs()).toEqual([]);
+
+    await runAlarmsUntil(sentAt + 24 * hourMs);
+
+    expect(await openHandoffs()).toEqual([
+      expect.objectContaining({ reason: "modelUnavailable", forPractitioner: false }),
+    ]);
+  });
+
   it("is handed to reception 6 hours before the window closes, with no reply to the patient", async () => {
     await bookPatient("Martina", martinaPhone);
     const sentAt = Date.now();

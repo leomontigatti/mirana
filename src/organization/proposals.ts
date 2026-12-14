@@ -32,7 +32,8 @@ import {
   storeProposal,
 } from "#/organization/proposal-store.ts";
 import type { ProposalTurn, Stored } from "#/organization/proposal-store.ts";
-import { isHeld, patientsReachedAt } from "#/organization/whatsapp-messages.ts";
+import { isHeld } from "#/organization/held.ts";
+import { patientsReachedAt } from "#/organization/whatsapp-messages.ts";
 import { proposal } from "#/organization/whatsapp-schema.ts";
 
 // Proposals (docs/domain/assistant.md § Proposals, ADR-0006 § The model

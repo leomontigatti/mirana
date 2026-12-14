@@ -6,6 +6,7 @@ import { isWindowOpen } from "#/lib/conversation-window.ts";
 import { present } from "#/lib/present.ts";
 import { reactionType } from "#/lib/reactions.ts";
 import { mediaTypes } from "#/lib/whatsapp-messages.ts";
+import type { MediaType } from "#/lib/whatsapp-messages.ts";
 import type { HandoffDetail, HandoffReason, HeldReplyCheck } from "#/lib/handoffs.ts";
 import { attendedTimings } from "#/lib/template-timing.ts";
 import type { TimingKind } from "#/lib/template-timing.ts";
@@ -128,14 +129,51 @@ export function sendHandoff(tx: Writer, handoffId: string, wanted: Omit<HandoffW
  * practitioner it went to, by the name patients read, when it went to the
  * appointment's.
  */
-export function openHandoff(tx: Writer, conversationId: string, wanted: HandoffWanted) {
+export function openHandoff(
+  tx: Writer,
+  conversationId: string,
+  wanted: HandoffWanted,
+  /** When the request it answers came, for one that waited on a hold (`waiting-handoffs.ts`); now otherwise. */
+  openedAt?: number,
+) {
   const countsDown = isWindowOpen(lastIncomingAt(tx, conversationId), Date.now());
   const opened = tx
     .insert(handoff)
-    .values({ conversationId, ...wanted, countsDown })
+    .values({ conversationId, ...wanted, countsDown, createdAt: openedAt })
     .returning({ id: handoff.id })
     .get();
   return { id: opened.id, practitioner: sendHandoff(tx, opened.id, wanted) };
+}
+
+/**
+ * Records a handoff to reception a person's reply `answeredBy` already
+ * answered, about the patient's message `requestMessageId`, as of
+ * `openedAt`: closed, with its recipients and no notification, so it opens,
+ * told then (`waiting-handoffs.ts` `openRecorded`), if that reply fails or is
+ * deleted (`failed-replies.ts`).
+ */
+export function recordAnsweredHandoff(
+  tx: Writer,
+  conversationId: string,
+  wanted: HandoffWanted,
+  answer: { answeredBy: string; requestMessageId: string; openedAt: number },
+) {
+  const recorded = tx
+    .insert(handoff)
+    .values({
+      conversationId,
+      ...wanted,
+      state: "closed",
+      closedAt: Date.now(),
+      answeredBy: answer.answeredBy,
+      requestMessageId: answer.requestMessageId,
+      createdAt: answer.openedAt,
+    })
+    .returning({ id: handoff.id })
+    .get();
+  for (const memberId of recipientsOf(tx, wanted).memberIds) {
+    tx.insert(handoffRecipient).values({ handoffId: recorded.id, memberId }).run();
+  }
 }
 
 /** The open handoffs of `conversationId`, each for the practitioner or not. */
@@ -247,4 +285,45 @@ export function recipientsByHandoff(database: Database, handoffIds: string[] | S
     byHandoff.set(row.handoffId, [...(byHandoff.get(row.handoffId) ?? []), row.name]);
   }
   return byHandoff;
+}
+
+/**
+ * Adds the kinds of media a later burst sent to the conversation's open
+ * `media` handoff to reception, so its reason names everything the patient sent.
+ */
+export function addMediaToOpen(tx: Writer, conversationId: string, media: MediaType[]) {
+  if (media.length === 0) {
+    return;
+  }
+  const found = tx
+    .select({ id: handoff.id, detail: handoff.detail })
+    .from(handoff)
+    .where(
+      and(
+        eq(handoff.conversationId, conversationId),
+        eq(handoff.state, "open"),
+        eq(handoff.reason, "media"),
+        // One passed to the practitioner is theirs now: a later photo is reception's.
+        eq(handoff.forPractitioner, false),
+      ),
+    )
+    .get();
+  if (!found) {
+    return;
+  }
+  const detail = found.detail ?? { refused: null, applied: [] };
+  const merged = [...new Set([...(detail.media ?? []), ...media])];
+  tx.update(handoff)
+    .set({ detail: { ...detail, media: merged } })
+    .where(eq(handoff.id, found.id))
+    .run();
+}
+
+/** Whether `conversationId`'s open handoffs cover the handoff `wanted`. */
+export function coveredByOpen(tx: Writer, conversationId: string, wanted: HandoffWanted) {
+  const open = openHandoffsOf(tx, conversationId);
+  // A health question beside an open handoff to the practitioner is theirs already.
+  const theirs =
+    wanted.reason === "unmatchedHealthQuestion" && open.some((one) => one.forPractitioner);
+  return theirs || !addsToOpen(open, wanted);
 }

@@ -97,7 +97,9 @@ checks only the orders someone thought of. A TLA+ model checks every order: the
 - **Holds and handoffs against the assistant's reply**: `reach` (`sending.ts`), `sendReply`
   and `whatsappOutlet` (`turn-replies.ts`), the holds in `conversation-holds.ts`, and the
   phone's (`storePhoneReply`, `phone-replies.ts`). The model is
-  [PhoneHold.tla](../research/everystate/PhoneHold.tla).
+  [PhoneHold.tla](../research/everystate/PhoneHold.tla); the handoff to reception waiting on a
+  hold (`waiting-handoffs.ts`, mirana#597) is
+  [WaitingHandoff.tla](../research/everystate/WaitingHandoff.tla).
 
 **Say whether a change needs one.** A change that touches a function named above says so in its
 plan, before editing (the `implement` skill, step 2): `Formal verification: needed` or

@@ -6,10 +6,11 @@ import { retryAt } from "#/lib/turn-retries.ts";
 
 import { inList } from "#/organization/database.ts";
 import type { Database, Writer } from "#/organization/database.ts";
-import { addsToOpen, openHandoff, openHandoffsOf } from "#/organization/handoffs.ts";
+import { addsToOpen, openHandoffsOf } from "#/organization/handoffs.ts";
 import type { HandoffWanted } from "#/organization/handoffs.ts";
 import { conversation, proposal, whatsappMessage } from "#/organization/whatsapp-schema.ts";
 import { lastIncomingAt } from "#/organization/last-incoming.ts";
+import { openOrWait } from "#/organization/waiting-handoffs.ts";
 
 // A turn the model could not read (docs/domain/assistant.md § The conversation
 // window): the patient's messages stay unjudged and unanswered, and the turn
@@ -91,7 +92,7 @@ export function retryOrHandOff(
       appointmentId,
     };
     if (addsToOpen(openHandoffsOf(tx, conversationId), wanted)) {
-      openHandoff(tx, conversationId, wanted);
+      openOrWait(tx, conversationId, wanted, turn.messageIds);
     }
     tx.update(whatsappMessage)
       .set({ judgement: "notForPractitioner" })

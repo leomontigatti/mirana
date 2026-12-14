@@ -270,7 +270,17 @@ the window. The assistant takes the conversation back when the person returns it
 after a time the admin sets (4 hours until they do), counted from the hold or the
 person's latest reply. It takes the conversation back without a word, and answers
 the patient's next message. A handoff nobody answered stays open either way
-([below](#handoff)).
+([below](#handoff)). While a person holds it, a handoff to reception the patient's
+messages call for does not open: the person holding it is answering them. It is
+decided when the hold ends, or when the assistant has read them if the hold ended
+meanwhile: it opens unless a person's reply after the patient's latest such request
+answered it, from the inbox or the phone, and did not fail nor was deleted, so a
+request nobody answered still reaches reception and its countdown. It says what the
+first of those requests was about, as an open handoff would, with every photo or
+file the patient sent. One a reply answered opens if that reply fails or is deleted
+later, unless another reply answered it, and reception is told then; during another
+hold, it waits for that one to end. A handoff to the practitioner opens at once,
+hold or not, and covers a health question that would have gone to reception.
 
 On a number that keeps the WhatsApp Business app beside mirana
 ([ADR-0020](../adr/0020-coexistence-the-practice-keeps-the-whatsapp-business-app.md)),
@@ -326,7 +336,8 @@ patient whose appointment is a kinesiology session, or from a patient with nothi
 booked: reception decides who sees it, or tells the patient to book with the right
 specialist. While a handoff to the practitioner is open, a health question opens
 nothing more: the practitioner has the conversation's health topic already. The
-judgement opens the handoff even when the model never hands the conversation off. Roles combine on one
+judgement opens the handoff even when the model never hands the conversation off,
+unless it is to reception and a person holds the conversation ([above](#inbox)). Roles combine on one
 member, so a solo practitioner who is also the admin gets both kinds. Reception
 can pass one to the practitioner (`Pasar al profesional`), which then goes where
 a handoff to the practitioner goes, telling the patient nothing. At least one
