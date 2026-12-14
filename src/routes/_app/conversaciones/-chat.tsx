@@ -1,6 +1,4 @@
-import { BotIcon, SmartphoneIcon, UserIcon } from "lucide-react";
 import { Fragment, useState } from "react";
-import type { ReactNode } from "react";
 
 import {
   PatientBubble,
@@ -26,7 +24,6 @@ import { LateReplyBubble } from "#/routes/_app/conversaciones/-late-replies.tsx"
 import { MessageMediaControl } from "#/routes/_app/conversaciones/-media.tsx";
 import { MessageStatus } from "#/routes/_app/conversaciones/-messages.tsx";
 import { OptOutRows } from "#/routes/_app/conversaciones/-opt-outs.tsx";
-import { withoutSignature } from "#/routes/_app/conversaciones/-messages-prototype.tsx";
 
 // The conversation as the patient's phone shows it, by day, oldest first:
 // the messages, and what has not gone yet where it was written, the reopen
@@ -51,10 +48,6 @@ export function ConversationChat(props: {
   optOuts: ShownOptOut[];
   /** The message a link pointed at, such as an opt-out's notification. */
   highlighted?: string;
-  /** PROTOTYPE (#605): who sent an outgoing message, by its time instead of above its words. */
-  senderInFooter?: boolean;
-  /** PROTOTYPE (#605): what floats at the chat's bottom edge, the reply box. */
-  after?: ReactNode;
 }) {
   // The day `Hoy` names, read once: a page left open past midnight keeps its labels until it reloads.
   const [now] = useState(() => Date.now());
@@ -93,12 +86,10 @@ export function ConversationChat(props: {
               now={now}
               optOuts={props.optOuts}
               highlighted={props.highlighted}
-              senderInFooter={props.senderInFooter}
             />
           ))}
         </Fragment>
       ))}
-      {props.after && <div className="sticky bottom-3 mt-3">{props.after}</div>}
     </WhatsappChat>
   );
 }
@@ -119,7 +110,6 @@ function ChatBubble({
   now: number;
   optOuts: ShownOptOut[];
   highlighted: string | undefined;
-  senderInFooter?: boolean;
 }) {
   if (item.kind === "lateReply") {
     return <LateReplyBubble reply={item.reply} />;
@@ -162,7 +152,6 @@ function ChatMessage({
   now: number;
   optOuts: ShownOptOut[];
   highlighted: string | undefined;
-  senderInFooter?: boolean;
 }) {
   const under = optOuts.filter((one) => one.messageId === bubble.message.id);
   const marked = highlighted === bubble.message.id;
@@ -187,31 +176,21 @@ function MessageBubble({
   conversationId,
   now,
   highlighted,
-  senderInFooter,
 }: {
   message: InboxMessage;
   conversationId: string;
   now: number;
   highlighted?: boolean;
-  senderInFooter?: boolean;
 }) {
-  // PROTOTYPE (#605): with the sender by the time, the bold signature line goes.
-  const text = <span>{messageText(senderInFooter ? withoutSignature(message) : message)}</span>;
-  const sender = messageSender(message);
-  const byline = senderInFooter && sender !== null && (
-    <>
-      {senderIcon(message)}
-      {sender} ·{" "}
-    </>
-  );
+  const text = <span>{messageText(message)}</span>;
   const footer = (
     <>
-      {byline}
       {message.edited && !message.deleted && "Editado "}
       {messageClock(message.sentAt)}
       <MessageStatus message={message} />
     </>
   );
+  const sender = messageSender(message);
   const { media } = message;
   const opens = media && (
     <MessageMediaControl
@@ -230,27 +209,8 @@ function MessageBubble({
       {text}
     </PatientBubble>
   ) : (
-    <WhatsappBubble
-      author={senderInFooter ? undefined : sender}
-      footer={footer}
-      reaction={message.reaction}
-    >
+    <WhatsappBubble author={sender} footer={footer} reaction={message.reaction}>
       {text}
     </WhatsappBubble>
-  );
-}
-
-/** PROTOTYPE (#605): the icon before an outgoing message's sender; none for a template. */
-function senderIcon(message: InboxMessage) {
-  if (message.type === "template") {
-    return null;
-  }
-  if (message.fromPhone) {
-    return <SmartphoneIcon className="size-3" aria-hidden />;
-  }
-  return message.sentBy === null ? (
-    <BotIcon className="size-3" aria-hidden />
-  ) : (
-    <UserIcon className="size-3" aria-hidden />
   );
 }

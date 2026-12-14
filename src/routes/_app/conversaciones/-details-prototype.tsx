@@ -2,9 +2,11 @@ import {
   ArrowRightToLineIcon,
   BotIcon,
   CheckIcon,
+  EllipsisIcon,
   ForwardIcon,
   HandIcon,
   SendIcon,
+  Trash2Icon,
 } from "lucide-react";
 import { useState } from "react";
 import type { FormEvent, ReactNode } from "react";
@@ -13,13 +15,14 @@ import { ConfirmDialog } from "#/components/confirm-dialog.tsx";
 import { Badge } from "#/components/ui/badge.tsx";
 import { Button } from "#/components/ui/button.tsx";
 import { Card, CardContent, CardHeader, CardTitle } from "#/components/ui/card.tsx";
-import { Field } from "#/components/ui/field.tsx";
 import {
-  InputGroup,
-  InputGroupAddon,
-  InputGroupButton,
-  InputGroupTextarea,
-} from "#/components/ui/input-group.tsx";
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "#/components/ui/dropdown-menu.tsx";
+import { Field } from "#/components/ui/field.tsx";
+import { InputGroup, InputGroupTextarea } from "#/components/ui/input-group.tsx";
 import { Kbd } from "#/components/ui/kbd.tsx";
 import { Separator } from "#/components/ui/separator.tsx";
 import { Spinner } from "#/components/ui/spinner.tsx";
@@ -29,25 +32,26 @@ import { handoffReasonLabel } from "#/lib/handoff-copy.ts";
 import type { HeldReplyCheck } from "#/lib/handoffs.ts";
 import type { OpenHandoff } from "#/organization/handoff-inbox.ts";
 import type { ConversationHold, ConversationWindow } from "#/organization/inbox.ts";
-import { replyToConversation, takeOverConversation } from "#/server/inbox.functions.ts";
+import {
+  replyToConversation,
+  returnConversation,
+  takeOverConversation,
+} from "#/server/inbox.functions.ts";
 
-import { HoldActions, useHoldAction } from "#/routes/_app/conversaciones/-hold.tsx";
+import { useHoldAction } from "#/routes/_app/conversaciones/-hold.tsx";
 import { holdLabel } from "#/routes/_app/conversaciones/-labels.ts";
 
 // PROTOTYPE (#605), never merged: a "Detalles" column beside the chat that
-// gathers the assistant's state on a conversation (who answers, each open
-// handoff, a held reply under its handoff), with "resolver" instead of
-// "cerrar"; and a one-line reply box always shown, where sending takes the
+// gathers the assistant's state on a conversation (who answers, the window,
+// each open handoff with its held reply), with "resolver" instead of
+// "cerrar"; and a reply box always shown, where sending takes the
 // conversation over, and the assistant's suggestion (or a held reply) shows
-// as ghost text that Tab puts in. Taking over and replying are the real
+// as ghost text that Tab puts in. Replying and giving back are the real
 // actions; resolving, passing and dropping are stubs on the page's state. A
 // conversation with no open handoff shows two made-up ones, and the
 // assistant's suggestion is made up.
 
-export const variants = [
-  { key: "A", name: "Burbujas WhatsApp" },
-  { key: "B", name: "Mensajes shadcn" },
-] as const;
+export const variants = [{ key: "B", name: "Mensajes shadcn" }] as const;
 
 /** Stand-ins for a conversation with no open handoff: a toothache held on the way to Juan, and a photo with reception. */
 export function exampleHandoffs(conversationId: string): OpenHandoff[] {
@@ -111,16 +115,12 @@ export interface DetailsProps {
 
 const names = new Intl.ListFormat("es", { type: "conjunction" });
 
+/** Why a held reply was held, after `Retuvo una respuesta:`. */
 const heldBecause: Record<HeldReplyCheck, string> = {
-  clinical:
-    "Habla de algo clínico o de otro paciente. Solo un profesional puede enviarla o corregirla.",
-  internals: "Nombra algo interno del asistente. Revisala antes de enviarla o corregirla.",
-  announcedHandoff:
-    "Le avisa al paciente que derivó la conversación. Revisala antes de enviarla o corregirla.",
+  clinical: "habla de algo clínico o de otro paciente. Solo un profesional puede enviarla.",
+  internals: "nombra algo interno del asistente. Revisala antes de enviarla.",
+  announcedHandoff: "le avisa al paciente que derivó la conversación. Revisala antes de enviarla.",
 };
-
-const waitsFor =
-  "El asistente no contesta sobre esto hasta que alguien le responda al paciente o la marque como resuelta.";
 
 function reasonOf(handoff: OpenHandoff) {
   return handoffReasonLabel(handoff.reason, handoff.media);
@@ -136,33 +136,78 @@ export function usableHeldReply(handoffs: OpenHandoff[]) {
     ?.heldReply;
 }
 
-/** Who answers: the assistant, or who took it over, with the hold's real actions. */
+function SectionLabel({ children }: { children: ReactNode }) {
+  return <p className="text-muted-foreground text-xs font-medium">{children}</p>;
+}
+
+/** Who answers: the assistant, or who holds the conversation; replying takes it, and its holder gives it back. */
 function WhoAnswers(props: { conversationId: string; hold: ConversationHold | null }) {
-  const answering = props.hold === null;
+  const { hold } = props;
+  const action = useHoldAction();
+  const data = { conversationId: props.conversationId };
+  let says: string;
+  if (hold === null) {
+    says = "Contesta todo menos los temas derivados. Respondé para tomar la conversación.";
+  } else if (hold.mine) {
+    says = "El asistente no contesta mientras la tenés.";
+  } else {
+    says = "El asistente no contesta mientras alguien la tiene. Respondé para tomarla.";
+  }
   return (
     <section aria-label="Quién responde" className="flex flex-col gap-2">
-      <p className="text-muted-foreground text-xs font-medium">Quién responde</p>
+      <SectionLabel>Quién responde</SectionLabel>
       <p className="flex items-center gap-2 font-medium">
-        {answering ? (
+        {hold === null ? (
           <BotIcon className="size-4" aria-hidden />
         ) : (
           <HandIcon className="size-4" aria-hidden />
         )}
-        {holdLabel(props.hold)}
+        {holdLabel(hold)}
       </p>
-      <p className="text-muted-foreground">
-        {answering
-          ? "Contesta todo menos los temas derivados. Si respondés, la conversación pasa a vos."
-          : "El asistente no contesta mientras alguien tiene la conversación."}
-      </p>
-      <div className="flex flex-wrap gap-2">
-        <HoldActions conversationId={props.conversationId} hold={props.hold} />
+      <p className="text-muted-foreground">{says}</p>
+      {(hold?.mine || hold?.fromPhone) && (
+        <div>
+          <Button
+            variant="outline"
+            disabled={action.running}
+            onClick={() =>
+              void action.run("return-conversation", () => returnConversation({ data }))
+            }
+          >
+            <BotIcon data-icon="inline-start" aria-hidden />
+            Devolver al asistente
+          </Button>
+        </div>
+      )}
+    </section>
+  );
+}
+
+/** How long the window stays open: `Quedan 21h 40m`. */
+function timeLeft(closesAt: number, now: number) {
+  const minutes = Math.max(0, Math.floor((closesAt - now) / 60_000));
+  return `Quedan ${Math.floor(minutes / 60)}h ${minutes % 60}m`;
+}
+
+/** The conversation window, as a badge: open and how long it stays so, or closed. */
+function WindowSection({ window }: { window: ConversationWindow }) {
+  const now = useNow(30_000);
+  const { open, closesAt } = window;
+  return (
+    <section aria-label="Ventana de conversación" className="flex flex-col gap-2">
+      <SectionLabel>Ventana de conversación</SectionLabel>
+      <div>
+        {open && closesAt !== null ? (
+          <Badge variant="success">Abierta · {timeLeft(closesAt, now)}</Badge>
+        ) : (
+          <Badge variant="secondary">Cerrada</Badge>
+        )}
       </div>
     </section>
   );
 }
 
-/** One open handoff: why, to whom, what the assistant leaves, its held reply, and the actions that end or move it. */
+/** One open handoff: why, to whom, why it holds a reply, and its actions in a menu. */
 function HandoffItem(props: { handoff: OpenHandoff; stubs: HandoffStubs }) {
   const { handoff, stubs } = props;
   const [resolving, setResolving] = useState(false);
@@ -170,49 +215,56 @@ function HandoffItem(props: { handoff: OpenHandoff; stubs: HandoffStubs }) {
   const [dropping, setDropping] = useState(false);
   const recipients =
     handoff.recipients.length > 0 ? names.format(handoff.recipients) : "nadie todavía";
+  const held = handoff.heldReply !== null;
   return (
-    <article className="flex flex-col gap-2">
-      <div className="flex flex-wrap items-center gap-2 font-medium">
-        {reasonOf(handoff)}
+    <article className="flex flex-col gap-1">
+      <div className="flex items-center gap-2">
+        <span className="font-medium">{reasonOf(handoff)}</span>
         {handoff.forPractitioner && <Badge variant="info">Clínica</Badge>}
+        <DropdownMenu>
+          <DropdownMenuTrigger
+            render={
+              <Button
+                variant="ghost"
+                size="icon-sm"
+                className="ml-auto"
+                aria-label={`Acciones de «${reasonOf(handoff)}»`}
+              />
+            }
+          >
+            <EllipsisIcon aria-hidden />
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end" className="w-auto">
+            {handoff.mayAnswer && (
+              <DropdownMenuItem onClick={() => setResolving(true)}>
+                <CheckIcon />
+                Marcar como resuelta
+              </DropdownMenuItem>
+            )}
+            {handoff.mayPass && (
+              <DropdownMenuItem onClick={() => setPassing(true)}>
+                <ForwardIcon />
+                Pasar al profesional
+              </DropdownMenuItem>
+            )}
+            {held && (
+              <DropdownMenuItem variant="destructive" onClick={() => setDropping(true)}>
+                <Trash2Icon />
+                Descartar respuesta retenida
+              </DropdownMenuItem>
+            )}
+          </DropdownMenuContent>
+        </DropdownMenu>
       </div>
       <p className="text-muted-foreground">Derivada a {recipients}</p>
-      <p>{waitsFor}</p>
-      {handoff.heldReply !== null && (
-        <div className="bg-muted/50 flex flex-col gap-2 rounded-lg p-3">
-          {/* A held reply's handoff already says so in its reason: no second title. */}
-          {handoff.reason !== "heldReply" && handoff.reason !== "leakedReply" && (
-            <p className="font-medium">Respuesta retenida</p>
-          )}
-          {handoff.heldBecause && (
-            <p className="text-muted-foreground">{heldBecause[handoff.heldBecause]}</p>
-          )}
-          {handoff.mayUseHeldReply ? (
-            <p>Está sugerida en la respuesta: Tab la completa para enviarla o corregirla.</p>
-          ) : (
-            <p className="whitespace-pre-wrap">{handoff.heldReply}</p>
-          )}
-          <div>
-            <Button variant="ghost" size="sm" onClick={() => setDropping(true)}>
-              Descartar
-            </Button>
-          </div>
-        </div>
+      {held && handoff.heldBecause && (
+        <p className="text-muted-foreground">
+          Retuvo una respuesta: {heldBecause[handoff.heldBecause]}
+        </p>
       )}
-      <div className="flex flex-wrap gap-2">
-        {handoff.mayAnswer && (
-          <Button variant="outline" size="sm" onClick={() => setResolving(true)}>
-            <CheckIcon data-icon="inline-start" aria-hidden />
-            Marcar como resuelta
-          </Button>
-        )}
-        {handoff.mayPass && (
-          <Button variant="ghost" size="sm" onClick={() => setPassing(true)}>
-            <ForwardIcon data-icon="inline-start" aria-hidden />
-            Pasar al profesional
-          </Button>
-        )}
-      </div>
+      {held && !handoff.mayUseHeldReply && (
+        <p className="bg-muted/50 mt-1 rounded-lg p-3 whitespace-pre-wrap">{handoff.heldReply}</p>
+      )}
       <ConfirmDialog
         open={resolving}
         onOpenChange={setResolving}
@@ -243,49 +295,27 @@ function HandoffItem(props: { handoff: OpenHandoff; stubs: HandoffStubs }) {
   );
 }
 
-/** The conversation window, and how long it stays open. */
-function WindowSection({ window }: { window: ConversationWindow }) {
-  const now = useNow(30_000);
-  const { open, closesAt } = window;
+/** The open handoffs under one label, with what the assistant leaves to them said once. */
+function HandoffsSection(props: { handoffs: OpenHandoff[]; stubs: HandoffStubs }) {
   return (
-    <section aria-label="Ventana de conversación" className="flex flex-col gap-2">
-      <p className="text-muted-foreground text-xs font-medium">Ventana de conversación</p>
-      <p>
-        {open && closesAt !== null
-          ? `Abierta · ${timeLeft(closesAt, now)}`
-          : "Cerrada · Una respuesta le envía al paciente una plantilla para reabrirla"}
-      </p>
+    <section aria-label="Derivaciones" className="flex flex-col gap-3">
+      <div className="flex flex-col gap-1">
+        <SectionLabel>Derivaciones</SectionLabel>
+        <p className="text-muted-foreground">
+          {props.handoffs.length === 0
+            ? "Sin derivaciones pendientes."
+            : "El asistente no contesta sobre estos temas hasta que alguien le responda al paciente o los marque como resueltos."}
+        </p>
+      </div>
+      {props.handoffs.map((handoff) => (
+        <HandoffItem key={handoff.id} handoff={handoff} stubs={props.stubs} />
+      ))}
     </section>
   );
 }
 
-/** Who answers, the window, then each open handoff, divided. */
-function DetailsBody(props: DetailsProps) {
-  const sections: ReactNode[] = [
-    <WhoAnswers key="hold" conversationId={props.conversationId} hold={props.hold} />,
-    <WindowSection key="window" window={props.window} />,
-  ];
-  if (props.handoffs.length === 0) {
-    sections.push(
-      <p key="none" className="text-muted-foreground">
-        Sin derivaciones pendientes.
-      </p>,
-    );
-  }
-  for (const handoff of props.handoffs) {
-    sections.push(<HandoffItem key={handoff.id} handoff={handoff} stubs={props.stubs} />);
-  }
-  return (
-    <div className="flex flex-col gap-4 text-sm">
-      {sections.flatMap((section, index) =>
-        index === 0 ? [section] : [<Separator key={`separator-${index}`} />, section],
-      )}
-    </div>
-  );
-}
-
-/** A fixed column beside the chat on a wide screen, above it on a phone. */
-export function VariantA(props: DetailsProps & { chat: ReactNode }) {
+/** The chat beside a fixed "Detalles" column on a wide screen, the column above it on a phone. */
+export function DetailsLayout(props: DetailsProps & { chat: ReactNode }) {
   return (
     <div className="flex flex-col gap-6 lg:flex-row lg:items-start">
       <div className="flex min-w-0 flex-1 flex-col gap-6 max-lg:order-2">{props.chat}</div>
@@ -297,25 +327,16 @@ export function VariantA(props: DetailsProps & { chat: ReactNode }) {
           </div>
         </CardHeader>
         <CardContent>
-          <DetailsBody {...props} />
+          <div className="flex flex-col gap-4 text-sm">
+            <WhoAnswers conversationId={props.conversationId} hold={props.hold} />
+            <Separator />
+            <WindowSection window={props.window} />
+            <Separator />
+            <HandoffsSection handoffs={props.handoffs} stubs={props.stubs} />
+          </div>
         </CardContent>
       </Card>
     </div>
-  );
-}
-
-/** How long the window stays open: `Quedan 21h 40m`. */
-function timeLeft(closesAt: number, now: number) {
-  const minutes = Math.max(0, Math.floor((closesAt - now) / 60_000));
-  return `Quedan ${Math.floor(minutes / 60)}h ${minutes % 60}m`;
-}
-
-/** The header's badge for the conversation window. */
-export function WindowBadge({ window }: { window: ConversationWindow }) {
-  return window.open ? (
-    <Badge variant="success">Ventana abierta</Badge>
-  ) : (
-    <Badge variant="warning">Ventana cerrada</Badge>
   );
 }
 
@@ -325,22 +346,18 @@ function holderName(hold: ConversationHold) {
 }
 
 /**
- * The reply box, always shown, floating at the chat's bottom edge: sending
- * takes the conversation over first when the reader does not hold it, after
- * asking when someone else does. The suggestion (a held reply the reader may
- * use, else the assistant's) shows as ghost text in the empty box, and Tab
- * puts it in.
+ * The reply box, always shown: sending takes the conversation over first when
+ * the reader does not hold it, after asking when someone else does. The
+ * suggestion (a held reply the reader may use, else the assistant's) shows as
+ * ghost text in the empty box, with the Tab key after its last word.
  */
 export function PrototypeReplyBox(props: {
   conversationId: string;
   hold: ConversationHold | null;
-  window: ConversationWindow;
   suggestion: string | null;
   unsent: string;
   onUnsent: (text: string) => void;
   onSent: () => void;
-  /** Drawn as a card of its own, floating over the chat (A); plain inside a card's footer (B). */
-  floating: boolean;
 }) {
   const { running, run } = useHoldAction();
   const [text, setText] = useState(props.unsent);
@@ -386,21 +403,13 @@ export function PrototypeReplyBox(props: {
   }
 
   return (
-    <form
-      method="post"
-      noValidate
-      className={
-        props.floating ? "bg-card flex flex-col gap-1 rounded-lg p-2 shadow-xs" : "flex flex-col"
-      }
-      onSubmit={submit}
-    >
+    <form method="post" noValidate className="flex items-end gap-2" onSubmit={submit}>
       <Field>
         <InputGroup className="h-auto">
           {/* The ghost suggestion and the box share one grid cell: the box grows to the suggestion's height, and the Tab key follows its last word. */}
           <div className="grid min-w-0 flex-1">
             {showSuggestion && (
               <p
-                id="reply-suggestion"
                 aria-hidden
                 className="text-muted-foreground pointer-events-none col-start-1 row-start-1 px-2.5 py-2 text-sm whitespace-pre-wrap"
               >
@@ -433,19 +442,16 @@ export function PrototypeReplyBox(props: {
               }}
             />
           </div>
-          <InputGroupAddon align="inline-end">
-            <InputGroupButton
-              type="submit"
-              variant="default"
-              size="icon-xs"
-              aria-label="Enviar"
-              disabled={running || text.trim() === ""}
-            >
-              {running ? <Spinner aria-hidden /> : <SendIcon aria-hidden />}
-            </InputGroupButton>
-          </InputGroupAddon>
         </InputGroup>
       </Field>
+      <Button
+        type="submit"
+        size="icon"
+        aria-label="Enviar"
+        disabled={running || text.trim() === ""}
+      >
+        {running ? <Spinner aria-hidden /> : <SendIcon aria-hidden />}
+      </Button>
       <ConfirmDialog
         open={asking}
         onOpenChange={setAsking}

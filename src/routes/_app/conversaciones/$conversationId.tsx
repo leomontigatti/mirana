@@ -31,10 +31,9 @@ import {
   exampleHandoffs,
   exampleSuggestion,
   PrototypeReplyBox,
+  DetailsLayout,
   usableHeldReply,
-  VariantA,
   variants,
-  WindowBadge,
 } from "#/routes/_app/conversaciones/-details-prototype.tsx";
 import type { HandoffStubs } from "#/routes/_app/conversaciones/-details-prototype.tsx";
 import { exampleHistory, ShadcnChat } from "#/routes/_app/conversaciones/-messages-prototype.tsx";
@@ -52,7 +51,7 @@ export const Route = createFileRoute("/_app/conversaciones/$conversationId")({
   validateSearch: z.object({
     mensaje: z.uuid().optional().catch(undefined),
     // PROTOTYPE (#605): which "Detalles" variant shows; none is today's page.
-    variant: z.enum(["A", "B"]).optional().catch(undefined),
+    variant: z.enum(["B"]).optional().catch(undefined),
   }),
   loader: ({ context, params }) =>
     context.queryClient.fetchQuery(conversationQuery(context.viewer, params.conversationId)),
@@ -194,13 +193,11 @@ function ConversationPage() {
     messages.length >= 10
       ? messages
       : [...exampleHistory(messages[0]?.sentAt ?? loadedAt), ...messages];
-  const replyBox = (floating: boolean) => (
+  const replyBox = (
     <PrototypeReplyBox
-      floating={floating}
       key={conversation.id}
       conversationId={conversation.id}
       hold={hold}
-      window={window}
       suggestion={usableHeldReply(open) ?? exampleSuggestion}
       unsent={unsent.conversationId === conversation.id ? unsent.text : ""}
       onUnsent={(text) => setUnsent({ conversationId: conversation.id, text })}
@@ -211,40 +208,14 @@ function ConversationPage() {
   if (variant === "B") {
     return (
       <div className="flex flex-col gap-6">
-        <PageHeader status={<WindowBadge window={window} />} />
-        <VariantA
+        <DetailsLayout
           {...details}
           chat={
             <ShadcnChat
               conversationId={conversation.id}
               messages={longMessages}
               patientName={registeredName(conversation)}
-              after={replyBox(false)}
-            />
-          }
-        />
-        {switcher}
-      </div>
-    );
-  }
-
-  if (variant === "A") {
-    return (
-      <div className="flex flex-col gap-6">
-        <PageHeader status={<WindowBadge window={window} />} />
-        <VariantA
-          {...details}
-          chat={
-            <ConversationChat
-              conversationId={conversation.id}
-              messages={longMessages}
-              queuedReopen={queuedReopen}
-              lateReplies={lateReplies}
-              withdrawnReplies={withdrawnReplies}
-              optOuts={optOuts}
-              highlighted={mensaje}
-              senderInFooter
-              after={replyBox(true)}
+              after={replyBox}
             />
           }
         />

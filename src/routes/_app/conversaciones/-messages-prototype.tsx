@@ -1,5 +1,5 @@
 import { BotIcon, SmartphoneIcon, UserIcon } from "lucide-react";
-import { useState } from "react";
+import { Fragment, useState } from "react";
 import type { ReactNode } from "react";
 
 import { Bubble, BubbleContent, BubbleReactions } from "#/components/ui/bubble.tsx";
@@ -19,6 +19,8 @@ import {
   MessageScrollerItem,
   MessageScrollerProvider,
   MessageScrollerViewport,
+  useMessageScrollerScrollable,
+  useMessageScrollerVisibility,
 } from "#/components/ui/message-scroller.tsx";
 import { formatDayHeading, practiceTimeZone } from "#/lib/dates.ts";
 import type { InboxMessage } from "#/organization/inbox.ts";
@@ -34,12 +36,13 @@ import { MessageMediaControl } from "#/routes/_app/conversaciones/-media.tsx";
 import { MessageStatus } from "#/routes/_app/conversaciones/-messages.tsx";
 
 // PROTOTYPE (#605), never merged: the conversation on shadcn's `message`,
-// `bubble` and `message-scroller` (variant B), against today's WhatsApp
-// bubbles (variant A). A run of messages from one sender is a
+// `bubble` and `message-scroller` (variant B), Leo's pick over today's
+// WhatsApp bubbles. A run of messages from one sender is a
 // `MessageGroup`: its sender heads the first, its avatar sits by the last
 // (the patient's initials, `user` for a member, `bot` for the assistant),
-// and each closes with its time and status. The day floats at the top while
-// its messages scroll under it. Late replies, opt-outs and the reopen
+// and each closes with its time and status. The chat scrolls with no bar,
+// fading at an edge with more past it, and the day of the first message in
+// view floats at its top. Late replies, opt-outs and the reopen
 // template are not drawn here.
 
 const minute = 60_000;
@@ -232,7 +235,31 @@ function ShadcnMessage(props: {
   );
 }
 
-/** Variant B's chat: a card as tall as the screen allows that scrolls inside, opening at the newest message, with `after` (the reply box) under it. */
+/** The scroller's viewport, faded at an edge past which messages are hidden, under the day of the first message in view. */
+function ChatViewport(props: { messages: InboxMessage[]; now: number; children: ReactNode }) {
+  const scrollable = useMessageScrollerScrollable();
+  const { visibleMessageIds } = useMessageScrollerVisibility();
+  const first = props.messages.find((message) => visibleMessageIds.includes(message.id));
+  return (
+    <>
+      <MessageScrollerViewport
+        aria-label="Mensajes"
+        className="no-scrollbar"
+        data-hidden-above={scrollable.start || undefined}
+        data-hidden-below={scrollable.end || undefined}
+      >
+        {props.children}
+      </MessageScrollerViewport>
+      {scrollable.start && first && (
+        <p className="bg-card text-muted-foreground absolute top-2 left-1/2 z-10 -translate-x-1/2 rounded-md px-2 py-1 text-xs shadow-xs">
+          {floatingDayLabel(first.sentAt, props.now)}
+        </p>
+      )}
+    </>
+  );
+}
+
+/** The chat: a card as tall as the screen allows that scrolls inside, opening at the newest message, with `after` (the reply box) under it. */
 export function ShadcnChat(props: {
   conversationId: string;
   messages: InboxMessage[];
@@ -246,21 +273,22 @@ export function ShadcnChat(props: {
       <div className="min-h-0 flex-1 overflow-hidden px-4">
         <MessageScrollerProvider defaultScrollPosition="end">
           <MessageScroller>
-            <MessageScrollerViewport aria-label="Mensajes">
+            <ChatViewport messages={props.messages} now={now}>
               <MessageScrollerContent>
                 {byDay(props.messages, (message) => message.sentAt, now).map((one, index) => (
-                  // Each day in its own block, so its label floats only while its messages scroll by.
-                  <div key={`${index}-${one.label}`} className="flex flex-col gap-6">
-                    <MessageScrollerItem className="sticky top-0 z-10 flex justify-center">
-                      <p className="bg-card text-muted-foreground rounded-md px-2 py-1 text-xs shadow-xs">
+                  <Fragment key={`${index}-${one.label}`}>
+                    <MessageScrollerItem className="flex justify-center">
+                      <p className="text-muted-foreground text-xs">
                         {one.items[0] ? floatingDayLabel(one.items[0].sentAt, now) : one.label}
                       </p>
                     </MessageScrollerItem>
+                    {/* The scroller tracks its content's direct children, so a run is one item, named by its first message. */}
                     {runs(one.items).map((run) => (
-                      <MessageGroup key={run[0]?.id}>
-                        {run.map((message, at) => (
-                          <MessageScrollerItem key={message.id} messageId={message.id}>
+                      <MessageScrollerItem key={run[0]?.id} messageId={run[0]?.id}>
+                        <MessageGroup>
+                          {run.map((message, at) => (
                             <ShadcnMessage
+                              key={message.id}
                               message={message}
                               conversationId={props.conversationId}
                               patientName={props.patientName}
@@ -268,14 +296,14 @@ export function ShadcnChat(props: {
                               first={at === 0}
                               last={at === run.length - 1}
                             />
-                          </MessageScrollerItem>
-                        ))}
-                      </MessageGroup>
+                          ))}
+                        </MessageGroup>
+                      </MessageScrollerItem>
                     ))}
-                  </div>
+                  </Fragment>
                 ))}
               </MessageScrollerContent>
-            </MessageScrollerViewport>
+            </ChatViewport>
             <MessageScrollerButton aria-label="Ir al último mensaje" />
           </MessageScroller>
         </MessageScrollerProvider>
