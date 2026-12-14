@@ -347,6 +347,7 @@ export function PrototypeReplyBox(props: {
   const [used, setUsed] = useState<string | null>(null);
   const [asking, setAsking] = useState(false);
   const suggestion = props.suggestion !== used ? props.suggestion : null;
+  const showSuggestion = text === "" && suggestion !== null;
   const heldByOther = props.hold !== null && !props.hold.mine ? props.hold : null;
 
   function change(next: string) {
@@ -394,33 +395,48 @@ export function PrototypeReplyBox(props: {
       onSubmit={submit}
     >
       <Field>
-        <InputGroup>
-          <InputGroupTextarea
-            id="reply"
-            name="reply"
-            rows={1}
-            aria-label="Respuesta"
-            value={text}
-            maxLength={maxReplyLength}
-            placeholder={suggestion ?? "Escribí una respuesta"}
-            onChange={(event) => change(event.target.value)}
-            // oxlint-disable-next-line ui/no-key-handler -- PROTOTYPE (#605): Leo made Tab-to-accept an exception.
-            onKeyDown={(event) => {
-              if (event.key === "Tab" && !event.shiftKey && text === "" && suggestion) {
-                event.preventDefault();
-                change(suggestion);
-              }
-            }}
-          />
-          <InputGroupAddon align="inline-end">
-            {text === "" && suggestion && (
-              <Kbd variant="outline">
-                <ArrowRightToLineIcon aria-hidden />
-                Tab
-              </Kbd>
+        <InputGroup className="h-auto">
+          {/* The ghost suggestion and the box share one grid cell: the box grows to the suggestion's height, and the Tab key follows its last word. */}
+          <div className="grid min-w-0 flex-1">
+            {showSuggestion && (
+              <p
+                id="reply-suggestion"
+                aria-hidden
+                className="text-muted-foreground pointer-events-none col-start-1 row-start-1 px-2.5 py-2 text-sm whitespace-pre-wrap"
+              >
+                {suggestion}{" "}
+                <Kbd variant="outline">
+                  <ArrowRightToLineIcon aria-hidden />
+                  Tab
+                </Kbd>
+              </p>
             )}
+            <InputGroupTextarea
+              id="reply"
+              name="reply"
+              rows={1}
+              className="col-start-1 row-start-1"
+              aria-label="Respuesta"
+              aria-description={
+                showSuggestion ? `Sugerencia, Tab para usarla: ${suggestion}` : undefined
+              }
+              value={text}
+              maxLength={maxReplyLength}
+              placeholder={suggestion ? undefined : "Escribí una respuesta"}
+              onChange={(event) => change(event.target.value)}
+              // oxlint-disable-next-line ui/no-key-handler -- PROTOTYPE (#605): Leo made Tab-to-accept an exception.
+              onKeyDown={(event) => {
+                if (event.key === "Tab" && !event.shiftKey && showSuggestion) {
+                  event.preventDefault();
+                  change(suggestion);
+                }
+              }}
+            />
+          </div>
+          <InputGroupAddon align="inline-end">
             <InputGroupButton
               type="submit"
+              variant="default"
               size="icon-xs"
               aria-label="Enviar"
               disabled={running || text.trim() === ""}

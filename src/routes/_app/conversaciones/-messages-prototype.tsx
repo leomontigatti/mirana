@@ -1,5 +1,5 @@
 import { BotIcon, SmartphoneIcon, UserIcon } from "lucide-react";
-import { Fragment, useState } from "react";
+import { useState } from "react";
 import type { ReactNode } from "react";
 
 import { Bubble, BubbleContent, BubbleReactions } from "#/components/ui/bubble.tsx";
@@ -9,6 +9,7 @@ import {
   MessageAvatar,
   MessageContent,
   MessageFooter,
+  MessageGroup,
   MessageHeader,
 } from "#/components/ui/message.tsx";
 import {
@@ -19,10 +20,12 @@ import {
   MessageScrollerProvider,
   MessageScrollerViewport,
 } from "#/components/ui/message-scroller.tsx";
+import { formatDayHeading, practiceTimeZone } from "#/lib/dates.ts";
 import type { InboxMessage } from "#/organization/inbox.ts";
 
 import {
   byDay,
+  dayLabel,
   messageClock,
   messageSender,
   messageText,
@@ -32,52 +35,58 @@ import { MessageStatus } from "#/routes/_app/conversaciones/-messages.tsx";
 
 // PROTOTYPE (#605), never merged: the conversation on shadcn's `message`,
 // `bubble` and `message-scroller` (variant B), against today's WhatsApp
-// bubbles (variant A). Whoever wrote an outgoing message heads it, its time
-// and status close it, and an avatar marks its side: the patient's initials,
-// `user` for a member, `bot` for the assistant. Late replies, opt-outs and
-// the reopen template are not drawn here.
+// bubbles (variant A). A run of messages from one sender is a
+// `MessageGroup`: its sender heads the first, its avatar sits by the last
+// (the patient's initials, `user` for a member, `bot` for the assistant),
+// and each closes with its time and status. The day floats at the top while
+// its messages scroll under it. Late replies, opt-outs and the reopen
+// template are not drawn here.
 
 const minute = 60_000;
+const day = 24 * 60 * minute;
 
-/** Made-up earlier messages, a day back, so a short conversation is long enough to scroll. */
-export function exampleHistory(now: number): InboxMessage[] {
-  const start = now - 26 * 60 * minute;
-  const lines: [InboxMessage["direction"], string | null, string][] = [
-    ["incoming", null, "Hola, buen día. Quería sacar un turno para una limpieza."],
+/** Made-up earlier messages, ten days, three days and one day back, so a short conversation scrolls through every kind of day label. */
+export function exampleHistory(before: number): InboxMessage[] {
+  const lines: [daysBack: number, InboxMessage["direction"], sentBy: string | null, string][] = [
+    [10, "incoming", null, "Hola, buen día. Quería sacar un turno para una limpieza."],
     [
+      10,
       "outgoing",
       null,
       "¡Hola! Con gusto. ¿Te queda bien el martes a las 10:00 con la Dra. Laura Prueba?",
     ],
-    ["incoming", null, "El martes no puedo, ¿hay algo el miércoles?"],
-    ["outgoing", null, "El miércoles tengo a las 9:30 y a las 16:00. ¿Cuál preferís?"],
-    ["incoming", null, "A las 16:00 está perfecto."],
+    [10, "incoming", null, "El martes no puedo, ¿hay algo el miércoles?"],
+    [10, "outgoing", null, "El miércoles tengo a las 9:30 y a las 16:00."],
+    [10, "outgoing", null, "¿Cuál preferís?"],
+    [10, "incoming", null, "A las 16:00 está perfecto."],
     [
+      3,
       "outgoing",
       null,
-      "Listo, te reservé el miércoles a las 16:00 con la Dra. Laura Prueba. Te mandamos un recordatorio el día anterior.",
+      "Hola Marta, te recordamos tu turno de mañana a las 16:00 con la Dra. Laura Prueba.",
     ],
-    ["incoming", null, "Gracias. ¿Tengo que llevar algo?"],
-    ["outgoing", null, "Solo tu credencial de la obra social y el DNI."],
-    ["incoming", null, "Perfecto. Otra cosa: ¿cuánto sale si no tengo cobertura para esto?"],
+    [3, "incoming", null, "Gracias. ¿Tengo que llevar algo?"],
+    [3, "incoming", null, "¿Y cuánto sale si no tengo cobertura para esto?"],
+    [3, "outgoing", "Rita Prueba", "Hola Marta, soy Rita de recepción."],
     [
+      3,
       "outgoing",
       "Rita Prueba",
-      "Hola Marta, soy Rita de recepción. La limpieza particular sale $45.000.",
+      "Traé tu credencial y el DNI. La limpieza particular sale $45.000.",
     ],
-    ["incoming", null, "Bárbaro, gracias Rita."],
-    ["outgoing", "Rita Prueba", "¡De nada! Cualquier cosa nos escribís por acá."],
-    ["incoming", null, "Una última consulta, ¿tienen estacionamiento?"],
+    [3, "incoming", null, "Bárbaro, gracias Rita."],
+    [1, "incoming", null, "Una consulta, ¿tienen estacionamiento?"],
     [
+      1,
       "outgoing",
       null,
       "No tenemos estacionamiento propio, pero hay uno a media cuadra sobre la misma calle.",
     ],
   ];
-  return lines.map(([direction, sentBy, text], index) => ({
+  return lines.map(([daysBack, direction, sentBy, text], index) => ({
     id: `ejemplo-historial-${index}`,
     direction,
-    sentAt: start + index * 7 * minute,
+    sentAt: before - daysBack * day + index * 3 * minute,
     type: "text",
     text,
     status: direction === "outgoing" ? "read" : null,
@@ -99,19 +108,59 @@ export function withoutSignature(message: InboxMessage): InboxMessage {
     : message;
 }
 
+const calendarDay = new Intl.DateTimeFormat("en-CA", { timeZone: practiceTimeZone });
+
+/** The floating day: `Hoy`, `Ayer`, the weekday within the last week (`Jueves`), else the date. */
+function floatingDayLabel(at: number, now: number) {
+  const label = dayLabel(at, now);
+  if (label === "Hoy" || label === "Ayer") {
+    return label;
+  }
+  const withinWeek = [2, 3, 4, 5, 6].some(
+    (back) => calendarDay.format(now - back * day) === calendarDay.format(at),
+  );
+  if (!withinWeek) {
+    return label;
+  }
+  // `formatDayHeading` writes `Jueves 10 de diciembre`: its first word is the weekday.
+  return formatDayHeading(at, practiceTimeZone).split(" ")[0] ?? label;
+}
+
+/** Who sent the message, as one run of a group: the patient, a member, the phone, a template or the assistant. */
+function senderKey(message: InboxMessage) {
+  if (message.direction === "incoming") {
+    return "patient";
+  }
+  return `${message.type === "template"}-${message.fromPhone}-${message.sentBy ?? ""}`;
+}
+
+/** `messages` split where the sender changes. */
+function runs(messages: InboxMessage[]) {
+  const all: InboxMessage[][] = [];
+  for (const message of messages) {
+    const last = all.at(-1);
+    if (last?.[0] && senderKey(last[0]) === senderKey(message)) {
+      last.push(message);
+    } else {
+      all.push([message]);
+    }
+  }
+  return all;
+}
+
 function initials(name: string | null) {
   if (name === null) {
     return null;
   }
-  const letters = name
+  return name
     .split(/\s+/)
     .filter((word) => word !== "")
     .slice(0, 2)
-    .map((word) => word[0]?.toUpperCase() ?? "");
-  return letters.join("");
+    .map((word) => word[0]?.toUpperCase() ?? "")
+    .join("");
 }
 
-/** The avatar beside a message: the patient's initials, or who sent an outgoing one. */
+/** The avatar beside the last message of a run: the patient's initials, or who sent an outgoing one. */
 function Avatar(props: { message: InboxMessage; patientName: string | null }) {
   const { message } = props;
   let content: ReactNode;
@@ -132,6 +181,8 @@ function ShadcnMessage(props: {
   conversationId: string;
   patientName: string | null;
   now: number;
+  first: boolean;
+  last: boolean;
 }) {
   const message = withoutSignature(props.message);
   const outgoing = message.direction === "outgoing";
@@ -139,9 +190,15 @@ function ShadcnMessage(props: {
   const { media } = message;
   return (
     <Message align={outgoing ? "end" : "start"}>
-      <Avatar message={message} patientName={props.patientName} />
+      {props.last ? (
+        <Avatar message={message} patientName={props.patientName} />
+      ) : (
+        <div className="size-8 shrink-0" />
+      )}
       <MessageContent>
-        {outgoing && sender !== "Asistente" && <MessageHeader>{sender}</MessageHeader>}
+        {props.first && outgoing && sender !== "Asistente" && (
+          <MessageHeader>{sender}</MessageHeader>
+        )}
         <Bubble variant={outgoing ? "default" : "muted"} align={outgoing ? "end" : "start"}>
           <BubbleContent className="whitespace-pre-wrap">
             {messageText(message)}
@@ -175,7 +232,7 @@ function ShadcnMessage(props: {
   );
 }
 
-/** Variant B's chat: a card of fixed height that scrolls inside, opening at the newest message, with `after` (the reply box) under it. */
+/** Variant B's chat: a card as tall as the screen allows that scrolls inside, opening at the newest message, with `after` (the reply box) under it. */
 export function ShadcnChat(props: {
   conversationId: string;
   messages: InboxMessage[];
@@ -184,28 +241,38 @@ export function ShadcnChat(props: {
 }) {
   const [now] = useState(() => Date.now());
   return (
-    <Card className="h-160">
+    // oxlint-disable-next-line shadcn/no-arbitrary-values -- PROTOTYPE (#605): the screen less the top bar and the page's padding; the build bounds the layout instead.
+    <Card className="h-160 lg:h-[calc(100svh-7rem)]">
       <div className="min-h-0 flex-1 overflow-hidden px-4">
         <MessageScrollerProvider defaultScrollPosition="end">
           <MessageScroller>
             <MessageScrollerViewport aria-label="Mensajes">
               <MessageScrollerContent>
-                {byDay(props.messages, (message) => message.sentAt, now).map((day, index) => (
-                  <Fragment key={`${index}-${day.label}`}>
-                    <MessageScrollerItem>
-                      <p className="text-muted-foreground text-center text-xs">{day.label}</p>
+                {byDay(props.messages, (message) => message.sentAt, now).map((one, index) => (
+                  // Each day in its own block, so its label floats only while its messages scroll by.
+                  <div key={`${index}-${one.label}`} className="flex flex-col gap-6">
+                    <MessageScrollerItem className="sticky top-0 z-10 flex justify-center">
+                      <p className="bg-card text-muted-foreground rounded-md px-2 py-1 text-xs shadow-xs">
+                        {one.items[0] ? floatingDayLabel(one.items[0].sentAt, now) : one.label}
+                      </p>
                     </MessageScrollerItem>
-                    {day.items.map((message) => (
-                      <MessageScrollerItem key={message.id} messageId={message.id}>
-                        <ShadcnMessage
-                          message={message}
-                          conversationId={props.conversationId}
-                          patientName={props.patientName}
-                          now={now}
-                        />
-                      </MessageScrollerItem>
+                    {runs(one.items).map((run) => (
+                      <MessageGroup key={run[0]?.id}>
+                        {run.map((message, at) => (
+                          <MessageScrollerItem key={message.id} messageId={message.id}>
+                            <ShadcnMessage
+                              message={message}
+                              conversationId={props.conversationId}
+                              patientName={props.patientName}
+                              now={now}
+                              first={at === 0}
+                              last={at === run.length - 1}
+                            />
+                          </MessageScrollerItem>
+                        ))}
+                      </MessageGroup>
                     ))}
-                  </Fragment>
+                  </div>
                 ))}
               </MessageScrollerContent>
             </MessageScrollerViewport>
