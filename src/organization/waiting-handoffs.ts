@@ -2,7 +2,7 @@ import { eq } from "drizzle-orm";
 
 import { isWindowOpen } from "#/lib/conversation-window.ts";
 import { present } from "#/lib/present.ts";
-import type { WaitingHandoff } from "#/lib/handoffs.ts";
+import type { HandoffDetail, WaitingHandoff } from "#/lib/handoffs.ts";
 
 import type { Writer } from "#/organization/database.ts";
 import {
@@ -63,15 +63,17 @@ function wait(tx: Writer, conversationId: string, request: WaitingHandoff) {
   const at = (messageId: string) => newestAsked(tx, [messageId]);
   const first = isNewer(at(earlier.firstMessageId), at(request.firstMessageId)) ? request : earlier;
   const newest = isNewer(at(request.messageId), at(earlier.messageId)) ? request : earlier;
-  const media = [...new Set([...(earlier.detail?.media ?? []), ...(request.detail?.media ?? [])])];
   setWaiting(tx, conversationId, {
     ...first,
-    detail:
-      media.length > 0
-        ? { ...(first.detail ?? { refused: null, applied: [] }), media }
-        : first.detail,
+    detail: withMediaOf(first.detail, [earlier, request]),
     messageId: newest.messageId,
   });
+}
+
+/** `detail` naming every kind of media the requests `requests` name. */
+function withMediaOf(detail: HandoffDetail | null, requests: WaitingHandoff[]) {
+  const media = [...new Set(requests.flatMap((one) => one.detail?.media ?? []))];
+  return media.length > 0 ? { ...(detail ?? { refused: null, applied: [] }), media } : detail;
 }
 
 /**

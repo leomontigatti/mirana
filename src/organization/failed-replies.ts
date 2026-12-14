@@ -181,21 +181,32 @@ function told(tx: Writer, handoffId: string) {
   return found !== undefined;
 }
 
+type ClosedHandoff = ReturnType<typeof closedBy>[number];
+
+/**
+ * Whether `one` stays closed. One to reception a person's reply written since
+ * it opened answered is answered; one `waiting-handoffs.ts` decided goes by
+ * the patient's message it is about. One a phone reply answered, as it
+ * answers every handoff to reception open when it went, stays closed once a
+ * newer one replaced it, whichever reply's failure looks at it.
+ */
+function staysClosed(tx: Writer, one: ClosedHandoff) {
+  const answered =
+    !one.forPractitioner &&
+    (one.requestMessageId === null
+      ? personAnsweredSince(tx, one.conversationId, one.openedAt)
+      : answeredRequest(tx, one.conversationId, one.requestMessageId));
+  return (
+    answered ||
+    (one.answeredFromPhone && replaced(tx, one.conversationId, one)) ||
+    kindOpen(tx, one.conversationId, one.forPractitioner)
+  );
+}
+
 /** Reopens the handoffs `reply`, which never reached the patient, left closed. */
 function reopenClosedBy(tx: Writer, reply: { id: string; conversationId: string }) {
   for (const one of closedBy(tx, reply)) {
-    // One to reception a person's reply written since it opened answered is
-    // answered. One a phone reply answered, as it answers every handoff to
-    // reception open when it went, stays closed once a newer one replaced it,
-    // whichever reply's failure looks at it.
-    // One `waiting-handoffs.ts` decided goes by the patient's message it is about.
-    const answered =
-      !one.forPractitioner &&
-      (one.requestMessageId === null
-        ? personAnsweredSince(tx, reply.conversationId, one.openedAt)
-        : answeredRequest(tx, reply.conversationId, one.requestMessageId));
-    const superseded = one.answeredFromPhone && replaced(tx, reply.conversationId, one);
-    if (answered || superseded || kindOpen(tx, reply.conversationId, one.forPractitioner)) {
+    if (staysClosed(tx, one)) {
       continue;
     }
     if (one.requestMessageId !== null && !told(tx, one.id)) {
