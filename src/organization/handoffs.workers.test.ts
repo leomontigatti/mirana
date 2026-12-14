@@ -1041,7 +1041,7 @@ describe("an open handoff", () => {
     expect(await openHandoffs()).toHaveLength(1);
   });
 
-  it("is resolved without a reply by a member who reads the conversation, who is recorded", async () => {
+  it("is resolved by a member who reads the conversation, who is recorded", async () => {
     await handedOff();
     const [opened] = await openHandoffs(world.receptionist);
 

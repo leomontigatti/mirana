@@ -87,14 +87,20 @@ export function checkVerificationPaths(options: {
 }
 
 function runVerificationPathsCheck(): void {
-  const missing = readdirSync(docsDirectory)
-    .filter((fileName) => featureMapDocPattern.test(fileName))
-    .flatMap((fileName) => {
-      const docPath = path.join(docsDirectory, fileName);
-      return checkVerificationPaths({ contents: readFileSync(docPath, "utf8") }).map(
-        (reference) => `- ${docPath}:${reference.lineNumber} ${reference.path}`,
-      );
-    });
+  const featureMapDocs = readdirSync(docsDirectory).filter((fileName) =>
+    featureMapDocPattern.test(fileName),
+  );
+
+  if (featureMapDocs.length === 0) {
+    throw new Error(`No feature map doc (feature-map-*.md) in ${docsDirectory}.`);
+  }
+
+  const missing = featureMapDocs.flatMap((fileName) => {
+    const docPath = path.join(docsDirectory, fileName);
+    return checkVerificationPaths({ contents: readFileSync(docPath, "utf8") }).map(
+      (reference) => `- ${docPath}:${reference.lineNumber} ${reference.path}`,
+    );
+  });
 
   if (missing.length === 0) {
     return;

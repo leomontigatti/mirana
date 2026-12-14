@@ -29,12 +29,18 @@ const handoffRefusals = {
     "Solo un profesional que lleva historias clínicas puede marcar como resuelta una derivación al profesional.",
   mustChangePassword: "Elegí una contraseña nueva para continuar.",
   invalidInput: "No encontramos la derivación.",
-  notFound: "La derivación ya está resuelta. Recargá la página.",
+  notFound: "La derivación ya no está abierta. Recargá la página.",
 };
 
 const passRefusals = {
   ...handoffRefusals,
   withPractitioner: "Ya hay una derivación al profesional abierta en esta conversación.",
+};
+
+// A held reply goes while its handoff stays open, so its refusal says the reply is gone.
+const dropRefusals = {
+  ...handoffRefusals,
+  notFound: "La respuesta retenida ya no está. Recargá la página.",
 };
 
 const names = new Intl.ListFormat("es", { type: "conjunction" });
@@ -160,12 +166,12 @@ function ResolveButton(props: { handoff: OpenHandoff; clinical: boolean }) {
         )}
         {props.clinical ? "Marcar como resuelta · Clínica" : "Marcar como resuelta"}
       </Button>
-      {/* Resolving loses nothing: a reply can still follow, so it is not a destructive action. */}
+      {/* A reply can still follow, so resolving is not a destructive action; a held reply goes with it. */}
       <ConfirmDialog
         open={confirming}
         onOpenChange={setConfirming}
         title="¿Marcar la derivación como resuelta?"
-        description={`Usalo cuando no queda nada que contestarle al paciente. La derivación «${reasonOf(props.handoff)}» deja de figurar como abierta.`}
+        description={`Usalo cuando no queda nada que contestarle al paciente. La derivación «${reasonOf(props.handoff)}» deja de figurar como abierta${props.handoff.heldReply === null ? "" : ", y su respuesta retenida se descarta"}.`}
         confirmLabel="Marcar como resuelta"
         destructive={false}
         onConfirm={() => void resolve.run("resolve-handoff", () => resolveHandoff({ data }))}
@@ -218,7 +224,7 @@ function HeldReply(props: {
   because: string | null;
   onUse: (() => void) | null;
 }) {
-  const drop = useInboxAction(handoffRefusals);
+  const drop = useInboxAction(dropRefusals);
   const [confirming, setConfirming] = useState(false);
   return (
     <section

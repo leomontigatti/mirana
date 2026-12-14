@@ -32,7 +32,7 @@ member, so it cannot tell reception from a practitioner.
 - **An echo closes an open handoff to reception**, as a person's reply reaching the
   patient does. It does not close a handoff to the practitioner, which only a
   practitioner who keeps clinical records settles: a practitioner who answered on the
-  phone marks it resolved in the app.
+  phone closes it in the app.
 - **An echo that comes first drops the assistant's reply not sent yet**, as a takeover in
   the inbox does. A reply already sent cannot be recalled. This adds an actor writing the
   hold, so building it needs a formal verification of holds and handoffs against the
