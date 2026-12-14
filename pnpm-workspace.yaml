@@ -30,8 +30,8 @@ overrides:
 
 # Packages `pnpm update` leaves where they are. Each entry says what breaks and
 # the issue that tracks the fix before it moves again.
-updateConfig:
-  ignoreDependencies:
+update:
+  ignoreDeps:
     # 1.13.17's metadata accepts a 16-digit NZ phone as valid and refuses NZ
     # numbers 1.13.16 stored (#461).
     - libphonenumber-js
