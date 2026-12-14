@@ -1,11 +1,13 @@
 import { useSuspenseQuery } from "@tanstack/react-query";
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
 import * as z from "zod";
 
 import { ErrorAlert } from "#/components/admin-form.tsx";
 import { AlertStack } from "#/components/alert-stack.tsx";
 import { PageHeader } from "#/components/page-header.tsx";
+import { PrototypeSwitcher } from "#/components/prototype-switcher.tsx";
+import type { OpenHandoff } from "#/organization/handoff-inbox.ts";
 import { takeOverConversation } from "#/server/inbox.functions.ts";
 
 import { ConversationChat } from "#/routes/_app/conversaciones/-chat.tsx";
@@ -25,6 +27,14 @@ import {
   useHoldAction,
 } from "#/routes/_app/conversaciones/-hold.tsx";
 import type { ReplyDraft } from "#/routes/_app/conversaciones/-hold.tsx";
+import {
+  exampleHandoffs,
+  variantBHeader,
+  VariantA,
+  VariantB,
+  variants,
+} from "#/routes/_app/conversaciones/-details-prototype.tsx";
+import type { HandoffStubs } from "#/routes/_app/conversaciones/-details-prototype.tsx";
 import { refusalMessages } from "#/routes/_app/conversaciones/-messages.tsx";
 import { PageCrumbs } from "#/components/app-breadcrumbs.tsx";
 
@@ -36,7 +46,11 @@ import { PageCrumbs } from "#/components/app-breadcrumbs.tsx";
 // opt-out's, whose decision is under it.
 
 export const Route = createFileRoute("/_app/conversaciones/$conversationId")({
-  validateSearch: z.object({ mensaje: z.uuid().optional().catch(undefined) }),
+  validateSearch: z.object({
+    mensaje: z.uuid().optional().catch(undefined),
+    // PROTOTYPE (#605): which "Detalles" variant shows; none is today's page.
+    variant: z.enum(["A", "B"]).optional().catch(undefined),
+  }),
   loader: ({ context, params }) =>
     context.queryClient.fetchQuery(conversationQuery(context.viewer, params.conversationId)),
   head: ({ loaderData }) =>
@@ -55,8 +69,15 @@ function ConversationPage() {
   const {
     data: { conversation: result, handoffs },
   } = useSuspenseQuery(conversationQuery(viewer, conversationId));
-  const { mensaje } = Route.useSearch();
+  const { mensaje, variant } = Route.useSearch();
+  const navigate = useNavigate({ from: Route.fullPath });
   const [draft, setDraft] = useState<ReplyDraft | null>(null);
+  // PROTOTYPE (#605): the stubbed handoffs, kept above the variants so a sheet's close keeps them.
+  const [stubbed, setStubbed] = useState<{
+    conversationId: string;
+    handoffs: OpenHandoff[];
+  } | null>(null);
+  const [sheetOpen, setSheetOpen] = useState(false);
   const [unsent, setUnsent] = useState({ conversationId: "", text: "" });
   const action = useHoldAction();
 
@@ -77,7 +98,35 @@ function ConversationPage() {
     withdrawnReplies,
     optOuts,
   } = result;
-  const open = handoffs.ok ? handoffs.handoffs : [];
+  const real = handoffs.ok ? handoffs.handoffs : [];
+  const open =
+    variant === undefined
+      ? real
+      : stubbed?.conversationId === conversation.id
+        ? stubbed.handoffs
+        : real.length > 0
+          ? real
+          : exampleHandoffs(conversation.id);
+  const change = (map: (handoffs: OpenHandoff[]) => OpenHandoff[]) =>
+    setStubbed({ conversationId: conversation.id, handoffs: map(open) });
+  const stubs: HandoffStubs = {
+    resolve: (id) => change((all) => all.filter((handoff) => handoff.id !== id)),
+    pass: (id) =>
+      change((all) =>
+        all.map((handoff) =>
+          handoff.id === id
+            ? { ...handoff, forPractitioner: true, mayPass: false, recipients: ["Juan Prueba"] }
+            : handoff,
+        ),
+      ),
+    drop: (id) =>
+      change((all) =>
+        all.map((handoff) =>
+          handoff.id === id ? { ...handoff, heldReply: null, heldBecause: null } : handoff,
+        ),
+      ),
+    useReply: (text) => void putInReply(text),
+  };
   // Offered only while an open handoff of this conversation still holds the
   // reply: once sent, dropped or its handoff closed, it never comes back.
   const stillHeld = open.some((handoff) => handoff.heldReply === draft?.text);
@@ -94,6 +143,67 @@ function ConversationPage() {
     }
     setDraft({ id: Date.now(), conversationId: conversation.id, text });
     setUnsent({ conversationId: conversation.id, text });
+  }
+
+  const chat = (
+    <>
+      <ConversationChat
+        conversationId={conversation.id}
+        messages={messages}
+        queuedReopen={queuedReopen}
+        lateReplies={lateReplies}
+        withdrawnReplies={withdrawnReplies}
+        optOuts={optOuts}
+        highlighted={mensaje}
+      />
+      {/* Keyed, so a draft never follows a navigation to another conversation. */}
+      <ReplyBox
+        key={conversation.id}
+        conversationId={conversation.id}
+        hold={hold}
+        window={window}
+        draft={liveDraft}
+        unsent={unsent.conversationId === conversation.id ? unsent.text : ""}
+        onUnsent={(text) => setUnsent({ conversationId: conversation.id, text })}
+        // A practitioner answering what was handed to them is told reception reads it too.
+        readByReception={open.some((handoff) => handoff.forPractitioner && handoff.mayAnswer)}
+      />
+    </>
+  );
+  const switcher = (
+    <PrototypeSwitcher
+      variants={[{ key: "hoy", name: "Hoy" }, ...variants]}
+      current={variant ?? "hoy"}
+      onChange={(key) =>
+        void navigate({
+          search: (previous) => ({
+            ...previous,
+            variant: key === "hoy" ? undefined : key,
+          }),
+          replace: true,
+        })
+      }
+    />
+  );
+  const details = { conversationId: conversation.id, hold, handoffs: open, stubs };
+
+  if (variant === "A") {
+    return (
+      <div className="flex flex-col gap-6">
+        <VariantA {...details} chat={chat} />
+        {switcher}
+      </div>
+    );
+  }
+  if (variant === "B") {
+    const header = variantBHeader({ hold, handoffs: open, onOpen: () => setSheetOpen(true) });
+    return (
+      <div className="flex flex-col gap-6">
+        <PageHeader status={header.status} actions={header.actions} />
+        <VariantB {...details} chat={chat} open={sheetOpen} onOpenChange={setSheetOpen} />
+        {switcher}
+      </div>
+    );
   }
 
   return (
@@ -116,27 +226,8 @@ function ConversationPage() {
         <HandoffAlerts handoffs={open} />
       </AlertStack>
       <HeldReplies handoffs={open} onUseReply={(text) => void putInReply(text)} />
-      <ConversationChat
-        conversationId={conversation.id}
-        messages={messages}
-        queuedReopen={queuedReopen}
-        lateReplies={lateReplies}
-        withdrawnReplies={withdrawnReplies}
-        optOuts={optOuts}
-        highlighted={mensaje}
-      />
-      {/* Keyed, so a draft never follows a navigation to another conversation. */}
-      <ReplyBox
-        key={conversation.id}
-        conversationId={conversation.id}
-        hold={hold}
-        window={window}
-        draft={liveDraft}
-        unsent={unsent.conversationId === conversation.id ? unsent.text : ""}
-        onUnsent={(text) => setUnsent({ conversationId: conversation.id, text })}
-        // A practitioner answering what was handed to them is told reception reads it too.
-        readByReception={open.some((handoff) => handoff.forPractitioner && handoff.mayAnswer)}
-      />
+      {chat}
+      {switcher}
     </div>
   );
 }
