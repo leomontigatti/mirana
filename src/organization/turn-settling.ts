@@ -2,19 +2,20 @@ import { and, eq, isNull } from "drizzle-orm";
 
 import { isOneOf } from "#/lib/is-one-of.ts";
 import { present } from "#/lib/present.ts";
-import type { MediaType } from "#/lib/whatsapp-messages.ts";
 
 import { inList } from "#/organization/database.ts";
 import type { Database, Writer } from "#/organization/database.ts";
-import { addsToOpen, openHandoff, openHandoffsOf } from "#/organization/handoffs.ts";
+import { addMediaToOpen, coveredByOpen, openHandoff } from "#/organization/handoffs.ts";
 import type { HandoffWanted } from "#/organization/handoffs.ts";
 import { notify } from "#/organization/notifications.ts";
 import { holdForOptOut } from "#/organization/opt-out-holds.ts";
 import { handoffWanted, unansweredReasons } from "#/organization/turn-handoffs.ts";
 import type { Judgement, TurnToSort } from "#/organization/turn-handoffs.ts";
 import type { SettledTurn } from "#/organization/turn-answer.ts";
-import { conversation, handoff, whatsappMessage } from "#/organization/whatsapp-schema.ts";
-import { isHeld, patientsReachedAt } from "#/organization/whatsapp-messages.ts";
+import { conversation, whatsappMessage } from "#/organization/whatsapp-schema.ts";
+import { isHeld } from "#/organization/held.ts";
+import { patientsReachedAt } from "#/organization/whatsapp-messages.ts";
+import { openOrWait } from "#/organization/waiting-handoffs.ts";
 
 // Settling a judged turn of the patient assistant (`assistant.ts`,
 // docs/domain/assistant.md § Handoff): its judgement stored, the handoff it
@@ -49,38 +50,6 @@ function storeJudgement(tx: Writer, turn: JudgedTurn, forPractitioner: boolean) 
 }
 
 /**
- * Adds the kinds of media a later burst sent to the conversation's open
- * `media` handoff to reception, so its reason names everything the patient sent.
- */
-function addMediaToOpen(tx: Writer, conversationId: string, media: MediaType[]) {
-  if (media.length === 0) {
-    return;
-  }
-  const found = tx
-    .select({ id: handoff.id, detail: handoff.detail })
-    .from(handoff)
-    .where(
-      and(
-        eq(handoff.conversationId, conversationId),
-        eq(handoff.state, "open"),
-        eq(handoff.reason, "media"),
-        // One passed to the practitioner is theirs now: a later photo is reception's.
-        eq(handoff.forPractitioner, false),
-      ),
-    )
-    .get();
-  if (!found) {
-    return;
-  }
-  const detail = found.detail ?? { refused: null, applied: [] };
-  const merged = [...new Set([...(detail.media ?? []), ...media])];
-  tx.update(handoff)
-    .set({ detail: { ...detail, media: merged } })
-    .where(eq(handoff.id, found.id))
-    .run();
-}
-
-/**
  * Settles the judged turn in one transaction: stores the judgement, counts a
  * misunderstanding, opens the handoff it calls for, notifies an opt-out, and
  * says what the patient is told. While a member holds the conversation the
@@ -99,22 +68,12 @@ export function settleTurn(
   const wanted = handoffWanted(turn);
   return database.transaction((tx) => {
     storeJudgement(tx, turn, wanted?.forPractitioner === true);
-    const open = openHandoffsOf(tx, turn.conversationId);
     const misunderstood = !wanted && !turn.judgement.understood;
     tx.update(conversation)
       .set({ misunderstandings: misunderstood ? turn.read.misunderstandings + 1 : 0 })
       .where(eq(conversation.id, turn.conversationId))
       .run();
-    // A health question beside an open handoff to the practitioner is theirs already.
-    const theirs =
-      wanted?.reason === "unmatchedHealthQuestion" && open.some((one) => one.forPractitioner);
-    const opened =
-      wanted && !theirs && addsToOpen(open, wanted)
-        ? openHandoff(tx, turn.conversationId, wanted)
-        : null;
-    if (wanted && !opened) {
-      addMediaToOpen(tx, turn.conversationId, wanted.detail?.media ?? []);
-    }
+    const opened = wanted ? placeHandoff(tx, turn, wanted) : null;
     // The turn judges its burst as one: the opt-out is decided under its newest words.
     // As the model reads them: a voice note nobody could make out holds no words.
     const words = turn.read.unjudged.filter((message) => message.text);
@@ -131,6 +90,27 @@ export function settleTurn(
       toReception: opened !== null && wanted?.forPractitioner === false,
     };
   });
+}
+
+/**
+ * Opens the handoff `wanted`, unless the conversation's open handoffs cover it,
+ * where its media join the open one; one to reception waits while a person
+ * holds the conversation (`waiting-handoffs.ts`).
+ */
+function placeHandoff(tx: Writer, turn: JudgedTurn, wanted: HandoffWanted) {
+  if (coveredByOpen(tx, turn.conversationId, wanted)) {
+    addMediaToOpen(tx, turn.conversationId, wanted.detail?.media ?? []);
+    return null;
+  }
+  if (wanted.forPractitioner) {
+    return openHandoff(tx, turn.conversationId, wanted);
+  }
+  return openOrWait(
+    tx,
+    turn.conversationId,
+    wanted,
+    turn.read.unjudged.map((message) => message.id),
+  );
 }
 
 /**

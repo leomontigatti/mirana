@@ -17,6 +17,7 @@ import type { WhatsappCloud } from "#/organization/whatsapp-cloud.ts";
 import { readerOf } from "#/organization/conversation-access.ts";
 import { queueLateReply } from "#/organization/late-replies.ts";
 import { returnAfterHours, settleReply } from "#/organization/personal-replies.ts";
+import { openWaiting } from "#/organization/waiting-handoffs.ts";
 import type { Acting } from "#/organization/members.ts";
 import { member } from "#/organization/schema.ts";
 import { conversation, inboxSettings } from "#/organization/whatsapp-schema.ts";
@@ -202,18 +203,17 @@ export function returnConversation(
   if (found.heldBy !== acting.userId && !found.heldByPhone) {
     return { ok: false as const, reason: "notHolding" as const };
   }
-  release(database, conversationId);
+  database.transaction((tx) => release(tx, conversationId));
   return { ok: true as const };
 }
 
-function release(database: Database, conversationId: string) {
-  database.transaction((tx) =>
-    tx
-      .update(conversation)
-      .set({ heldBy: null, heldByPhone: false, heldUntil: null })
-      .where(eq(conversation.id, conversationId))
-      .run(),
-  );
+/** Gives the conversation back to the assistant, opening the handoff that waited on the hold. */
+function release(tx: Writer, conversationId: string) {
+  tx.update(conversation)
+    .set({ heldBy: null, heldByPhone: false, heldUntil: null })
+    .where(eq(conversation.id, conversationId))
+    .run();
+  openWaiting(tx, conversationId);
 }
 
 /** A conversation a member or the practice's phone holds. */
@@ -235,14 +235,11 @@ function nextReturnAlarm(database: Database): number | null {
  */
 function returnDueConversations(database: Database) {
   const ended = and(held, lte(conversation.heldUntil, Date.now()));
-  if (!database.select({ id: conversation.id }).from(conversation).where(ended).get()) {
-    return;
-  }
-  database
-    .update(conversation)
-    .set({ heldBy: null, heldByPhone: false, heldUntil: null })
-    .where(ended)
-    .run();
+  database.transaction((tx) => {
+    for (const { id } of tx.select({ id: conversation.id }).from(conversation).where(ended).all()) {
+      release(tx, id);
+    }
+  });
 }
 
 /** The conversations a member holds, given back to the assistant when the hold ends. */

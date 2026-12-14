@@ -24,7 +24,8 @@ import {
   whatsappMessage,
 } from "#/organization/whatsapp-schema.ts";
 import { settleFailedReplies } from "#/organization/failed-replies.ts";
-import { addsToOpen, openHandoff, openHandoffsOf } from "#/organization/handoffs.ts";
+import { addsToOpen, openHandoffsOf } from "#/organization/handoffs.ts";
+import { openOrWait } from "#/organization/waiting-handoffs.ts";
 import { recordIfNotOlder } from "#/organization/event-times.ts";
 import { storeNumberEvent } from "#/organization/whatsapp-limits.ts";
 import {
@@ -253,14 +254,15 @@ function replaceReactions(
 
 /**
  * Hands the conversation of a user Meta named by no phone to reception, on
- * each message, unless a handoff to reception is open (ADR-0020 § Who a
- * message is from): their number is no patient's, and the assistant never
- * asks for one.
+ * each message `messageId`, unless a handoff to reception is open (ADR-0020
+ * § Who a message is from): their number is no patient's, and the assistant
+ * never asks for one. While a person holds it, it waits on the hold
+ * (`waiting-handoffs.ts`).
  */
-function handToReception(tx: Writer, conversationId: string) {
+function handToReception(tx: Writer, conversationId: string, messageId: string) {
   const wanted = { reason: "unknownNumber", forPractitioner: false, appointmentId: null } as const;
   if (addsToOpen(openHandoffsOf(tx, conversationId), wanted)) {
-    openHandoff(tx, conversationId, wanted);
+    openOrWait(tx, conversationId, wanted, [messageId]);
   }
 }
 
@@ -282,7 +284,8 @@ function storeIncoming(tx: Writer, message: IncomingWhatsappMessage) {
     replaceReactions(tx, { conversationId, ...message, reactsTo: message.reactsTo });
   // A reaction taken back or replaced is ignored: no turn reads it, and one taken back opens no window (`lastIncomingAt`).
   const ignored = takesBack(message) || replaced;
-  tx.insert(whatsappMessage)
+  const stored = tx
+    .insert(whatsappMessage)
     .values({
       conversationId,
       whatsappId: message.whatsappId,
@@ -297,10 +300,11 @@ function storeIncoming(tx: Writer, message: IncomingWhatsappMessage) {
       // A user named by no phone is no patient's: reception reads it, the assistant never does.
       judgement: ignored || phone === null ? "notForPractitioner" : undefined,
     })
-    .run();
+    .returning({ id: whatsappMessage.id })
+    .get();
   if (phone === null) {
     if (!ignored) {
-      handToReception(tx, conversationId);
+      handToReception(tx, conversationId, stored.id);
     }
     return { whatsappId: message.whatsappId, alreadyStored: false };
   }
@@ -495,18 +499,4 @@ export function storeWhatsappEvents(database: Database, events: WhatsappEvents) 
     }
     return stored;
   });
-}
-
-/**
- * Whether a member (`conversation-holds.ts`) or the practice's phone
- * (`phone-replies.ts`) holds `conversationId`, so the assistant stays silent
- * in it and changes nothing.
- */
-export function isHeld(database: Writer, conversationId: string) {
-  const found = database
-    .select({ heldBy: conversation.heldBy, heldByPhone: conversation.heldByPhone })
-    .from(conversation)
-    .where(eq(conversation.id, conversationId))
-    .get();
-  return found?.heldBy != null || found?.heldByPhone === true;
 }

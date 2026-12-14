@@ -125,6 +125,22 @@ describe("a user Meta names by no phone", () => {
     expect(sentAnything()).toBe(false);
   });
 
+  it("is handed to reception again only once a member holding it gives it back (#597)", async () => {
+    await deliver(message(user({ userId })));
+    const conversationId = (await conversations())[0]?.id ?? "";
+    expectOk(await organization.takeOverConversation(adminCaller, { conversationId }));
+    expectOk(await organization.replyToConversation(adminCaller, { conversationId, text: "Hola" }));
+    vi.setSystemTime(Date.now() + 60_000);
+
+    await deliver(message(user({ userId }), "¿Hay alguien?"));
+    expect(await openHandoffs()).toEqual([]);
+    expectOk(await organization.returnConversation(adminCaller, { conversationId }));
+
+    expect(await openHandoffs()).toMatchObject([
+      { reason: "unknownNumber", forPractitioner: false },
+    ]);
+  });
+
   it("is answered from the inbox by their user id", async () => {
     await deliver(message(user({ userId })));
     const conversationId = (await conversations())[0]?.id ?? "";

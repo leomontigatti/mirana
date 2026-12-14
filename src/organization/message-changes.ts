@@ -74,6 +74,10 @@ function applyChange(tx: Writer, change: MessageChange) {
   ) {
     return;
   }
+  // First: a reply deleted on the phone reopens what it answered under the hold it starts.
+  if (change.byBusiness) {
+    holdForThePhone(tx, message.conversationId, change.at);
+  }
   const before = { type: message.type, text: message.text };
   const entry = { entityType: "whatsappMessage", entityId: message.id, patientId: null, before };
   if (edited) {
@@ -100,9 +104,6 @@ function applyChange(tx: Writer, change: MessageChange) {
       .run();
     recordAudit(tx, whatsappUserId, { ...entry, action: "delete", after: null });
     settleDeletedReply(tx, message.id);
-  }
-  if (change.byBusiness) {
-    holdForThePhone(tx, message.conversationId, change.at);
   }
 }
 

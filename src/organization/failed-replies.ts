@@ -4,6 +4,8 @@ import { alias } from "drizzle-orm/sqlite-core";
 import { inList } from "#/organization/database.ts";
 import type { Writer } from "#/organization/database.ts";
 import { notifiedPatientOf, notify } from "#/organization/notifications.ts";
+import { notification } from "#/organization/schema.ts";
+import { answeredRequest, openRecorded } from "#/organization/waiting-handoffs.ts";
 import { handoff, whatsappMessage } from "#/organization/whatsapp-schema.ts";
 
 // A person's reply that Meta reports as failed (docs/domain/assistant.md §
@@ -106,7 +108,13 @@ function closedBy(tx: Writer, reply: { id: string; conversationId: string }) {
     tx
       .select({
         id: handoff.id,
+        conversationId: handoff.conversationId,
+        reason: handoff.reason,
         forPractitioner: handoff.forPractitioner,
+        appointmentId: handoff.appointmentId,
+        detail: handoff.detail,
+        requestMessageId: handoff.requestMessageId,
+        firstRequestMessageId: handoff.firstRequestMessageId,
         openedAt: handoff.createdAt,
         closedAt: handoff.closedAt,
         answeredFromPhone: answer.sentFromPhone,
@@ -164,22 +172,52 @@ export function settleFailedReplies(tx: Writer, whatsappIds: string[]) {
   }
 }
 
+/** Whether `handoffId`'s recipients were told of it: not one a reply answered before it opened. */
+function told(tx: Writer, handoffId: string) {
+  const found = tx
+    .select({ id: notification.id })
+    .from(notification)
+    .where(and(eq(notification.kind, "handoff"), eq(notification.handoffId, handoffId)))
+    .get();
+  return found !== undefined;
+}
+
+type ClosedHandoff = ReturnType<typeof closedBy>[number];
+
+/**
+ * Whether `one` stays closed. One to reception a person's reply written since
+ * it opened answered is answered; one `waiting-handoffs.ts` decided goes by
+ * the patient's message it is about. One a phone reply answered, as it
+ * answers every handoff to reception open when it went, stays closed once a
+ * newer one replaced it, whichever reply's failure looks at it.
+ */
+function staysClosed(tx: Writer, one: ClosedHandoff) {
+  const answered =
+    !one.forPractitioner &&
+    (one.requestMessageId === null
+      ? personAnsweredSince(tx, one.conversationId, one.openedAt)
+      : answeredRequest(tx, one.conversationId, one.requestMessageId));
+  return (
+    answered ||
+    (one.answeredFromPhone && replaced(tx, one.conversationId, one)) ||
+    kindOpen(tx, one.conversationId, one.forPractitioner)
+  );
+}
+
 /** Reopens the handoffs `reply`, which never reached the patient, left closed. */
 function reopenClosedBy(tx: Writer, reply: { id: string; conversationId: string }) {
   for (const one of closedBy(tx, reply)) {
-    // One to reception a person's reply written since it opened answered is
-    // answered. One a phone reply answered, as it answers every handoff to
-    // reception open when it went, stays closed once a newer one replaced it,
-    // whichever reply's failure looks at it.
-    const answered =
-      !one.forPractitioner && personAnsweredSince(tx, reply.conversationId, one.openedAt);
-    const superseded = one.answeredFromPhone && replaced(tx, reply.conversationId, one);
-    if (!answered && !superseded && !kindOpen(tx, reply.conversationId, one.forPractitioner)) {
-      tx.update(handoff)
-        .set({ state: "open", closedAt: null, answeredBy: null })
-        .where(eq(handoff.id, one.id))
-        .run();
+    if (staysClosed(tx, one)) {
+      continue;
     }
+    if (one.requestMessageId !== null && !told(tx, one.id)) {
+      openRecorded(tx, { ...one, requestMessageId: one.requestMessageId, wanted: one });
+      continue;
+    }
+    tx.update(handoff)
+      .set({ state: "open", closedAt: null, answeredBy: null })
+      .where(eq(handoff.id, one.id))
+      .run();
   }
 }
 

@@ -19,7 +19,7 @@ import type { CommunicationRules } from "#/organization/communication-rules.ts";
 import type { Database } from "#/organization/database.ts";
 import { addsToOpen, openHandoff, openHandoffsOf } from "#/organization/handoffs.ts";
 import type { TurnToSort } from "#/organization/turn-handoffs.ts";
-import { isHeld } from "#/organization/whatsapp-messages.ts";
+import { isHeld } from "#/organization/held.ts";
 import { lastIncomingAt } from "#/organization/last-incoming.ts";
 import { handoff } from "#/organization/whatsapp-schema.ts";
 
