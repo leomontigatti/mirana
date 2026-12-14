@@ -26,6 +26,7 @@ import { LateReplyBubble } from "#/routes/_app/conversaciones/-late-replies.tsx"
 import { MessageMediaControl } from "#/routes/_app/conversaciones/-media.tsx";
 import { MessageStatus } from "#/routes/_app/conversaciones/-messages.tsx";
 import { OptOutRows } from "#/routes/_app/conversaciones/-opt-outs.tsx";
+import { withoutSignature } from "#/routes/_app/conversaciones/-messages-prototype.tsx";
 
 // The conversation as the patient's phone shows it, by day, oldest first:
 // the messages, and what has not gone yet where it was written, the reopen
@@ -194,7 +195,8 @@ function MessageBubble({
   highlighted?: boolean;
   senderInFooter?: boolean;
 }) {
-  const text = <span>{messageText(message)}</span>;
+  // PROTOTYPE (#605): with the sender by the time, the bold signature line goes.
+  const text = <span>{messageText(senderInFooter ? withoutSignature(message) : message)}</span>;
   const sender = messageSender(message);
   const byline = senderInFooter && sender !== null && (
     <>

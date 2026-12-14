@@ -1,4 +1,11 @@
-import { BotIcon, CheckIcon, ForwardIcon, HandIcon, SendIcon } from "lucide-react";
+import {
+  ArrowRightToLineIcon,
+  BotIcon,
+  CheckIcon,
+  ForwardIcon,
+  HandIcon,
+  SendIcon,
+} from "lucide-react";
 import { useState } from "react";
 import type { FormEvent, ReactNode } from "react";
 
@@ -6,7 +13,7 @@ import { ConfirmDialog } from "#/components/confirm-dialog.tsx";
 import { Badge } from "#/components/ui/badge.tsx";
 import { Button } from "#/components/ui/button.tsx";
 import { Card, CardContent, CardHeader, CardTitle } from "#/components/ui/card.tsx";
-import { Field, FieldDescription } from "#/components/ui/field.tsx";
+import { Field } from "#/components/ui/field.tsx";
 import {
   InputGroup,
   InputGroupAddon,
@@ -37,7 +44,10 @@ import { holdLabel } from "#/routes/_app/conversaciones/-labels.ts";
 // conversation with no open handoff shows two made-up ones, and the
 // assistant's suggestion is made up.
 
-export const variants = [{ key: "A", name: "Columna Detalles" }] as const;
+export const variants = [
+  { key: "A", name: "Burbujas WhatsApp" },
+  { key: "B", name: "Mensajes shadcn" },
+] as const;
 
 /** Stand-ins for a conversation with no open handoff: a toothache held on the way to Juan, and a photo with reception. */
 export function exampleHandoffs(conversationId: string): OpenHandoff[] {
@@ -94,6 +104,7 @@ export interface HandoffStubs {
 export interface DetailsProps {
   conversationId: string;
   hold: ConversationHold | null;
+  window: ConversationWindow;
   handoffs: OpenHandoff[];
   stubs: HandoffStubs;
 }
@@ -232,10 +243,27 @@ function HandoffItem(props: { handoff: OpenHandoff; stubs: HandoffStubs }) {
   );
 }
 
-/** Who answers, then each open handoff, divided. */
+/** The conversation window, and how long it stays open. */
+function WindowSection({ window }: { window: ConversationWindow }) {
+  const now = useNow(30_000);
+  const { open, closesAt } = window;
+  return (
+    <section aria-label="Ventana de conversación" className="flex flex-col gap-2">
+      <p className="text-muted-foreground text-xs font-medium">Ventana de conversación</p>
+      <p>
+        {open && closesAt !== null
+          ? `Abierta · ${timeLeft(closesAt, now)}`
+          : "Cerrada · Una respuesta le envía al paciente una plantilla para reabrirla"}
+      </p>
+    </section>
+  );
+}
+
+/** Who answers, the window, then each open handoff, divided. */
 function DetailsBody(props: DetailsProps) {
   const sections: ReactNode[] = [
     <WhoAnswers key="hold" conversationId={props.conversationId} hold={props.hold} />,
+    <WindowSection key="window" window={props.window} />,
   ];
   if (props.handoffs.length === 0) {
     sections.push(
@@ -311,12 +339,13 @@ export function PrototypeReplyBox(props: {
   unsent: string;
   onUnsent: (text: string) => void;
   onSent: () => void;
+  /** Drawn as a card of its own, floating over the chat (A); plain inside a card's footer (B). */
+  floating: boolean;
 }) {
   const { running, run } = useHoldAction();
   const [text, setText] = useState(props.unsent);
   const [used, setUsed] = useState<string | null>(null);
   const [asking, setAsking] = useState(false);
-  const now = useNow(30_000);
   const suggestion = props.suggestion !== used ? props.suggestion : null;
   const heldByOther = props.hold !== null && !props.hold.mine ? props.hold : null;
 
@@ -355,17 +384,13 @@ export function PrototypeReplyBox(props: {
     }
   }
 
-  const { open, closesAt } = props.window;
-  const hint =
-    open && closesAt !== null
-      ? `Ventana abierta · ${timeLeft(closesAt, now)}`
-      : "Ventana cerrada · Le enviamos una plantilla para reabrirla";
-
   return (
     <form
       method="post"
       noValidate
-      className="bg-card flex flex-col gap-1 rounded-lg p-2 shadow-xs"
+      className={
+        props.floating ? "bg-card flex flex-col gap-1 rounded-lg p-2 shadow-xs" : "flex flex-col"
+      }
       onSubmit={submit}
     >
       <Field>
@@ -375,7 +400,6 @@ export function PrototypeReplyBox(props: {
             name="reply"
             rows={1}
             aria-label="Respuesta"
-            aria-describedby="reply-hint"
             value={text}
             maxLength={maxReplyLength}
             placeholder={suggestion ?? "Escribí una respuesta"}
@@ -389,7 +413,12 @@ export function PrototypeReplyBox(props: {
             }}
           />
           <InputGroupAddon align="inline-end">
-            {text === "" && suggestion && <Kbd>Tab</Kbd>}
+            {text === "" && suggestion && (
+              <Kbd variant="outline">
+                <ArrowRightToLineIcon aria-hidden />
+                Tab
+              </Kbd>
+            )}
             <InputGroupButton
               type="submit"
               size="icon-xs"
@@ -400,7 +429,6 @@ export function PrototypeReplyBox(props: {
             </InputGroupButton>
           </InputGroupAddon>
         </InputGroup>
-        <FieldDescription id="reply-hint">{hint}</FieldDescription>
       </Field>
       <ConfirmDialog
         open={asking}

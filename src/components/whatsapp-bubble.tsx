@@ -48,7 +48,7 @@ interface BubbleProps {
 export function WhatsappBubble(props: BubbleProps & { pending?: boolean }) {
   const { pending, ...bubble } = props;
   return (
-    <Bubble
+    <ChatBubbleShape
       {...bubble}
       className={cn(
         "bg-whatsapp-outgoing text-foreground self-end rounded-tr-none",
@@ -62,7 +62,7 @@ export function WhatsappBubble(props: BubbleProps & { pending?: boolean }) {
 export function PatientBubble(props: BubbleProps & { highlighted?: boolean }) {
   const { highlighted, ...bubble } = props;
   return (
-    <Bubble
+    <ChatBubbleShape
       {...bubble}
       className={cn(
         "bg-card text-card-foreground self-start rounded-tl-none",
@@ -72,7 +72,7 @@ export function PatientBubble(props: BubbleProps & { highlighted?: boolean }) {
   );
 }
 
-function Bubble(props: BubbleProps & { className: string }) {
+function ChatBubbleShape(props: BubbleProps & { className: string }) {
   return (
     <div
       className={cn(
