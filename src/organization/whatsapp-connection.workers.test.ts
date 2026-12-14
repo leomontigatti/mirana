@@ -525,7 +525,7 @@ describe("disconnecting the number", () => {
     expect(created).not.toHaveBeenCalled();
   });
 
-  it("follows the channel when it forgot the connection, and refreshes nothing", async () => {
+  it("follows the channel when it forgot the connection", async () => {
     fakeMeta.answerWith(200, { id: "594425479261596", status: "PENDING", category: "UTILITY" });
     expectOk(await callMeta());
     await fakeChannel.disconnect(organizationId);
@@ -774,7 +774,7 @@ describe("the number leaving the channel (ADR-0020 § Connecting and disconnecti
     expect((await notifications()).map((row) => row.kind)).toEqual(["numberLeft"]);
   });
 
-  it("tells the admins again when an offboarded number is removed, which no longer comes back on its own", async () => {
+  it("tells the admins again when an offboarded number is removed", async () => {
     await deliver(
       { kind: "accountOffboarded", at: 10 * second },
       { kind: "partnerRemoved", reason: null, initiatedBy: "USER", at: 20 * second },

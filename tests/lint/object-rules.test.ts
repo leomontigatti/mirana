@@ -300,7 +300,7 @@ export type Probe = Database | Writer;
     "src/server/auth-schema.ts",
   ].map((file) => probes.existing(file));
 
-  it("accept storage in the object, Better Auth's own D1 tables, and tests", () => {
+  it("accept storage in the object and Better Auth's own D1 tables", () => {
     expect(storageImports(...inside)).toEqual([]);
   });
 

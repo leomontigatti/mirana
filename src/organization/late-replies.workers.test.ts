@@ -285,7 +285,7 @@ describe("a person's reply after the window closed", () => {
     expect(await openHandoffs()).toHaveLength(1);
   });
 
-  it("sends its reopen template to the user id Meta named the patient by, which follows them to a new number", async () => {
+  it("sends its reopen template to the user id Meta named the patient by, not to the phone", async () => {
     // Meta names Martina by her user id too, which the conversation learns.
     expectOk(
       await world.organization.storeWhatsappEvents({
