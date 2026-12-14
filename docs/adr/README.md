@@ -10,7 +10,8 @@ are gone that way.
 
 An ADR ends on a `Governs:` line naming the code it shapes, and the skill's
 `scripts/anchors.py` lists each one whose anchor has left the code. ADR-0005 (clinical
-notes) carries none yet: nothing it decides is built. ADR-0007 (a
+notes) carries none yet: nothing it decides is built. ADR-0012 (the WhatsApp directory)
+carries none either: its code moved to underthing (ADR-0019), which has no ADRs of its own. ADR-0007 (a
 handoff carries the patient's own words to Telegram), superseded by ADR-0015 before any
 of it was built, is gone the same way.
 

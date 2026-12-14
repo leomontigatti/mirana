@@ -130,4 +130,4 @@ conversation, and a practitioner reads only the conversations handed to them.
 - Patients' messages still reach the model's provider abroad, as ADR-0006 says, and now
   Meta as the channel.
 
-Governs: `src/routes/api/whatsapp.ts`, `src/server/whatsapp-webhook.ts`, `src/organization/graph-api.ts`, `src/organization/whatsapp-connection.ts`, `src/lib/embedded-signup.ts`, `src/lib/conversation-window.ts`, `src/organization/inbox.ts`
+Governs: `src/server/channel-delivery.ts`, `src/organization/whatsapp-channel.ts`, `src/organization/whatsapp-connection.ts`, `src/lib/embedded-signup.ts`, `src/lib/conversation-window.ts`, `src/organization/inbox.ts`

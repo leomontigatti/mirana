@@ -88,4 +88,4 @@ none. They go only on messages where the patient's answer is a single yes:
 - **The reply to a tap costs a message, as any reply does.** Only the model's calls are
   saved.
 
-Governs: `src/organization/button-taps.ts`, `src/lib/button-payloads.ts`, `src/organization/template-components.ts`
+Governs: `src/organization/button-taps.ts`, `src/lib/button-payloads.ts`, `src/lib/whatsapp-templates.ts`
