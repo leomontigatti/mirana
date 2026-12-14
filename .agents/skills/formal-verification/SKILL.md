@@ -152,7 +152,7 @@ Ambiguous on purpose: `[]` matches `<<>>` and `{}`; `{}` matches the empty funct
 | `-hidden N` | up to N steps the log does not show may happen before each observation (default 0: every step is logged) |
 | `-stutter` | an observation without `action` may be a snapshot of an unchanged state. Off by default: every line is a step, so a duplicated event is reported instead of absorbed. Use it for logs that sample state. |
 | `-behavior` | also print one full behaviour of the spec that matches, with the unlogged variables filled in |
-| `-json` | the result as one JSON object: `status`, `failed`, `lastMatched`, `nearest`, `enabled`, `hints` |
+| `-json` | the result as one JSON object: `status`, `failed`, `lastMatched`, `nearest`, `enabled`, `hints`, `notes` |
 | `-limit N`, `-noconstraints` | cap on the spec states tracked at once (default 100000); ignore `CONSTRAINT` bounds |
 
 | Exit | Meaning |
@@ -160,8 +160,14 @@ Ambiguous on purpose: `[]` matches `<<>>` and `{}`; `{}` matches the empty funct
 | 0 | the trace is a behaviour of the spec |
 | 20 | it is not: the report names the first line that cannot be matched |
 | 12 | the spec allows the run, but the run violates an `INVARIANT` of the `.cfg`: the model is wrong |
+| 13 | the same for a `PROPERTY` of the `.cfg` that is an action property `[][A]_v` (checked on every step, unlogged ones too) or a predicate on the initial state |
 | 21 / 22 | the trace is malformed / too many candidate states, no verdict |
 | 150 / 151 | the spec / the `.cfg` does not parse |
+
+When the trace matches several behaviours of the spec (variables left out, `-hidden`), 12 and 13 are
+reported only if every one of them has a violation; if only some do, the run conforms and a
+`Note:` says so. Temporal properties (`<>`, `~>`, fairness) are not checked: a recorded run is
+finite. A pass names them in a `Note:`, and the model check is what covers them.
 
 **Worked example.** `example/charge-ok.jsonl` is a run of the charge client and server with one
 retry; `example/charge-double.jsonl` is a run where the server charged again on the retry.
@@ -174,6 +180,7 @@ npx everystate conform -trace charge-double.jsonl Charge.tla   # exit 20
 
 ```
 Trace conforms: 6 observations matched; the recorded run is a behaviour of Charge.
+Note: Temporal formulas of PROPERTY (liveness, fairness) are not checked: EventuallyConfirmed. A recorded run is finite; model-check the spec for them.
 ```
 
 ```
