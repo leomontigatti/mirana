@@ -8,7 +8,7 @@ import { Button } from "#/components/ui/button.tsx";
 import { Spinner } from "#/components/ui/spinner.tsx";
 import { handoffReasonLabel } from "#/lib/handoff-copy.ts";
 import type { HeldReplyCheck } from "#/lib/handoffs.ts";
-import { closeHandoff, dropHeldReply, passToPractitioner } from "#/server/inbox.functions.ts";
+import { resolveHandoff, dropHeldReply, passToPractitioner } from "#/server/inbox.functions.ts";
 import type { OpenHandoff } from "#/organization/handoff-inbox.ts";
 import type { ListedHandoff } from "#/organization/inbox.ts";
 
@@ -16,24 +16,24 @@ import { useInboxAction } from "#/routes/_app/conversaciones/-messages.tsx";
 
 // The open handoffs (ui: "Derivaciones") in the inbox: in the list's
 // `Derivación` column, and in the header of the conversation each belongs
-// to, where whoever may answer it closes it without a reply, and whoever
+// to, where whoever may answer it marks it resolved without a reply, and whoever
 // reads one to reception passes it to the practitioner. One to the
 // practitioner is marked `Clínica`. A reply a check held shows to every
 // reader: on a handoff to the practitioner, one who keeps clinical records
 // sends it or fixes it in the reply's box; on one to reception, whoever may
 // answer it does; anyone drops it.
 
-const closeRefusals = {
+const handoffRefusals = {
   unauthenticated: "Tu sesión terminó. Ingresá de nuevo.",
   forbidden:
-    "Solo un profesional que lleva historias clínicas puede cerrar una derivación al profesional.",
+    "Solo un profesional que lleva historias clínicas puede marcar como resuelta una derivación al profesional.",
   mustChangePassword: "Elegí una contraseña nueva para continuar.",
   invalidInput: "No encontramos la derivación.",
-  notFound: "La derivación ya está cerrada. Recargá la página.",
+  notFound: "La derivación ya está resuelta. Recargá la página.",
 };
 
 const passRefusals = {
-  ...closeRefusals,
+  ...handoffRefusals,
   withPractitioner: "Ya hay una derivación al profesional abierta en esta conversación.",
 };
 
@@ -86,14 +86,17 @@ export function HandoffAlerts(props: { handoffs: OpenHandoff[] }) {
   return props.handoffs.map((handoff) => (
     <Alert key={handoff.id} variant="info">
       <AlertTitle>{reasonOf(handoff)}</AlertTitle>
-      <AlertDescription>El asistente no responde sobre esto hasta que se cierre.</AlertDescription>
+      <AlertDescription>
+        El asistente no contesta sobre esto hasta que alguien le responda al paciente o la marque
+        como resuelta.
+      </AlertDescription>
     </Alert>
   ));
 }
 
-/** The header's actions on the open handoffs: `Pasar al profesional`, and `Cerrar sin responder` for whoever may answer. */
+/** The header's actions on the open handoffs: `Pasar al profesional`, and `Marcar como resuelta` for whoever may answer. */
 export function HandoffActions({ handoffs }: { handoffs: OpenHandoff[] }) {
-  const closable = handoffs.filter((handoff) => handoff.mayAnswer);
+  const resolvable = handoffs.filter((handoff) => handoff.mayAnswer);
   return (
     <>
       {handoffs
@@ -101,11 +104,11 @@ export function HandoffActions({ handoffs }: { handoffs: OpenHandoff[] }) {
         .map((handoff) => (
           <PassButton key={handoff.id} handoffId={handoff.id} />
         ))}
-      {closable.map((handoff) => (
-        <CloseButton
+      {resolvable.map((handoff) => (
+        <ResolveButton
           key={handoff.id}
           handoff={handoff}
-          clinical={closable.length > 1 && handoff.forPractitioner}
+          clinical={resolvable.length > 1 && handoff.forPractitioner}
         />
       ))}
     </>
@@ -141,31 +144,31 @@ function PassButton({ handoffId }: { handoffId: string }) {
 }
 
 /** Beside reception's, the clinical handoff's button says so, and on a phone its icon tells them apart. */
-function CloseButton(props: { handoff: OpenHandoff; clinical: boolean }) {
-  const close = useInboxAction(closeRefusals);
+function ResolveButton(props: { handoff: OpenHandoff; clinical: boolean }) {
+  const resolve = useInboxAction(handoffRefusals);
   const [confirming, setConfirming] = useState(false);
   const data = { handoffId: props.handoff.id };
   return (
     <>
-      <Button variant="outline" disabled={close.running} onClick={() => setConfirming(true)}>
-        {close.running ? (
+      <Button variant="outline" disabled={resolve.running} onClick={() => setConfirming(true)}>
+        {resolve.running ? (
           <Spinner data-icon="inline-start" aria-hidden />
         ) : props.clinical ? (
           <StethoscopeIcon data-icon="inline-start" aria-hidden />
         ) : (
           <CheckIcon data-icon="inline-start" aria-hidden />
         )}
-        {props.clinical ? "Cerrar sin responder · Clínica" : "Cerrar sin responder"}
+        {props.clinical ? "Marcar como resuelta · Clínica" : "Marcar como resuelta"}
       </Button>
-      {/* Closing loses nothing: a reply can still follow, so it is not a destructive action. */}
+      {/* Resolving loses nothing: a reply can still follow, so it is not a destructive action. */}
       <ConfirmDialog
         open={confirming}
         onOpenChange={setConfirming}
-        title="¿Cerrar la derivación sin responder?"
+        title="¿Marcar la derivación como resuelta?"
         description={`Usalo cuando no queda nada que contestarle al paciente. La derivación «${reasonOf(props.handoff)}» deja de figurar como abierta.`}
-        confirmLabel="Cerrar derivación"
+        confirmLabel="Marcar como resuelta"
         destructive={false}
-        onConfirm={() => void close.run("close-handoff", () => closeHandoff({ data }))}
+        onConfirm={() => void resolve.run("resolve-handoff", () => resolveHandoff({ data }))}
       />
     </>
   );
@@ -215,7 +218,7 @@ function HeldReply(props: {
   because: string | null;
   onUse: (() => void) | null;
 }) {
-  const drop = useInboxAction(closeRefusals);
+  const drop = useInboxAction(handoffRefusals);
   const [confirming, setConfirming] = useState(false);
   return (
     <section
@@ -247,7 +250,7 @@ function HeldReply(props: {
         open={confirming}
         onOpenChange={setConfirming}
         title="¿Descartar la respuesta retenida?"
-        description="No le llega al paciente. La derivación sigue abierta hasta que le respondas o la cierres."
+        description="No le llega al paciente. La derivación sigue abierta hasta que le respondas o la marques como resuelta."
         confirmLabel="Descartar respuesta"
         onConfirm={() =>
           void drop.run("drop-held-reply", () =>

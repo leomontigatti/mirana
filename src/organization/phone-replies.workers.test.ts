@@ -91,7 +91,7 @@ async function openHandoffs() {
 /** Has reception close the open handoff without a reply. */
 async function closedWithoutReply() {
   const [open] = await openHandoffs();
-  expectOk(await world.organization.closeHandoff(world.receptionist, { handoffId: open!.id }));
+  expectOk(await world.organization.resolveHandoff(world.receptionist, { handoffId: open!.id }));
 }
 
 /** Has the next turn hand the conversation off, to the practitioner or to reception. */

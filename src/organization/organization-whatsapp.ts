@@ -36,7 +36,7 @@ import {
 } from "#/organization/conversation-holds.ts";
 import { listHandoffContacts, replaceHandoffContacts } from "#/organization/handoff-contacts.ts";
 import {
-  closeHandoffWithoutReply,
+  resolveHandoffWithoutReply,
   dropHandoffHeldReply,
   listOpenHandoffs,
   passHandoffToPractitioner,
@@ -101,9 +101,9 @@ export abstract class OrganizationWhatsapp extends OrganizationRuntime {
     );
   }
 
-  closeHandoff(caller: Caller, input: HandoffReference) {
+  resolveHandoff(caller: Caller, input: HandoffReference) {
     return this.as(caller, patientEditors, (acting) =>
-      closeHandoffWithoutReply(this.database, acting, input),
+      resolveHandoffWithoutReply(this.database, acting, input),
     );
   }
 
