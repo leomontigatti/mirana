@@ -32,7 +32,7 @@ export function PrototypeSwitcher<K extends string>(props: {
     <div
       role="toolbar"
       aria-label="Variantes del prototipo"
-      className="bg-foreground text-background fixed bottom-4 left-1/2 z-50 flex -translate-x-1/2 items-center gap-1 rounded-full p-1 shadow-lg"
+      className="bg-foreground text-background fixed right-4 bottom-4 z-50 flex items-center gap-1 rounded-full p-1 shadow-lg"
     >
       <Button
         variant="secondary"

@@ -1,4 +1,4 @@
-import { BotIcon, CheckIcon, ForwardIcon, HandIcon, SendHorizontalIcon } from "lucide-react";
+import { BotIcon, CheckIcon, ForwardIcon, HandIcon, SendIcon } from "lucide-react";
 import { useState } from "react";
 import type { FormEvent, ReactNode } from "react";
 
@@ -11,9 +11,9 @@ import {
   InputGroup,
   InputGroupAddon,
   InputGroupButton,
-  InputGroupInput,
-  InputGroupText,
+  InputGroupTextarea,
 } from "#/components/ui/input-group.tsx";
+import { Kbd } from "#/components/ui/kbd.tsx";
 import { Separator } from "#/components/ui/separator.tsx";
 import { Spinner } from "#/components/ui/spinner.tsx";
 import { useNow } from "#/hooks/use-now.ts";
@@ -291,9 +291,15 @@ export function WindowBadge({ window }: { window: ConversationWindow }) {
   );
 }
 
+/** Who to name in the question before a reply takes the conversation from them. */
+function holderName(hold: ConversationHold) {
+  return hold.fromPhone || hold.holder === null ? "el teléfono del consultorio" : hold.holder;
+}
+
 /**
- * The reply box, always shown: sending takes the conversation over first when
- * the reader does not hold it. The suggestion (a held reply the reader may
+ * The reply box, always shown, floating at the chat's bottom edge: sending
+ * takes the conversation over first when the reader does not hold it, after
+ * asking when someone else does. The suggestion (a held reply the reader may
  * use, else the assistant's) shows as ghost text in the empty box, and Tab
  * puts it in.
  */
@@ -309,16 +315,17 @@ export function PrototypeReplyBox(props: {
   const { running, run } = useHoldAction();
   const [text, setText] = useState(props.unsent);
   const [used, setUsed] = useState<string | null>(null);
+  const [asking, setAsking] = useState(false);
   const now = useNow(30_000);
   const suggestion = props.suggestion !== used ? props.suggestion : null;
+  const heldByOther = props.hold !== null && !props.hold.mine ? props.hold : null;
 
   function change(next: string) {
     setText(next);
     props.onUnsent(next);
   }
 
-  async function submit(event: FormEvent) {
-    event.preventDefault();
+  async function send() {
     const data = { conversationId: props.conversationId };
     if (
       !props.hold?.mine &&
@@ -339,6 +346,15 @@ export function PrototypeReplyBox(props: {
     }
   }
 
+  function submit(event: FormEvent) {
+    event.preventDefault();
+    if (heldByOther) {
+      setAsking(true);
+    } else {
+      void send();
+    }
+  }
+
   const { open, closesAt } = props.window;
   const hint =
     open && closesAt !== null
@@ -349,22 +365,22 @@ export function PrototypeReplyBox(props: {
     <form
       method="post"
       noValidate
-      className="flex flex-col gap-3"
-      onSubmit={(event) => void submit(event)}
+      className="bg-card flex flex-col gap-1 rounded-lg p-2 shadow-xs"
+      onSubmit={submit}
     >
       <Field>
         <InputGroup>
-          <InputGroupInput
+          <InputGroupTextarea
             id="reply"
             name="reply"
+            rows={1}
             aria-label="Respuesta"
             aria-describedby="reply-hint"
-            autoComplete="off"
             value={text}
             maxLength={maxReplyLength}
             placeholder={suggestion ?? "Escribí una respuesta"}
             onChange={(event) => change(event.target.value)}
-            // oxlint-disable-next-line ui/no-key-handler -- PROTOTYPE (#605): Leo asked for Tab to accept the suggestion.
+            // oxlint-disable-next-line ui/no-key-handler -- PROTOTYPE (#605): Leo made Tab-to-accept an exception.
             onKeyDown={(event) => {
               if (event.key === "Tab" && !event.shiftKey && text === "" && suggestion) {
                 event.preventDefault();
@@ -373,19 +389,28 @@ export function PrototypeReplyBox(props: {
             }}
           />
           <InputGroupAddon align="inline-end">
-            {text === "" && suggestion && <InputGroupText>Tab</InputGroupText>}
+            {text === "" && suggestion && <Kbd>Tab</Kbd>}
             <InputGroupButton
               type="submit"
               size="icon-xs"
               aria-label="Enviar"
               disabled={running || text.trim() === ""}
             >
-              {running ? <Spinner aria-hidden /> : <SendHorizontalIcon aria-hidden />}
+              {running ? <Spinner aria-hidden /> : <SendIcon aria-hidden />}
             </InputGroupButton>
           </InputGroupAddon>
         </InputGroup>
         <FieldDescription id="reply-hint">{hint}</FieldDescription>
       </Field>
+      <ConfirmDialog
+        open={asking}
+        onOpenChange={setAsking}
+        title="¿Responder en lugar de quien tiene la conversación?"
+        description={`La conversación la tiene ${heldByOther ? holderName(heldByOther) : "otra persona"}. Si respondés, pasa a vos.`}
+        confirmLabel="Responder"
+        destructive={false}
+        onConfirm={() => void send()}
+      />
     </form>
   );
 }

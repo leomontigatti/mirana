@@ -146,17 +146,6 @@ function ConversationPage() {
     setUnsent({ conversationId: conversation.id, text });
   }
 
-  const messagesView = (
-    <ConversationChat
-      conversationId={conversation.id}
-      messages={messages}
-      queuedReopen={queuedReopen}
-      lateReplies={lateReplies}
-      withdrawnReplies={withdrawnReplies}
-      optOuts={optOuts}
-      highlighted={mensaje}
-    />
-  );
   const chat = (
     <>
       <ConversationChat
@@ -206,19 +195,28 @@ function ConversationPage() {
         <VariantA
           {...details}
           chat={
-            <>
-              {messagesView}
-              <PrototypeReplyBox
-                key={conversation.id}
-                conversationId={conversation.id}
-                hold={hold}
-                window={window}
-                suggestion={usableHeldReply(open) ?? exampleSuggestion}
-                unsent={unsent.conversationId === conversation.id ? unsent.text : ""}
-                onUnsent={(text) => setUnsent({ conversationId: conversation.id, text })}
-                onSent={stubs.answered}
-              />
-            </>
+            <ConversationChat
+              conversationId={conversation.id}
+              messages={messages}
+              queuedReopen={queuedReopen}
+              lateReplies={lateReplies}
+              withdrawnReplies={withdrawnReplies}
+              optOuts={optOuts}
+              highlighted={mensaje}
+              senderInFooter
+              after={
+                <PrototypeReplyBox
+                  key={conversation.id}
+                  conversationId={conversation.id}
+                  hold={hold}
+                  window={window}
+                  suggestion={usableHeldReply(open) ?? exampleSuggestion}
+                  unsent={unsent.conversationId === conversation.id ? unsent.text : ""}
+                  onUnsent={(text) => setUnsent({ conversationId: conversation.id, text })}
+                  onSent={stubs.answered}
+                />
+              }
+            />
           }
         />
         {switcher}
