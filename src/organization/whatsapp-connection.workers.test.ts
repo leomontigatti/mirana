@@ -546,6 +546,14 @@ describe("disconnecting the number", () => {
       reason: "notConnected",
     });
   });
+
+  it("connects the same number again", async () => {
+    expectOk(await organization.disconnectWhatsapp(adminCaller));
+
+    expect(await organization.connectWhatsapp(adminCaller, completion())).toEqual({ ok: true });
+
+    expect(await connection()).toMatchObject({ state: "connected" });
+  });
 });
 
 describe("one change at a time", () => {
