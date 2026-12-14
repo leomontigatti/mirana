@@ -51,8 +51,8 @@ function setWaiting(tx: Writer, conversationId: string, waiting: WaitingHandoff 
 /**
  * Keeps the handoff to reception `request` waiting on `conversationId`'s
  * hold, with any already waiting, as an open one takes a later request: the
- * older request says what it is about, with the media of both, and the newer
- * one is the one a reply must come after.
+ * first request says what it is about, with the media of all, and the newest
+ * is the one a reply must come after. Meta may deliver an older message late.
  */
 function wait(tx: Writer, conversationId: string, request: WaitingHandoff) {
   const earlier = waitingOn(tx, conversationId);
@@ -60,20 +60,17 @@ function wait(tx: Writer, conversationId: string, request: WaitingHandoff) {
     setWaiting(tx, conversationId, request);
     return;
   }
-  // Meta may deliver an older message late.
-  const laterFirst = isNewer(
-    newestAsked(tx, [earlier.messageId]),
-    newestAsked(tx, [request.messageId]),
-  );
-  const [older, newer] = laterFirst ? [request, earlier] : [earlier, request];
-  const media = [...new Set([...(older.detail?.media ?? []), ...(newer.detail?.media ?? [])])];
+  const at = (messageId: string) => newestAsked(tx, [messageId]);
+  const first = isNewer(at(earlier.firstMessageId), at(request.firstMessageId)) ? request : earlier;
+  const newest = isNewer(at(request.messageId), at(earlier.messageId)) ? request : earlier;
+  const media = [...new Set([...(earlier.detail?.media ?? []), ...(request.detail?.media ?? [])])];
   setWaiting(tx, conversationId, {
-    ...older,
+    ...first,
     detail:
       media.length > 0
-        ? { ...(older.detail ?? { refused: null, applied: [] }), media }
-        : older.detail,
-    messageId: newer.messageId,
+        ? { ...(first.detail ?? { refused: null, applied: [] }), media }
+        : first.detail,
+    messageId: newest.messageId,
   });
 }
 
@@ -97,6 +94,7 @@ export function openOrWait(
     reason: wanted.reason,
     appointmentId: wanted.appointmentId,
     detail: wanted.detail ?? null,
+    firstMessageId: newest.id,
     messageId: newest.id,
   });
   return null;
@@ -147,7 +145,10 @@ function openUnlessAnswered(
     });
     return null;
   }
-  return openHandoff(tx, conversationId, wanted, at.opensAt);
+  return openHandoff(tx, conversationId, wanted, {
+    openedAt: at.opensAt,
+    requestMessageId: at.after.id,
+  });
 }
 
 /** Whether a person's reply after the patient's message `requestMessageId` answered it. */
@@ -158,7 +159,8 @@ export function answeredRequest(tx: Writer, conversationId: string, requestMessa
 /**
  * Opens the handoff `recorded`, which a reply answered before it ever opened
  * and that reply failed or was deleted: told now, to whoever it goes to now,
- * and counting down as one opened now would. While a person holds the
+ * and counting down as one opened now would, unless the open handoffs cover
+ * it, where its media join the open one. While a person holds the
  * conversation again, it waits on that hold instead.
  */
 export function openRecorded(
@@ -171,23 +173,28 @@ export function openRecorded(
   },
 ) {
   const { id, conversationId, wanted } = recorded;
-  tx.delete(handoffRecipient).where(eq(handoffRecipient.handoffId, id)).run();
   if (isHeld(tx, conversationId)) {
+    tx.delete(handoffRecipient).where(eq(handoffRecipient.handoffId, id)).run();
     tx.delete(handoff).where(eq(handoff.id, id)).run();
     wait(tx, conversationId, {
       reason: wanted.reason,
       appointmentId: wanted.appointmentId,
       detail: wanted.detail ?? null,
+      firstMessageId: recorded.requestMessageId,
       messageId: recorded.requestMessageId,
     });
     return;
   }
+  if (coveredByOpen(tx, conversationId, wanted)) {
+    addMediaToOpen(tx, conversationId, wanted.detail?.media ?? []);
+    return;
+  }
+  tx.delete(handoffRecipient).where(eq(handoffRecipient.handoffId, id)).run();
   tx.update(handoff)
     .set({
       state: "open",
       closedAt: null,
       answeredBy: null,
-      requestMessageId: null,
       countsDown: isWindowOpen(lastIncomingAt(tx, conversationId), Date.now()),
     })
     .where(eq(handoff.id, id))

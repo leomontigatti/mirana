@@ -4,6 +4,7 @@ import { alias } from "drizzle-orm/sqlite-core";
 import { inList } from "#/organization/database.ts";
 import type { Writer } from "#/organization/database.ts";
 import { notifiedPatientOf, notify } from "#/organization/notifications.ts";
+import { notification } from "#/organization/schema.ts";
 import { answeredRequest, openRecorded } from "#/organization/waiting-handoffs.ts";
 import { handoff, whatsappMessage } from "#/organization/whatsapp-schema.ts";
 
@@ -170,6 +171,16 @@ export function settleFailedReplies(tx: Writer, whatsappIds: string[]) {
   }
 }
 
+/** Whether `handoffId`'s recipients were told of it: not one a reply answered before it opened. */
+function told(tx: Writer, handoffId: string) {
+  const found = tx
+    .select({ id: notification.id })
+    .from(notification)
+    .where(and(eq(notification.kind, "handoff"), eq(notification.handoffId, handoffId)))
+    .get();
+  return found !== undefined;
+}
+
 /** Reopens the handoffs `reply`, which never reached the patient, left closed. */
 function reopenClosedBy(tx: Writer, reply: { id: string; conversationId: string }) {
   for (const one of closedBy(tx, reply)) {
@@ -177,8 +188,7 @@ function reopenClosedBy(tx: Writer, reply: { id: string; conversationId: string 
     // answered. One a phone reply answered, as it answers every handoff to
     // reception open when it went, stays closed once a newer one replaced it,
     // whichever reply's failure looks at it.
-    // One recorded answered before it ever opened goes by the patient's message
-    // it is about (`waiting-handoffs.ts`).
+    // One `waiting-handoffs.ts` decided goes by the patient's message it is about.
     const answered =
       !one.forPractitioner &&
       (one.requestMessageId === null
@@ -188,7 +198,7 @@ function reopenClosedBy(tx: Writer, reply: { id: string; conversationId: string 
     if (answered || superseded || kindOpen(tx, reply.conversationId, one.forPractitioner)) {
       continue;
     }
-    if (one.requestMessageId !== null) {
+    if (one.requestMessageId !== null && !told(tx, one.id)) {
       openRecorded(tx, { ...one, requestMessageId: one.requestMessageId, wanted: one });
       continue;
     }

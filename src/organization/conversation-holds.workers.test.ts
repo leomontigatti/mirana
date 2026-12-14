@@ -781,6 +781,22 @@ describe("a handoff to reception while a member holds the conversation (#597)", 
     expect(await openHandoffs()).toMatchObject([{ reason: "clinical", forPractitioner: true }]);
   });
 
+  it("says what the first request was about though Meta delivers a later one out of order", async () => {
+    await patientSends(world.organization, "image", martinaPhone);
+    await turn();
+    const askedAt = Date.now() + minute;
+    vi.setSystemTime(askedAt + minute);
+    await asks("quiero hablar con alguien");
+    vi.setSystemTime(askedAt + 2 * minute);
+    await asks("hola?", askedAt);
+
+    expectOk(await giveBack());
+
+    expect(await openHandoffs()).toMatchObject([
+      { reason: "media", forPractitioner: false, media: ["image"] },
+    ]);
+  });
+
   it("is not answered by a reply written before it", async () => {
     expectOk(await reply(world.receptionist, "Hola, ¿en qué te ayudo?"));
     vi.setSystemTime(Date.now() + 60_000);
@@ -854,6 +870,45 @@ describe("a handoff to reception while a member holds the conversation (#597)", 
     await failed("Hola, te escucho.");
 
     expect(await openHandoffs()).toMatchObject(asked);
+  });
+
+  it("opens again when a second reply that closed it fails, though one sent as it arrived came in that second", async () => {
+    const sendBegan = Date.now();
+    const releaseSend = fakeMeta.holdNext();
+    const replying = reply(world.receptionist, "Un momento.");
+    await fakeMeta.received(world.organization, 1);
+    vi.setSystemTime(sendBegan + 600);
+    await asks("quiero hablar con alguien", sendBegan);
+    releaseSend();
+    expectOk(await replying);
+    expectOk(await reply(world.receptionist, "Hola, te escucho."));
+    expectOk(await giveBack());
+    await failed("Hola, te escucho.");
+    expectOk(await takeOver(world.receptionist));
+    expectOk(await reply(world.receptionist, "Perdón, ¿me escuchás?"));
+    expectOk(await giveBack());
+    expect(await openHandoffs()).toEqual([]);
+
+    await failed("Perdón, ¿me escuchás?");
+
+    expect(await openHandoffs()).toMatchObject(asked);
+  });
+
+  it("stays closed when the reply that answered it fails beside a handoff to the practitioner, for a health question theirs is not", async () => {
+    await writes("me duele una muela, tomo algo?");
+    scriptedModel.script((one) => {
+      one.call("judge_messages", { healthQuestion: true, emergency: false });
+      one.call("hand_off", { reason: "clinical" });
+      return "";
+    });
+    await turn();
+    expectOk(await reply(world.receptionist, "Hola, te escucho."));
+    expectOk(await giveBack());
+    await handedOff(true);
+
+    await failed("Hola, te escucho.");
+
+    expect(await openHandoffs()).toMatchObject([{ reason: "clinical", forPractitioner: true }]);
   });
 
   it("goes to whoever reception is when the reply that answered it fails", async () => {

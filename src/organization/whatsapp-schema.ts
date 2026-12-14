@@ -374,9 +374,9 @@ export const handoff = sqliteTable(
     /** The person's reply that closed it, which reopens it if Meta reports it failed. */
     answeredBy: text("answered_by").references(() => whatsappMessage.id),
     /**
-     * For one to reception a person's reply answered before it ever opened
-     * (`waiting-handoffs.ts`): the patient's message it is about, which a
-     * reply must come after to keep it closed. None once it opened.
+     * For one to reception decided by `waiting-handoffs.ts`: the patient's
+     * message it is about, which a person's reply must come after to answer
+     * it, as it opens or once a reply that closed it fails.
      */
     requestMessageId: text("request_message_id"),
     /**

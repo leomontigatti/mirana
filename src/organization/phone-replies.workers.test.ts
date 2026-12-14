@@ -402,6 +402,30 @@ describe("a reply typed on the practice's phone", () => {
     expect(await openHandoffs()).toEqual([]);
   });
 
+  it("deleted, leaves the handoff to reception it answered waiting on the hold its deletion starts (#597)", async () => {
+    expectOk(await world.organization.takeOverConversation(world.receptionist, { conversationId }));
+    await handedOff(false);
+    vi.setSystemTime(Date.now() + 60_000);
+    await world.organization.deliverChannelEvents([
+      echoedText("wamid.del-telefono", "Hola, decime.", whatsappUser(martinaPhone)),
+    ]);
+    expectOk(await world.organization.returnConversation(world.receptionist, { conversationId }));
+    expect(await openHandoffs()).toEqual([]);
+
+    await world.organization.deliverChannelEvents([
+      revoked("wamid.del-telefono", whatsappUser(martinaPhone), { byBusiness: true }),
+    ]);
+
+    expect(await openHandoffs()).toEqual([]);
+    const told = expectOk(await world.organization.listNotifications(adminCaller));
+    expect(told.notifications.filter((one) => one.kind === "handoff")).toEqual([]);
+    vi.setSystemTime(Date.now() + 4 * 60 * 60_000);
+    await runDurableObjectAlarm(world.organization);
+    expect(await openHandoffs()).toMatchObject([
+      { reason: "patientAsked", forPractitioner: false },
+    ]);
+  });
+
   it("keeps a handoff to reception it answered closed when an earlier inbox reply fails, until it fails too", async () => {
     await handedOff(false);
     expectOk(await world.organization.takeOverConversation(world.receptionist, { conversationId }));

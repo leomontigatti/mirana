@@ -10,21 +10,22 @@
 (* One action = one stretch of code with no await (the object runs it         *)
 (* without interleaving).                                                    *)
 (* Run: pnpm model-check -config docs/research/everystate/WaitingHandoff.cfg  *)
-(*      docs/research/everystate/WaitingHandoff.tla  (passes: 8,453,592      *)
-(* distinct states, Late = 0). Mutants: WaitingHandoffNoWait.cfg and          *)
-(* NoWaitAgain fail NoOpenWhileHeld (exit 13), NoCheckAnswer fails            *)
-(* NoNeedlessHandoff and NoNewest fails NoLostRequest (exit 12).              *)
+(*      docs/research/everystate/WaitingHandoff.tla  (passes: 9,151,280      *)
+(* distinct states, Late = 0). Mutants: WaitingHandoffNoWait.cfg,            *)
+(* NoWaitAgain and NoHoldFirst fail NoOpenWhileHeld (exit 13), NoCheckAnswer  *)
+(* fails NoNeedlessHandoff and NoNewest fails NoLostRequest (exit 12).        *)
 (* WaitingHandoffLateEcho.cfg (Late = 1) fails NoLostRequest on behaviour      *)
 (* main had before #597: a phone reply echoed late, answering an older         *)
-(* request, closes the open handoff that also covered a newer one. Two more   *)
-(* known gaps, on a handoff a turn opened unheld as of its settling, left out *)
-(* of NoNeedlessHandoff: a phone echo typed after the request but before the  *)
-(* handoff opened does not close it, and a reply already sending when it      *)
-(* opened does not keep it closed once another reply that closed it fails.   *)
-(* A reply answers a request by its time alone here: the code's finer rule    *)
+(* request, closes the open handoff that also covered a newer one. A handoff  *)
+(* a turn opened unheld dates from its settling, so a phone echo typed after  *)
+(* the request but before it opened does not close it; such rows ("opened")  *)
+(* are left out of NoNeedlessHandoff.                                         *)
+(* A reply answers a request by its time alone here, and a reopen by the      *)
+(* row's time: the code judges both by the patient's message                  *)
 (* (person-answers.ts: an inbox reply from the request's arrival, a phone     *)
-(* reply from Meta's time, both stored after it) and Meta delivering an older *)
-(* message late are the Workers tests'.                                       *)
+(* reply from Meta's time, both stored after it; handoff.requestMessageId),   *)
+(* which, with Meta delivering an older message late, the Workers tests       *)
+(* cover.                                                                     *)
 (* Leaves out: handoffs to the practitioner (they open at once), late inbox   *)
 (* replies (late-replies.ts), a phone reply's "superseded" rule in            *)
 (* reopenClosedBy, recipients and notifications beyond "told", a waiting      *)
@@ -42,7 +43,8 @@ CONSTANTS
   Wait,         \* TRUE: a reception handoff waits on a hold (openOrWait); FALSE: opens at once, as before #597
   CheckAnswer,  \* TRUE: openWaiting records one a reply answered closed (personReplySince)
   Newest,       \* TRUE: a reply must come after the newest waiting request; FALSE: after the first
-  WaitAgain     \* TRUE: a record never told whose reply fails during a new hold waits on it (openRecorded)
+  WaitAgain,    \* TRUE: a record never told whose reply fails during a new hold waits on it (openRecorded)
+  HoldFirst     \* TRUE: a reply deleted on the phone starts the phone's hold before its handoffs reopen (message-changes.ts)
 
 None == -1
 
@@ -110,18 +112,18 @@ OpenWaiting ==
 \* written since it opened is live and none to reception is open. A record
 \* reception was never told of opens told then, or, while held, is dropped and
 \* waits on that hold again (waiting-handoffs.ts openRecorded).
-RECURSIVE Reopen(_, _, _)
-Reopen(h, i, gone) ==
+RECURSIVE Reopen(_, _, _, _)
+Reopen(h, i, gone, held) ==
   IF i = 0 THEN h
   ELSE LET one == h[i]
            mine == one.state = "closed" /\ (one.by = gone \/ (one.by # "none" /\ replies'[one.by].st \in {"failed", "deleted"}))
            answered == \E r \in Replies : replies'[r].st = "live" /\ replies'[r].at >= one.openedAt
            kindOpen == \E j \in 1..Len(h) : h[j].state = "open"
        IN IF mine /\ ~answered /\ ~kindOpen
-            THEN IF WaitAgain /\ ~one.told /\ holder # "none"
-                   THEN Reopen([h EXCEPT ![i].state = "dropped", ![i].by = "none"], i - 1, gone)
-                   ELSE Reopen([h EXCEPT ![i].state = "open", ![i].by = "none", ![i].told = TRUE], i - 1, gone)
-            ELSE Reopen(h, i - 1, gone)
+            THEN IF WaitAgain /\ ~one.told /\ held
+                   THEN Reopen([h EXCEPT ![i].state = "dropped", ![i].by = "none"], i - 1, gone, held)
+                   ELSE Reopen([h EXCEPT ![i].state = "open", ![i].by = "none", ![i].told = TRUE], i - 1, gone, held)
+            ELSE Reopen(h, i - 1, gone, held)
 
 \* A record dropped by this step waits on the hold, the newest request kept.
 WaitDropped ==
@@ -199,7 +201,7 @@ Store(r) ==
 Fail(r) ==
   /\ Live(r) /\ ~replies[r].phone
   /\ replies' = [replies EXCEPT ![r].st = "failed"]
-  /\ hs' = Reopen(hs, Len(hs), r)
+  /\ hs' = Reopen(hs, Len(hs), r, holder # "none")
   /\ WaitDropped
   /\ UNCHANGED <<now, holder, heldUntil, asked, lastAsk, judged, turn, request>>
 
@@ -223,9 +225,14 @@ Phone(r) ==
 Delete(r) ==
   /\ Live(r) /\ replies[r].phone
   /\ replies' = [replies EXCEPT ![r].st = "deleted"]
-  /\ hs' = Reopen(hs, Len(hs), r)
+  \* holdForThePhone(change.at), when that time has not passed
+  /\ \E starts \in BOOLEAN :
+       LET after == IF starts THEN "phone" ELSE holder
+       IN /\ holder' = after
+          /\ heldUntil' = IF starts THEN now + ReturnTime ELSE heldUntil
+          /\ hs' = Reopen(hs, Len(hs), r, (IF HoldFirst THEN after ELSE holder) # "none")
   /\ WaitDropped
-  /\ UNCHANGED <<now, holder, heldUntil, asked, lastAsk, judged, turn, request>>
+  /\ UNCHANGED <<now, asked, lastAsk, judged, turn, request>>
 
 Next ==
   \/ Tick \/ Ask \/ Read \/ Settle \/ TakeOver \/ Release

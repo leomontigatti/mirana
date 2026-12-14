@@ -133,13 +133,19 @@ export function openHandoff(
   tx: Writer,
   conversationId: string,
   wanted: HandoffWanted,
-  /** When the request it answers came, for one that waited on a hold (`waiting-handoffs.ts`); now otherwise. */
-  openedAt?: number,
+  /** For one `waiting-handoffs.ts` decides: when it opens, and the patient's message it is about. */
+  request?: { openedAt: number; requestMessageId: string },
 ) {
   const countsDown = isWindowOpen(lastIncomingAt(tx, conversationId), Date.now());
   const opened = tx
     .insert(handoff)
-    .values({ conversationId, ...wanted, countsDown, createdAt: openedAt })
+    .values({
+      conversationId,
+      ...wanted,
+      countsDown,
+      createdAt: request?.openedAt,
+      requestMessageId: request?.requestMessageId,
+    })
     .returning({ id: handoff.id })
     .get();
   return { id: opened.id, practitioner: sendHandoff(tx, opened.id, wanted) };

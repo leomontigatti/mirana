@@ -73,13 +73,15 @@ export interface HandoffDetail {
 
 /**
  * A handoff to reception a turn wanted while a person held the conversation,
- * kept until the hold ends: `messageId` is the newest of the patient's
- * messages it is about, so a person's reply after it answers it instead.
+ * kept until the hold ends: what the first request was about
+ * (`firstMessageId`), and the newest of the patient's messages it is about
+ * (`messageId`), so a person's reply after it answers it instead.
  */
 export interface WaitingHandoff {
   reason: HandoffReason;
   appointmentId: string | null;
   detail: HandoffDetail | null;
+  firstMessageId: string;
   messageId: string;
 }
 
