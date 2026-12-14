@@ -3,7 +3,8 @@
 Date: 2026-11-09. Decided by the business owner on 2026-11-07 (#158), built in #159.
 Amended 2026-12-10 ([ADR-0019](./0019-the-channel-contract-between-mirana-and-underthing.md)):
 the directory moves to underthing's channel Worker, and maps each id to a product and
-that product's customer instead of to an organization.
+that product's customer instead of to an organization. mirana's side is the delivery, which
+reaches the object of the customer the directory named.
 
 Meta sends every WhatsApp webhook call for every practice to the one Worker route,
 `/api/whatsapp`. The call names the phone number id (and, for a template's status, the
@@ -47,4 +48,4 @@ organization's object still holds its own connection and could write it again.
   `WHATSAPP_ORGANIZATION_ID`) is looked up before the directory and stays for
   development; a real practice's number is only ever in the directory.
 
-Governs: `src/server/whatsapp-directory.ts`, `WhatsappDirectory`, `WHATSAPP_DIRECTORY`
+Governs: `src/server/channel-delivery.ts`
