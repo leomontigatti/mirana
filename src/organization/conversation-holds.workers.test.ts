@@ -911,6 +911,73 @@ describe("a handoff to reception while a member holds the conversation (#597)", 
     expect(await openHandoffs()).toMatchObject([{ reason: "clinical", forPractitioner: true }]);
   });
 
+  it("leaves nothing to reopen once a handoff to the practitioner covered it and they closed theirs", async () => {
+    await writes("me duele una muela, tomo algo?");
+    scriptedModel.script((one) => {
+      one.call("judge_messages", { healthQuestion: true, emergency: false });
+      one.call("hand_off", { reason: "clinical" });
+      return "";
+    });
+    await turn();
+    expectOk(await reply(world.receptionist, "Hola, te escucho."));
+    expectOk(await giveBack());
+    await handedOff(true);
+    await failed("Hola, te escucho.");
+    const [theirs] = await openHandoffs();
+    expectOk(await world.organization.closeHandoff(world.juan.caller, { handoffId: theirs!.id }));
+    expectOk(await takeOver(world.receptionist));
+    expectOk(await reply(world.receptionist, "¿Algo más?"));
+    expectOk(await giveBack());
+
+    await failed("¿Algo más?");
+
+    expect(await openHandoffs()).toEqual([]);
+  });
+
+  it("hands the photo a covered health question took in to reception at the hold's end", async () => {
+    await writes("me duele una muela, tomo algo?");
+    scriptedModel.script((one) => {
+      one.call("judge_messages", { healthQuestion: true, emergency: false });
+      one.call("hand_off", { reason: "clinical" });
+      return "";
+    });
+    await turn();
+    await patientSends(world.organization, "image", martinaPhone);
+    await turn();
+    await handedOff(true);
+
+    expectOk(await giveBack());
+
+    const open = await openHandoffs();
+    expect(open).toHaveLength(2);
+    expect(open).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ reason: "clinical", forPractitioner: true }),
+        expect.objectContaining({ reason: "media", forPractitioner: false, media: ["image"] }),
+      ]),
+    );
+  });
+
+  it("says what the first request was about when it waits again on a new hold", async () => {
+    await patientSends(world.organization, "image", martinaPhone);
+    await turn();
+    const between = Date.now() + minute;
+    vi.setSystemTime(between + minute);
+    await asks("quiero hablar con alguien");
+    expectOk(await reply(world.receptionist, "Hola, te escucho."));
+    expectOk(await giveBack());
+    expectOk(await takeOver(world.receptionist));
+    vi.setSystemTime(between + 2 * minute);
+    await asks("hola?", between);
+    await failed("Hola, te escucho.");
+
+    expectOk(await giveBack());
+
+    expect(await openHandoffs()).toMatchObject([
+      { reason: "media", forPractitioner: false, media: ["image"] },
+    ]);
+  });
+
   it("goes to whoever reception is when the reply that answered it fails", async () => {
     await asks();
     expectOk(await reply(world.receptionist, "Hola, te escucho."));

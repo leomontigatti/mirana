@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "c2d8043e-ccd8-447a-a5c7-a6bc4c2d3850",
+  "id": "78bd5b39-eebe-45ce-896e-e6b22d30835e",
   "prevId": "899df004-c8e4-45e8-8cda-ded71ba6b256",
   "tables": {
     "appointment": {
@@ -2072,6 +2072,13 @@
         },
         "request_message_id": {
           "name": "request_message_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "first_request_message_id": {
+          "name": "first_request_message_id",
           "type": "text",
           "primaryKey": false,
           "notNull": false,

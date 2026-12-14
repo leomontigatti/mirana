@@ -3,6 +3,7 @@ import { eq } from "drizzle-orm";
 import { isWindowOpen } from "#/lib/conversation-window.ts";
 import { present } from "#/lib/present.ts";
 import type { HandoffDetail, WaitingHandoff } from "#/lib/handoffs.ts";
+import type { MediaType } from "#/lib/whatsapp-messages.ts";
 
 import type { Writer } from "#/organization/database.ts";
 import {
@@ -90,7 +91,11 @@ export function openOrWait(
 ) {
   const newest = newestAsked(tx, messageIds);
   if (!isHeld(tx, conversationId)) {
-    return openUnlessAnswered(tx, conversationId, wanted, { after: newest, opensAt: Date.now() });
+    return openUnlessAnswered(tx, conversationId, wanted, {
+      after: newest,
+      firstMessageId: newest.id,
+      opensAt: Date.now(),
+    });
   }
   wait(tx, conversationId, {
     reason: wanted.reason,
@@ -120,11 +125,15 @@ export function openWaiting(tx: Writer, conversationId: string) {
     detail: waiting.detail,
   };
   if (coveredByOpen(tx, conversationId, wanted)) {
-    addMediaToOpen(tx, conversationId, waiting.detail?.media ?? []);
+    placeMedia(tx, conversationId, waiting.detail?.media ?? []);
     return;
   }
   const after = newestAsked(tx, [waiting.messageId]);
-  openUnlessAnswered(tx, conversationId, wanted, { after, opensAt: after.sentAt });
+  openUnlessAnswered(tx, conversationId, wanted, {
+    after,
+    firstMessageId: waiting.firstMessageId,
+    opensAt: after.sentAt,
+  });
 }
 
 /**
@@ -136,13 +145,14 @@ function openUnlessAnswered(
   tx: Writer,
   conversationId: string,
   wanted: HandoffWanted,
-  at: { after: PatientMessageAt; opensAt: number },
+  at: { after: PatientMessageAt; firstMessageId: string; opensAt: number },
 ) {
   const answer = personReplyAfter(tx, conversationId, at.after);
   if (answer) {
     recordAnsweredHandoff(tx, conversationId, wanted, {
       answeredBy: answer.id,
       requestMessageId: at.after.id,
+      firstRequestMessageId: at.firstMessageId,
       openedAt: at.after.sentAt,
     });
     return null;
@@ -150,6 +160,7 @@ function openUnlessAnswered(
   return openHandoff(tx, conversationId, wanted, {
     openedAt: at.opensAt,
     requestMessageId: at.after.id,
+    firstRequestMessageId: at.firstMessageId,
   });
 }
 
@@ -171,24 +182,29 @@ export function openRecorded(
     id: string;
     conversationId: string;
     requestMessageId: string;
+    firstRequestMessageId: string | null;
     wanted: HandoffWanted;
   },
 ) {
   const { id, conversationId, wanted } = recorded;
-  if (isHeld(tx, conversationId)) {
+  const held = isHeld(tx, conversationId);
+  if (held || coveredByOpen(tx, conversationId, wanted)) {
+    // It never opened: it leaves no row, as a request that waits or is covered.
     tx.delete(handoffRecipient).where(eq(handoffRecipient.handoffId, id)).run();
     tx.delete(handoff).where(eq(handoff.id, id)).run();
+  }
+  if (held) {
     wait(tx, conversationId, {
       reason: wanted.reason,
       appointmentId: wanted.appointmentId,
       detail: wanted.detail ?? null,
-      firstMessageId: recorded.requestMessageId,
+      firstMessageId: recorded.firstRequestMessageId ?? recorded.requestMessageId,
       messageId: recorded.requestMessageId,
     });
     return;
   }
   if (coveredByOpen(tx, conversationId, wanted)) {
-    addMediaToOpen(tx, conversationId, wanted.detail?.media ?? []);
+    placeMedia(tx, conversationId, wanted.detail?.media ?? []);
     return;
   }
   tx.delete(handoffRecipient).where(eq(handoffRecipient.handoffId, id)).run();
@@ -202,4 +218,26 @@ export function openRecorded(
     .where(eq(handoff.id, id))
     .run();
   sendHandoff(tx, id, wanted);
+}
+
+/**
+ * Hands the media `media` of a request the open handoffs cover to reception
+ * as a photo or file without a hold would be: into the open `media` handoff,
+ * or in one of its own when no handoff to reception is open.
+ */
+function placeMedia(tx: Writer, conversationId: string, media: MediaType[]) {
+  if (media.length === 0) {
+    return;
+  }
+  const wanted: HandoffWanted = {
+    reason: "media",
+    forPractitioner: false,
+    appointmentId: null,
+    detail: { refused: null, applied: [], media },
+  };
+  if (coveredByOpen(tx, conversationId, wanted)) {
+    addMediaToOpen(tx, conversationId, media);
+  } else {
+    openHandoff(tx, conversationId, wanted);
+  }
 }

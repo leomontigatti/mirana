@@ -114,6 +114,7 @@ function closedBy(tx: Writer, reply: { id: string; conversationId: string }) {
         appointmentId: handoff.appointmentId,
         detail: handoff.detail,
         requestMessageId: handoff.requestMessageId,
+        firstRequestMessageId: handoff.firstRequestMessageId,
         openedAt: handoff.createdAt,
         closedAt: handoff.closedAt,
         answeredFromPhone: answer.sentFromPhone,

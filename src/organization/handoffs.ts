@@ -133,8 +133,8 @@ export function openHandoff(
   tx: Writer,
   conversationId: string,
   wanted: HandoffWanted,
-  /** For one `waiting-handoffs.ts` decides: when it opens, and the patient's message it is about. */
-  request?: { openedAt: number; requestMessageId: string },
+  /** For one `waiting-handoffs.ts` decides: when it opens, and the patient's messages it is about. */
+  request?: { openedAt: number; requestMessageId: string; firstRequestMessageId: string },
 ) {
   const countsDown = isWindowOpen(lastIncomingAt(tx, conversationId), Date.now());
   const opened = tx
@@ -145,6 +145,7 @@ export function openHandoff(
       countsDown,
       createdAt: request?.openedAt,
       requestMessageId: request?.requestMessageId,
+      firstRequestMessageId: request?.firstRequestMessageId,
     })
     .returning({ id: handoff.id })
     .get();
@@ -162,7 +163,12 @@ export function recordAnsweredHandoff(
   tx: Writer,
   conversationId: string,
   wanted: HandoffWanted,
-  answer: { answeredBy: string; requestMessageId: string; openedAt: number },
+  answer: {
+    answeredBy: string;
+    requestMessageId: string;
+    firstRequestMessageId: string;
+    openedAt: number;
+  },
 ) {
   const recorded = tx
     .insert(handoff)
@@ -173,6 +179,7 @@ export function recordAnsweredHandoff(
       closedAt: Date.now(),
       answeredBy: answer.answeredBy,
       requestMessageId: answer.requestMessageId,
+      firstRequestMessageId: answer.firstRequestMessageId,
       createdAt: answer.openedAt,
     })
     .returning({ id: handoff.id })

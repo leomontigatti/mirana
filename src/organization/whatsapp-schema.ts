@@ -379,6 +379,8 @@ export const handoff = sqliteTable(
      * it, as it opens or once a reply that closed it fails.
      */
     requestMessageId: text("request_message_id"),
+    /** With `requestMessageId`: the first of the requests it took in, which says what it is about. */
+    firstRequestMessageId: text("first_request_message_id"),
     /**
      * The assistant's reply a check held unsent: on a handoff to the
      * practitioner, for one who keeps clinical records to send or fix; on one

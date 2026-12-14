@@ -280,7 +280,8 @@ first of those requests was about, as an open handoff would, with every photo or
 file the patient sent. One a reply answered opens if that reply fails or is deleted
 later, unless another reply answered it, and reception is told then; during another
 hold, it waits for that one to end. A handoff to the practitioner opens at once,
-hold or not, and covers a health question that would have gone to reception.
+hold or not, and covers a health question that would have gone to reception; a
+photo or file that request took in still goes to reception.
 
 On a number that keeps the WhatsApp Business app beside mirana
 ([ADR-0020](../adr/0020-coexistence-the-practice-keeps-the-whatsapp-business-app.md)),
