@@ -27,6 +27,13 @@ audit:
 overrides:
   vite@*: npm:@voidzero-dev/vite-plus-core@8.4.2000
   vitest@*: 5.1.2
+  # Dev tooling only, both through promptfoo: cross-spawn 7.0.x has a critical
+  # advisory (GHSA-ghv9-86vm-4v8m) and two high ones, ws 8 below 8.23.0 a high
+  # one (GHSA-37g9-w4hg-h9qr). Each override stays in the major the parent asks
+  # for. Remove one once `pnpm why` shows promptfoo resolving a patched version
+  # without it.
+  cross-spawn@>=7.0.0 <7.1.1: ^7.1.1
+  ws@>=8.0.0 <8.23.0: ^8.23.0
 
 # Packages `pnpm update` leaves where they are. Each entry says what breaks and
 # the issue that tracks the fix before it moves again.
