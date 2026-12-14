@@ -78,7 +78,7 @@ there are no seams to test first, only the steps below.
 8. **Fix what breaks, or hold the package back.** A fix is code like any other, held to
    [coding-standards.md](./coding-standards.md). A hand pin the run cannot fix stays at its old
    version and is named in the PR. A package the run cannot fix goes back to its old
-   version and into `updateConfig.ignoreDependencies` in `pnpm-workspace.yaml`, which `pnpm update`
+   version and into `update.ignoreDeps` in `pnpm-workspace.yaml`, which `pnpm update`
    skips, with a comment above it: what breaks, and the issue the run opens for the fix. Step 2
    skips the packages listed there too.
    A new lint warning is not a break: the run leaves the code alone, so the PR stays a bump, and
@@ -96,7 +96,7 @@ there are no seams to test first, only the steps below.
     A hand pin's major is the newest release step 6 read. Each one no open issue tracks yet gets
     an issue ([issue-tracker.md](./issue-tracker.md)) titled `Update <package> to <version>`,
     linking its release notes. Step 12 bumps a package's major; a hand pin's stays by hand
-    (§ What stays by hand). A package in `updateConfig.ignoreDependencies` is skipped: its own
+    (§ What stays by hand). A package in `update.ignoreDeps` is skipped: its own
     issue tracks it.
 11. **Open the PR**, or go on to step 12 without one when steps 1 to 6 changed nothing; the
     thread's last message then carries the audit's findings, the pins held back and the majors
@@ -142,5 +142,5 @@ there are no seams to test first, only the steps below.
   `## Release notes` is that reading. A transitive dependency's major comes with its parent's.
 - **A major of a hand pin** (gitleaks, actionlint, zizmor, Node, pnpm): the run opens its issue
   (step 10), and a person bumps it, by ci.md § How to bump.
-- **A package in `updateConfig.ignoreDependencies`**: its comment says what has to happen before it
+- **A package in `update.ignoreDeps`**: its comment says what has to happen before it
   moves again, and the issue it names tracks that.
