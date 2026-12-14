@@ -35,6 +35,7 @@ const handoffRefusals = {
 const passRefusals = {
   ...handoffRefusals,
   withPractitioner: "Ya hay una derivación al profesional abierta en esta conversación.",
+  notFound: "La derivación ya no está abierta, o ya pasó al profesional. Recargá la página.",
 };
 
 // A held reply goes while its handoff stays open, so its refusal says the reply is gone.
