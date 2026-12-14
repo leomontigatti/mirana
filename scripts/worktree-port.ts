@@ -9,7 +9,8 @@ import { loadEnv } from "vite-plus";
 // A worktree's own dev server port, so concurrent sessions' dev servers and
 // browser suites (`tests/e2e/environment.ts`, the port plus 10,000) never take
 // each other's. It lands in a gitignored `.env.local`, which `vp dev` loads
-// over the `.env`. `ensure` (run ahead of `pnpm dev`) writes it on first use;
+// over the `.env`, beside the fake WhatsApp channel `.env.example` turns on,
+// since a worktree starts with no `.env`. `ensure` (run ahead of `pnpm dev`) writes it on first use;
 // the main checkout keeps port 3000. `--print` (`pnpm dev:url`) prints the URL,
 // so nobody has to open `.env.local`, which agents are denied.
 
@@ -51,6 +52,10 @@ export function renderEnvLocal(port: number): string {
     "# Written by `pnpm dev` (scripts/worktree-port.ts): this worktree's own dev",
     "# port, loaded over the shared .env.",
     `PORT="${port}"`,
+    "",
+    "# underthing's channel answered inside the Worker (src/dev/fake-channel.ts), as",
+    "# .env.example sets it: a worktree has no .env of its own.",
+    'WHATSAPP_FAKE_CHANNEL="true"',
     "",
   ].join("\n");
 }

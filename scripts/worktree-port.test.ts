@@ -2,6 +2,7 @@ import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 
+import { loadEnv } from "vite-plus";
 import { describe, expect, it } from "vite-plus/test";
 
 import { choosePort, devPort, parseEnvPort, renderEnvLocal } from "./worktree-port.ts";
@@ -25,6 +26,13 @@ describe("choosePort", () => {
 describe("renderEnvLocal / parseEnvPort", () => {
   it("writes a file whose port reads back", () => {
     expect(parseEnvPort(renderEnvLocal(5321))).toBe(5321);
+  });
+
+  it("turns the fake WhatsApp channel on, so a new worktree's server sends with no .env", () => {
+    const root = mkdtempSync(path.join(tmpdir(), "worktree-port-"));
+    writeFileSync(path.join(root, ".env.local"), renderEnvLocal(5321));
+
+    expect(loadEnv("development", root, "").WHATSAPP_FAKE_CHANNEL).toBe("true");
   });
 
   it("reads no port from a file without one", () => {
