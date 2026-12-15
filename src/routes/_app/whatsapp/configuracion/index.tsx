@@ -1,9 +1,17 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import * as z from "zod";
 
 import { RefusalMessage } from "#/components/admin-form.tsx";
+import { PrototypeSwitcher } from "#/components/prototype-switcher.tsx";
 import { templateRefusalMessages } from "#/lib/whatsapp-template-copy.ts";
 import { getWhatsappSettings } from "#/server/whatsapp.functions.ts";
 
+import {
+  ChecklistVariant,
+  StubPanel,
+  useStubs,
+  variants,
+} from "#/routes/_app/whatsapp/configuracion/-checklist-prototype.tsx";
 import { CommunicationRulesSection } from "#/routes/_app/whatsapp/configuracion/-communication-rules.tsx";
 import { HandoffContactsSection } from "#/routes/_app/whatsapp/configuracion/-handoff-contacts.tsx";
 import { MessagesSection } from "#/routes/_app/whatsapp/configuracion/-messages.tsx";
@@ -13,23 +21,35 @@ import { SandboxSection } from "#/routes/_app/whatsapp/configuracion/-sandbox.ts
 
 export const Route = createFileRoute("/_app/whatsapp/configuracion/")({
   head: () => ({ meta: [{ title: "Configuración · mirana" }] }),
+  // PROTOTYPE (#598): which checklist variant shows.
+  validateSearch: z.object({ variant: z.enum(["A", "B", "C"]).optional().catch(undefined) }),
   loader: () => getWhatsappSettings(),
   component: WhatsappSettings,
 });
 
 function WhatsappSettings() {
   const settings = Route.useLoaderData();
+  const { variant = "A" } = Route.useSearch();
+  const navigate = useNavigate({ from: Route.fullPath });
+  const [stubs, setStubs] = useStubs();
   if (!settings.ok) {
     return <RefusalMessage message={templateRefusalMessages[settings.reason]} />;
   }
   return (
     <div className="flex flex-col gap-6">
+      <StubPanel stubs={stubs} onChange={setStubs} />
+      <ChecklistVariant variant={variant} stubs={stubs} />
       <NumberSection settings={settings} />
       <CommunicationRulesSection settings={settings} />
       <HandoffContactsSection settings={settings} />
       <ReturnTimeSection settings={settings} />
       <MessagesSection settings={settings} />
       <SandboxSection />
+      <PrototypeSwitcher
+        variants={variants}
+        current={variant}
+        onChange={(key) => void navigate({ search: { variant: key }, replace: true })}
+      />
     </div>
   );
 }
