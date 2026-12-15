@@ -255,7 +255,13 @@ duration is a step of shadcn's scale, on Tailwind's easings and `tw-animate-css`
   password, opens a dialog.
 - **A page of settings is `RecordSection`s**, one per setting, each showing its values; its
   `Editar` opens that setting's own form page, saved apart from the rest, and a section that
-  leads elsewhere has that link as its action (`Probar`): `/whatsapp/configuracion`.
+  leads elsewhere has that link as its action (`Probar`): `/whatsapp/configuracion`. Its first
+  section bends this ([#598](https://github.com/leomontigatti/mirana/issues/598#issuecomment-7742908319)):
+  `Estado del asistente` is an `Accordion`, one item per requirement, open while it is not met,
+  each a sentence on what happens meanwhile and then `Ver prestaciones, personal y horarios.`,
+  only the page names linked, underlined, turning `primary` on hover, as shadcn's `item` links
+  its description. The number's details and its button sit in the number's item, and the handoff
+  contacts have no section of their own: their item links to their page.
 - **A record's page is its edit form**, the model being an insurer's
   (`/obras-sociales/$insurerId`); detail pages move to it one by one. The list's name opens it: no detail page, no `Editar`. Its fields are
   the create's, in the same order, so a create and an edit look alike.

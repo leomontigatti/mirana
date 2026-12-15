@@ -4,10 +4,9 @@ import { RefusalMessage } from "#/components/admin-form.tsx";
 import { templateRefusalMessages } from "#/lib/whatsapp-template-copy.ts";
 import { getWhatsappSettings } from "#/server/whatsapp.functions.ts";
 
+import { AssistantStatus } from "#/routes/_app/whatsapp/configuracion/-assistant-status.tsx";
 import { CommunicationRulesSection } from "#/routes/_app/whatsapp/configuracion/-communication-rules.tsx";
-import { HandoffContactsSection } from "#/routes/_app/whatsapp/configuracion/-handoff-contacts.tsx";
 import { MessagesSection } from "#/routes/_app/whatsapp/configuracion/-messages.tsx";
-import { NumberSection } from "#/routes/_app/whatsapp/configuracion/-number.tsx";
 import { ReturnTimeSection } from "#/routes/_app/whatsapp/configuracion/-return-time.tsx";
 import { SandboxSection } from "#/routes/_app/whatsapp/configuracion/-sandbox.tsx";
 
@@ -24,9 +23,8 @@ function WhatsappSettings() {
   }
   return (
     <div className="flex flex-col gap-6">
-      <NumberSection settings={settings} />
+      <AssistantStatus settings={settings} />
       <CommunicationRulesSection settings={settings} />
-      <HandoffContactsSection settings={settings} />
       <ReturnTimeSection settings={settings} />
       <MessagesSection settings={settings} />
       <SandboxSection />

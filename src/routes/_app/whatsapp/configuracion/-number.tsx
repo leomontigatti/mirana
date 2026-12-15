@@ -2,7 +2,7 @@ import { useCallback, useState } from "react";
 
 import { useFormAction } from "#/components/admin-form.tsx";
 import { ConfirmDialog } from "#/components/confirm-dialog.tsx";
-import { Detail, RecordSection } from "#/components/record-section.tsx";
+import { Detail } from "#/components/record-section.tsx";
 import { Alert, AlertDescription, AlertTitle } from "#/components/ui/alert.tsx";
 import { Badge } from "#/components/ui/badge.tsx";
 import { Button } from "#/components/ui/button.tsx";
@@ -148,6 +148,10 @@ function useConnect(signup: Signup | null) {
   return { action, connect, loadAhead };
 }
 
+/**
+ * The number's details, notices and the button that connects or disconnects
+ * it, with no card: it shows inside the number's item of the assistant's status.
+ */
 export function NumberSection({ settings }: { settings: Settings }) {
   const { connection, signup } = settings;
   const connected = connection?.state === "connected";
@@ -163,39 +167,26 @@ export function NumberSection({ settings }: { settings: Settings }) {
   }
 
   return (
-    <RecordSection
-      title="Número"
-      action={
-        connected ? (
-          <Button variant="outline" disabled={action.pending} onClick={() => setConfirming(true)}>
-            Desconectar
-          </Button>
-        ) : (
-          <Button
-            ref={loadAhead}
-            disabled={!signup || !mode || action.pending}
-            onClick={() => mode && void connect(mode)}
-          >
-            {action.pending && <Spinner data-icon="inline-start" aria-hidden />}
-            {connection ? "Conectar de nuevo" : "Conectar número"}
-          </Button>
-        )
-      }
-    >
-      <div className="flex flex-col gap-4">
+    <div className="flex flex-col gap-4 sm:flex-row sm:items-start">
+      <div className="flex flex-1 flex-col gap-4">
         <ConnectionNotices connection={connection} canSignUp={Boolean(signup) || connected} />
         {!connected && signup && (
           <ModeChoice mode={mode} onChange={setMode} disabled={action.pending} />
         )}
-        {settings.hold && <HoldNotice hold={settings.hold} />}
-        {action.error && (
-          <Alert variant="destructive">
-            <AlertTitle>No se pudo cambiar el número</AlertTitle>
-            <AlertDescription>{action.error}</AlertDescription>
-          </Alert>
-        )}
-        {connection && <ConnectionDetails connection={connection} />}
+        <NumberState settings={settings} error={action.error} />
       </div>
+      {connected ? (
+        <Button variant="outline" disabled={action.pending} onClick={() => setConfirming(true)}>
+          Desconectar
+        </Button>
+      ) : (
+        <ConnectButton
+          buttonRef={loadAhead}
+          label={connection ? "Conectar de nuevo" : "Conectar número"}
+          pending={action.pending}
+          onConnect={signup && mode ? () => void connect(mode) : null}
+        />
+      )}
       <ConfirmDialog
         open={confirming}
         onOpenChange={setConfirming}
@@ -204,7 +195,42 @@ export function NumberSection({ settings }: { settings: Settings }) {
         confirmLabel="Desconectar"
         onConfirm={() => void action.run(() => disconnectWhatsapp())}
       />
-    </RecordSection>
+    </div>
+  );
+}
+
+/** Meta's hold on the number, the change that failed, and the connection's details. */
+function NumberState({ settings, error }: { settings: Settings; error: string | null }) {
+  return (
+    <>
+      {settings.hold && <HoldNotice hold={settings.hold} />}
+      {error && (
+        <Alert variant="destructive">
+          <AlertTitle>No se pudo cambiar el número</AlertTitle>
+          <AlertDescription>{error}</AlertDescription>
+        </Alert>
+      )}
+      {settings.connection && <ConnectionDetails connection={settings.connection} />}
+    </>
+  );
+}
+
+/** Opens Meta's signup; disabled while no signup or mode lets it, or while a change runs. */
+function ConnectButton(props: {
+  buttonRef: (button: HTMLButtonElement | null) => void;
+  label: string;
+  pending: boolean;
+  onConnect: (() => void) | null;
+}) {
+  return (
+    <Button
+      ref={props.buttonRef}
+      disabled={!props.onConnect || props.pending}
+      onClick={() => props.onConnect?.()}
+    >
+      {props.pending && <Spinner data-icon="inline-start" aria-hidden />}
+      {props.label}
+    </Button>
   );
 }
 

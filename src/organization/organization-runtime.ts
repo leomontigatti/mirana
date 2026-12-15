@@ -4,6 +4,7 @@ import { errorClass, log } from "#/lib/log.ts";
 import { fakeModel, fakesModel } from "#/dev/fake-model.ts";
 import { accountsFor } from "#/organization/accounts.ts";
 import { assistantTurnsJob } from "#/organization/assistant.ts";
+import { assistantSetupJob } from "#/organization/assistant-readiness.ts";
 import { conversationReturnsJob } from "#/organization/conversation-holds.ts";
 import { handoffRemindersJob } from "#/organization/handoff-countdown.ts";
 import { lateRepliesJob } from "#/organization/late-replies.ts";
@@ -44,6 +45,7 @@ const jobs: readonly Job[] = [
   // After the turns, which can open handoffs and hold patients for an opt-out.
   handoffRemindersJob,
   optOutRemindersJob,
+  assistantSetupJob,
   rejectedWebhookEventsJob,
 ];
 

@@ -196,16 +196,21 @@ export class WhatsappNumber implements ChannelCustomer {
   /**
    * The tokens Meta refused and the number's leavings and returns, in one
    * transaction; the changes applied are counted once it commits, so an answer
-   * to a call made before them is known to be older.
+   * to a call made before them is known to be older. Says whether it brought
+   * the number back connected, which tells the admins what the assistant misses (#598).
    */
   storeConnectionEvents(refused: readonly RefusedToken[], changes: readonly ConnectionChange[]) {
     const applied = this.#database.transaction((tx) => {
       for (const one of refused) {
         failRefusedConnection(tx, one);
       }
-      return changes.filter((change) => storeConnectionChange(tx, change)).length;
+      return changes.filter((change) => storeConnectionChange(tx, change));
     });
-    this.#changesApplied += applied;
+    this.#changesApplied += applied.length;
+    return (
+      applied.some((change) => change.kind === "accountReconnected") &&
+      this.#row()?.state === "connected"
+    );
   }
 
   heldConnection() {
