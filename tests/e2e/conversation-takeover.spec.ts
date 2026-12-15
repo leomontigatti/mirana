@@ -25,7 +25,7 @@ test("takes a conversation over, replies under one's name, and gives it back", a
   await page.getByLabel("Respuesta").fill(reply);
   await page.getByRole("button", { name: "Enviar" }).click();
 
-  const chat = page.getByRole("group", { name: "Mensajes" });
+  const chat = page.getByRole("region", { name: "Mensajes" });
   await expect(chat).toContainText(reply);
   await expect(chat).toContainText(people.receptionist.name);
   await expect(page.getByLabel("Respuesta")).toHaveValue("");

@@ -1,21 +1,25 @@
 import { useState } from "react";
 
+import { Alert, AlertAction, AlertDescription, AlertTitle } from "#/components/ui/alert.tsx";
 import { Button } from "#/components/ui/button.tsx";
 import { Spinner } from "#/components/ui/spinner.tsx";
 import { formatDateTime } from "#/lib/dates.ts";
 import { practiceTimeZone } from "#/lib/dates.ts";
 import { useRefresh } from "#/hooks/use-refresh.ts";
+import type { ConversationSummary } from "#/organization/inbox.ts";
 import type { ShownOptOut } from "#/organization/opt-out-holds.ts";
 import { submitOptOutDecision } from "#/server/patients.functions.ts";
 
+import { namedByHeader } from "#/routes/_app/conversaciones/-labels.ts";
 import { useInboxAction } from "#/routes/_app/conversaciones/-messages.tsx";
 
 // An opt-out decided where it was said (docs/domain/patients.md § WhatsApp
-// consent): under the patient's reply that looked like one, a row for each
-// patient it held, with turning their WhatsApp consent off or keeping it, for
+// consent): under the patient's reply that looked like one, a `warning` alert
+// as wide as the chat for each patient it held, named unless the header names
+// that patient alone, with turning their WhatsApp consent off or keeping it, for
 // whoever reads the conversation, since every reader may change consent. Once
-// decided, here or on the patient's record, the row is a muted line saying who
-// decided what, and when.
+// decided, here or on the patient's record, the alert is a muted line saying
+// who decided what, and when.
 
 const refusals = {
   unauthenticated: "Tu sesión terminó. Ingresá de nuevo.",
@@ -27,7 +31,14 @@ const refusals = {
 };
 
 /** The opt-out's rows under the patient's message: the held patients' to decide, then the decided lines. */
-export function OptOutRows({ optOuts }: { optOuts: ShownOptOut[] }) {
+export function OptOutRows({
+  optOuts,
+  patients,
+}: {
+  optOuts: ShownOptOut[];
+  /** The patients the conversation's header names. */
+  patients: ConversationSummary["patients"];
+}) {
   const refresh = useRefresh();
   const action = useInboxAction(refusals);
   // The button saving, which shows the spinner while every button waits.
@@ -60,28 +71,25 @@ export function OptOutRows({ optOuts }: { optOuts: ShownOptOut[] }) {
 
   return (
     <>
-      {pending.length > 0 && (
-        <div className="bg-card flex w-full max-w-md flex-col gap-2 rounded-lg border px-3 py-2 text-sm">
-          <p className="text-muted-foreground text-xs">
-            Parece un pedido de baja. Sus recordatorios y avisos esperan hasta que decidas.
-          </p>
-          {pending.map((one) => (
-            <div key={one.patient.id} className="flex flex-wrap items-center gap-2">
-              <span className="min-w-0 flex-1 basis-40 font-medium">{one.patient.name}</span>
-              {/* The two wrap together, under the name when the row is narrow. */}
-              <div className="flex gap-2">
-                {button(one, false, "Dejar de enviar")}
-                {button(one, true, "Seguir enviando")}
-              </div>
-            </div>
-          ))}
-        </div>
-      )}
+      {pending.map((one) => (
+        <Alert key={one.patient.id} variant="warning" className="w-full">
+          <AlertTitle>
+            {namedByHeader({ patients }, one.patient.id)
+              ? "Parece un pedido de baja"
+              : `Parece un pedido de baja de ${one.patient.name}`}
+          </AlertTitle>
+          <AlertDescription>Sus recordatorios y avisos esperan hasta que decidas.</AlertDescription>
+          <AlertAction>
+            {button(one, false, "Dejar de enviar")}
+            {button(one, true, "Seguir enviando")}
+          </AlertAction>
+        </Alert>
+      ))}
       {optOuts.map(
         (one) =>
           one.decision && (
             <p key={one.patient.id} className="text-muted-foreground text-xs">
-              {`${one.decision.by} decidió ${one.decision.kept ? "seguir enviando" : "dejar de enviar"} a ${one.patient.name} · ${formatDateTime(one.decision.at, practiceTimeZone)}`}
+              {`${one.decision.by} decidió ${one.decision.kept ? "seguir enviando" : "dejar de enviar"}${namedByHeader({ patients }, one.patient.id) ? "" : ` a ${one.patient.name}`} · ${formatDateTime(one.decision.at, practiceTimeZone)}`}
             </p>
           ),
       )}
@@ -97,7 +105,7 @@ function DecisionButton(props: {
   children: string;
 }) {
   return (
-    <Button variant="outline" size="sm" disabled={props.disabled} onClick={props.onClick}>
+    <Button variant="link" size="sm" disabled={props.disabled} onClick={props.onClick}>
       {props.saving && <Spinner data-icon="inline-start" aria-hidden />}
       {props.children}
     </Button>
