@@ -19,6 +19,37 @@ connection, the number's messaging limit and each template's approval
 ([messages.md](./messages.md#when-meta-limits-the-number)), and how many of the
 messages Meta bills went this month ([costs](#costs)).
 
+## What it can do
+
+The WhatsApp settings open on what the assistant can do today and what blocks the
+rest (`Estado del asistente`), each requirement checked from the organization's
+data, never ticked by an admin. A requirement not met warns: nothing blocks
+connecting a number, and the assistant works meanwhile as the requirement says.
+
+- **The number** is connected.
+- **The assistant** is available: its model has its key. When it has none, the
+  messages wait unread for reception ([the conversation window](#the-conversation-window))
+  and the admin is asked to write to mirana; nothing names the key.
+- **The handoff contacts**: not met while no active practitioner keeps clinical
+  records, since health questions then go to the admins; met in part while no
+  contact is picked, since handoffs then go where [Handoff](#handoff) says.
+- **Booking by WhatsApp**: met while every medical service patients can book by
+  WhatsApp, of a practitioner who practises, is the practitioner's who has a
+  schedule the assistant can offer times from (running within its 60 days ahead,
+  in an active room and office); in part while one is of a practitioner who has
+  none; not
+  met while none can be booked. A request for one that cannot is handed off.
+- **The templates**: not met while Meta has not approved the event templates the
+  outbox sends (`turno_movido`, `turno_no_disponible`, `reabrir_conversacion`);
+  in part while one an active medical service picks waits for approval
+  ([messages.md](./messages.md#to-patients)). A number shared with the WhatsApp Business
+  app is checked the same: only a reply typed on the phone needs no reopen template.
+
+When an admin connects a number, or Meta brings back one it took away, and a
+requirement is not met, every active admin is told ([messages.md](./messages.md#to-staff)). A day after, while one is still
+not met, the notification comes back unread and new, and an admin who joined since
+gets it; once every requirement is met, or no number is connected, it is resolved.
+
 ## For patients
 
 In the first release:

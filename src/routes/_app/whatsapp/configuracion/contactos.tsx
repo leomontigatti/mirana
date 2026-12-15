@@ -7,7 +7,6 @@ import { handoffContactsSchema } from "#/lib/handoff-contacts.ts";
 import type { HandoffContactCandidate } from "#/organization/handoff-contacts.ts";
 import { getHandoffContacts, saveHandoffContacts } from "#/server/whatsapp.functions.ts";
 
-import { keepsRecordsLabel } from "#/routes/_app/whatsapp/configuracion/-handoff-contacts.tsx";
 import { fixedCrumbs } from "#/components/app-breadcrumbs.tsx";
 
 export const Route = createFileRoute("/_app/whatsapp/configuracion/contactos")({
@@ -16,6 +15,8 @@ export const Route = createFileRoute("/_app/whatsapp/configuracion/contactos")({
   staticData: { crumbs: fixedCrumbs("Contactos de derivación") },
   component: EditHandoffContacts,
 });
+
+const keepsRecordsLabel = "Lleva historias clínicas";
 
 const noClinicalContact = "Elegí al menos un profesional que lleve historias clínicas.";
 

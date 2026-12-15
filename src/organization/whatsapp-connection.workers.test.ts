@@ -259,10 +259,10 @@ describe("connecting the organization's number", () => {
     await organization.deliverChannelEvents([{ ...restricted, at: Date.now() + 1000 }]);
 
     const listed = expectOk(await organization.listNotifications(adminCaller));
-    expect(listed.notifications.map((one) => one.kind)).toEqual([
-      "numberOtherRestricted",
-      "numberOtherRestricted",
-    ]);
+    // Meta's warnings only: connecting also tells the admins what the assistant misses (#598).
+    expect(
+      listed.notifications.map((one) => one.kind).filter((kind) => kind !== "assistantSetup"),
+    ).toEqual(["numberOtherRestricted", "numberOtherRestricted"]);
   });
 
   it("refuses while the channel misses a signup setting, and logs it", async () => {
@@ -607,8 +607,11 @@ describe("the number leaving the channel (ADR-0020 § Connecting and disconnecti
     expectOk(await organization.deliverChannelEvents(events));
   }
 
+  /** The admin's notifications of Meta's warnings: connecting also tells what the assistant misses (#598). */
   async function notifications() {
-    return expectOk(await organization.listNotifications(adminCaller)).notifications;
+    return expectOk(await organization.listNotifications(adminCaller)).notifications.filter(
+      (one) => one.kind !== "assistantSetup",
+    );
   }
 
   it("disconnects the number Meta removed, tells the admins why, and sends nothing", async () => {

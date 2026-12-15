@@ -19,7 +19,7 @@ import { medicalService, practitioner } from "#/organization/schema.ts";
 // (`moves.ts`).
 
 /** How far ahead the times offered reach, with no setting. */
-const bookingWindowMs = 60 * 24 * 60 * 60_000;
+export const bookingWindowMs = 60 * 24 * 60 * 60_000;
 
 /** How many times one call returns: the few nearest to what the patient prefers. */
 const timesPerCall = 5;

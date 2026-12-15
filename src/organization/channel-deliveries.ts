@@ -59,8 +59,8 @@ export async function storeChannelEvents(
     storeWhatsappEvents(database, { ...noEvents, statuses: ofEchoes });
   }
   applyWaitingChanges(database);
-  if (refusedTokens.length > 0 || connectionChanges.length > 0) {
+  const reconnected =
+    (refusedTokens.length > 0 || connectionChanges.length > 0) &&
     number.storeConnectionEvents(refusedTokens, connectionChanges);
-  }
-  return { ok: true } as const;
+  return { ok: true, reconnected } as const;
 }

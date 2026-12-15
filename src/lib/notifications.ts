@@ -31,6 +31,8 @@ export const notificationKinds = [
   "appointmentCancelled",
   /** The assistant booked an appointment with the practitioner in a conversation. */
   "appointmentBooked",
+  /** A number is connected and the assistant still misses something it needs (`src/organization/assistant-readiness.ts`). */
+  "assistantSetup",
 ] as const;
 
 export type NotificationKind = (typeof notificationKinds)[number];

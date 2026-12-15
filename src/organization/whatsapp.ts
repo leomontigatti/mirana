@@ -1,3 +1,5 @@
+import type { AssistantModel } from "#/organization/assistant-model.ts";
+import { assistantReadiness } from "#/organization/assistant-readiness.ts";
 import { currentCommunicationRules } from "#/organization/communication-rules.ts";
 import { returnAfterHours } from "#/organization/personal-replies.ts";
 import { listHandoffContacts } from "#/organization/handoff-contacts.ts";
@@ -19,12 +21,14 @@ import { listTemplates } from "#/organization/templates.ts";
  * on it if any, and what Embedded Signup launches with (`null` while the channel misses a setting),
  * the templates with the setting that keeps them from being submitted, the assistant's
  * communication rules, the members who may be handoff contacts, the return
- * time, the handoff reminders and the month's WhatsApp messages.
+ * time, the handoff reminders, the month's WhatsApp messages, and what the
+ * assistant can do and what blocks the rest.
  */
 export async function getWhatsappSettings(
   database: Database,
   cloud: WhatsappCloud,
   number: WhatsappNumber,
+  model: Pick<AssistantModel, "missingSetting">,
 ) {
   const signup = await number.launch();
   const { missing: templateMissing, templates } = listTemplates(database, cloud);
@@ -41,5 +45,6 @@ export async function getWhatsappSettings(
     returnAfterHours: returnAfterHours(database),
     messages: monthMessages(database),
     businessAccountId: cloud.businessAccountId(),
+    assistant: assistantReadiness(database, model),
   } as const;
 }
