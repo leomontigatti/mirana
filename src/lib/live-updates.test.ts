@@ -1,5 +1,5 @@
-import { QueryClient } from "@tanstack/react-query";
-import { describe, expect, it } from "vite-plus/test";
+import { QueryClient, QueryObserver } from "@tanstack/react-query";
+import { describe, expect, it, vi } from "vite-plus/test";
 
 import {
   invalidateLiveQueries,
@@ -7,6 +7,7 @@ import {
   liveKey,
   liveMessageTopics,
   liveTopics,
+  readOnVisit,
   reconnectDelayMs,
   topicsToRefresh,
 } from "#/lib/live-updates.ts";
@@ -88,6 +89,87 @@ describe("what the browser reads again", () => {
 
     expect(reads).toBe(2);
     expect(queryClient.getQueryData(key)).toBe(2);
+  });
+
+  it("includes an observed query's first read, which a signal cannot restart, so its answer is read again", async () => {
+    const queryClient = new QueryClient();
+    const key = liveKey("inbox", viewer, "search");
+    const releases: (() => void)[] = [];
+    let reads = 0;
+    const queryFn = () =>
+      new Promise<number>((resolve) => {
+        reads += 1;
+        const read = reads;
+        releases.push(() => resolve(read));
+      });
+    const observer = new QueryObserver(queryClient, {
+      queryKey: key,
+      queryFn,
+      staleTime: Infinity,
+    });
+    const unsubscribe = observer.subscribe(() => undefined);
+
+    const signalled = invalidateTopic(queryClient, "inbox");
+    releases.splice(0).forEach((release) => release());
+    await vi.waitFor(() => expect(reads).toBe(2));
+    releases.splice(0).forEach((release) => release());
+    await signalled;
+    await vi.waitFor(() => expect(queryClient.getQueryData(key)).toBe(2));
+    unsubscribe();
+  });
+  it("reads a query again once after its first read, however many signals came during it", async () => {
+    const queryClient = new QueryClient();
+    const key = liveKey("inbox", viewer, "search");
+    const releases: (() => void)[] = [];
+    let reads = 0;
+    const queryFn = () =>
+      new Promise<number>((resolve) => {
+        reads += 1;
+        const read = reads;
+        releases.push(() => resolve(read));
+      });
+    const observer = new QueryObserver(queryClient, {
+      queryKey: key,
+      queryFn,
+      staleTime: Infinity,
+    });
+    const unsubscribe = observer.subscribe(() => undefined);
+
+    const signalled = [
+      invalidateTopic(queryClient, "inbox"),
+      invalidateTopic(queryClient, "inbox"),
+    ];
+    releases.splice(0).forEach((release) => release());
+    await vi.waitFor(() => expect(reads).toBeGreaterThan(1));
+    releases.splice(0).forEach((release) => release());
+    await Promise.all(signalled);
+    await vi.waitFor(() => expect(queryClient.getQueryState(key)?.fetchStatus).toBe("idle"));
+
+    expect(reads).toBe(2);
+    unsubscribe();
+  });
+});
+
+describe("a visit's read", () => {
+  it("does not join a read already in flight, whose answer may predate the visit", async () => {
+    const queryClient = new QueryClient();
+    const key = liveKey("notifications", viewer, "list");
+    const releases: (() => void)[] = [];
+    let reads = 0;
+    const queryFn = () =>
+      new Promise<number>((resolve) => {
+        reads += 1;
+        const read = reads;
+        releases.push(() => resolve(read));
+      });
+    const earlier = queryClient.fetchQuery({ queryKey: key, queryFn, staleTime: Infinity });
+    earlier.catch(() => undefined);
+
+    const visit = readOnVisit(queryClient, { queryKey: key, queryFn, staleTime: Infinity });
+    await vi.waitFor(() => expect(reads).toBe(2));
+    releases.splice(0).forEach((release) => release());
+
+    expect(await visit).toBe(2);
   });
 });
 

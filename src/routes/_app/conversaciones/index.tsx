@@ -11,10 +11,12 @@ import { EmptyState } from "#/components/empty-state.tsx";
 import type { FilterGroup } from "#/components/filter-groups.ts";
 import { useDebounced } from "#/hooks/use-debounced.ts";
 import { conversationPageSize } from "#/lib/whatsapp-messages.ts";
-import { findConversations } from "#/server/inbox.functions.ts";
 import type { ConversationSummary } from "#/organization/inbox.ts";
 
-import { conversationListQuery } from "#/routes/_app/conversaciones/-inbox-queries.ts";
+import {
+  conversationListQuery,
+  conversationSearchQuery,
+} from "#/routes/_app/conversaciones/-inbox-queries.ts";
 import {
   messageText,
   messageTime,
@@ -120,8 +122,7 @@ function useConversationSearch(typed: string, withHandoff: boolean) {
   const { viewer } = Route.useRouteContext();
   const asked = useDebounced(typed.trim(), searchDelay);
   const answer = useQuery({
-    queryKey: ["conversation-search", viewer.organizationId, viewer.userId, asked, withHandoff],
-    queryFn: () => findConversations({ data: { query: asked, withHandoff } }),
+    ...conversationSearchQuery(viewer, { query: asked, withHandoff }),
     enabled: asked !== "",
   });
   const searching = typed.trim() !== "";

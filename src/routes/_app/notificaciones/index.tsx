@@ -1,21 +1,21 @@
 import { BellIcon } from "lucide-react";
+import { useSuspenseQuery } from "@tanstack/react-query";
 import { Link, createFileRoute, useRouter } from "@tanstack/react-router";
 import { cn } from "cn";
 import { useState } from "react";
 
 import { RefusalMessage } from "#/components/admin-form.tsx";
 import { EmptyState } from "#/components/empty-state.tsx";
+import { notificationListQuery } from "#/components/live-queries.ts";
 import { serverAnswer, shownPath } from "#/components/save-failure.ts";
 import { Badge } from "#/components/ui/badge.tsx";
 import { Button } from "#/components/ui/button.tsx";
 import { Spinner } from "#/components/ui/spinner.tsx";
 import { toast } from "#/components/ui/toast.tsx";
 import { useRefresh } from "#/hooks/use-refresh.ts";
-import {
-  getNotifications,
-  markNotificationRead,
-  markNotificationUnread,
-} from "#/server/notifications.functions.ts";
+import { readOnVisit } from "#/lib/live-updates.ts";
+import type { getNotifications } from "#/server/notifications.functions.ts";
+import { markNotificationRead, markNotificationUnread } from "#/server/notifications.functions.ts";
 
 import {
   localTime,
@@ -41,7 +41,11 @@ import {
 
 export const Route = createFileRoute("/_app/notificaciones/")({
   head: () => ({ meta: [{ title: "Notificaciones · mirana" }] }),
-  loader: () => getNotifications(),
+  // Read on each visit too: a notification shows its appointment's current
+  // time, which a reschedule changes with no signal on `notifications`.
+  loader: async ({ context }) => {
+    await readOnVisit(context.queryClient, notificationListQuery(context.viewer));
+  },
   component: NotificationList,
 });
 
@@ -89,7 +93,8 @@ function useMarkRead() {
 }
 
 function NotificationList() {
-  const result = Route.useLoaderData();
+  const { viewer } = Route.useRouteContext();
+  const { data: result } = useSuspenseQuery(notificationListQuery(viewer));
   const { marking, mark } = useMarkRead();
 
   if (!result.ok) {

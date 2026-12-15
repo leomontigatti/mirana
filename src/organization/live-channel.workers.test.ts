@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test"
 import { accessChangedCode, liveCallerHeader } from "#/organization/live-channel.ts";
 import { openLiveSocket } from "#/organization/live-channel.test-support.ts";
 import { notification } from "#/organization/schema.ts";
+import { handoff } from "#/organization/whatsapp-schema.ts";
 import {
   addMember,
   addRefusedAdmin,
@@ -221,6 +222,31 @@ describe("a socket opened as an active member", () => {
     );
 
     expect(await admin.next()).toEqual(["notifications"]);
+  });
+
+  it("hears notifications when a handoff's held reply is dropped, which writes no notification", async () => {
+    expectOk(await patientWrites("Hola"));
+    const [conversation] = expectOk(
+      await world.organization.listConversations(world.receptionist, {}),
+    ).conversations;
+    const [held] = await inStorage(world.organization, (database) =>
+      database
+        .insert(handoff)
+        .values({
+          conversationId: conversation!.id,
+          reason: "patientAsked",
+          forPractitioner: false,
+          heldReply: "Ya te confirmo el turno.",
+          heldBecause: "internals",
+        })
+        .returning({ id: handoff.id })
+        .all(),
+    );
+    const admin = await openLiveSocket(world.organization, adminCaller);
+
+    expectOk(await world.organization.dropHeldReply(world.receptionist, { handoffId: held!.id }));
+
+    expect(await admin.next()).toContain("notifications");
   });
 
   it("hears nothing after a call that only reads", async () => {

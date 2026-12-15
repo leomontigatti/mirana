@@ -3,7 +3,7 @@ import { queryOptions } from "@tanstack/react-query";
 import { liveKey } from "#/lib/live-updates.ts";
 import type { LiveViewer } from "#/lib/live-updates.ts";
 import { getToRescheduleCount } from "#/server/appointments.functions.ts";
-import { getUnreadNotificationCount } from "#/server/notifications.functions.ts";
+import { getNotifications, getUnreadNotificationCount } from "#/server/notifications.functions.ts";
 
 // The live queries (docs/adr/0016-live-updates-by-signal.md): read through the server
 // functions a loader would call, and read again only when a signal or a save
@@ -36,6 +36,15 @@ export function unreadNotificationCountQuery(viewer: LiveViewer) {
       const result = await getUnreadNotificationCount();
       return result.ok ? result.count : 0;
     },
+    staleTime: Infinity,
+  });
+}
+
+/** The member's notifications, as the notifications page lists them. */
+export function notificationListQuery(viewer: LiveViewer) {
+  return queryOptions({
+    queryKey: liveKey("notifications", viewer, "list"),
+    queryFn: () => getNotifications(),
     staleTime: Infinity,
   });
 }

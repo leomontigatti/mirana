@@ -15,10 +15,19 @@ const patientNumber = "5493514777001";
 const firstText = "Hola, ¿tienen turno para el viernes?";
 const heldNumber = "5493514777002";
 const secondText = "Y también el sábado, si hay lugar";
+const searchedNumber = "5493514777003";
 
-/** A patient's text message, delivered to the dev organization as the channel delivers it. */
-async function patientWrites(request: APIRequestContext, text: string, number = patientNumber) {
+/**
+ * A patient's text message, delivered to the dev organization as the channel delivers it; with
+ * `number` null, from a user Meta names by no phone, whom reception is handed at once.
+ */
+async function patientWrites(
+  request: APIRequestContext,
+  text: string,
+  number: string | null = patientNumber,
+) {
   const whatsappId = `wamid.live-inbox-${crypto.randomUUID()}`;
+  const userId = `AR.live-inbox-${crypto.randomUUID()}`;
   const response = await request.post("/api/fake-channel", {
     data: {
       contractVersion: 1,
@@ -28,13 +37,16 @@ async function patientWrites(request: APIRequestContext, text: string, number = 
         {
           kind: "message",
           whatsappId,
-          from: { phone: `+${number}`, userId: null, username: null },
+          from:
+            number === null
+              ? { phone: null, userId, username: null }
+              : { phone: `+${number}`, userId: null, username: null },
           profileName: "Laura",
           sentAt: Date.now(),
           type: "text",
           text,
           payload: JSON.stringify({
-            from: number,
+            from: number ?? userId,
             id: whatsappId,
             type: "text",
             text: { body: text },
@@ -107,5 +119,36 @@ test("keeps what a member typed when a colleague replies, and asks before replyi
 
   await expect(chat).toContainText(reply);
   await expect(whoAnswers).toContainText(`Tomada por ${people.receptionist.name}`);
+  await admin.context().close();
+});
+
+test("a patient's message shows in a member's open search results", async ({ page, request }) => {
+  await patientWrites(request, firstText, searchedNumber);
+  await visit(page, "/conversaciones");
+  const lastDigits = searchedNumber.slice(-4);
+  await page.getByRole("textbox", { name: "Buscar conversación" }).fill(lastDigits);
+  const row = page.getByRole("row").filter({ hasText: new RegExp(lastDigits, "u") });
+  await expect(row).toContainText(firstText);
+
+  await patientWrites(request, secondText, searchedNumber);
+
+  await expect(row).toContainText(secondText);
+});
+
+test("a handoff to reception shows on an open notifications page of a member it goes to", async ({
+  browser,
+  request,
+}) => {
+  // The dev organization names no handoff contact, so a handoff to reception goes to the admins.
+  const admin = await pageAs(browser, "admin");
+  await visit(admin, "/notificaciones");
+  const handoffs = admin
+    .getByRole("listitem")
+    .filter({ hasText: "Te derivaron una conversación de WhatsApp" });
+  const before = await handoffs.count();
+
+  await patientWrites(request, firstText, null);
+
+  await expect.poll(() => handoffs.count()).toBeGreaterThan(before);
   await admin.context().close();
 });

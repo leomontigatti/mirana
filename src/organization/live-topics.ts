@@ -67,7 +67,9 @@ const schedulingTables: readonly SQLiteTable[] = [
 const topicTables: Record<LiveTopic, readonly SQLiteTable[]> = {
   calendar: schedulingTables,
   toReschedule: schedulingTables,
-  notifications: [notification],
+  // A handoff's notification reads the handoff's state, such as a held reply
+  // dropped, which changes with no write to its notification.
+  notifications: [handoff, notification],
   inbox: [
     conversation,
     conversationPatient,
