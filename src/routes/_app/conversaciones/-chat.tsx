@@ -54,8 +54,8 @@ export function ConversationChat(props: {
   patientInitials: string | null;
   /** The message a link pointed at, such as an opt-out's notification. */
   highlighted?: string;
-  /** What sits under the chat, in the card's footer: the reply's box. */
-  footer: ReactNode;
+  /** What sits under the chat, in the card's footer: the reply's box, told how to show a reply that went. */
+  footer: (showNewest: () => void) => ReactNode;
 }) {
   // The day `Hoy` names, read once: a page left open past midnight keeps its labels until it reloads.
   const [now] = useState(() => Date.now());
@@ -78,9 +78,9 @@ export function ConversationChat(props: {
   };
   return (
     // The page bounds its height: it grows into what the screen leaves it (`$conversationId.tsx`).
-    <Card className="min-h-96 grow basis-0">
-      <div className="min-h-0 flex-1 overflow-hidden px-4">
-        <MessageScrollerProvider defaultScrollPosition="end" autoScroll>
+    <MessageScrollerProvider defaultScrollPosition="end" autoScroll>
+      <Card className="min-h-96 grow basis-0">
+        <div className="min-h-0 flex-1 overflow-hidden px-4">
           <MessageScroller>
             <ChatViewport
               day={(visible) => floatingDay(days, visible)}
@@ -107,11 +107,24 @@ export function ConversationChat(props: {
             </ChatViewport>
             <MessageScrollerButton aria-label="Ir al último mensaje" />
           </MessageScroller>
-        </MessageScrollerProvider>
-      </div>
-      {/* Gone while the footer shows nothing, as the reply's box for whoever does not hold the conversation. */}
-      <CardFooter className="empty:hidden">{props.footer}</CardFooter>
-    </Card>
+        </div>
+        <ChatFooter footer={props.footer} />
+      </Card>
+    </MessageScrollerProvider>
+  );
+}
+
+/**
+ * The card's footer, gone while it shows nothing, as the reply's box for
+ * whoever does not hold the conversation. A reply that went scrolls the chat
+ * to it, also from a linked message higher up, and the chat follows the end again.
+ */
+function ChatFooter(props: { footer: (showNewest: () => void) => ReactNode }) {
+  const { scrollToEnd } = useMessageScroller();
+  return (
+    <CardFooter className="empty:hidden">
+      {props.footer(() => scrollToEnd({ behavior: "smooth" }))}
+    </CardFooter>
   );
 }
 

@@ -132,7 +132,7 @@ function ConversationPage() {
         optOuts={optOuts}
         patientInitials={patientInitials(conversation)}
         highlighted={mensaje}
-        footer={
+        footer={(showNewest) => (
           // Keyed, so a draft never follows a navigation to another conversation.
           <ReplyBox
             key={conversation.id}
@@ -144,8 +144,9 @@ function ConversationPage() {
             onUnsent={(text) => setUnsent({ conversationId: conversation.id, text })}
             // A practitioner answering what was handed to them is told reception reads it too.
             readByReception={open.some((handoff) => handoff.forPractitioner && handoff.mayAnswer)}
+            onSent={showNewest}
           />
-        }
+        )}
       />
     </div>
   );
