@@ -11,7 +11,7 @@ import {
   AccordionItem,
   AccordionTrigger,
 } from "#/components/ui/accordion.tsx";
-import { RecordSection } from "#/components/record-section.tsx";
+import { FlatSection, RecordSection } from "#/components/record-section.tsx";
 import { Alert, AlertAction, AlertDescription, AlertTitle } from "#/components/ui/alert.tsx";
 import { Badge } from "#/components/ui/badge.tsx";
 import { Button } from "#/components/ui/button.tsx";
@@ -470,7 +470,8 @@ function VariantD({ stubs, cards }: { stubs: Stubs; cards: PageCards }) {
                         ))}
                       </ul>
                     )}
-                    {card ?? (item.status !== "ok" && <FixLinks items={item.fixes} />)}
+                    {card ? <FlatSection value>{card}</FlatSection> : null}
+                    {!card && item.status !== "ok" && <FixLinks items={item.fixes} />}
                   </div>
                 </AccordionContent>
               </AccordionItem>
