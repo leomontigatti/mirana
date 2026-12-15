@@ -30,7 +30,7 @@ export interface PageCards {
   number: ReactNode;
 }
 
-/** Where an item's `Ver …` links go. */
+/** Where an item's `Ver …` links go, styled as shadcn's `ItemDescription` styles its links. */
 const review = {
   contacts: { label: "derivaciones", to: "/whatsapp/configuracion/contactos" },
   staff: { label: "personal", to: "/personal" },
@@ -175,7 +175,7 @@ export function VariantD({ stubs, cards }: { stubs: Stubs; cards: PageCards }) {
                           {index > 0 && (index === item.links.length - 1 ? " y " : ", ")}
                           <Link
                             to={link.to}
-                            className="text-foreground font-medium underline underline-offset-4"
+                            className="hover:text-primary underline underline-offset-4"
                           >
                             {link.label}
                           </Link>
