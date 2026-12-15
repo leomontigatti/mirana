@@ -1,4 +1,4 @@
-import type { QueryClient } from "@tanstack/react-query";
+import type { FetchQueryOptions, QueryClient, QueryKey } from "@tanstack/react-query";
 import * as z from "zod";
 
 // The live channel's vocabulary (docs/adr/0016-live-updates-by-signal.md): what a signal
@@ -66,6 +66,9 @@ export interface LiveViewer {
   userId: string;
 }
 
+/** The reads already set to be marked stale once they land. */
+const readsFollowedUp = new WeakSet<Promise<unknown>>();
+
 /**
  * Reads the queries of `topic` that are on screen again, in the background. A
  * read a signal cannot restart (a loader's, as a week opens, or the first of a
@@ -80,11 +83,30 @@ export async function invalidateTopic(queryClient: QueryClient, topic: LiveTopic
       (!query.isActive() || query.state.data === undefined),
   });
   for (const query of loading) {
-    void query.promise
-      ?.catch(() => undefined)
+    const read = query.promise;
+    // One read again covers every signal that came during the read.
+    if (!read || readsFollowedUp.has(read)) {
+      continue;
+    }
+    readsFollowedUp.add(read);
+    void read
+      .catch(() => undefined)
       .then(() => queryClient.invalidateQueries({ queryKey: query.queryKey, exact: true }));
   }
   await queryClient.invalidateQueries({ queryKey: [topic] });
+}
+
+/**
+ * Reads a live query for a page being visited, even when the cache holds an
+ * answer or a read is in flight: either may predate a change no signal on its
+ * topic reports.
+ */
+export async function readOnVisit<TQueryFnData, TData, TQueryKey extends QueryKey>(
+  queryClient: QueryClient,
+  options: FetchQueryOptions<TQueryFnData, Error, TData, TQueryKey>,
+) {
+  await queryClient.cancelQueries({ queryKey: options.queryKey, exact: true });
+  return queryClient.fetchQuery({ ...options, staleTime: 0 });
 }
 
 /** Reads every live query on screen again: what a save does, since it cannot say what it changed. */

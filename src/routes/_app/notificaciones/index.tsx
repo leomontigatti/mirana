@@ -13,6 +13,7 @@ import { Button } from "#/components/ui/button.tsx";
 import { Spinner } from "#/components/ui/spinner.tsx";
 import { toast } from "#/components/ui/toast.tsx";
 import { useRefresh } from "#/hooks/use-refresh.ts";
+import { readOnVisit } from "#/lib/live-updates.ts";
 import type { getNotifications } from "#/server/notifications.functions.ts";
 import { markNotificationRead, markNotificationUnread } from "#/server/notifications.functions.ts";
 
@@ -43,10 +44,7 @@ export const Route = createFileRoute("/_app/notificaciones/")({
   // Read on each visit too: a notification shows its appointment's current
   // time, which a reschedule changes with no signal on `notifications`.
   loader: async ({ context }) => {
-    await context.queryClient.fetchQuery({
-      ...notificationListQuery(context.viewer),
-      staleTime: 0,
-    });
+    await readOnVisit(context.queryClient, notificationListQuery(context.viewer));
   },
   component: NotificationList,
 });
