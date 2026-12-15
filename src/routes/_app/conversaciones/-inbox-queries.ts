@@ -2,10 +2,15 @@ import { queryOptions } from "@tanstack/react-query";
 
 import { liveKey } from "#/lib/live-updates.ts";
 import type { LiveViewer } from "#/lib/live-updates.ts";
-import { getConversation, getConversations, getOpenHandoffs } from "#/server/inbox.functions.ts";
+import {
+  findConversations,
+  getConversation,
+  getConversations,
+  getOpenHandoffs,
+} from "#/server/inbox.functions.ts";
 
-// The inbox's live queries (docs/adr/0016-live-updates-by-signal.md): the list and an open
-// conversation with its open handoffs. The object decides on each read what the
+// The inbox's live queries (docs/adr/0016-live-updates-by-signal.md): the list, a search of it,
+// and an open conversation with its open handoffs. The object decides on each read what the
 // member may read (ADR-0013); the signal names no conversation.
 
 /** One page of the conversations the member reads, with or without the open-handoff filter. */
@@ -16,6 +21,18 @@ export function conversationListQuery(
   return queryOptions({
     queryKey: liveKey("inbox", viewer, "list", list),
     queryFn: () => getConversations({ data: list }),
+    staleTime: Infinity,
+  });
+}
+
+/** The conversations matching `search.query`, with or without the open-handoff filter. */
+export function conversationSearchQuery(
+  viewer: LiveViewer,
+  search: { query: string; withHandoff: boolean },
+) {
+  return queryOptions({
+    queryKey: liveKey("inbox", viewer, "search", search),
+    queryFn: () => findConversations({ data: search }),
     staleTime: Infinity,
   });
 }

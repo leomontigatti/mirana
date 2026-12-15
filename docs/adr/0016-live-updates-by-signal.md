@@ -37,9 +37,11 @@ server functions it already uses.
   `live-topics.ts`, or in `silentTables` for the tables no live query reads. `live-topics.test.ts`
   fails for a table in neither, so adding a table asks someone to decide. The tables come from the SQL Drizzle logs, read by a pattern: a Drizzle upgrade that
   changes its shape fails `database.workers.test.ts`.
-- **The bell signals on a write to `notification` only.** A notification's text also joins the
+- **The bell signals on a write to `notification` or `handoff` only.** A notification's text also joins the
   appointment, patient and template it speaks of, but the row is written when the thing it reports
-  happens, so the count and the list change with it. A later rename of a patient or template leaves an
+  happens, so the count and the list change with it. A handoff's notification also says what became
+  of its handoff since (a held reply dropped), which no write to its row reports, so `handoff`
+  signals it too. A later rename of a patient or template leaves an
   open list with the old name until the next signal or reconnect: cosmetic, and cheaper than the bell
   re-reading on every booking.
 - **One hook in the signed-in shell** (`useLiveUpdates`) opens the socket, reconnects with backoff, and
