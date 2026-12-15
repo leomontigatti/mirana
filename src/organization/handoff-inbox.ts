@@ -2,7 +2,7 @@ import { and, desc, eq, isNotNull, ne, sql } from "drizzle-orm";
 import type { SQLWrapper } from "drizzle-orm";
 
 import { reactionType } from "#/lib/reactions.ts";
-import { handoffReferenceSchema, openHandoffListSchema } from "#/lib/handoffs.ts";
+import { handoffReferenceSchema, heldReplyDropped, openHandoffListSchema } from "#/lib/handoffs.ts";
 import type {
   HandoffReason,
   HandoffReference,
@@ -73,6 +73,8 @@ export interface OpenHandoff {
   heldReply: string | null;
   /** The check that held `heldReply`; `null` when it holds none. */
   heldBecause: HeldReplyCheck | null;
+  /** Whether it was opened to hold the assistant's reply, which someone dropped. */
+  heldReplyDropped: boolean;
 }
 
 /** The latest message from the patient in each of `conversationIds`, a subquery. */
@@ -155,6 +157,7 @@ export function listOpenHandoffs(
     return {
       ...row,
       media: detail?.media ?? [],
+      heldReplyDropped: heldReplyDropped(row.reason, row.heldReply !== null),
       patients: patients.get(row.conversationId) ?? [],
       recipients: recipients.get(row.id) ?? [],
       lastPatientMessage: last ? asRead(last) : null,

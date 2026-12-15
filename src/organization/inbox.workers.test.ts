@@ -261,6 +261,7 @@ describe("reading a conversation in the inbox", () => {
             reason: "clinical",
             media: [],
             forPractitioner: true,
+            heldReplyDropped: false,
             recipients: ["Juan Gómez"],
           },
         ],

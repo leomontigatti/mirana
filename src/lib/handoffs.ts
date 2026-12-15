@@ -46,6 +46,16 @@ export const handoffReasons = [
 
 export type HandoffReason = (typeof handoffReasons)[number];
 
+/**
+ * Whether a handoff opened to hold the assistant's reply (`heldReply`,
+ * `leakedReply`) stays open holding none: someone dropped the reply, and the
+ * patient still waits for an answer. Only for an open handoff, since closing
+ * one drops its reply too.
+ */
+export function heldReplyDropped(reason: HandoffReason, holdsReply: boolean) {
+  return !holdsReply && (reason === "heldReply" || reason === "leakedReply");
+}
+
 export const heldReplyChecks = [
   /** The clinical check: clinical, about another patient, or unchecked. */
   "clinical",

@@ -21,6 +21,7 @@ import type {
   MessageJudgement,
   WhatsappMessageStatus,
 } from "#/lib/whatsapp-messages.ts";
+import { heldReplyDropped } from "#/lib/handoffs.ts";
 import type { HandoffReason } from "#/lib/handoffs.ts";
 
 import { inList } from "#/organization/database.ts";
@@ -83,6 +84,8 @@ export interface ListedHandoff {
   forPractitioner: boolean;
   /** For a `media` handoff, what the patient sent. */
   media: MediaType[];
+  /** Whether it was opened to hold the assistant's reply, which someone dropped. */
+  heldReplyDropped: boolean;
   /** Who it went to, by name. */
   recipients: string[];
 }
@@ -112,6 +115,7 @@ function openHandoffsByConversation(database: Database, conversationIds: string[
             reason: handoff.reason,
             forPractitioner: handoff.forPractitioner,
             detail: handoff.detail,
+            holdsReply: sql<number>`${handoff.heldReply} is not null`.mapWith(Boolean),
           })
           .from(handoff)
           .where(and(inList(handoff.conversationId, conversationIds), eq(handoff.state, "open")))
@@ -122,8 +126,13 @@ function openHandoffsByConversation(database: Database, conversationIds: string[
     rows.map((row) => row.id),
   );
   const byConversation = new Map<string, ListedHandoff[]>();
-  for (const { conversationId, detail, ...row } of rows) {
-    const listed = { ...row, media: detail?.media ?? [], recipients: recipients.get(row.id) ?? [] };
+  for (const { conversationId, detail, holdsReply, ...row } of rows) {
+    const listed = {
+      ...row,
+      media: detail?.media ?? [],
+      heldReplyDropped: heldReplyDropped(row.reason, holdsReply),
+      recipients: recipients.get(row.id) ?? [],
+    };
     byConversation.set(conversationId, [...(byConversation.get(conversationId) ?? []), listed]);
   }
   return byConversation;

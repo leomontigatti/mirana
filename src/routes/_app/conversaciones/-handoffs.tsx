@@ -53,8 +53,8 @@ function sentTo(handoff: Pick<ListedHandoff, "recipients">) {
     : "Derivada sin destinatarios";
 }
 
-function reasonOf(handoff: Pick<ListedHandoff, "reason" | "media">) {
-  return handoffReasonLabel(handoff.reason, handoff.media);
+function reasonOf(handoff: Pick<ListedHandoff, "reason" | "media" | "heldReplyDropped">) {
+  return handoffReasonLabel(handoff);
 }
 
 function ClinicalBadge() {
