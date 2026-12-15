@@ -118,6 +118,7 @@ const fixedTitles: Partial<Record<NotificationKind, string>> = {
   messagingLimitLowered: "Meta bajó el límite de mensajes del número",
   numberLeft: "El número de WhatsApp se desconectó de mirana",
   handoff: "Te derivaron una conversación de WhatsApp",
+  assistantSetup: "Al asistente de WhatsApp le falta configuración",
 };
 
 /** The texts that say the same whatever the event held. */
@@ -222,6 +223,10 @@ export function notificationText(facts: NotificationFacts): string {
     case "optOut":
     case "optOutReminder":
       return optOutText(facts);
+    case "assistantSetup":
+      return facts.resolved
+        ? "Ya no falta nada, o el número ya no está conectado."
+        : "Mientras tanto funciona como dice cada punto de Estado del asistente, en la configuración de WhatsApp. Este aviso vuelve cada día hasta que no falte nada.";
   }
 }
 

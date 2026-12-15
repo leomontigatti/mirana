@@ -135,6 +135,61 @@ export function resolveOptOut(tx: Writer, patientId: string) {
     .run();
 }
 
+const unresolvedAssistantSetup = and(
+  eq(notification.kind, "assistantSetup"),
+  isNull(notification.resolvedAt),
+);
+
+/**
+ * Puts what the assistant still misses in front of every active admin: each
+ * one's assistant-setup notification not resolved is unread again and new, and
+ * one who has none, such as an admin who joined since, gets one.
+ */
+export function remindAssistantSetup(tx: Writer) {
+  const now = Date.now();
+  const admins = activeWith(tx, ["admin"]);
+  const reminded = new Set(
+    tx
+      .select({ recipientId: notification.recipientId })
+      .from(notification)
+      .where(and(unresolvedAssistantSetup, inList(notification.recipientId, admins)))
+      .all()
+      .map((row) => row.recipientId),
+  );
+  // A row per update, as `notify` inserts: the object's SQLite binds at most 100 parameters a query.
+  for (const recipientId of reminded) {
+    tx.update(notification)
+      .set({ readAt: null, createdAt: now })
+      .where(and(unresolvedAssistantSetup, eq(notification.recipientId, recipientId)))
+      .run();
+  }
+  notify(
+    tx,
+    admins.filter((id) => !reminded.has(id)),
+    { kind: "assistantSetup" },
+  );
+}
+
+/** Resolves every assistant-setup notification for everyone: nothing is missing, or no number is connected. */
+export function resolveAssistantSetup(tx: Writer) {
+  const now = Date.now();
+  tx.update(notification)
+    .set({ resolvedAt: now, readAt: sql`coalesce(${notification.readAt}, ${now})` })
+    .where(unresolvedAssistantSetup)
+    .run();
+}
+
+/** When the assistant-setup notifications not resolved were last put in front of the admins; `null` with none. */
+export function lastAssistantSetupReminder(writer: Writer): number | null {
+  return (
+    writer
+      .select({ at: sql<number | null>`max(${notification.createdAt})` })
+      .from(notification)
+      .where(unresolvedAssistantSetup)
+      .get()?.at ?? null
+  );
+}
+
 /** Notifies reception and the admins that a patient cancelled `appointmentId` through the assistant. */
 export function notifyCancellation(tx: Writer, appointmentId: string) {
   notify(tx, activeWith(tx, ["admin", "receptionist"]), {

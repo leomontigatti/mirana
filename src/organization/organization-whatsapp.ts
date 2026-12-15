@@ -23,6 +23,7 @@ import type {
   TemplateReviewRequest,
 } from "#/lib/whatsapp-templates.ts";
 
+import { remindAssistantSetupOnConnect } from "#/organization/assistant-readiness.ts";
 import { runSandboxTurn } from "#/organization/assistant-sandbox.ts";
 import { listSandboxScenarios, startSandbox } from "#/organization/assistant-sandbox-scenarios.ts";
 import type { SandboxTurnsRunning } from "#/organization/assistant-sandbox.ts";
@@ -80,9 +81,14 @@ export abstract class OrganizationWhatsapp extends OrganizationRuntime {
 
   /** The events underthing's channel delivers (`src/server/channel-delivery.ts`, ADR-0019). */
   deliverChannelEvents(delivered: readonly ChannelEvent[]) {
-    return this.armingOnWrite(() =>
-      storeChannelEvents(this.database, this.number, this.cipher, delivered),
-    );
+    return this.armingOnWrite(async () => {
+      const stored = await storeChannelEvents(this.database, this.number, this.cipher, delivered);
+      // A number Meta brings back is connected again, as a signup connects one (#598).
+      if (stored.ok && stored.reconnected) {
+        remindAssistantSetupOnConnect(this.database, this.assistant);
+      }
+      return stored;
+    });
   }
 
   /**
@@ -163,13 +169,22 @@ export abstract class OrganizationWhatsapp extends OrganizationRuntime {
 
   whatsappSettings(caller: Caller) {
     return this.as(caller, ["admin"], () =>
-      getWhatsappSettings(this.database, this.whatsapp, this.number),
+      getWhatsappSettings(this.database, this.whatsapp, this.number, this.assistant),
     );
   }
 
-  /** Completes Embedded Signup with what its popup returned. */
+  /**
+   * Completes Embedded Signup with what its popup returned, and tells the
+   * admins when the assistant still misses something.
+   */
   async connectWhatsapp(caller: Caller, input: SignupCompletion) {
-    return this.as(caller, ["admin"], (acting) => this.number.connect(acting, input));
+    return this.as(caller, ["admin"], async (acting) => {
+      const connected = await this.number.connect(acting, input);
+      if (connected.ok) {
+        remindAssistantSetupOnConnect(this.database, this.assistant);
+      }
+      return connected;
+    });
   }
 
   async disconnectWhatsapp(caller: Caller) {

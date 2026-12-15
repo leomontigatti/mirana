@@ -178,7 +178,9 @@ conversation handed off.
 Every event that staff act on is a notification in the app, read or unread:
 cancellations, reschedules, handoffs, replies
 not delivered because the patient never answered, warnings about the WhatsApp
-number, and replies that look like opt-outs. Meta's warnings go to every admin, a
+number, replies that look like opt-outs, and what the assistant still misses once a
+number is connected ([assistant.md](./assistant.md#what-it-can-do)). Meta's warnings
+and what the assistant misses go to every admin, a
 person's reply that was not delivered or failed goes to that person, and replies
 that look like opt-outs go to reception and the admins; a practitioner sees the
 notifications about their own appointments and the handoffs sent to them. A
