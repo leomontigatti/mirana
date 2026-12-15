@@ -1,4 +1,4 @@
-import { and, asc, eq, lte, sql } from "drizzle-orm";
+import { and, asc, eq, gt, isNull, ne, or, sql } from "drizzle-orm";
 
 import { isOneOf } from "#/lib/is-one-of.ts";
 
@@ -6,7 +6,7 @@ import { inList } from "#/organization/database.ts";
 import type { Database } from "#/organization/database.ts";
 import { lateReply } from "#/organization/late-reply-schema.ts";
 import { member } from "#/organization/schema.ts";
-import { outboxMessage, whatsappMessage } from "#/organization/whatsapp-schema.ts";
+import { outboxMessage } from "#/organization/whatsapp-schema.ts";
 
 // The late replies (`late-replies.ts`) as the inbox shows them.
 
@@ -35,10 +35,13 @@ export interface WithdrawnReply {
 }
 
 /**
- * The late replies of `conversationId` their writers withdrew after the
- * reopen template announcing them went, oldest first: the patient was told of
- * a reply, so whoever reads the conversation sees why none came. One withdrawn
- * before that promised nothing, and shows nowhere.
+ * The late replies of `conversationId` their writers withdrew, oldest first,
+ * but for those that promised the patient nothing: withdrawn while the reopen
+ * template announcing them had not gone, which withdrawing them dropped.
+ * Any other may have reached the patient as that promise, so whoever reads the
+ * conversation sees why no reply came: the template went or may have (Meta
+ * never said, or took it while the reply was withdrawn), or the patient
+ * answered it and the reply waited behind another (`reopenAgain`).
  */
 export function withdrawnRepliesShown(
   database: Database,
@@ -51,12 +54,19 @@ export function withdrawnRepliesShown(
       .from(lateReply)
       .innerJoin(member, eq(member.userId, lateReply.writtenBy))
       .innerJoin(outboxMessage, eq(outboxMessage.id, lateReply.reopenId))
-      .innerJoin(whatsappMessage, eq(whatsappMessage.id, outboxMessage.whatsappMessageId))
       .where(
         and(
           eq(lateReply.conversationId, conversationId),
           eq(lateReply.state, "withdrawn"),
-          lte(whatsappMessage.sentAt, lateReply.updatedAt),
+          // Shown unless its first template, queued before it was written, was
+          // dropped unsent by the withdrawal: one queued after is `reopenAgain`'s,
+          // once the patient had answered the first.
+          or(
+            ne(outboxMessage.state, "dropped"),
+            isNull(outboxMessage.dropReason),
+            ne(outboxMessage.dropReason, "replyWithdrawn"),
+            gt(outboxMessage.createdAt, lateReply.createdAt),
+          ),
         ),
       )
       .orderBy(asc(lateReply.updatedAt), asc(sql`${lateReply}.rowid`))
