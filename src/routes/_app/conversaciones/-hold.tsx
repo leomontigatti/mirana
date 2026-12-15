@@ -4,21 +4,15 @@ import type { FormEvent } from "react";
 
 import { ConfirmDialog } from "#/components/confirm-dialog.tsx";
 import { Button } from "#/components/ui/button.tsx";
-import { Field, FieldDescription } from "#/components/ui/field.tsx";
+import { Field } from "#/components/ui/field.tsx";
 import { InputGroup, InputGroupTextarea } from "#/components/ui/input-group.tsx";
 import { Kbd } from "#/components/ui/kbd.tsx";
 import { Spinner } from "#/components/ui/spinner.tsx";
-import { useNow } from "#/hooks/use-now.ts";
 import { maxReplyLength } from "#/lib/conversation-holds.ts";
-import type { ConversationHold, ConversationWindow } from "#/organization/inbox.ts";
+import type { ConversationHold } from "#/organization/inbox.ts";
 import { replyToConversation, returnConversation } from "#/server/inbox.functions.ts";
 
-import {
-  holdLabel,
-  sendsSuggestion,
-  takenFrom,
-  windowOpenAt,
-} from "#/routes/_app/conversaciones/-labels.ts";
+import { holdLabel, sendsSuggestion, takenFrom } from "#/routes/_app/conversaciones/-labels.ts";
 import { useInboxAction } from "#/routes/_app/conversaciones/-messages.tsx";
 
 // Who answers the conversation: the assistant, the member holding it, or the
@@ -107,7 +101,6 @@ export function WhoAnswers(props: { conversationId: string; hold: ConversationHo
 export function ReplyBox(props: {
   conversationId: string;
   hold: ConversationHold | null;
-  window: ConversationWindow;
   /** A held reply the reader may send; `null` when none. */
   suggestion: string | null;
   /** The suggestion went, or may have: the page stops offering it. */
@@ -119,7 +112,6 @@ export function ReplyBox(props: {
   onSent: () => void;
 }) {
   const { running, run } = useInboxAction(refusals);
-  const open = windowOpenAt(props.window, useNow(30_000));
   const [text, setText] = useState(props.unsent);
   const [asking, setAsking] = useState(false);
   const { suggestion } = props;
@@ -165,7 +157,7 @@ export function ReplyBox(props: {
       <Field>
         <div className="flex items-end gap-2">
           <InputGroup className="h-auto">
-            <ReplyText text={text} suggestion={suggestion} described={!open} onChange={change} />
+            <ReplyText text={text} suggestion={suggestion} onChange={change} />
           </InputGroup>
           <Button
             type="submit"
@@ -176,12 +168,6 @@ export function ReplyBox(props: {
             {running ? <Spinner aria-hidden /> : <SendIcon aria-hidden />}
           </Button>
         </div>
-        {!open && (
-          <FieldDescription id="reply-hint">
-            La ventana de conversación está cerrada: le enviamos al paciente una plantilla para
-            reabrirla, y tu respuesta le llega cuando conteste.
-          </FieldDescription>
-        )}
       </Field>
       <ConfirmDialog
         open={asking}
@@ -200,8 +186,6 @@ export function ReplyBox(props: {
 function ReplyText(props: {
   text: string;
   suggestion: string | null;
-  /** Whether the closed window's hint describes it. */
-  described: boolean;
   onChange: (text: string) => void;
 }) {
   const { suggestion } = props;
@@ -227,7 +211,6 @@ function ReplyText(props: {
         rows={1}
         className="col-start-1 row-start-1"
         aria-label="Respuesta"
-        aria-describedby={props.described ? "reply-hint" : undefined}
         value={props.text}
         maxLength={maxReplyLength}
         placeholder={showSuggestion ? undefined : "Escribí una respuesta"}

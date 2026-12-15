@@ -501,7 +501,8 @@ The pages that are only their form show one problem in an `ErrorAlert`: `/ingres
 - **A conversation's state is its `Detalles`**, a card in a fixed column beside the chat
   (`lg:w-80`), above it on a phone, its sections divided by borders (`divide-y`): who answers,
   with `Devolver al asistente`; the window as a badge (`success` `Abierta · Quedan 20h 14m`,
-  `secondary` `Cerrada`); the open handoffs. A handoff's actions sit in an icon-only `ghost` `⋯`
+  `secondary` `Cerrada`, and under it, as muted text, that a reply then waits behind the reopen
+  template); the open handoffs. A handoff's actions sit in an icon-only `ghost` `⋯`
   `DropdownMenu` at the end of its row, each behind its confirm dialog. The side column and the
   per-row `⋯` are Leo's pick in
   [#605](https://github.com/leomontigatti/mirana/issues/605#issuecomment-7714976246).
@@ -510,7 +511,7 @@ The pages that are only their form show one problem in an `ErrorAlert`: `/ingres
   looks disabled only when its control is, not when its button is. A held reply the reader may
   send is grey text in the empty box, a `Kbd` (`outline`) `Tab` after it; Tab puts it in, the one
   key handler outside `src/components/ui/` (`ui/no-key-handler` off at that line). The box is
-  the exception to Forms' label and placeholder: no visible label and no description (the closed window's line aside), its name
+  the exception to Forms' label and placeholder: no visible label and no description, its name
   only for a screen reader (`aria-label` `Respuesta`), and its placeholder the instruction
   `Escribí una respuesta` rather than an example. Leo's call on #605's PR.
 

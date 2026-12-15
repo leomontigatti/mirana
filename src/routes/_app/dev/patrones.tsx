@@ -21,7 +21,6 @@ import { Alert, AlertDescription, AlertTitle } from "#/components/ui/alert.tsx";
 import type { AlertVariant } from "#/components/ui/alert.tsx";
 import { Badge } from "#/components/ui/badge.tsx";
 import { Button } from "#/components/ui/button.tsx";
-import { Card, CardFooter } from "#/components/ui/card.tsx";
 import { Checkbox } from "#/components/ui/checkbox.tsx";
 import {
   Field,
@@ -45,9 +44,6 @@ import {
   PatternFieldSizes,
 } from "#/routes/_app/dev/-field-patterns.tsx";
 import { ChatMessage } from "#/routes/_app/conversaciones/-chat-message.tsx";
-import { DetailsLayout } from "#/routes/_app/conversaciones/-details.tsx";
-import { ReplyBox } from "#/routes/_app/conversaciones/-hold.tsx";
-import type { OpenHandoff } from "#/organization/handoff-inbox.ts";
 
 // Each pattern of docs/agents/style-guide.md, drawn once, so an agent or a
 // reviewer can compare a screen with it. Only `pnpm dev` serves this page.
@@ -492,9 +488,6 @@ function Patterns() {
           </FieldGroup>
         </FieldSet>
       </Pattern>
-      <Pattern title="Detalles de una conversación y su respuesta" wide>
-        <ConversationDetailsPattern />
-      </Pattern>
       <Pattern title="Mensaje de WhatsApp">
         <WhatsappChat label="Así lo lee el paciente">
           <WhatsappBubble>
@@ -552,79 +545,5 @@ function Patterns() {
         </MessageGroup>
       </Pattern>
     </div>
-  );
-}
-
-const sampleConversationId = "00000000-0000-4000-8000-000000000605";
-
-/** A handoff to the practitioner holding a reply the reader may send, beside one to reception. */
-const sampleHandoffs: OpenHandoff[] = [
-  {
-    id: "00000000-0000-4000-8000-000000000001",
-    conversationId: sampleConversationId,
-    phone: "+5493515550000",
-    username: null,
-    patients: [],
-    reason: "heldReply",
-    forPractitioner: true,
-    media: [],
-    createdAt: 0,
-    recipients: ["Juan Prueba"],
-    lastPatientMessage: null,
-    mayAnswer: true,
-    mayUseHeldReply: true,
-    mayPass: false,
-    heldReply: "Tomá ibuprofeno cada 8 horas hasta el turno.",
-    heldBecause: "clinical",
-  },
-  {
-    id: "00000000-0000-4000-8000-000000000002",
-    conversationId: sampleConversationId,
-    phone: "+5493515550000",
-    username: null,
-    patients: [],
-    reason: "patientAsked",
-    forPractitioner: false,
-    media: [],
-    createdAt: 0,
-    recipients: ["Rita Prueba"],
-    lastPatientMessage: null,
-    mayAnswer: true,
-    mayUseHeldReply: true,
-    mayPass: false,
-    heldReply: null,
-    heldBecause: null,
-  },
-];
-
-/** The "Detalles" column beside a chat card whose footer is the reply's box, which suggests the held reply. */
-function ConversationDetailsPattern() {
-  const [closesAt] = useState(() => Date.now() + (20 * 60 + 14) * 60_000);
-  const window = { open: true, closesAt };
-  const suggested = sampleHandoffs[0];
-  return (
-    <DetailsLayout
-      conversationId={sampleConversationId}
-      hold={null}
-      window={window}
-      handoffs={sampleHandoffs}
-      inBox={suggested?.id ?? null}
-      chat={
-        <Card>
-          <CardFooter>
-            <ReplyBox
-              conversationId={sampleConversationId}
-              hold={null}
-              window={window}
-              suggestion={suggested?.heldReply ?? null}
-              onSuggestionSent={() => {}}
-              unsent=""
-              onUnsent={() => {}}
-              onSent={() => {}}
-            />
-          </CardFooter>
-        </Card>
-      }
-    />
   );
 }

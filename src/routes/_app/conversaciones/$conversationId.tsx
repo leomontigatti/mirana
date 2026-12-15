@@ -100,7 +100,6 @@ function ConversationPage() {
               key={conversation.id}
               conversationId={conversation.id}
               hold={hold}
-              window={window}
               suggestion={suggestion?.text ?? null}
               onSuggestionSent={() => {
                 if (suggestion !== null) {

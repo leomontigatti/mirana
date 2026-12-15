@@ -23,14 +23,27 @@ function DetailsSection(props: { label: string; children: ReactNode }) {
   );
 }
 
-/** The conversation window, as a badge: open and how long it stays so, or closed. */
-function WindowBadge({ window }: { window: ConversationWindow }) {
+/**
+ * The conversation window: open, as a badge with how long it stays so, or
+ * closed, with what then happens to a reply under the badge.
+ */
+function ConversationWindowState({ window }: { window: ConversationWindow }) {
   const now = useNow(30_000);
   const { closesAt } = window;
   return windowOpenAt(window, now) && closesAt !== null ? (
-    <Badge variant="success">Abierta · {windowLeft(closesAt, now)}</Badge>
+    <div>
+      <Badge variant="success">Abierta · {windowLeft(closesAt, now)}</Badge>
+    </div>
   ) : (
-    <Badge variant="secondary">Cerrada</Badge>
+    <>
+      <div>
+        <Badge variant="secondary">Cerrada</Badge>
+      </div>
+      <p className="text-muted-foreground">
+        Si respondés, le enviamos al paciente una plantilla para reabrirla, y tu respuesta le llega
+        cuando conteste.
+      </p>
+    </>
   );
 }
 
@@ -58,9 +71,7 @@ export function DetailsLayout(props: {
               <WhoAnswers conversationId={props.conversationId} hold={props.hold} />
             </DetailsSection>
             <DetailsSection label="Ventana de conversación">
-              <div>
-                <WindowBadge window={props.window} />
-              </div>
+              <ConversationWindowState window={props.window} />
             </DetailsSection>
             <DetailsSection label="Derivaciones">
               <OpenHandoffs handoffs={props.handoffs} inBox={props.inBox} />
