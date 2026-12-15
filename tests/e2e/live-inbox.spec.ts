@@ -2,7 +2,7 @@ import { expect, test } from "@playwright/test";
 import type { APIRequestContext } from "@playwright/test";
 
 import { pageAs, visit } from "./steps.test-support.ts";
-import { storageStateOf } from "./world.test-support.ts";
+import { people, storageStateOf } from "./world.test-support.ts";
 
 // The inbox updates by itself (docs/adr/0016-live-updates-by-signal.md): a patient's message
 // arrives as underthing's channel delivers it (here the fake channel's, `src/server/fake-channel-delivery.ts`), and the open inbox and the open conversation
@@ -71,7 +71,7 @@ test("a patient's message shows in another member's open inbox and open conversa
   await admin.context().close();
 });
 
-test("keeps what a member typed when a colleague takes the conversation over", async ({
+test("keeps what a member typed when a colleague replies, and asks before replying in their place", async ({
   page,
   browser,
   request,
@@ -80,19 +80,32 @@ test("keeps what a member typed when a colleague takes the conversation over", a
   const lastDigits = heldNumber.slice(-4);
   await visit(page, "/conversaciones");
   await page.getByRole("link", { name: new RegExp(lastDigits, "u") }).click();
-  await page.getByRole("button", { name: "Tomar conversación" }).click();
   const reply = "Te confirmo el turno del viernes en un rato.";
   await page.getByLabel("Respuesta").fill(reply);
 
   const admin = await pageAs(browser, "admin");
   await visit(admin, "/conversaciones");
   await admin.getByRole("link", { name: new RegExp(lastDigits, "u") }).click();
-  await admin.getByRole("button", { name: "Tomar conversación" }).click();
+  await admin.getByLabel("Respuesta").fill("Hola, ya te respondemos.");
+  await admin.getByRole("button", { name: "Enviar" }).click();
 
-  await expect(page.getByLabel("Respuesta")).toHaveCount(0);
-  await admin.getByRole("button", { name: "Devolver al asistente" }).click();
-  await page.getByRole("button", { name: "Tomar conversación" }).click();
-
+  const whoAnswers = page.getByRole("region", { name: "Quién responde" });
+  await expect(whoAnswers).toContainText(`Tomada por ${people.admin.name}`);
   await expect(page.getByLabel("Respuesta")).toHaveValue(reply);
+
+  await page.getByRole("button", { name: "Enviar" }).click();
+  const chat = page.getByRole("region", { name: "Mensajes" });
+  await expect(page.getByRole("button", { name: "Responder" })).toBeVisible();
+  // The dialog hides the page behind it from the accessibility tree.
+  await expect(
+    page.getByRole("region", { name: "Mensajes", includeHidden: true }),
+  ).not.toContainText(reply);
+  await expect(
+    page.getByRole("region", { name: "Quién responde", includeHidden: true }),
+  ).toContainText(`Tomada por ${people.admin.name}`);
+  await page.getByRole("button", { name: "Responder" }).click();
+
+  await expect(chat).toContainText(reply);
+  await expect(whoAnswers).toContainText(`Tomada por ${people.receptionist.name}`);
   await admin.context().close();
 });

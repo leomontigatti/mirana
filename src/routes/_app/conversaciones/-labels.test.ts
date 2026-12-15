@@ -11,6 +11,12 @@ import {
   messageText,
   namedByHeader,
   registeredName,
+  sendsSuggestion,
+  stillSuggested,
+  suggestedReply,
+  takenFrom,
+  windowLeft,
+  windowOpenAt,
 } from "#/routes/_app/conversaciones/-labels.ts";
 
 describe("who a conversation is with", () => {
@@ -257,6 +263,76 @@ describe("who answers the conversation", () => {
     expect(holdLabel(hold)).toBe("Tomada por Rita Paz");
     expect(holdLabel({ ...hold, holder: null, fromPhone: true })).toBe("Respondida desde WhatsApp");
     expect(holdLabel(null)).toBe("Asistente");
+  });
+});
+
+describe("whom a reply takes the conversation from", () => {
+  const hold = { holder: "Rita Paz", fromPhone: false, heldUntil: 0, mine: false };
+
+  it("names another member holding it, or the practice's phone", () => {
+    expect(takenFrom(hold)).toBe("Rita Paz");
+    expect(takenFrom({ ...hold, holder: null, fromPhone: true })).toBe(
+      "el teléfono del consultorio",
+    );
+  });
+
+  it("names nobody while the assistant or the reader holds it", () => {
+    expect(takenFrom(null)).toBeNull();
+    expect(takenFrom({ ...hold, mine: true })).toBeNull();
+  });
+});
+
+describe("the reply the box suggests", () => {
+  const handoff = { id: "a", heldReply: null, mayUseHeldReply: true };
+
+  it("is the first held reply the reader may send, by its handoff, never one they may not", () => {
+    expect(
+      suggestedReply([
+        handoff,
+        { id: "b", heldReply: "Te esperamos el jueves.", mayUseHeldReply: false },
+        { id: "c", heldReply: "Te esperamos el jueves.", mayUseHeldReply: true },
+        { id: "d", heldReply: "Te llamamos mañana.", mayUseHeldReply: true },
+      ]),
+    ).toEqual({ handoffId: "c", text: "Te esperamos el jueves." });
+    expect(suggestedReply([handoff])).toBeNull();
+  });
+
+  it("is what was sent when the text differs from it only by spaces around it, as the server trims", () => {
+    expect(sendsSuggestion(" Te esperamos el jueves. \n", "Te esperamos el jueves.")).toBe(true);
+    expect(sendsSuggestion("Te esperamos el viernes.", "Te esperamos el jueves.")).toBe(false);
+  });
+
+  it("is offered again once its handoff holds a reply other than the ones sent", () => {
+    const thursday = { handoffId: "c", text: "Te esperamos el jueves." };
+    const friday = { handoffId: "c", text: "Te esperamos el viernes." };
+    expect(stillSuggested(thursday, [thursday])).toBeNull();
+    expect(stillSuggested(friday, [thursday])).toEqual(friday);
+    expect(stillSuggested({ ...thursday, handoffId: "d" }, [thursday])).toEqual({
+      ...thursday,
+      handoffId: "d",
+    });
+    expect(stillSuggested(thursday, [thursday, friday])).toBeNull();
+    expect(stillSuggested(null, [thursday])).toBeNull();
+    expect(stillSuggested(thursday, [])).toEqual(thursday);
+  });
+});
+
+describe("how long the window stays open", () => {
+  const now = Date.parse("2026-11-10T15:00:00Z");
+
+  it("counts whole hours and minutes left, the last minute's seconds dropped", () => {
+    expect(windowLeft(now + (20 * 60 + 14) * 60_000 + 59_000, now)).toBe("Quedan 20h 14m");
+    expect(windowLeft(now + 45 * 60_000, now)).toBe("Quedan 0h 45m");
+  });
+
+  it("says none is left once it closed, never a negative time", () => {
+    expect(windowLeft(now - 60_000, now)).toBe("Quedan 0h 0m");
+  });
+
+  it("is closed once its close passed, though the page read it open", () => {
+    expect(windowOpenAt({ open: true, closesAt: now + 60_000 }, now)).toBe(true);
+    expect(windowOpenAt({ open: true, closesAt: now }, now)).toBe(false);
+    expect(windowOpenAt({ open: false, closesAt: null }, now)).toBe(false);
   });
 });
 

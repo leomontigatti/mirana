@@ -1,29 +1,27 @@
-import { BotIcon, HandIcon } from "lucide-react";
+import { ArrowRightToLineIcon, BotIcon, HandIcon, SendIcon } from "lucide-react";
 import { useState } from "react";
 import type { FormEvent } from "react";
 
-import { Badge } from "#/components/ui/badge.tsx";
+import { ConfirmDialog } from "#/components/confirm-dialog.tsx";
 import { Button } from "#/components/ui/button.tsx";
-import { Field, FieldDescription, FieldLabel } from "#/components/ui/field.tsx";
+import { Field } from "#/components/ui/field.tsx";
+import { InputGroup, InputGroupTextarea } from "#/components/ui/input-group.tsx";
+import { Kbd } from "#/components/ui/kbd.tsx";
 import { Spinner } from "#/components/ui/spinner.tsx";
-import { Textarea } from "#/components/ui/textarea.tsx";
 import { maxReplyLength } from "#/lib/conversation-holds.ts";
-import type { ConversationHold, ConversationWindow } from "#/organization/inbox.ts";
-import {
-  replyToConversation,
-  returnConversation,
-  takeOverConversation,
-} from "#/server/inbox.functions.ts";
+import type { ConversationHold } from "#/organization/inbox.ts";
+import { replyToConversation, returnConversation } from "#/server/inbox.functions.ts";
 
-import { holdLabel, messageTime } from "#/routes/_app/conversaciones/-labels.ts";
+import { holdLabel, sendsSuggestion, takenFrom } from "#/routes/_app/conversaciones/-labels.ts";
 import { useInboxAction } from "#/routes/_app/conversaciones/-messages.tsx";
 
-// Who answers the conversation: the assistant, or the member who took it
-// over, as a badge beside the page's title, with taking it over or giving it
-// back among the page's actions. Anyone who reads it takes it over at any
-// time; its holder replies to the patient, and gives it back. After the
-// window closed the reply waits behind the reopen template until the patient
-// answers.
+// Who answers the conversation: the assistant, the member holding it, or the
+// practice's phone, in the "Detalles" column, where its holder or anyone
+// while the phone holds it gives it back. The reply's box is always under the
+// chat: replying takes the conversation over, after asking when someone else
+// holds it. A held reply the reader may send is its suggestion, which Tab puts
+// in. After the window closed the reply waits behind the reopen template
+// until the patient answers.
 
 const refusals = {
   unauthenticated: "Tu sesión terminó. Ingresá de nuevo.",
@@ -32,6 +30,10 @@ const refusals = {
   invalidInput: "Escribí la respuesta.",
   notFound: "No encontramos esa conversación, o no te la derivaron.",
   notHolding: "Otra persona tomó la conversación, o volvió al asistente. Recargá la página.",
+  replySending:
+    "Otra respuesta a esta conversación se está enviando. Probá de nuevo en un momento.",
+  heldByOther:
+    "Otra persona tomó la conversación mientras escribías. Volvé a enviar para responder en su lugar.",
   noReopenTemplate:
     "La ventana de conversación está cerrada y la plantilla Reabrir la conversación no está aprobada: un administrador la envía desde las plantillas de WhatsApp.",
   cannotReopen:
@@ -43,115 +45,88 @@ const refusals = {
     "WhatsApp no confirmó si el mensaje salió, y puede haberle llegado al paciente: escribilo de nuevo solo si hace falta.",
 };
 
-/** Runs one of the hold's calls, then reloads the page; a refusal is a toast. */
-export function useHoldAction() {
-  return useInboxAction(refusals);
-}
-
-/** A text put in the reply's box from elsewhere on the page, such as a held reply; `id` tells two apart. */
-export interface ReplyDraft {
-  id: number;
-  /** The conversation it belongs to: the page outlives a navigation to another one. */
-  conversationId: string;
-  text: string;
-}
-
-/** Who answers the conversation, as the badge beside its title (`holdLabel`). */
-export function HoldBadge({ hold }: { hold: ConversationHold | null }) {
-  return <Badge variant="secondary">{holdLabel(hold)}</Badge>;
-}
-
-/** The page header's actions on the hold: take the conversation over, or give it back once held; both while the practice's phone holds it. */
-export function HoldActions(props: { conversationId: string; hold: ConversationHold | null }) {
-  const action = useHoldAction();
-  const data = { conversationId: props.conversationId };
-  const giveBack = (
-    <Button
-      variant="outline"
-      disabled={action.running}
-      onClick={() => void action.run("return-conversation", () => returnConversation({ data }))}
-    >
-      <BotIcon data-icon="inline-start" aria-hidden />
-      Devolver al asistente
-    </Button>
-  );
-  const takeOver = (
-    <Button
-      variant="outline"
-      disabled={action.running}
-      onClick={() =>
-        void action.run("take-over-conversation", () => takeOverConversation({ data }))
-      }
-    >
-      <HandIcon data-icon="inline-start" aria-hidden />
-      Tomar conversación
-    </Button>
-  );
-  if (props.hold?.fromPhone) {
-    return (
-      <>
-        {takeOver}
-        {giveBack}
-      </>
-    );
+/** What the assistant does while `hold` stands, and how the reader takes the conversation. */
+function assistantWhile(hold: ConversationHold | null) {
+  if (hold === null) {
+    return "Contesta todo menos los temas derivados. Respondé para tomar la conversación.";
   }
-  return props.hold?.mine ? giveBack : takeOver;
+  return hold.mine
+    ? "El asistente no contesta mientras la tenés."
+    : "El asistente no contesta mientras alguien la tiene. Respondé para tomarla.";
 }
 
-/** The reply's box, for the member who holds the conversation; nothing for anyone else. */
+/** Who answers the conversation, what that means for the assistant, and giving it back. */
+export function WhoAnswers(props: { conversationId: string; hold: ConversationHold | null }) {
+  const { hold } = props;
+  const action = useInboxAction(refusals);
+  const data = { conversationId: props.conversationId };
+  return (
+    <>
+      <p className="flex items-center gap-2 font-medium">
+        {hold === null ? (
+          <BotIcon className="size-4" aria-hidden />
+        ) : (
+          <HandIcon className="size-4" aria-hidden />
+        )}
+        {holdLabel(hold)}
+      </p>
+      <p className="text-muted-foreground">{assistantWhile(hold)}</p>
+      {(hold?.mine || hold?.fromPhone) && (
+        <div>
+          <Button
+            variant="outline"
+            disabled={action.running}
+            onClick={() =>
+              void action.run("return-conversation", () => returnConversation({ data }))
+            }
+          >
+            {action.running ? (
+              <Spinner data-icon="inline-start" aria-hidden />
+            ) : (
+              <BotIcon data-icon="inline-start" aria-hidden />
+            )}
+            Devolver al asistente
+          </Button>
+        </div>
+      )}
+    </>
+  );
+}
+
+/**
+ * The reply's box, always shown. Sending takes the conversation over with the
+ * reply, in one call, after asking when someone else holds it. The suggestion
+ * shows as ghost text in the empty box, with the Tab key after its last word.
+ */
 export function ReplyBox(props: {
   conversationId: string;
   hold: ConversationHold | null;
-  window: ConversationWindow;
-  draft: ReplyDraft | null;
-  /** What the member typed and has not sent, kept by the page: it outlives the box, which a colleague's take-over removes. */
+  /** A held reply the reader may send; `null` when none. */
+  suggestion: string | null;
+  /** The suggestion went, or may have: the page stops offering it. */
+  onSuggestionSent: () => void;
+  /** What the member typed and has not sent, kept by the page: it outlives the box, which a link into the chat remounts. */
   unsent: string;
   onUnsent: (text: string) => void;
   /** A reply went: the chat shows it. */
   onSent: () => void;
-  /** The member answers a handoff to the practitioner in a conversation reception reads too. */
-  readByReception: boolean;
 }) {
-  if (!props.hold?.mine) {
-    return null;
-  }
-  return (
-    <ReplyForm
-      key={props.draft?.id}
-      conversationId={props.conversationId}
-      window={props.window}
-      heldUntil={props.hold.heldUntil}
-      initialText={props.unsent}
-      onUnsent={props.onUnsent}
-      onSent={props.onSent}
-      readByReception={props.readByReception}
-    />
-  );
-}
-
-function ReplyForm(props: {
-  conversationId: string;
-  window: ConversationWindow;
-  heldUntil: number;
-  initialText: string;
-  onUnsent: (text: string) => void;
-  onSent: () => void;
-  readByReception: boolean;
-}) {
-  const { running, run } = useHoldAction();
-  const [text, setText] = useState(props.initialText);
+  const { running, run } = useInboxAction(refusals);
+  const [text, setText] = useState(props.unsent);
+  const [asking, setAsking] = useState(false);
+  const { suggestion } = props;
+  const holder = takenFrom(props.hold);
 
   function change(next: string) {
     setText(next);
     props.onUnsent(next);
   }
 
-  async function submit(event: FormEvent) {
-    event.preventDefault();
+  async function send(takeOver: boolean) {
     let unconfirmed = false;
     const sent = await run("reply-to-conversation", async () => {
       const result = await replyToConversation({
-        data: { conversationId: props.conversationId, text },
+        data: { conversationId: props.conversationId, text, takeOver },
       });
       unconfirmed = !result.ok && result.reason === "sendUnconfirmed";
       return result;
@@ -159,46 +134,95 @@ function ReplyForm(props: {
     // A reply that may have gone leaves the box, so Send does not offer it again.
     if (sent || unconfirmed) {
       change("");
+      if (suggestion !== null && sendsSuggestion(text, suggestion)) {
+        props.onSuggestionSent();
+      }
     }
     if (sent) {
       props.onSent();
     }
   }
 
-  const { open, closesAt } = props.window;
-  const sending =
-    open && closesAt !== null
-      ? `Le llega al paciente por WhatsApp. La ventana de conversación se cierra el ${messageTime(closesAt)}.`
-      : "La ventana de conversación está cerrada: le enviamos al paciente una plantilla para reabrirla, y tu respuesta le llega cuando conteste.";
-  const returns = `La conversación vuelve al asistente el ${messageTime(props.heldUntil)}.`;
-  const readers = props.readByReception ? " Recepción también lee esta conversación." : "";
-  const hint = `${sending} ${returns}${readers}`;
+  function submit(event: FormEvent) {
+    event.preventDefault();
+    if (holder === null) {
+      void send(false);
+    } else {
+      setAsking(true);
+    }
+  }
 
   return (
-    <form
-      method="post"
-      noValidate
-      className="flex w-full flex-col gap-3"
-      onSubmit={(event) => void submit(event)}
-    >
+    <form method="post" noValidate className="w-full" onSubmit={submit}>
       <Field>
-        <FieldLabel htmlFor="reply">Respuesta</FieldLabel>
-        <Textarea
-          id="reply"
-          name="reply"
-          value={text}
-          maxLength={maxReplyLength}
-          onChange={(event) => change(event.target.value)}
-          aria-describedby="reply-hint"
-        />
-        <FieldDescription id="reply-hint">{hint}</FieldDescription>
+        <div className="flex items-end gap-2">
+          <InputGroup className="h-auto">
+            <ReplyText text={text} suggestion={suggestion} onChange={change} />
+          </InputGroup>
+          <Button
+            type="submit"
+            size="icon"
+            aria-label="Enviar"
+            disabled={running || text.trim() === ""}
+          >
+            {running ? <Spinner aria-hidden /> : <SendIcon aria-hidden />}
+          </Button>
+        </div>
       </Field>
-      <div>
-        <Button type="submit" disabled={running || text.trim() === ""}>
-          {running && <Spinner data-icon="inline-start" aria-hidden />}
-          Enviar
-        </Button>
-      </div>
+      <ConfirmDialog
+        open={asking}
+        onOpenChange={setAsking}
+        title="¿Responder en lugar de quien tiene la conversación?"
+        description={`La conversación la tiene ${holder ?? "otra persona"}. Si respondés, pasa a vos.`}
+        confirmLabel="Responder"
+        destructive={false}
+        onConfirm={() => void send(true)}
+      />
     </form>
+  );
+}
+
+/** The reply's text, with the suggestion as ghost text while it is empty, which Tab puts in. */
+function ReplyText(props: {
+  text: string;
+  suggestion: string | null;
+  onChange: (text: string) => void;
+}) {
+  const { suggestion } = props;
+  const showSuggestion = props.text === "" && suggestion !== null;
+  // The ghost suggestion and the box share one grid cell: the box grows to the suggestion's height, and the Tab key follows its last word.
+  return (
+    <div className="grid min-w-0 flex-1">
+      {showSuggestion && (
+        <p
+          aria-hidden
+          className="text-muted-foreground pointer-events-none col-start-1 row-start-1 px-2.5 py-2 text-sm whitespace-pre-wrap"
+        >
+          {suggestion}{" "}
+          <Kbd variant="outline">
+            <ArrowRightToLineIcon aria-hidden />
+            Tab
+          </Kbd>
+        </p>
+      )}
+      <InputGroupTextarea
+        id="reply"
+        name="reply"
+        rows={1}
+        className="col-start-1 row-start-1"
+        aria-label="Respuesta"
+        value={props.text}
+        maxLength={maxReplyLength}
+        placeholder={showSuggestion ? undefined : "Escribí una respuesta"}
+        onChange={(event) => props.onChange(event.target.value)}
+        // oxlint-disable-next-line ui/no-key-handler -- Tab puts the suggestion in: an exception Leo made in #605's pick (docs/agents/style-guide.md).
+        onKeyDown={(event) => {
+          if (event.key === "Tab" && !event.shiftKey && showSuggestion) {
+            event.preventDefault();
+            props.onChange(suggestion);
+          }
+        }}
+      />
+    </div>
   );
 }

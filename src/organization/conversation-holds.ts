@@ -21,10 +21,11 @@ import type { Job } from "#/organization/jobs.ts";
 // Taking a conversation over from the inbox (docs/domain/assistant.md §
 // Inbox): anyone who reads a conversation can hold it, at any time, and the
 // assistant stays silent in it while they do (`assistant.ts`), still judging
-// each message. The holder replies to the patient, as written: inside
-// the window it goes at once, after it the reply waits behind the reopen
-// template (`late-replies.ts`); a reply that reaches the patient closes the
-// open handoffs its writer may answer (`personal-replies.ts`). The conversation goes back to the assistant when the
+// each message. Replying takes it over, from whoever held it once the writer
+// agreed to; the reply goes to the patient as written: inside the window at
+// once, after it behind the reopen template (`late-replies.ts`); a reply that
+// reaches the patient closes the open handoffs its writer may answer
+// (`personal-replies.ts`). The conversation goes back to the assistant when the
 // holder returns it, or by the object's alarm after the admin's return time,
 // with no message: the assistant answers the patient's next one.
 
@@ -66,6 +67,7 @@ function readable(database: Writer, acting: Acting, conversationId: string) {
       phone: conversation.phone,
       heldBy: conversation.heldBy,
       heldByPhone: conversation.heldByPhone,
+      heldUntil: conversation.heldUntil,
     })
     .from(conversation)
     .where(and(eq(conversation.id, conversationId), reader.visible))
@@ -88,70 +90,177 @@ export function takeOverConversation(
     if (!found) {
       return { ok: false as const, reason: "notFound" as const };
     }
-    const heldUntil = Date.now() + returnAfterHours(tx) * hourMs;
-    tx.update(conversation)
-      .set({ heldBy: acting.userId, heldByPhone: false, heldUntil })
-      .where(eq(conversation.id, found.id))
-      .run();
-    return { ok: true as const, heldUntil };
+    return { ok: true as const, heldUntil: hold(tx, acting, found.id) };
   });
 }
 
+/** Makes `acting` the holder of `conversationId` for the return time; says until when. */
+function hold(tx: Writer, acting: Acting, conversationId: string) {
+  const heldUntil = Date.now() + returnAfterHours(tx) * hourMs;
+  tx.update(conversation)
+    .set({ heldBy: acting.userId, heldByPhone: false, heldUntil })
+    .where(eq(conversation.id, conversationId))
+    .run();
+  return heldUntil;
+}
+
 /**
- * Sends `acting`'s reply to the patient, when they hold the
- * conversation; the open handoffs they may answer close with it (one to the
- * practitioner only for a practitioner who keeps clinical records), and
- * their hold runs the return time again
- * from it. After the window closed the reply is held instead, behind the
- * reopen template (`late-replies.ts`), and goes when the patient answers.
+ * Undoes the hold a reply took (`heldUntil`) when the reply did not go,
+ * giving the conversation back to whoever held it before; nothing when
+ * anyone, its writer included, changed the hold since.
+ */
+function undoHold(
+  database: Database,
+  acting: Acting,
+  taken: { conversationId: string; heldUntil: number; before: HeldBefore },
+) {
+  database.transaction((tx) => {
+    const unchanged = tx
+      .select({ id: conversation.id })
+      .from(conversation)
+      .where(
+        and(
+          eq(conversation.id, taken.conversationId),
+          eq(conversation.heldBy, acting.userId),
+          eq(conversation.heldUntil, taken.heldUntil),
+        ),
+      )
+      .get();
+    if (!unchanged) {
+      return;
+    }
+    const { before } = taken;
+    if (before.heldBy === null && !before.heldByPhone) {
+      release(tx, taken.conversationId);
+      return;
+    }
+    tx.update(conversation).set(before).where(eq(conversation.id, taken.conversationId)).run();
+  });
+}
+
+/** Who held a conversation before a reply took it over. */
+interface HeldBefore {
+  heldBy: string | null;
+  heldByPhone: boolean;
+  heldUntil: number | null;
+}
+
+/**
+ * Sends `acting`'s reply to the patient, taking the conversation over with
+ * it: from the assistant at once, from another member or the practice's
+ * phone only when `takeOver` says the writer agreed to. The open handoffs
+ * they may answer close with it (one to the practitioner only for a
+ * practitioner who keeps clinical records), and their hold runs the return
+ * time again from it. After the window closed the reply is held instead,
+ * behind the reopen template (`late-replies.ts`), and goes when the patient
+ * answers. A reply that did not go leaves the hold as it found it; one that
+ * may have gone keeps it. A second reply to the conversation while one is
+ * still sending is refused (`inFlight`).
  */
 export async function replyToConversation(
   database: Database,
   cloud: WhatsappCloud,
+  inFlight: Set<string>,
   acting: Acting,
   input: PersonalReply,
 ) {
+  const checked = replyable(database, acting, input);
+  if (!checked.ok) {
+    return checked;
+  }
+  const { reply } = checked;
+  // Each reply takes the hold and may give it back after Meta answers: one at a time per conversation.
+  if (inFlight.has(reply.conversationId)) {
+    return { ok: false as const, reason: "replySending" as const };
+  }
+  const reached = reach(database, cloud, {
+    conversationId: reply.conversationId,
+    whoeverHolds: true,
+  });
+  if (reached.ok) {
+    inFlight.add(reply.conversationId);
+    try {
+      return await sendTakingOver(database, cloud, acting, reply);
+    } finally {
+      inFlight.delete(reply.conversationId);
+    }
+  }
+  if (reached.reason === "notConnected") {
+    return { ok: false as const, reason: "notConnected" as const };
+  }
+  if (reached.reason === "windowClosed") {
+    return queueTakingOver(database, acting, reply);
+  }
+  return { ok: false as const, reason: "numberHeld" as const };
+}
+
+/** A reply `acting` may write: valid, to a conversation they read, held by nobody else unless they agreed to take it. */
+function replyable(database: Database, acting: Acting, input: PersonalReply) {
   const parsed = personalReplySchema.safeParse(input);
   if (!parsed.success) {
     return { ok: false as const, reason: "invalidInput" as const };
   }
-  const { conversationId } = parsed.data;
+  const { conversationId, text, takeOver } = parsed.data;
   const found = readable(database, acting, conversationId);
   if (!found) {
     return { ok: false as const, reason: "notFound" as const };
   }
-  if (found.heldBy !== acting.userId) {
-    return { ok: false as const, reason: "notHolding" as const };
+  const mine = found.heldBy === acting.userId;
+  if (!mine && (found.heldBy !== null || found.heldByPhone) && !takeOver) {
+    return { ok: false as const, reason: "heldByOther" as const };
   }
-  const reached = reach(database, cloud, { conversationId, whoeverHolds: true });
-  if (!reached.ok && reached.reason === "notConnected") {
-    return { ok: false as const, reason: "notConnected" as const };
-  }
-  const { text } = parsed.data;
-  if (!reached.ok && reached.reason === "windowClosed") {
-    // Held behind the reopen template, which waits out a hold of Meta's like any other.
-    const queued = queueLateReply(database, found.answerer, {
-      conversationId,
-      phone: found.phone,
-      text,
-    });
-    return queued.ok ? { ok: true as const, held: true } : queued;
-  }
-  if (!reached.ok) {
-    return { ok: false as const, reason: "numberHeld" as const };
-  }
+  return { ok: true as const, reply: { ...found, conversationId, text, mine } };
+}
+
+type Replyable = Extract<ReturnType<typeof replyable>, { ok: true }>["reply"];
+
+/** Holds the reply behind the reopen template, which waits out a hold of Meta's like any other, and takes the conversation with it. */
+function queueTakingOver(database: Database, acting: Acting, reply: Replyable) {
+  const queued = queueLateReply(database, reply.answerer, reply, (tx) => {
+    if (!reply.mine) {
+      hold(tx, acting, reply.conversationId);
+    }
+  });
+  return queued.ok ? { ok: true as const, held: true } : queued;
+}
+
+/** Sends the reply inside the window, holding the conversation before the send so the assistant is silent while it goes. */
+async function sendTakingOver(
+  database: Database,
+  cloud: WhatsappCloud,
+  acting: Acting,
+  reply: Replyable,
+) {
+  const { conversationId } = reply;
+  const taken = reply.mine
+    ? null
+    : {
+        conversationId,
+        before: {
+          heldBy: reply.heldBy,
+          heldByPhone: reply.heldByPhone,
+          heldUntil: reply.heldUntil,
+        },
+        heldUntil: database.transaction((tx) => hold(tx, acting, conversationId)),
+      };
   const sendingFrom = Date.now();
   const message = {
     kind: "person" as const,
     conversationId,
-    text,
+    text: reply.text,
     sentBy: acting.userId,
     writtenAt: sendingFrom,
   };
   const sent = await send(database, cloud, message, (tx, stored) => {
-    settleReply(tx, { answerer: found.answerer, conversationId, since: sendingFrom }, stored);
+    settleReply(tx, { answerer: reply.answerer, conversationId, since: sendingFrom }, stored);
   });
-  return sent.ok ? { ok: true as const, held: false } : notSent(sent.reason);
+  if (sent.ok) {
+    return { ok: true as const, held: false };
+  }
+  if (taken && sent.reason !== "outcomeUnknown") {
+    undoHold(database, acting, taken);
+  }
+  return notSent(sent.reason);
 }
 
 /** What the member is told of a reply that did not go. */

@@ -11,7 +11,13 @@ import {
 import type { MediaKind, MessageMedia } from "#/lib/message-media.ts";
 import { practiceTimeZone } from "#/lib/dates.ts";
 import { reactionType } from "#/lib/reactions.ts";
-import type { ConversationHold, ConversationSummary, InboxMessage } from "#/organization/inbox.ts";
+import type { OpenHandoff } from "#/organization/handoff-inbox.ts";
+import type {
+  ConversationHold,
+  ConversationSummary,
+  ConversationWindow,
+  InboxMessage,
+} from "#/organization/inbox.ts";
 
 // How the inbox writes a message, in the list and in the conversation.
 
@@ -151,6 +157,57 @@ export function holdLabel(hold: ConversationHold | null) {
     return "Asistente";
   }
   return hold.fromPhone ? "Respondida desde WhatsApp" : `Tomada por ${hold.holder}`;
+}
+
+/**
+ * Whom a reply takes the conversation from, as the question before it names
+ * them: another member, or the practice's phone; `null` while the assistant or
+ * the reader holds it, when the reply asks nothing.
+ */
+export function takenFrom(hold: ConversationHold | null) {
+  if (!hold || hold.mine) {
+    return null;
+  }
+  return hold.fromPhone || hold.holder === null ? "el teléfono del consultorio" : hold.holder;
+}
+
+/** The held reply the reader may send, which the reply's box suggests, with its handoff; `null` when none. */
+/** A held reply the box offers, by its handoff. */
+type Suggestion = { handoffId: string; text: string };
+
+export function suggestedReply(
+  handoffs: Pick<OpenHandoff, "id" | "heldReply" | "mayUseHeldReply">[],
+): Suggestion | null {
+  for (const handoff of handoffs) {
+    if (handoff.heldReply !== null && handoff.mayUseHeldReply) {
+      return { handoffId: handoff.id, text: handoff.heldReply };
+    }
+  }
+  return null;
+}
+
+/** The suggestion still offered: none of the held replies that went, or may have; a reply its handoff holds in their place is. */
+export function stillSuggested(offered: Suggestion | null, sent: readonly Suggestion[]) {
+  const went = sent.some(
+    (one) => one.handoffId === offered?.handoffId && one.text === offered.text,
+  );
+  return went ? null : offered;
+}
+
+/** Whether `text` sent is the suggestion, as the server sends it: trimmed. */
+export function sendsSuggestion(text: string, suggestion: string) {
+  return text.trim() === suggestion.trim();
+}
+
+/** Whether the conversation's window is still open at `now`: the page's copy of it does not close by itself. */
+export function windowOpenAt(window: ConversationWindow, now: number) {
+  return window.open && window.closesAt !== null && window.closesAt > now;
+}
+
+/** How long the conversation's window stays open from `now`: `Quedan 20h 14m`. */
+export function windowLeft(closesAt: number, now: number) {
+  const minutes = Math.max(0, Math.floor((closesAt - now) / 60_000));
+  return `Quedan ${Math.floor(minutes / 60)}h ${minutes % 60}m`;
 }
 
 /** The patients the conversation's number stands for, or none when it stands for no patient. */

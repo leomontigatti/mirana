@@ -66,6 +66,8 @@ export function queueLateReply(
   database: Database,
   writer: Answerer,
   reply: { conversationId: string; phone: string | null; text: string },
+  /** More writes, in its transaction. */
+  settle: (tx: Writer) => void = () => {},
 ) {
   const { conversationId } = reply;
   return database.transaction((tx) => {
@@ -88,6 +90,7 @@ export function queueLateReply(
         reopenId,
       })
       .run();
+    settle(tx);
     return { ok: true as const };
   });
 }

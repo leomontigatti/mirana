@@ -55,14 +55,8 @@ export const passToPractitioner = createServerFn({ method: "POST" })
     withOrganization((organization, caller) => organization.passToPractitioner(caller, data)),
   );
 
-// Taking a conversation over, replying under one's name and giving it back
+// Replying, which takes the conversation over, and giving it back
 // (`src/organization/conversation-holds.ts`).
-export const takeOverConversation = createServerFn({ method: "POST" })
-  .validator((data: ConversationReference) => data)
-  .handler(({ data }) =>
-    withOrganization((organization, caller) => organization.takeOverConversation(caller, data)),
-  );
-
 export const replyToConversation = createServerFn({ method: "POST" })
   .validator((data: PersonalReply) => data)
   .handler(({ data }) =>
