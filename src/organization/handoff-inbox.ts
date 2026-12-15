@@ -59,7 +59,7 @@ export interface OpenHandoff {
   recipients: string[];
   /** The patient's latest message. */
   lastPatientMessage: InboxMessage | null;
-  /** Whether the reader may answer it, and so close it without a reply. */
+  /** Whether the reader may answer it, and so resolve it without a reply. */
   mayAnswer: boolean;
   /**
    * Whether the reader may send or fix its held reply: for one to the
@@ -195,10 +195,10 @@ function openHandoffSeen(tx: Writer, reader: Reader, handoffId: string) {
 }
 
 /**
- * Closes one of the open handoffs `acting` sees and may answer without a
- * reply, recording who closed it; one closed already, or not seen, is not found.
+ * Resolves one of the open handoffs `acting` sees and may answer without a
+ * reply, recording who resolved it; one ended already, or not seen, is not found.
  */
-export function closeHandoffWithoutReply(
+export function resolveHandoffWithoutReply(
   database: Database,
   acting: Acting,
   input: HandoffReference,
@@ -226,7 +226,7 @@ export function closeHandoffWithoutReply(
       })
       .where(eq(handoff.id, found.id))
       .run();
-    // Closed with nothing left to answer: the words it saw are answered.
+    // Resolved with nothing left to answer: the words it saw are answered.
     answeredByPerson(tx, found.conversationId, Date.now());
     recordAudit(tx, acting.userId, {
       action: "update",

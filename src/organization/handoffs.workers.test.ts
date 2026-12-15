@@ -289,12 +289,12 @@ describe("a clinical question", () => {
     expect(juans!.lastPatientMessage).toMatchObject({ text: "me duele la muela" });
 
     expect(
-      await world.organization.closeHandoff(world.receptionist, { handoffId: seen!.id }),
+      await world.organization.resolveHandoff(world.receptionist, { handoffId: seen!.id }),
     ).toEqual({
       ok: false,
       reason: "forbidden",
     });
-    expectOk(await world.organization.closeHandoff(world.juan.caller, { handoffId: seen!.id }));
+    expectOk(await world.organization.resolveHandoff(world.juan.caller, { handoffId: seen!.id }));
     expect(await openHandoffs()).toEqual([]);
   });
 });
@@ -1041,11 +1041,13 @@ describe("an open handoff", () => {
     expect(await openHandoffs()).toHaveLength(1);
   });
 
-  it("is closed without a reply by a member who reads the conversation, who is recorded", async () => {
+  it("is resolved by a member who reads the conversation, who is recorded", async () => {
     await handedOff();
     const [opened] = await openHandoffs(world.receptionist);
 
-    expectOk(await world.organization.closeHandoff(world.receptionist, { handoffId: opened!.id }));
+    expectOk(
+      await world.organization.resolveHandoff(world.receptionist, { handoffId: opened!.id }),
+    );
 
     expect(await openHandoffs()).toEqual([]);
     const closed = await inStorage(world.organization, (database) =>
@@ -1066,14 +1068,14 @@ describe("an open handoff", () => {
       }),
     ]);
     expect(
-      await world.organization.closeHandoff(world.receptionist, { handoffId: opened!.id }),
+      await world.organization.resolveHandoff(world.receptionist, { handoffId: opened!.id }),
     ).toEqual({ ok: false, reason: "notFound" });
   });
 
-  it("lets the assistant answer again once closed", async () => {
+  it("lets the assistant answer again once resolved", async () => {
     await handedOff();
     const [opened] = await openHandoffs();
-    expectOk(await world.organization.closeHandoff(adminCaller, { handoffId: opened!.id }));
+    expectOk(await world.organization.resolveHandoff(adminCaller, { handoffId: opened!.id }));
     await writes("gracias, ya está");
 
     await turn();
@@ -1081,7 +1083,7 @@ describe("an open handoff", () => {
     expect(fakeMeta.textsSent()).toHaveLength(1);
   });
 
-  it("refuses a caller who is not a member in good standing, and closes nothing", async () => {
+  it("refuses a caller who is not a member in good standing, and resolves nothing", async () => {
     await handedOff();
     const [opened] = await openHandoffs();
     const callers = [
@@ -1093,7 +1095,7 @@ describe("an open handoff", () => {
     for (const [caller, reason] of callers) {
       const refused = { ok: false, reason };
       expect(await world.organization.listOpenHandoffs(caller, {})).toEqual(refused);
-      expect(await world.organization.closeHandoff(caller, { handoffId: opened!.id })).toEqual(
+      expect(await world.organization.resolveHandoff(caller, { handoffId: opened!.id })).toEqual(
         refused,
       );
       expect(
@@ -1245,7 +1247,7 @@ describe("a handoff to the practitioner when nobody keeps clinical records (#285
       lastPatientMessage: { text: "me duele la muela, es normal?" },
     });
     expect(await notifiedOfHandoff(adminCaller)).toMatchObject([{ noPractitioner: true }]);
-    expectOk(await world.organization.closeHandoff(adminCaller, { handoffId: seen!.id }));
+    expectOk(await world.organization.resolveHandoff(adminCaller, { handoffId: seen!.id }));
   });
 });
 

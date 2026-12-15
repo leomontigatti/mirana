@@ -328,7 +328,7 @@ members an admin picks, else to every active practitioner who does while none is
 picked. With none of them, it goes to the active admins, words included, and
 their notification says that no practitioner keeps clinical records, with a
 link to the handoff contacts. Only a practitioner who keeps clinical records, or
-a member it went to, answers it or closes it.
+a member it went to, answers it or marks it resolved.
 
 Every other handoff goes to the handoff contacts, or to every active admin while
 none is picked, and not to the appointment's practitioner. That includes a health
@@ -397,8 +397,8 @@ The notification when a handoff opens always goes at once. A handoff made after 
 go out in time, has no countdown and tells the patient nothing: its recipient is
 told at once, and their reply goes through the reopen template.
 
-A handoff is open until a person's reply reaches the patient, or a person closes it
-without a reply when nothing is left to answer. A reply Meta reports as failed
+A handoff is open until a person's reply reaches the patient, or a person marks it
+resolved (`Marcar como resuelta`) when nothing is left to answer. A reply Meta reports as failed
 never reached the patient: the handoff it closed opens again, unless one of its
 kind is open, or, for one to reception, another person's reply written since it
 opened reached the patient, or, for a phone reply, a newer one of its kind opened
