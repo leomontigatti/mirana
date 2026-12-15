@@ -3,7 +3,7 @@ import type { InboxMessage } from "#/organization/inbox.ts";
 import type { QueuedReopen } from "#/organization/late-replies.ts";
 import type { ShownLateReply, WithdrawnReply } from "#/organization/late-replies-shown.ts";
 
-import { byDay } from "#/routes/_app/conversaciones/-labels.ts";
+import { byDay, clinicSender } from "#/routes/_app/conversaciones/-labels.ts";
 
 // What the conversation's chat shows, and how it groups it: the messages,
 // and what has not gone yet where it was written, the reopen template before
@@ -96,25 +96,19 @@ function continuesRun(previous: RunItem, item: RunItem) {
   );
 }
 
-/** Who sent the item, as one run: the patient, a template, the phone, a member, or the assistant. */
+/** Who sent the item, as its footer names them: the patient, a member, the phone, or the assistant, its templates included. */
 function senderOf(item: RunItem) {
   if (item.kind === "reopen") {
-    return "template";
+    return "assistant";
   }
   if (item.kind === "lateReply") {
     return `member:${item.reply.writer}`;
   }
-  const { message } = item;
-  if (message.direction === "incoming") {
+  const sender = clinicSender(item.message);
+  if (sender === null) {
     return "patient";
   }
-  if (message.type === "template") {
-    return "template";
-  }
-  if (message.fromPhone) {
-    return "phone";
-  }
-  return message.sentBy === null ? "assistant" : `member:${message.sentBy}`;
+  return sender.kind === "member" ? `member:${sender.name}` : sender.kind;
 }
 
 /** A day's `items`, in their order, split into runs where one does not go on, and around each withdrawn line. */

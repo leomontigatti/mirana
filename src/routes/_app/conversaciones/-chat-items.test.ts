@@ -62,7 +62,7 @@ describe("the chat's runs", () => {
     ).toEqual([["a", "b"], ["c"], ["d"]]);
   });
 
-  it("tells apart each member, the practice's phone, a template and the assistant", () => {
+  it("tells apart each member, the practice's phone and the assistant, its templates included", () => {
     expect(
       shape([
         message("assistant", 1),
@@ -70,11 +70,12 @@ describe("the chat's runs", () => {
         message("juan", 3, { sentBy: "Juan Prueba" }),
         message("phone", 4, { fromPhone: true }),
         message("template", 5, { type: "template" }),
+        message("reply", 6),
       ]),
-    ).toEqual([["assistant"], ["rita"], ["juan"], ["phone"], ["template"]]);
+    ).toEqual([["assistant"], ["rita"], ["juan"], ["phone"], ["template", "reply"]]);
   });
 
-  it("puts a waiting reply in its writer's run, and the queued reopen template in a template's", () => {
+  it("puts a late reply in its writer's run, in the status it shows, and the queued reopen template apart", () => {
     const sent = message("sent", 1, { sentBy: "Rita Prueba" });
     const late: ChatItem = {
       kind: "lateReply",
@@ -100,7 +101,11 @@ describe("the chat's runs", () => {
       reply: { ...late.reply, id: "failed", state: "notDelivered" },
     };
 
+    const lateAgain: ChatItem = { ...late, at: 3, reply: { ...late.reply, id: "late again" } };
+
+    expect(shape([late, lateAgain])).toEqual([["late", "late again"]]);
     expect(shape([sentAgain, failed])).toEqual([["sent again", "failed"]]);
+    // A stored message is never queued, so the reopen template shares no run.
     expect(shape([sent, reopen, late])).toEqual([["sent"], ["reopen"], ["late"]]);
   });
 
