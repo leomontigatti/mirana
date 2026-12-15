@@ -9,9 +9,6 @@ rules and the repo's `ui` plugin (`scripts/oxlint-ui-plugin.mjs`), configured in
 page, they are current. Why a linter and not only this page:
 [design-system-enforcement.md](../research/design-system-enforcement.md).
 
-`/dev/patrones`, served only by `pnpm dev`, draws each pattern once. A pattern added here gets an
-entry there in the same PR.
-
 What is settled already:
 
 - The base is shadcn/ui on Tailwind 4, in the `base-nova` style, on Base UI (see [shadcn.md](./shadcn.md)).
@@ -198,8 +195,8 @@ duration is a step of shadcn's scale, on Tailwind's easings and `tw-animate-css`
   so with `NoMatches`.
 - **A list that hides archived records says none exist only when that is true.** Its loader
   answers `onlyInactive` when the default list is empty because every record is archived; then
-  the empty state says `No hay consultorios activos` and offers `Ver archivados`. `/dev/patrones`
-  shows each case.
+  the empty state says `No hay consultorios activos` and offers `Ver archivados`: `/consultorios`,
+  `/obras-sociales` and `/pacientes` once every record is archived.
 
 ## Tables
 
@@ -349,7 +346,7 @@ carried over from en-escena.
   never a disabled input or plain text: it keeps the field's place and label, on the sidebar's
   background (`bg-sidebar`), its label and value muted, with a small lock (`size-3`) at its end;
   a read-only select (`SelectField`'s `readOnly`) or combobox shows the lock in place of its
-  chevron (`/dev/patrones`, `Campos de solo lectura`). The lock says only that
+  chevron. `/personal/<member>`'s `Nombre` and `Correo` are read-only. The lock says only that
   it is locked; why, and what unlocks it, is an `Alert` above the form (Alerts), never the
   field's hint.
 - **A rule the user needs while typing is a hint under the field**: a `FieldDescription`, with
@@ -388,7 +385,7 @@ carried over from en-escena.
   nacimiento`, then `Tipo de documento` · `Número de documento`, then `Domicilio`
   (in `Contacto`), then `Teléfono` alone; a quick registration has only `Nombre` · `Apellido` · `Teléfono`. A
   child that is no field (a section, an alert, a line of text) takes the whole row; a section is a
-  `FormGrid` of its own, inside the form's: `/dev/patrones`, `Campos por tamaño`. What a missing
+  `FormGrid` of its own, inside the form's. What a missing
   field means for the record is an `Alert` above the form, not a section's description: a
   patient with no birth date (`IncompleteAlert`).
 - **An option that needs a mark, such as a colour's swatch, is a `MarkedSelectField`**, which

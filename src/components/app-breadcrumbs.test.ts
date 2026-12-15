@@ -11,8 +11,8 @@ import { sectionOf } from "#/components/app-nav.ts";
 
 const appRoutes = fileURLToPath(new URL("../routes/_app", import.meta.url));
 
-/** Not pages a member reaches: `/` redirects to the calendar, `/dev` is the dev patterns page. */
-const unnamed = new Set(["/", "/dev/patrones"]);
+/** Not a page a member reaches: `/` redirects to the calendar. */
+const unnamed = new Set(["/"]);
 
 function routeFiles(dir: string): string[] {
   return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
