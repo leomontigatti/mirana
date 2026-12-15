@@ -50,7 +50,7 @@ export function ChatMessage(props: {
             </Bubble>
           </Ringed>
           <MessageFooter>
-            <span className="flex items-center gap-1">
+            <span className="flex min-w-0 items-center gap-1">
               <SentBy sender={props.sender} />
               {props.time}
               {props.status}
@@ -71,9 +71,9 @@ function SentBy(props: { sender: ClinicSender | null }) {
   const Icon = senderIcons[props.sender.kind];
   return (
     <>
-      <Icon className="size-4" aria-hidden />
-      {props.sender.name}
-      <DotIcon className="size-4" aria-hidden />
+      <Icon className="size-4 shrink-0" aria-hidden />
+      <span className="min-w-0 wrap-anywhere">{props.sender.name}</span>
+      <DotIcon className="size-4 shrink-0" aria-hidden />
     </>
   );
 }
