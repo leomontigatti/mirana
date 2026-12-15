@@ -47,6 +47,8 @@ function ConversationPage() {
   } = useSuspenseQuery(conversationQuery(viewer, conversationId));
   const { mensaje } = Route.useSearch();
   const [unsent, setUnsent] = useState({ conversationId: "", text: "" });
+  // The handoff whose held reply went, or may have: not offered again until the page reloads without it.
+  const [sentSuggestion, setSentSuggestion] = useState<string | null>(null);
 
   if (!result.ok) {
     return (
@@ -66,7 +68,9 @@ function ConversationPage() {
     optOuts,
   } = result;
   const open = handoffs.ok ? handoffs.handoffs : [];
-  const suggestion = suggestedReply(open);
+  const offered = suggestedReply(open);
+  const suggestion = offered?.handoffId === sentSuggestion ? null : offered;
+  const unsentText = unsent.conversationId === conversation.id ? unsent.text : "";
 
   return (
     // Grows into the height the app's layout leaves it, which bounds the chat's card.
@@ -75,7 +79,7 @@ function ConversationPage() {
       hold={hold}
       window={window}
       handoffs={open}
-      suggestion={suggestion}
+      inBox={unsentText === "" ? (suggestion?.handoffId ?? null) : null}
       chat={
         <ConversationChat
           // Keyed, so each conversation, and each link into one, opens at its newest message or the linked one.
@@ -95,8 +99,9 @@ function ConversationPage() {
               conversationId={conversation.id}
               hold={hold}
               window={window}
-              suggestion={suggestion}
-              unsent={unsent.conversationId === conversation.id ? unsent.text : ""}
+              suggestion={suggestion?.text ?? null}
+              onSuggestionSent={() => setSentSuggestion(suggestion?.handoffId ?? null)}
+              unsent={unsentText}
               onUnsent={(text) => setUnsent({ conversationId: conversation.id, text })}
               onSent={showNewest}
             />

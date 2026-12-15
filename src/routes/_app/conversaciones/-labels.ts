@@ -171,12 +171,21 @@ export function takenFrom(hold: ConversationHold | null) {
   return hold.fromPhone || hold.holder === null ? "el teléfono del consultorio" : hold.holder;
 }
 
-/** The held reply the reader may send, which the reply's box suggests; `null` when none. */
-export function suggestedReply(handoffs: Pick<OpenHandoff, "heldReply" | "mayUseHeldReply">[]) {
-  return (
-    handoffs.find((handoff) => handoff.heldReply !== null && handoff.mayUseHeldReply)?.heldReply ??
-    null
-  );
+/** The held reply the reader may send, which the reply's box suggests, with its handoff; `null` when none. */
+export function suggestedReply(
+  handoffs: Pick<OpenHandoff, "id" | "heldReply" | "mayUseHeldReply">[],
+) {
+  for (const handoff of handoffs) {
+    if (handoff.heldReply !== null && handoff.mayUseHeldReply) {
+      return { handoffId: handoff.id, text: handoff.heldReply };
+    }
+  }
+  return null;
+}
+
+/** Whether `text` sent is the suggestion, as the server sends it: trimmed. */
+export function sendsSuggestion(text: string, suggestion: string) {
+  return text.trim() === suggestion.trim();
 }
 
 /** Whether the conversation's window is still open at `now`: the page's copy of it does not close by itself. */

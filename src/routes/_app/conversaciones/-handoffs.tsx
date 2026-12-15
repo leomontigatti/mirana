@@ -93,8 +93,8 @@ const heldBecause: Record<HeldReplyCheck, string> = {
 /** The open handoffs, with what the assistant leaves to them said once. */
 export function OpenHandoffs(props: {
   handoffs: OpenHandoff[];
-  /** The held reply the reply's box suggests, which shows there instead of here. */
-  suggestion: string | null;
+  /** The handoff whose held reply the empty reply's box shows, which shows there instead of here. */
+  inBox: string | null;
 }) {
   const { handoffs } = props;
   return (
@@ -105,11 +105,7 @@ export function OpenHandoffs(props: {
           : "El asistente no contesta sobre estos temas hasta que alguien le responda al paciente o los marque como resueltos."}
       </p>
       {handoffs.map((handoff) => (
-        <HandoffItem
-          key={handoff.id}
-          handoff={handoff}
-          suggested={handoff.heldReply === props.suggestion}
-        />
+        <HandoffItem key={handoff.id} handoff={handoff} suggested={handoff.id === props.inBox} />
       ))}
     </div>
   );

@@ -13,7 +13,12 @@ import { maxReplyLength } from "#/lib/conversation-holds.ts";
 import type { ConversationHold, ConversationWindow } from "#/organization/inbox.ts";
 import { replyToConversation, returnConversation } from "#/server/inbox.functions.ts";
 
-import { holdLabel, takenFrom, windowOpenAt } from "#/routes/_app/conversaciones/-labels.ts";
+import {
+  holdLabel,
+  sendsSuggestion,
+  takenFrom,
+  windowOpenAt,
+} from "#/routes/_app/conversaciones/-labels.ts";
 import { useInboxAction } from "#/routes/_app/conversaciones/-messages.tsx";
 
 // Who answers the conversation: the assistant, the member holding it, or the
@@ -105,6 +110,8 @@ export function ReplyBox(props: {
   window: ConversationWindow;
   /** A held reply the reader may send; `null` when none. */
   suggestion: string | null;
+  /** The suggestion went, or may have: the page stops offering it. */
+  onSuggestionSent: () => void;
   /** What the member typed and has not sent, kept by the page: it outlives the box, which a link into the chat remounts. */
   unsent: string;
   onUnsent: (text: string) => void;
@@ -114,10 +121,8 @@ export function ReplyBox(props: {
   const { running, run } = useInboxAction(refusals);
   const open = windowOpenAt(props.window, useNow(30_000));
   const [text, setText] = useState(props.unsent);
-  // The suggestion just sent stays out of the box until the page reloads without it.
-  const [used, setUsed] = useState<string | null>(null);
   const [asking, setAsking] = useState(false);
-  const suggestion = props.suggestion !== used ? props.suggestion : null;
+  const { suggestion } = props;
   const holder = takenFrom(props.hold);
 
   function change(next: string) {
@@ -137,8 +142,8 @@ export function ReplyBox(props: {
     // A reply that may have gone leaves the box, so Send does not offer it again.
     if (sent || unconfirmed) {
       change("");
-      if (text === props.suggestion) {
-        setUsed(text);
+      if (suggestion !== null && sendsSuggestion(text, suggestion)) {
+        props.onSuggestionSent();
       }
     }
     if (sent) {

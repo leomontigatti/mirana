@@ -11,6 +11,7 @@ import {
   messageText,
   namedByHeader,
   registeredName,
+  sendsSuggestion,
   suggestedReply,
   takenFrom,
   windowLeft,
@@ -281,18 +282,23 @@ describe("whom a reply takes the conversation from", () => {
 });
 
 describe("the reply the box suggests", () => {
-  const handoff = { heldReply: null, mayUseHeldReply: true };
+  const handoff = { id: "a", heldReply: null, mayUseHeldReply: true };
 
-  it("is the first held reply the reader may send, never one they may not", () => {
+  it("is the first held reply the reader may send, by its handoff, never one they may not", () => {
     expect(
       suggestedReply([
         handoff,
-        { heldReply: "Solo para el profesional.", mayUseHeldReply: false },
-        { heldReply: "Te esperamos el jueves.", mayUseHeldReply: true },
-        { heldReply: "Te llamamos mañana.", mayUseHeldReply: true },
+        { id: "b", heldReply: "Te esperamos el jueves.", mayUseHeldReply: false },
+        { id: "c", heldReply: "Te esperamos el jueves.", mayUseHeldReply: true },
+        { id: "d", heldReply: "Te llamamos mañana.", mayUseHeldReply: true },
       ]),
-    ).toBe("Te esperamos el jueves.");
+    ).toEqual({ handoffId: "c", text: "Te esperamos el jueves." });
     expect(suggestedReply([handoff])).toBeNull();
+  });
+
+  it("is what was sent when the text differs from it only by spaces around it, as the server trims", () => {
+    expect(sendsSuggestion(" Te esperamos el jueves. \n", "Te esperamos el jueves.")).toBe(true);
+    expect(sendsSuggestion("Te esperamos el viernes.", "Te esperamos el jueves.")).toBe(false);
   });
 });
 

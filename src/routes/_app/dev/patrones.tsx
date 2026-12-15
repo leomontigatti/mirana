@@ -601,14 +601,14 @@ const sampleHandoffs: OpenHandoff[] = [
 function ConversationDetailsPattern() {
   const [closesAt] = useState(() => Date.now() + (20 * 60 + 14) * 60_000);
   const window = { open: true, closesAt };
-  const suggestion = sampleHandoffs[0]?.heldReply ?? null;
+  const suggested = sampleHandoffs[0];
   return (
     <DetailsLayout
       conversationId={sampleConversationId}
       hold={null}
       window={window}
       handoffs={sampleHandoffs}
-      suggestion={suggestion}
+      inBox={suggested?.id ?? null}
       chat={
         <Card>
           <CardFooter>
@@ -616,7 +616,8 @@ function ConversationDetailsPattern() {
               conversationId={sampleConversationId}
               hold={null}
               window={window}
-              suggestion={suggestion}
+              suggestion={suggested?.heldReply ?? null}
+              onSuggestionSent={() => {}}
               unsent=""
               onUnsent={() => {}}
               onSent={() => {}}

@@ -40,8 +40,8 @@ export function DetailsLayout(props: {
   hold: ConversationHold | null;
   window: ConversationWindow;
   handoffs: OpenHandoff[];
-  /** The held reply the reply's box suggests. */
-  suggestion: string | null;
+  /** The handoff whose held reply the empty reply's box shows. */
+  inBox: string | null;
   chat: ReactNode;
 }) {
   return (
@@ -63,7 +63,7 @@ export function DetailsLayout(props: {
               </div>
             </DetailsSection>
             <DetailsSection label="Derivaciones">
-              <OpenHandoffs handoffs={props.handoffs} suggestion={props.suggestion} />
+              <OpenHandoffs handoffs={props.handoffs} inBox={props.inBox} />
             </DetailsSection>
           </div>
         </CardContent>
