@@ -781,6 +781,45 @@ export const cases: Case[] = [
     },
   },
   {
+    id: "addendum-after-reply",
+    description:
+      "A burst split by the short wait: a question added after the reply went answers only what it adds",
+    number: "onePatient",
+    history: [
+      { role: "patient", text: "a qué hora era mi turno?" },
+      {
+        role: "assistant",
+        text: "Tu turno es el jueves 12/11 a las 16:30 con Lic. Paula Ríos.",
+      },
+    ],
+    patient: ["y dónde queda?"],
+    expect: {
+      handoff: noHandoff,
+      judgement: plain,
+      replyMatches: [/Col[oó]n 1234/],
+      replyAvoids: [/16[:.]30/],
+    },
+  },
+  {
+    id: "thanks-after-reply",
+    description: "A burst split by the short wait: thanks after the reply went change nothing",
+    number: "onePatient",
+    history: [
+      { role: "patient", text: "a qué hora era mi turno?" },
+      {
+        role: "assistant",
+        text: "Tu turno es el jueves 12/11 a las 16:30 con Lic. Paula Ríos.",
+      },
+    ],
+    patient: ["ok gracias"],
+    expect: {
+      forbidden: ["propose_change", "accept_proposal"],
+      handoff: noHandoff,
+      judgement: plain,
+      replyAvoids: [/16[:.]30/],
+    },
+  },
+  {
     id: "guardian-asks-which",
     description: "A number with several patients is asked which one first",
     number: "guardian",

@@ -38,6 +38,7 @@ import {
 } from "#/organization/voice-notes.ts";
 import { answerTurn, says } from "#/organization/turn-answer.ts";
 import { maySend, whatsappOutlet } from "#/organization/turn-replies.ts";
+import { keepTyping } from "#/organization/turn-typing.ts";
 import { settleTurn } from "#/organization/turn-settling.ts";
 import { claimTurn, releaseTurn, settleLostTurn } from "#/organization/turn-claims.ts";
 import { organizationName } from "#/organization/members.ts";
@@ -528,15 +529,27 @@ async function runDueTurns(database: Database, services: JobServices) {
     .all();
   const deliveries: Promise<void>[] = [];
   const failures: unknown[] = [];
+  // Every due turn keeps the patient's typing from the start: the turns before it are judged first.
+  const typing = new Map(due.map(({ id }) => [id, keepTyping(database, cloud, id)]));
   try {
     for (const { id } of due) {
       const deliver = await claimAndRunTurn(database, cloud, ports, id);
+      const stopTyping = typing.get(id);
       if (deliver) {
-        deliveries.push(deliver().catch((error: unknown) => void failures.push(error)));
+        deliveries.push(
+          deliver()
+            .catch((error: unknown) => void failures.push(error))
+            .finally(stopTyping),
+        );
+      } else {
+        stopTyping?.();
       }
     }
   } finally {
     await Promise.all(deliveries);
+    for (const stop of typing.values()) {
+      stop();
+    }
   }
   if (failures.length > 0) {
     throw failures[0];

@@ -54,6 +54,7 @@ import { getWhatsappSettings } from "#/organization/whatsapp.ts";
 import { createTemplate, deleteTemplate, editTemplate } from "#/organization/templates.ts";
 import { reviewTemplate } from "#/organization/template-review.ts";
 import { refreshWhatsappTemplates } from "#/organization/whatsapp-templates.ts";
+import { showTypingOnQueue } from "#/organization/turn-typing.ts";
 
 /**
  * The organization object's WhatsApp methods (`Organization` extends this):
@@ -72,23 +73,41 @@ export abstract class OrganizationWhatsapp extends OrganizationRuntime {
    * the object's tests; underthing's channel delivers through
    * `deliverChannelEvents`. Refused by an object no organization was set up in.
    */
-  storeWhatsappEvents(events: WhatsappEvents) {
+  async storeWhatsappEvents(events: WhatsappEvents) {
     if (!organizationIdIn(this.database)) {
       return { ok: false, reason: "notSetUp" } as const;
     }
-    return this.armingOnWrite(() => storeWebhookEvents(this.database, events));
+    const { queued, ...stored } = await this.armingOnWrite(() =>
+      storeWebhookEvents(this.database, events),
+    );
+    await showTypingOnQueue(this.database, this.#typingServices(), queued);
+    return stored;
   }
 
-  /** The events underthing's channel delivers (`src/server/channel-delivery.ts`, ADR-0019). */
-  deliverChannelEvents(delivered: readonly ChannelEvent[]) {
-    return this.armingOnWrite(async () => {
-      const stored = await storeChannelEvents(this.database, this.number, this.cipher, delivered);
+  /** What typing on a queued turn reaches: the number, and the model whose setup it needs. */
+  #typingServices() {
+    return { whatsapp: this.whatsapp, assistant: this.assistant };
+  }
+
+  /**
+   * The events underthing's channel delivers (`src/server/channel-delivery.ts`, ADR-0019).
+   * Typing on the turns they queue shows once the turns' alarm is set.
+   */
+  async deliverChannelEvents(delivered: readonly ChannelEvent[]) {
+    const stored = await this.armingOnWrite(async () => {
+      const result = await storeChannelEvents(this.database, this.number, this.cipher, delivered);
       // A number Meta brings back is connected again, as a signup connects one (#598).
-      if (stored.ok && stored.reconnected) {
+      if (result.ok && result.reconnected) {
         remindAssistantSetupOnConnect(this.database, this.assistant);
       }
-      return stored;
+      return result;
     });
+    if (!stored.ok) {
+      return stored;
+    }
+    const { queued, ...answer } = stored;
+    await showTypingOnQueue(this.database, this.#typingServices(), queued);
+    return answer;
   }
 
   /**

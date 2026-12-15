@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test"
 
 import { runDurableObjectAlarm } from "cloudflare:test";
 
-import { assistantWaitMs } from "#/lib/assistant.ts";
+import { longTurnWaitMs } from "#/lib/turn-wait.ts";
 import { conversationWindowMs } from "#/lib/conversation-window.ts";
 
 import {
@@ -57,7 +57,7 @@ function reacts(reactsTo: string, emoji: string, sentAt?: number) {
 /** Starts the alarm once the wait is over, and returns its run once the model is writing. */
 async function alarmUntilTurn() {
   const turns = scriptedModel.turns.length;
-  vi.setSystemTime(Date.now() + assistantWaitMs);
+  vi.setSystemTime(Date.now() + longTurnWaitMs);
   const alarm = runDurableObjectAlarm(world.organization);
   await scriptedModel.turnsStarted(world.organization, turns + 1);
   return { alarm };

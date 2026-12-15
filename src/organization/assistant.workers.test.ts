@@ -154,7 +154,7 @@ afterEach(() => {
 });
 
 describe("the assistant's pace", () => {
-  it("answers three messages 2 seconds apart in one turn, after the last one's wait", async () => {
+  it("answers three messages 2 seconds apart in one turn, 4 seconds after the last one, a question", async () => {
     await bookPatient("Martina", martinaPhone);
     await patientWrites("hola");
     wait(2_000);
@@ -163,11 +163,11 @@ describe("the assistant's pace", () => {
     await patientWrites("cuándo es mi turno?");
     const lastAt = Date.now();
 
-    expect(await scheduledAlarm()).toBe(lastAt + 8_000);
-    wait(7_000);
+    expect(await scheduledAlarm()).toBe(lastAt + 4_000);
+    wait(3_000);
     await runDurableObjectAlarm(world.organization);
     expect(scriptedModel.turns).toHaveLength(0);
-    expect(await scheduledAlarm()).toBe(lastAt + 8_000);
+    expect(await scheduledAlarm()).toBe(lastAt + 4_000);
 
     wait(1_000);
     await runDurableObjectAlarm(world.organization);
@@ -178,6 +178,15 @@ describe("the assistant's pace", () => {
       content: "[new messages]\nhola\nuna pregunta\ncuándo es mi turno?",
     });
     expect(textsToMeta()).toHaveLength(1);
+  });
+
+  it("waits 8 seconds after a greeting, which another message almost always follows", async () => {
+    await bookPatient("Martina", martinaPhone);
+    await patientWrites("cuándo es mi turno?");
+    wait(2_000);
+    await patientWrites("gracias");
+
+    expect(await scheduledAlarm()).toBe(Date.now() + 8_000);
   });
 
   it("answers a message that arrived during a turn in a turn of its own, not with the earlier reply", async () => {
@@ -214,7 +223,7 @@ describe("the assistant's pace", () => {
 
   it("marks the patient's message read and types before each message of a four-paragraph reply, sent as three", async () => {
     await bookPatient("Martina", martinaPhone);
-    await patientWrites("hola");
+    const firstId = await patientWrites("hola");
     const lastId = await patientWrites("cuándo es mi turno y dónde?");
     scriptedModel.script((turn) => {
       turn.call("judge_messages", notClinical);
@@ -225,6 +234,9 @@ describe("the assistant's pace", () => {
 
     const to = "5491155550000";
     expect(fakeMeta.sendsInOrder()).toEqual([
+      // Each message the patient sent queued the turn, and showed typing at once.
+      { typingAfter: firstId },
+      { typingAfter: lastId },
       { typingAfter: lastId },
       { to, type: "text", text: "Hola Martina." },
       { typingAfter: lastId },
@@ -396,6 +408,141 @@ describe("the assistant's pace", () => {
     expect(expectOk(await world.organization.listOpenHandoffs(adminCaller, {})).handoffs).toEqual([
       expect.objectContaining({ reason: "windowClosed", forPractitioner: false }),
     ]);
+  });
+
+  it("shows typing as soon as the patient's message queues a turn", async () => {
+    await bookPatient("Martina", martinaPhone);
+    const messageId = await patientWrites("hola");
+
+    expect(fakeMeta.sendsInOrder()).toEqual([{ typingAfter: messageId }]);
+  });
+
+  it("shows typing as soon as a message underthing's channel delivers queues a turn", async () => {
+    await bookPatient("Martina", martinaPhone);
+    const whatsappId = `wamid.${crypto.randomUUID()}`;
+
+    expectOk(
+      await world.organization.deliverChannelEvents([
+        {
+          kind: "message",
+          whatsappId,
+          from: { phone: martinaPhone, userId: null, username: null },
+          profileName: null,
+          sentAt: Date.now(),
+          type: "text",
+          text: "hola",
+          payload: "{}",
+        },
+      ]),
+    );
+
+    expect(fakeMeta.sendsInOrder()).toEqual([{ typingAfter: whatsappId }]);
+  });
+
+  it("sets the turn's alarm before Meta answers the typing", async () => {
+    await bookPatient("Martina", martinaPhone);
+    const releaseTyping = fakeMeta.holdNext();
+    const writing = patientWrites("cuándo es mi turno?");
+    await fakeMeta.received(world.organization, 1);
+    const writtenAt = Date.now();
+
+    expect(await scheduledAlarm()).toBe(writtenAt + 4_000);
+    releaseTyping();
+    await writing;
+  });
+
+  it("shows no typing, and marks nothing read, when a message queues a turn in a conversation a person holds", async () => {
+    await bookPatient("Martina", martinaPhone);
+    await patientWrites("hola");
+    const listed = expectOk(await world.organization.listConversations(adminCaller, {}));
+    expectOk(
+      await world.organization.takeOverConversation(world.receptionist, {
+        conversationId: listed.conversations[0]!.id,
+      }),
+    );
+    const sentBefore = fakeMeta.sendsInOrder().length;
+
+    await patientWrites("cuándo es mi turno?");
+
+    expect(fakeMeta.sendsInOrder()).toHaveLength(sentBefore);
+  });
+
+  it("shows no typing when a message queues a turn while the Worker has no model API key", async () => {
+    scriptedModel.hasApiKey = false;
+    await bookPatient("Martina", martinaPhone);
+    await patientWrites("hola");
+
+    expect(fakeMeta.sendsInOrder()).toEqual([]);
+  });
+
+  it("renews typing while the turn runs, and stops at the reply's own", async () => {
+    await bookPatient("Martina", martinaPhone);
+    const messageId = await patientWrites("cuándo es mi turno?");
+    const { released, release } = holdingTurn();
+    scriptedModel.script(async (turn) => {
+      turn.call("judge_messages", notClinical);
+      await released;
+      return "El lunes a las 09:00.";
+    });
+    wait(4_000);
+    const { alarm } = await alarmUntilTurn();
+    fakeMeta.renewTyping();
+    await fakeMeta.received(world.organization, 2);
+    const releasePause = fakeMeta.holdTypingPause(0);
+    release();
+    await fakeMeta.typingPaused(world.organization, 1);
+    // 20 seconds pass while the reply's first part types: its typing is the reply's.
+    fakeMeta.renewTyping();
+    releasePause();
+    await alarm;
+
+    expect(fakeMeta.sendsInOrder()).toEqual([
+      { typingAfter: messageId },
+      { typingAfter: messageId },
+      { typingAfter: messageId },
+      { to: "5491155550000", type: "text", text: "El lunes a las 09:00." },
+    ]);
+  });
+
+  it("renews typing first 20 seconds after the patient's message showed it, not after the turn starts", async () => {
+    await bookPatient("Martina", martinaPhone);
+    await patientWrites("hola");
+    const { released, release } = holdingTurn();
+    scriptedModel.script(async (turn) => {
+      turn.call("judge_messages", notClinical);
+      await released;
+      return "Hola Martina.";
+    });
+    wait(8_000);
+    const { alarm } = await alarmUntilTurn();
+    release();
+    await alarm;
+
+    expect(fakeMeta.typingRenewalWaits[0]).toBe(12_000);
+  });
+
+  it("stops renewing typing once a person takes the conversation over during the turn", async () => {
+    await bookPatient("Martina", martinaPhone);
+    await patientWrites("cuándo es mi turno?");
+    const { released, release } = holdingTurn();
+    scriptedModel.script(async (turn) => {
+      turn.call("judge_messages", notClinical);
+      await released;
+      return "El lunes a las 09:00.";
+    });
+    wait(4_000);
+    const { alarm } = await alarmUntilTurn();
+    const listed = expectOk(await world.organization.listConversations(adminCaller, {}));
+    expectOk(
+      await world.organization.takeOverConversation(world.receptionist, {
+        conversationId: listed.conversations[0]!.id,
+      }),
+    );
+    fakeMeta.renewTyping();
+    release();
+    await alarm;
+
+    expect(fakeMeta.sendsInOrder()).toHaveLength(1);
   });
 
   it("sets no alarm for a turn while the Worker has no model API key", async () => {
@@ -710,6 +857,7 @@ describe("judging every patient message", () => {
     await afterTheWait();
 
     expect(fakeMeta.sendsInOrder()).toEqual([
+      { typingAfter: messageId },
       { typingAfter: messageId },
       expect.objectContaining({ type: "text" }),
     ]);

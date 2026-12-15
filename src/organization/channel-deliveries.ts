@@ -50,7 +50,7 @@ export async function storeChannelEvents(
   storeMessageChanges(database, messageChanges);
   const echoed = new Set(phoneReplies.map((reply) => reply.whatsappId));
   const ofEchoes = events.statuses.filter((status) => echoed.has(status.whatsappId));
-  storeWhatsappEvents(database, {
+  const { queued } = storeWhatsappEvents(database, {
     ...events,
     statuses: events.statuses.filter((status) => !echoed.has(status.whatsappId)),
   });
@@ -62,5 +62,5 @@ export async function storeChannelEvents(
   const reconnected =
     (refusedTokens.length > 0 || connectionChanges.length > 0) &&
     number.storeConnectionEvents(refusedTokens, connectionChanges);
-  return { ok: true, reconnected } as const;
+  return { ok: true, reconnected, queued } as const;
 }

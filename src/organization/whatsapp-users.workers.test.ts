@@ -218,7 +218,7 @@ describe("finding a user's conversation", () => {
     expect(fakeChannel.textsToUsers.filter((sent) => sent.customerId === organizationId)).toEqual([
       expect.objectContaining({ userId: "AR.previous" }),
     ]);
-    expect(fakeMeta.requests).toEqual([]);
+    expect(fakeMeta.textsSent()).toEqual([]);
   });
 
   it("learns the user id Meta names a reply's recipient by", async () => {

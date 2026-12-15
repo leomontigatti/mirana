@@ -16,8 +16,6 @@ export const transcriptionModelId = "@cf/openai/whisper-large-v3-turbo";
 /** What a run of the model is for, as the organization's usage records it (assistant.md § Costs). */
 export const modelRunPurposes = ["turn", "clinicalCheck", "templateReview"] as const;
 
-export const assistantWaitMs = 8_000;
-
 /**
  * The line before the patient's new messages in a turn: what follows it is
  * what the turn judges. The model's provider joins consecutive messages of

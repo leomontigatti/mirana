@@ -1,5 +1,5 @@
 import { runDurableObjectAlarm, runInDurableObject } from "cloudflare:test";
-import { assistantWaitMs } from "#/lib/assistant.ts";
+import { longTurnWaitMs } from "#/lib/turn-wait.ts";
 import { splitPhone } from "#/lib/phones.ts";
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
@@ -217,7 +217,7 @@ describe("a reply the model judges an opt-out", () => {
       await released;
       return "";
     });
-    vi.setSystemTime(Date.now() + assistantWaitMs);
+    vi.setSystemTime(Date.now() + longTurnWaitMs);
     const alarm = runDurableObjectAlarm(world.organization);
     await scriptedModel.turnsStarted(world.organization, 1);
     expectOk(
