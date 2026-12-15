@@ -6,7 +6,7 @@ import {
   chatDays,
   chatItems,
   chatRows,
-  floatingDay,
+  dayAbove,
   runHolding,
 } from "#/routes/_app/conversaciones/-chat-items.ts";
 import type { ChatItem } from "#/routes/_app/conversaciones/-chat-items.ts";
@@ -207,21 +207,19 @@ describe("the chat's days", () => {
 });
 
 describe("the day floating over the chat", () => {
-  // Noon in Buenos Aires.
-  const now = Date.parse("2026-11-10T15:00:00Z");
+  const separators = [
+    { label: "Sábado", top: -900 },
+    { label: "Ayer", top: -300 },
+    { label: "Hoy", top: 200 },
+  ];
 
-  it("names the day of the first run in view, not of a later one", () => {
-    const days = chatDays(
-      [
-        message("yesterday", Date.parse("2026-11-09T15:00:00Z"), patient),
-        message("today", Date.parse("2026-11-10T13:00:00Z"), patient),
-        message("reply", Date.parse("2026-11-10T14:00:00Z")),
-      ],
-      now,
-    );
+  it("names the day of the last separator scrolled past the top", () => {
+    expect(dayAbove(separators, 0)).toBe("Ayer");
+    expect(dayAbove(separators, -600)).toBe("Sábado");
+  });
 
-    expect(floatingDay(days, ["message-yesterday", "message-today"])).toBe("Ayer");
-    expect(floatingDay(days, ["message-today", "message-reply"])).toBe("Hoy");
-    expect(floatingDay(days, [])).toBeNull();
+  it("names the one at the top itself, which it covers, and none above the first", () => {
+    expect(dayAbove(separators, -300)).toBe("Ayer");
+    expect(dayAbove(separators, -1000)).toBeNull();
   });
 });

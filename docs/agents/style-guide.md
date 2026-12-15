@@ -479,8 +479,8 @@ The pages that are only their form show one problem in an `ErrorAlert`: `/ingres
   as the chat, unnamed when the header names that patient alone. A withdrawn reply stays where it
   was as an `outline` bubble, `Respuesta retirada` with the `ban` icon and its writer's footer.
 - **The chat scrolls inside its card with no scrollbar**, fading at an edge with more past it as
-  the sidebar does, with the day of the first message in view floating at its top, on a
-  separator's line, so one scrolling up slides under it. The card
+  the sidebar does, with the day scrolled into held at its top as its separator, so the
+  next one scrolling up meets it. The card
   grows into what the screen leaves it: the page bounds it, not a `calc` of the chrome.
 - **A patient's media opens from its bubble**: under the words (`Foto`, `Archivo: estudio.pdf`,
   a voice note's transcript), an `outline` `sm` button names what it does: `Ver foto` and

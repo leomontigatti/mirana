@@ -148,10 +148,12 @@ export function chatDays(items: ChatItem[], now: number) {
   }));
 }
 
-/** The day of the first run in view, named as its separator names it; `null` with none in view. */
-export function floatingDay(days: ReturnType<typeof chatDays>, visibleRunIds: string[]) {
-  const shown = days.find((day) =>
-    day.rows.some((row) => row.kind === "run" && visibleRunIds.includes(row.id)),
-  );
-  return shown?.label ?? null;
+/**
+ * The day floating over the chat: the label of the last day's separator at or
+ * past `edge`, the viewport's top, each at its `top` on the same axis; `null`
+ * above the first.
+ */
+export function dayAbove(separators: { label: string; top: number }[], edge: number) {
+  const past = separators.filter((separator) => separator.top <= edge);
+  return past.at(-1)?.label ?? null;
 }

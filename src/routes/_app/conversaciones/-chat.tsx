@@ -13,7 +13,6 @@ import {
   MessageScrollerViewport,
   useMessageScroller,
   useMessageScrollerScrollable,
-  useMessageScrollerVisibility,
 } from "#/components/ui/message-scroller.tsx";
 import { MessageGroup } from "#/components/ui/message.tsx";
 import type { ConversationSummary, InboxMessage } from "#/organization/inbox.ts";
@@ -24,7 +23,7 @@ import type { ShownOptOut } from "#/organization/opt-out-holds.ts";
 import {
   chatDays,
   chatItems,
-  floatingDay,
+  dayAbove,
   itemKey,
   runHolding,
   statusOf,
@@ -86,13 +85,12 @@ export function ConversationChat(props: {
         <div className="min-h-0 flex-1 overflow-hidden px-4">
           <MessageScroller>
             <ChatViewport
-              day={(visible) => floatingDay(days, visible)}
               restorationId={`${props.conversationId}:${props.highlighted ?? ""}:${newest ? itemKey(newest) : ""}`}
               linkedRun={linkedRun}
             >
               <MessageScrollerContent>
                 {days.map((day, index) => [
-                  <MessageScrollerItem key={`day-${index}-${day.label}`}>
+                  <MessageScrollerItem key={`day-${index}-${day.label}`} data-day={day.label}>
                     <Marker variant="separator">
                       <MarkerContent>{day.label}</MarkerContent>
                     </Marker>
@@ -130,9 +128,8 @@ function ChatFooter(props: { footer: (showNewest: () => void) => ReactNode }) {
   );
 }
 
-/** The scroller's viewport, faded at an edge past which messages are hidden, under the day of the first run in view. */
+/** The scroller's viewport, faded at an edge past which messages are hidden, under the day scrolled into. */
 function ChatViewport(props: {
-  day: (visibleRunIds: string[]) => string | null;
   /**
    * What the router's scroll restoration knows the viewport by. After a
    * refresh it puts an element back where it was before, which would undo
@@ -160,14 +157,15 @@ function ChatViewport(props: {
     [linkedRun, scrollToMessage],
   );
   const scrollable = useMessageScrollerScrollable();
-  const { visibleMessageIds } = useMessageScrollerVisibility();
-  const day = scrollable.start ? props.day(visibleMessageIds) : null;
+  const [scrolledDay, setScrolledDay] = useState<string | null>(null);
+  const day = scrollable.start ? scrolledDay : null;
   return (
     <>
       <MessageScrollerViewport
         aria-label="Mensajes"
         ref={scrollToLinked}
         data-scroll-restoration-id={props.restorationId}
+        onScroll={(event) => setScrolledDay(dayAtTop(event.currentTarget))}
         className="scrollbar-none"
         data-hidden-above={scrollable.start || undefined}
         data-hidden-below={scrollable.end || undefined}
@@ -175,12 +173,25 @@ function ChatViewport(props: {
         {props.children}
       </MessageScrollerViewport>
       {day && (
-        <p className="bg-card text-muted-foreground absolute top-0 left-1/2 z-10 -translate-x-1/2 rounded-md px-2 text-sm shadow-xs">
-          {day}
-        </p>
+        // A separator held at the top, on the card's colour, where the day's own one meets it.
+        <div className="bg-card absolute inset-x-0 top-0 z-10">
+          <Marker variant="separator">
+            <MarkerContent>{day}</MarkerContent>
+          </Marker>
+        </div>
       )}
     </>
   );
+}
+
+/** The day of the separator last scrolled to `viewport`'s top, as the one floating there names it. */
+function dayAtTop(viewport: HTMLElement) {
+  const separators = [...viewport.querySelectorAll<HTMLElement>("[data-day]")].map((item) => ({
+    label: item.dataset.day ?? "",
+    top: item.getBoundingClientRect().top,
+  }));
+  // Half a pixel's leeway, for a separator a fractional scroll leaves just under the top.
+  return dayAbove(separators, viewport.getBoundingClientRect().top + 0.5);
 }
 
 /**
