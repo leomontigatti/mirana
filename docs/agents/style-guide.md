@@ -509,7 +509,10 @@ The pages that are only their form show one problem in an `ErrorAlert`: `/ingres
   `InputGroupTextarea` that grows, the send icon `Button` beside the group, outside it. A group
   looks disabled only when its control is, not when its button is. A held reply the reader may
   send is grey text in the empty box, a `Kbd` (`outline`) `Tab` after it; Tab puts it in, the one
-  key handler outside `src/components/ui/` (`ui/no-key-handler` off at that line).
+  key handler outside `src/components/ui/` (`ui/no-key-handler` off at that line). The box is
+  the exception to Forms' label and placeholder: no visible label and no description (the closed window's line aside), its name
+  only for a screen reader (`aria-label` `Respuesta`), and its placeholder the instruction
+  `Escribí una respuesta` rather than an example. Leo's call on #605's PR.
 
 ## Badges
 

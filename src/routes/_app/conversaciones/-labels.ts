@@ -172,15 +172,24 @@ export function takenFrom(hold: ConversationHold | null) {
 }
 
 /** The held reply the reader may send, which the reply's box suggests, with its handoff; `null` when none. */
+/** A held reply the box offers, by its handoff. */
+type Suggestion = { handoffId: string; text: string };
+
 export function suggestedReply(
   handoffs: Pick<OpenHandoff, "id" | "heldReply" | "mayUseHeldReply">[],
-) {
+): Suggestion | null {
   for (const handoff of handoffs) {
     if (handoff.heldReply !== null && handoff.mayUseHeldReply) {
       return { handoffId: handoff.id, text: handoff.heldReply };
     }
   }
   return null;
+}
+
+/** The suggestion still offered: not the held reply that went, or may have; a reply its handoff holds in its place is. */
+export function stillSuggested(offered: Suggestion | null, sent: Suggestion | null) {
+  const went = offered?.handoffId === sent?.handoffId && offered?.text === sent?.text;
+  return went ? null : offered;
 }
 
 /** Whether `text` sent is the suggestion, as the server sends it: trimmed. */

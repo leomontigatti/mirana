@@ -12,6 +12,7 @@ import {
   namedByHeader,
   registeredName,
   sendsSuggestion,
+  stillSuggested,
   suggestedReply,
   takenFrom,
   windowLeft,
@@ -299,6 +300,21 @@ describe("the reply the box suggests", () => {
   it("is what was sent when the text differs from it only by spaces around it, as the server trims", () => {
     expect(sendsSuggestion(" Te esperamos el jueves. \n", "Te esperamos el jueves.")).toBe(true);
     expect(sendsSuggestion("Te esperamos el viernes.", "Te esperamos el jueves.")).toBe(false);
+  });
+
+  it("is offered again once its handoff holds a reply other than the one sent", () => {
+    const sent = { handoffId: "c", text: "Te esperamos el jueves." };
+    expect(stillSuggested(sent, sent)).toBeNull();
+    expect(stillSuggested({ handoffId: "c", text: "Te esperamos el viernes." }, sent)).toEqual({
+      handoffId: "c",
+      text: "Te esperamos el viernes.",
+    });
+    expect(stillSuggested({ handoffId: "d", text: "Te esperamos el jueves." }, sent)).toEqual({
+      handoffId: "d",
+      text: "Te esperamos el jueves.",
+    });
+    expect(stillSuggested(null, sent)).toBeNull();
+    expect(stillSuggested(sent, null)).toEqual(sent);
   });
 });
 
