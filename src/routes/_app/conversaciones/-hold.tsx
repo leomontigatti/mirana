@@ -107,6 +107,8 @@ export function ReplyBox(props: {
   /** What the member typed and has not sent, kept by the page: it outlives the box, which a colleague's take-over removes. */
   unsent: string;
   onUnsent: (text: string) => void;
+  /** A reply went: the chat shows it. */
+  onSent: () => void;
   /** The member answers a handoff to the practitioner in a conversation reception reads too. */
   readByReception: boolean;
 }) {
@@ -121,6 +123,7 @@ export function ReplyBox(props: {
       heldUntil={props.hold.heldUntil}
       initialText={props.unsent}
       onUnsent={props.onUnsent}
+      onSent={props.onSent}
       readByReception={props.readByReception}
     />
   );
@@ -132,6 +135,7 @@ function ReplyForm(props: {
   heldUntil: number;
   initialText: string;
   onUnsent: (text: string) => void;
+  onSent: () => void;
   readByReception: boolean;
 }) {
   const { running, run } = useHoldAction();
@@ -156,6 +160,9 @@ function ReplyForm(props: {
     if (sent || unconfirmed) {
       change("");
     }
+    if (sent) {
+      props.onSent();
+    }
   }
 
   const { open, closesAt } = props.window;
@@ -171,7 +178,7 @@ function ReplyForm(props: {
     <form
       method="post"
       noValidate
-      className="flex flex-col gap-3"
+      className="flex w-full flex-col gap-3"
       onSubmit={(event) => void submit(event)}
     >
       <Field>

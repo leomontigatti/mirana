@@ -227,8 +227,9 @@
   }
 }
 
-/* The sidebar's list fades at an edge past which links are hidden. */
-[data-slot="sidebar-content"] {
+/* The sidebar's list, and a chat's messages, fade at an edge past which they are hidden. */
+[data-slot="sidebar-content"],
+[data-slot="message-scroller-viewport"] {
   --fade-above: 0px;
   --fade-below: 0px;
   mask-image: linear-gradient(
@@ -239,10 +240,12 @@
     transparent
   );
 }
-[data-slot="sidebar-content"][data-hidden-above] {
+[data-slot="sidebar-content"][data-hidden-above],
+[data-slot="message-scroller-viewport"][data-hidden-above] {
   --fade-above: 2rem;
 }
-[data-slot="sidebar-content"][data-hidden-below] {
+[data-slot="sidebar-content"][data-hidden-below],
+[data-slot="message-scroller-viewport"][data-hidden-below] {
   --fade-below: 2rem;
 }
 /* A link scrolled into view clears the fade. */
@@ -250,7 +253,7 @@
   scroll-margin-block: 2rem;
 }
 
-/* The sidebar's list scrolls without a bar beside its links. */
+/* The sidebar's list, and a chat's messages, scroll without a bar beside them. */
 @utility no-scrollbar {
   scrollbar-width: none;
 

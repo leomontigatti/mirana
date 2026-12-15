@@ -28,11 +28,11 @@ import type { ReplyDraft } from "#/routes/_app/conversaciones/-hold.tsx";
 import { refusalMessages } from "#/routes/_app/conversaciones/-messages.tsx";
 import { PageCrumbs } from "#/components/app-breadcrumbs.tsx";
 
-// One conversation in the inbox as a WhatsApp chat (`-chat.tsx`), with who
-// answers it and its open handoffs beside its title, where a member takes it
-// over, closes a handoff and replies. A reply the clinical check held goes to
-// the reply's box to be sent or fixed, by a practitioner who keeps clinical
-// records. `mensaje` marks out the message a notification links to, as an
+// One conversation in the inbox as a chat (`-chat.tsx`) as tall as the
+// screen leaves it, with who answers it and its open handoffs beside its
+// title, where a member takes it over, resolves a handoff and replies in the
+// chat's footer. A reply the clinical check held goes to the reply's box to
+// be sent or fixed, by a practitioner who keeps clinical records. `mensaje` marks out the message a notification links to, as an
 // opt-out's, whose decision is under it.
 
 export const Route = createFileRoute("/_app/conversaciones/$conversationId")({
@@ -97,7 +97,8 @@ function ConversationPage() {
   }
 
   return (
-    <div className="flex flex-col gap-6">
+    // Grows into the height the app's layout leaves it, which bounds the chat's card.
+    <div className="flex flex-1 flex-col gap-6">
       <PageHeader
         status={
           <>
@@ -117,25 +118,31 @@ function ConversationPage() {
       </AlertStack>
       <HeldReplies handoffs={open} onUseReply={(text) => void putInReply(text)} />
       <ConversationChat
+        // Keyed, so each conversation, and each link into one, opens at its newest message or the linked one.
+        key={`${conversation.id}:${mensaje ?? ""}`}
         conversationId={conversation.id}
         messages={messages}
         queuedReopen={queuedReopen}
         lateReplies={lateReplies}
         withdrawnReplies={withdrawnReplies}
         optOuts={optOuts}
+        patients={conversation.patients}
         highlighted={mensaje}
-      />
-      {/* Keyed, so a draft never follows a navigation to another conversation. */}
-      <ReplyBox
-        key={conversation.id}
-        conversationId={conversation.id}
-        hold={hold}
-        window={window}
-        draft={liveDraft}
-        unsent={unsent.conversationId === conversation.id ? unsent.text : ""}
-        onUnsent={(text) => setUnsent({ conversationId: conversation.id, text })}
-        // A practitioner answering what was handed to them is told reception reads it too.
-        readByReception={open.some((handoff) => handoff.forPractitioner && handoff.mayAnswer)}
+        footer={(showNewest) => (
+          // Keyed, so a draft never follows a navigation to another conversation.
+          <ReplyBox
+            key={conversation.id}
+            conversationId={conversation.id}
+            hold={hold}
+            window={window}
+            draft={liveDraft}
+            unsent={unsent.conversationId === conversation.id ? unsent.text : ""}
+            onUnsent={(text) => setUnsent({ conversationId: conversation.id, text })}
+            // A practitioner answering what was handed to them is told reception reads it too.
+            readByReception={open.some((handoff) => handoff.forPractitioner && handoff.mayAnswer)}
+            onSent={showNewest}
+          />
+        )}
       />
     </div>
   );

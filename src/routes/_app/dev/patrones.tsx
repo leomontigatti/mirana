@@ -31,14 +31,10 @@ import {
   FieldSet,
 } from "#/components/ui/field.tsx";
 import { Input } from "#/components/ui/input.tsx";
-import {
-  PatientBubble,
-  WhatsappBubble,
-  WhatsappChat,
-  WhatsappDay,
-} from "#/components/whatsapp-bubble.tsx";
+import { Marker, MarkerContent } from "#/components/ui/marker.tsx";
+import { MessageGroup } from "#/components/ui/message.tsx";
+import { WhatsappBubble, WhatsappChat } from "#/components/whatsapp-bubble.tsx";
 import { toast } from "#/components/ui/toast.tsx";
-import { WhatsappStatus } from "#/components/whatsapp-status.tsx";
 import {
   PatternOptionalAndPassword,
   PatternReadOnlyFields,
@@ -47,6 +43,7 @@ import {
   PatternTextInserts,
   PatternFieldSizes,
 } from "#/routes/_app/dev/-field-patterns.tsx";
+import { ChatMessage } from "#/routes/_app/conversaciones/-chat-message.tsx";
 
 // Each pattern of docs/agents/style-guide.md, drawn once, so an agent or a
 // reviewer can compare a screen with it. Only `pnpm dev` serves this page.
@@ -501,53 +498,51 @@ function Patterns() {
         </WhatsappChat>
       </Pattern>
       <Pattern title="Conversación de WhatsApp">
-        <WhatsappChat label="Mensajes">
-          <WhatsappDay>Hoy</WhatsappDay>
-          <PatientBubble footer="17:41">¿Puedo pasar el turno al viernes?</PatientBubble>
-          <PatientBubble
-            footer="17:42"
-            media={
+        <Marker variant="separator">
+          <MarkerContent>Hoy</MarkerContent>
+        </Marker>
+        <MessageGroup>
+          <ChatMessage sender={null}>¿Puedo pasar el turno al viernes?</ChatMessage>
+          <ChatMessage sender={null} footer={{ time: "17:42", status: null }}>
+            Foto
+            <div className="mt-2">
               <Button variant="outline" size="sm">
                 Ver foto
               </Button>
-            }
-          >
-            Foto
-          </PatientBubble>
-          <PatientBubble
-            footer="17:42"
-            media={
-              <p className="text-muted-foreground text-xs">
-                Ya no está disponible en WhatsApp (pasaron más de 7 días)
-              </p>
-            }
-          >
-            Archivo: Radiografía.pdf
-          </PatientBubble>
-          <WhatsappBubble
-            author="Rita Prueba"
-            footer={
-              <>
-                17:43
-                <WhatsappStatus status="read" />
-              </>
-            }
-          >
+            </div>
+          </ChatMessage>
+        </MessageGroup>
+        <MessageGroup>
+          <ChatMessage sender={{ kind: "member", name: "Rita Prueba" }}>
             Sí, te lo pasamos al viernes 13 a las 10:30.
-          </WhatsappBubble>
-          <WhatsappBubble
-            author="Rita Prueba"
+          </ChatMessage>
+          <ChatMessage
+            sender={{ kind: "member", name: "Rita Prueba" }}
+            footer={{ time: "17:44", status: "read" }}
+          >
+            Te mandamos la confirmación por acá.
+          </ChatMessage>
+        </MessageGroup>
+        <MessageGroup>
+          <ChatMessage
+            sender={{ kind: "member", name: "Rita Prueba" }}
             pending
-            footer={
-              <>
-                17:50
-                <WhatsappStatus status="waiting" />
-              </>
+            footer={{ time: "17:50", status: "waiting" }}
+            under={
+              <p className="text-muted-foreground text-xs">Se envía cuando el paciente responda.</p>
             }
           >
             Te esperamos.
-          </WhatsappBubble>
-        </WhatsappChat>
+          </ChatMessage>
+        </MessageGroup>
+        <MessageGroup>
+          <ChatMessage
+            sender={{ kind: "assistant", name: "Asistente" }}
+            footer={{ time: "17:51", status: "delivered" }}
+          >
+            Cualquier otra consulta, escribinos por acá.
+          </ChatMessage>
+        </MessageGroup>
       </Pattern>
     </div>
   );

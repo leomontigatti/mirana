@@ -6,6 +6,7 @@ import {
   formatDayHeading,
   formatDayHeadingWithYear,
   formatTime,
+  formatWeekday,
 } from "#/lib/dates.ts";
 import type { MediaKind, MessageMedia } from "#/lib/message-media.ts";
 import { practiceTimeZone } from "#/lib/dates.ts";
@@ -41,7 +42,11 @@ function dayOf(at: number) {
   return format(at, "yyyy-MM-dd", inOffices);
 }
 
-/** The chat's separator for the day of `at`: `Hoy`, `Ayer`, or `Martes 10 de noviembre`, with its year when not this one's. */
+/**
+ * The chat's separator for the day of `at`: `Hoy`, `Ayer`, the weekday within
+ * the last week (`Jueves`), or `Martes 10 de noviembre`, with its year when not
+ * this one's.
+ */
 export function dayLabel(at: number, now: number) {
   const day = dayOf(at);
   if (day === dayOf(now)) {
@@ -49,6 +54,10 @@ export function dayLabel(at: number, now: number) {
   }
   if (day === dayOf(subDays(now, 1, inOffices).getTime())) {
     return "Ayer";
+  }
+  // Seven days back is today's weekday again, so it takes its date.
+  if ([2, 3, 4, 5, 6].some((back) => day === dayOf(subDays(now, back, inOffices).getTime()))) {
+    return formatWeekday(at, practiceTimeZone);
   }
   const sameYear = day.slice(0, 4) === dayOf(now).slice(0, 4);
   return sameYear
@@ -111,29 +120,37 @@ export function mediaAction(media: MessageMedia, now: number) {
   return now < media.availableUntil ? mediaActions[media.kind] : null;
 }
 
+/** Who sent a clinic message, as its footer names it: a member, the practice's phone, or the assistant. */
+export interface ClinicSender {
+  kind: "member" | "phone" | "assistant";
+  name: string;
+}
+
 /**
- * Who wrote an outgoing message: a template, the member who replied, staff
- * on the practice's phone, or the assistant. None for the patient's: their side of the chat says it.
+ * Who wrote an outgoing message: the member who replied, staff in the
+ * practice's WhatsApp Business app, on its phone or a linked device, which
+ * Meta does not tell apart, so `Desde WhatsApp`; or the assistant, which sends
+ * the templates too. None for the patient's: their side of the chat says it.
  */
-export function messageSender(message: InboxMessage) {
+export function clinicSender(message: InboxMessage): ClinicSender | null {
   if (message.direction === "incoming") {
     return null;
   }
-  if (message.type === "template") {
-    return "Plantilla";
-  }
   if (message.fromPhone) {
-    return "Desde el teléfono";
+    return { kind: "phone", name: "Desde WhatsApp" };
   }
-  return message.sentBy ?? "Asistente";
+  if (message.type === "template" || message.sentBy === null) {
+    return { kind: "assistant", name: "Asistente" };
+  }
+  return { kind: "member", name: message.sentBy };
 }
 
-/** Who answers the conversation: a member, the practice's phone, or the assistant. */
+/** Who answers the conversation: a member, the practice's WhatsApp app (its phone or a linked device), or the assistant. */
 export function holdLabel(hold: ConversationHold | null) {
   if (!hold) {
     return "Asistente";
   }
-  return hold.fromPhone ? "Respondida desde el teléfono" : `Tomada por ${hold.holder}`;
+  return hold.fromPhone ? "Respondida desde WhatsApp" : `Tomada por ${hold.holder}`;
 }
 
 /** The patients the conversation's number stands for, or none when it stands for no patient. */
@@ -141,6 +158,14 @@ export function registeredName(conversation: Pick<ConversationSummary, "patients
   return conversation.patients.length > 0
     ? conversation.patients.map((patient) => patient.name).join(", ")
     : null;
+}
+
+/** Whether the conversation's header names patient `patientId` alone, so what concerns them need not. */
+export function namedByHeader(
+  conversation: Pick<ConversationSummary, "patients">,
+  patientId: string,
+) {
+  return conversation.patients.length === 1 && conversation.patients[0]?.id === patientId;
 }
 
 /** The number a conversation is with, or what names a user Meta gave no number of. */

@@ -39,7 +39,7 @@ const statusIcons: Record<ShownStatus, LucideIcon> = {
 };
 
 /**
- * A message's status as WhatsApp's ticks, in a `WhatsappBubble`'s footer:
+ * A message's status as WhatsApp's ticks, beside its time in the chat:
  * named by its label for a screen reader, and in a tooltip.
  */
 export function WhatsappStatus({ status }: { status: ShownStatus }) {

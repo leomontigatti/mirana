@@ -456,9 +456,11 @@ confirmar`, and the person is told it may not have reached the patient (`Tu
 respuesta a {paciente} puede no haberle llegado`), to check before sending it
 again. Until the patient answers, the person who wrote a
 reply may withdraw it: it never goes, and the template is dropped if it has not
-gone and no other reply waits behind it. The conversation keeps a trace of who
-withdrew a reply and when, without its words; when the template had gone, the
-assistant is told the reply it announced was withdrawn. The reply itself
+gone and no other reply waits behind it. When the template had gone, or may have
+(Meta never said), the patient may have been told of a reply: the conversation
+keeps a trace of who withdrew it and when, without its words, and the assistant is
+told the reply it announced was withdrawn. Withdrawn before the template went, it
+promised nothing and leaves no trace. The reply itself
 never goes into a template, and it needs a patient of the number who accepts
 WhatsApp, whom the template greets.
 

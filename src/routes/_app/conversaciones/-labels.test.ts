@@ -7,8 +7,9 @@ import {
   holdLabel,
   mediaAction,
   messageClock,
-  messageSender,
+  clinicSender,
   messageText,
+  namedByHeader,
   registeredName,
 } from "#/routes/_app/conversaciones/-labels.ts";
 
@@ -40,6 +41,20 @@ describe("who a conversation is with", () => {
   it("names no one in the list's contact when the number stands for no patient", () => {
     expect(registeredName({ patients: [] })).toBeNull();
     expect(registeredName({ patients: [{ id: "1", name: "Martina Paz" }] })).toBe("Martina Paz");
+  });
+});
+
+describe("an opt-out's patient, in the chat", () => {
+  const martina = { id: "1", name: "Martina Paz" };
+  const bruno = { id: "2", name: "Bruno Paz" };
+
+  it("goes unnamed when the header names that patient alone", () => {
+    expect(namedByHeader({ patients: [martina] }, martina.id)).toBe(true);
+  });
+
+  it("is named when the header names others too, even with only them held", () => {
+    expect(namedByHeader({ patients: [martina, bruno] }, martina.id)).toBe(false);
+    expect(namedByHeader({ patients: [bruno] }, martina.id)).toBe(false);
   });
 });
 
@@ -212,28 +227,35 @@ describe("who wrote a message", () => {
   } as const;
 
   it("names no one for the patient's own messages, which sit on their side of the chat", () => {
-    expect(messageSender({ ...reply, direction: "incoming", status: null })).toBeNull();
+    expect(clinicSender({ ...reply, direction: "incoming", status: null })).toBeNull();
   });
 
-  it("names the member who replied from the inbox, and the assistant otherwise", () => {
-    expect(messageSender({ ...reply, sentBy: "Rita Paz" })).toBe("Rita Paz");
-    expect(messageSender(reply)).toBe("Asistente");
-    expect(messageSender({ ...reply, type: "template" })).toBe("Plantilla");
+  it("names the member who replied from the inbox, and the assistant otherwise, templates included", () => {
+    expect(clinicSender({ ...reply, sentBy: "Rita Paz" })).toEqual({
+      kind: "member",
+      name: "Rita Paz",
+    });
+    expect(clinicSender(reply)).toEqual({ kind: "assistant", name: "Asistente" });
+    expect(clinicSender({ ...reply, type: "template" })).toEqual({
+      kind: "assistant",
+      name: "Asistente",
+    });
   });
 
-  it("names the practice's phone for a reply staff typed there, not the assistant", () => {
-    expect(messageSender({ ...reply, fromPhone: true })).toBe("Desde el teléfono");
+  it("names WhatsApp for a reply staff typed in the practice's WhatsApp app, not the assistant", () => {
+    expect(clinicSender({ ...reply, fromPhone: true })).toEqual({
+      kind: "phone",
+      name: "Desde WhatsApp",
+    });
   });
 });
 
 describe("who answers the conversation", () => {
   const hold = { holder: "Rita Paz", fromPhone: false, heldUntil: 0, mine: false };
 
-  it("names the member holding it, the practice's phone, or the assistant", () => {
+  it("names the member holding it, the practice's WhatsApp app, or the assistant", () => {
     expect(holdLabel(hold)).toBe("Tomada por Rita Paz");
-    expect(holdLabel({ ...hold, holder: null, fromPhone: true })).toBe(
-      "Respondida desde el teléfono",
-    );
+    expect(holdLabel({ ...hold, holder: null, fromPhone: true })).toBe("Respondida desde WhatsApp");
     expect(holdLabel(null)).toBe("Asistente");
   });
 });
@@ -242,10 +264,15 @@ describe("the chat's days", () => {
   // Noon in Buenos Aires, where every office starts.
   const now = Date.parse("2026-11-10T15:00:00Z");
 
-  it("names today and yesterday, and any other day by its weekday and date", () => {
+  it("names today and yesterday, and a day a week back or more by its weekday and date, since today has its weekday", () => {
     expect(dayLabel(Date.parse("2026-11-10T12:00:00Z"), now)).toBe("Hoy");
     expect(dayLabel(Date.parse("2026-11-09T12:00:00Z"), now)).toBe("Ayer");
     expect(dayLabel(Date.parse("2026-11-03T12:00:00Z"), now)).toBe("Martes 3 de noviembre");
+  });
+
+  it("names a day of the last week by its weekday alone", () => {
+    expect(dayLabel(Date.parse("2026-11-08T12:00:00Z"), now)).toBe("Domingo");
+    expect(dayLabel(Date.parse("2026-11-04T12:00:00Z"), now)).toBe("Miércoles");
   });
 
   it("adds the year to a day of another year", () => {

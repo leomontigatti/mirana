@@ -69,7 +69,7 @@ const appChanges = [
   "Las listas automáticas y el agente de negocios de Meta tienen que estar apagados.",
   "El número envía hasta 20 mensajes por segundo.",
   "El teléfono principal tiene que abrir la app al menos cada 14 días: si no, Meta desconecta el número.",
-  "Una respuesta escrita desde el teléfono toma la conversación, y el asistente deja de responderla.",
+  "Una respuesta escrita desde la app de WhatsApp toma la conversación, y el asistente deja de responderla.",
   "mirana no trae los chats ni los contactos anteriores.",
 ];
 
