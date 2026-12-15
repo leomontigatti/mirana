@@ -25,7 +25,7 @@ const senderIcons = { member: UserIcon, phone: SmartphoneIcon, assistant: BotIco
 export function ChatMessage(props: {
   /** Who sent it from the clinic; `null` for the patient's. */
   sender: ClinicSender | null;
-  /** One that has not gone yet: a queued template, a reply waiting for the patient. */
+  /** One that has not gone: a queued template, a reply waiting for the patient or withdrawn. */
   pending?: boolean;
   /** The message a link pointed at. */
   highlighted?: boolean;

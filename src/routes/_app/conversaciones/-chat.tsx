@@ -1,3 +1,4 @@
+import { BanIcon } from "lucide-react";
 import { useCallback, useState } from "react";
 import type { ReactNode } from "react";
 
@@ -15,7 +16,6 @@ import {
   useMessageScrollerVisibility,
 } from "#/components/ui/message-scroller.tsx";
 import { MessageGroup } from "#/components/ui/message.tsx";
-import { formatDateTime, practiceTimeZone } from "#/lib/dates.ts";
 import type { InboxMessage } from "#/organization/inbox.ts";
 import type { QueuedReopen } from "#/organization/late-replies.ts";
 import type { ShownLateReply, WithdrawnReply } from "#/organization/late-replies-shown.ts";
@@ -146,7 +146,10 @@ function ChatViewport(props: {
   const scrollToLinked = useCallback(
     (node: HTMLDivElement | null) => {
       if (node && linkedRun !== null) {
-        scrollToMessage(linkedRun, { align: "center" });
+        scrollToMessage(linkedRun, {
+          align: "center",
+          scrollMargin: ringOffset(node, linkedRun),
+        });
       }
     },
     [linkedRun, scrollToMessage],
@@ -160,19 +163,35 @@ function ChatViewport(props: {
         aria-label="Mensajes"
         ref={scrollToLinked}
         data-scroll-restoration-id={props.restorationId}
-        className="no-scrollbar"
+        className="scrollbar-none"
         data-hidden-above={scrollable.start || undefined}
         data-hidden-below={scrollable.end || undefined}
       >
         {props.children}
       </MessageScrollerViewport>
       {day && (
-        <p className="bg-card text-muted-foreground absolute top-2 left-1/2 z-10 -translate-x-1/2 rounded-md px-2 py-1 text-xs shadow-xs">
+        <p className="bg-card text-muted-foreground absolute top-0 left-1/2 z-10 -translate-x-1/2 rounded-md px-2 text-sm shadow-xs">
           {day}
         </p>
       )}
     </>
   );
+}
+
+/**
+ * How far the linked message's ring sits from the middle of its run, as the
+ * margin that has the scroller center the ring and not the run, which a long
+ * run would leave outside the viewport.
+ */
+function ringOffset(viewport: HTMLElement, runId: string) {
+  const run = viewport
+    .querySelector(`[data-message-id="${CSS.escape(runId)}"]`)
+    ?.getBoundingClientRect();
+  const ring = viewport.querySelector('[data-slot="message-ring"]')?.getBoundingClientRect();
+  if (!run || !ring) {
+    return 0;
+  }
+  return run.top - ring.top + (run.height - ring.height) / 2;
 }
 
 /** One row of a day: a run of one sender's items, or a withdrawn reply's line. */
@@ -188,12 +207,21 @@ function ChatRowItem({
 }) {
   if (row.kind === "withdrawn") {
     const { reply } = row.item;
+    // Where the reply would have gone, as WhatsApp shows a deleted message, without its words.
     return (
-      <MessageScrollerItem className="flex justify-center">
-        <p className="text-muted-foreground text-xs">
-          {reply.writer} retiró una respuesta ·{" "}
-          {formatDateTime(reply.withdrawnAt, practiceTimeZone)}
-        </p>
+      <MessageScrollerItem>
+        <MessageGroup>
+          <ChatMessage
+            sender={{ kind: "member", name: reply.writer }}
+            pending
+            footer={{ time: messageClock(reply.withdrawnAt), status: null }}
+          >
+            <span className="text-muted-foreground flex items-center gap-1.5">
+              <BanIcon className="size-4" aria-hidden />
+              Respuesta retirada
+            </span>
+          </ChatMessage>
+        </MessageGroup>
       </MessageScrollerItem>
     );
   }
