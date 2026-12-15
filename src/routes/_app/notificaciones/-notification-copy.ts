@@ -30,6 +30,8 @@ export interface NotificationFacts {
     patient: string | null;
     /** What the turn that made it knew of a refused move and its own changes. */
     detail: HandoffDetail | null;
+    /** Whether it is open, opened to hold the assistant's reply, which someone dropped. */
+    heldReplyDropped: boolean;
   } | null;
   /**
    * The patient an `optOut`, `optOutReminder`, `replyFailed`, `replyNotDelivered`,
@@ -291,7 +293,7 @@ function handoffWhy(handoff: HandoffFacts, named = false) {
     const subject = handoff.patient && !named ? `${handoff.patient} pide` : "Pide";
     return `${subject} un turno de ${asked}, que el asistente no puede dar.`;
   }
-  const label = handoffReasonLabel(handoff.reason, handoff.detail?.media);
+  const label = handoffReasonLabel(handoff.reason, handoff.detail?.media, handoff.heldReplyDropped);
   return handoff.patient && !named ? `${label}: ${handoff.patient}.` : `${label}.`;
 }
 

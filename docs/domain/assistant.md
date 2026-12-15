@@ -244,7 +244,8 @@ No organization can edit or override these:
   included, else on a new one, and the patient is told nothing. Whoever may
   answer that handoff sends or fixes it, and anyone who reads it drops it. A
   reply both kinds of check hold goes to the practitioner. The app says which
-  check held a reply. The code checks are a cheap match: the prompt stays the
+  check held a reply. Dropping a held reply leaves its handoff open, since the
+  patient still waits for an answer, and the app says the reply was dropped. The code checks are a cheap match: the prompt stays the
   first guard, and they only catch what slips past it.
 - A health question is not answered: it is handed off, to the practitioner who
   treats it or to reception. A photo, a

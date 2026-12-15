@@ -259,7 +259,8 @@ one that says something clinical or about another `patient`: it waits on a `hand
 the `practitioner`, and a practitioner sends it or fixes it. The code checks hold one
 that names something internal or announces a handoff to reception: it waits on a
 `handoff` to reception, and whoever may answer that handoff sends it or fixes it.
-Anyone who reads the conversation drops it.
+Anyone who reads the conversation drops it; its `handoff` stays open, and one made
+to hold it then reads ui: `Respuesta retenida descartada`.
 _Avoid_: draft, blocked message, pending reply
 
 **`lateReply`** — ui: "Respuesta en espera"

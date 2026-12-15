@@ -18,6 +18,12 @@ describe("a handoff's reason", () => {
     );
   });
 
+  it("says a held reply was dropped, for either check that held it", () => {
+    expect(handoffReasonLabel("heldReply", [], true)).toBe("Respuesta retenida descartada");
+    expect(handoffReasonLabel("leakedReply", [], true)).toBe("Respuesta retenida descartada");
+    expect(handoffReasonLabel("leakedReply", [], false)).toBe("Respuesta retenida para revisar");
+  });
+
   it("names the media only on a handoff for them", () => {
     expect(handoffReasonLabel("patientAsked", ["image"])).toBe(handoffReasonLabel("patientAsked"));
   });

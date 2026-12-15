@@ -33,9 +33,17 @@ const mediaNames: Record<MediaType, string> = {
 /**
  * Why the handoff was made, as the app says it: for a photo, a video or a
  * file, only what the patient sent (`Mandó una foto`, `Mandó una foto y un
- * archivo`); a handoff that kept none of it says all three.
+ * archivo`); a handoff that kept none of it says all three. One whose held
+ * reply was dropped says so (`heldReplyDropped` in `handoffs.ts`).
  */
-export function handoffReasonLabel(reason: HandoffReason, media: readonly MediaType[] = []) {
+export function handoffReasonLabel(
+  reason: HandoffReason,
+  media: readonly MediaType[] = [],
+  heldReplyDropped = false,
+) {
+  if (heldReplyDropped) {
+    return "Respuesta retenida descartada";
+  }
   const names = [...new Set(media)].map((type) => mediaNames[type]);
   if (reason !== "media" || names.length === 0) {
     return handoffReasonLabels[reason];

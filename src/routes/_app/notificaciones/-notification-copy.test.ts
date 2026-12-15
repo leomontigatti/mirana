@@ -33,6 +33,7 @@ const facts: NotificationFacts = {
       },
       applied: [],
     },
+    heldReplyDropped: false,
   },
 };
 

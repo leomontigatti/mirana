@@ -68,6 +68,22 @@ async function conversationOf(caller: Caller) {
   );
 }
 
+/** Whether Juan's handoff notifications say the reply their handoff held was dropped. */
+async function notifiedHandoffDropped() {
+  const listed = expectOk(await world.organization.listNotifications(world.juan.caller));
+  return listed.notifications
+    .filter((one) => one.kind === "handoff")
+    .map((one) => one.handoff?.heldReplyDropped);
+}
+
+/** Whether the one handoff reads as having its held reply dropped: in the inbox, the conversation list and Juan's notification. */
+async function droppedAsRead() {
+  const [open] = await openHandoffs(world.juan.caller);
+  const listed = expectOk(await world.organization.listConversations(world.juan.caller, {}));
+  const [notified] = await notifiedHandoffDropped();
+  return [open?.heldReplyDropped, listed.conversations[0]?.handoffs[0]?.heldReplyDropped, notified];
+}
+
 /** Every handoff's held reply as stored, which no method shows once the handoff is closed. */
 function heldRepliesStored() {
   return inStorage(world.organization, (database) =>
@@ -259,6 +275,26 @@ describe("a held reply", () => {
     expect(await auditEntriesFor(world.organization, held!.id)).toMatchObject([
       { entityType: "handoff", before: { heldReply: "held" }, after: { heldReply: null } },
     ]);
+  });
+
+  it("once dropped, marks its handoff as dropped in the inbox, the conversation list and the notification", async () => {
+    const [held] = await openHandoffs(world.juan.caller);
+    expect(await droppedAsRead()).toEqual([false, false, false]);
+
+    expectOk(await world.organization.dropHeldReply(world.juan.caller, { handoffId: held!.id }));
+
+    expect(await droppedAsRead()).toEqual([true, true, true]);
+  });
+
+  it("once sent, leaves its closed handoff's notification unmarked as dropped", async () => {
+    const conversation = await conversationOf(world.juan.caller);
+    const data = { conversationId: conversation.conversation.id };
+    expectOk(await world.organization.takeOverConversation(world.juan.caller, data));
+    expectOk(
+      await world.organization.replyToConversation(world.juan.caller, { ...data, text: "Vení." }),
+    );
+
+    expect(await notifiedHandoffDropped()).toEqual([false]);
   });
 
   it("is dropped by anyone who reads the conversation, and by no one else", async () => {

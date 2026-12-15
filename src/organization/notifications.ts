@@ -5,6 +5,7 @@ import { alias } from "drizzle-orm/sqlite-core";
 import type { Role } from "#/lib/access.ts";
 import { notificationListSize, notificationReferenceSchema } from "#/lib/notifications.ts";
 import type { NotificationReference } from "#/lib/notifications.ts";
+import { heldReplyDropped } from "#/lib/handoffs.ts";
 import { patientName } from "#/lib/patients.ts";
 import { today } from "#/lib/schedules.ts";
 
@@ -342,6 +343,9 @@ export function listNotifications(database: Database, acting: Acting) {
       handoffReason: handoff.reason,
       handoffForPractitioner: handoff.forPractitioner,
       handoffDetail: handoff.detail,
+      handoffState: handoff.state,
+      // Whether it holds a reply, never the held words themselves.
+      handoffHoldsReply: sql<number>`${handoff.heldReply} is not null`.mapWith(Boolean),
       handedOffFirstName: handedOffPatient.firstName,
       handedOffLastName: handedOffPatient.lastName,
       handedOffChosenName: handedOffPatient.chosenName,
@@ -395,6 +399,8 @@ export function listNotifications(database: Database, acting: Acting) {
         handoffReason,
         handoffForPractitioner,
         handoffDetail,
+        handoffState,
+        handoffHoldsReply,
         handedOffFirstName,
         handedOffLastName,
         handedOffChosenName,
@@ -435,6 +441,10 @@ export function listNotifications(database: Database, acting: Acting) {
                       })
                     : (onlyPatient(firstPatients.get(conversationId))?.name ?? null),
                 detail: handoffDetail,
+                // Closing a handoff drops its reply too, so only an open one says so.
+                heldReplyDropped:
+                  handoffState === "open" &&
+                  heldReplyDropped(handoffReason, handoffHoldsReply === true),
               }
             : null,
         // An opt-out's names the patient whose consent to turn off, never the patient's words.
