@@ -9,11 +9,11 @@ import type {
   WhatsappStatusUpdate,
   WhatsappTemplateStatusUpdate,
 } from "#/lib/whatsapp-messages.ts";
-import { assistantWaitMs } from "#/lib/assistant.ts";
 import { phoneSpellings } from "#/lib/phones.ts";
 import { present } from "#/lib/present.ts";
 import { reactionType, takesBack } from "#/lib/reactions.ts";
 import { templateCategoryOf } from "#/lib/whatsapp-templates.ts";
+import { turnWaitOf } from "#/lib/turn-wait.ts";
 
 import { inList } from "#/organization/database.ts";
 import type { Database, Writer } from "#/organization/database.ts";
@@ -312,12 +312,13 @@ function storeIncoming(tx: Writer, message: IncomingWhatsappMessage) {
   if (ignored) {
     return { whatsappId: message.whatsappId, alreadyStored: false };
   }
-  // Each message restarts the assistant's wait, so a burst gets one turn (`assistant.ts`).
+  // Each message restarts the assistant's wait, so a burst gets one turn (`assistant.ts`),
+  // and the message that closes it decides how long.
   tx.update(conversation)
-    .set({ assistantDueAt: Date.now() + assistantWaitMs })
+    .set({ assistantDueAt: Date.now() + turnWaitOf(message) })
     .where(eq(conversation.id, conversationId))
     .run();
-  return { whatsappId: message.whatsappId, alreadyStored: false };
+  return { whatsappId: message.whatsappId, alreadyStored: false, queuedIn: conversationId };
 }
 
 /** Whether `update` is newer than a message's stored status, by Meta's time, then by stage. */
@@ -470,9 +471,12 @@ function storeTemplateUpdate(tx: Writer, update: WhatsappTemplateStatusUpdate) {
  */
 export function storeWhatsappEvents(database: Database, events: WhatsappEvents) {
   return database.transaction((tx) => {
+    const incoming = events.messages.map((message) => storeIncoming(tx, message));
     const stored = {
       ok: true as const,
-      messages: events.messages.map((message) => storeIncoming(tx, message)),
+      messages: incoming.map(({ whatsappId, alreadyStored }) => ({ whatsappId, alreadyStored })),
+      /** The conversations whose turn the messages queued, each once. */
+      queued: [...new Set(incoming.flatMap(({ queuedIn }) => queuedIn ?? []))],
       statuses: events.statuses.map((update) => storeStatus(database, tx, update)),
       templateStatuses: events.templateStatuses.map((update) => storeTemplateUpdate(tx, update)),
     };

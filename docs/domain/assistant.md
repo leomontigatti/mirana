@@ -466,9 +466,28 @@ WhatsApp, whom the template greets.
 
 ## Pace
 
-The assistant answers when the patient stops writing, a few seconds after their
-last message, so three short messages in a row get one reply. It shows typing
-while the reply is written out, for about as long as a person would take.
+The assistant answers when the patient stops writing, so three short messages in
+a row get one reply. How long it waits depends on the patient's last message, since
+each new one restarts the wait:
+
+- **8 seconds** after a message that leaves the burst open, since another almost
+  always follows: a greeting, alone or asking how they are; an ad's pre-filled text
+  that asks nothing (`Quiero más información`); three words or fewer that ask nothing
+  (`ok`, `gracias`, `sí`); a photo, a sticker or a reaction.
+- **4 seconds** after anything else: a question, by its `?` or `¿` or its first word
+  (`cuándo`, `cuánto`, `hay`…), a sentence of four words or more, a voice note, a
+  document, a button.
+
+The rule is code (`src/lib/turn-wait.ts`), with no model call. A message it misjudges
+is only answered a little earlier or later.
+
+The patient sees the assistant typing, and their messages marked read, from the
+moment their message queues a turn, renewed every 20 seconds while the turn runs, and
+before each part of the reply, for about as long as a person would take. Typing
+shows only where the assistant will answer as far as mirana knows before the model
+reads the messages: the assistant is set up, no person holds the conversation, and
+the number may send. A turn that ends up silent, such as one on a voice note nobody
+could understand, leaves a typing that WhatsApp drops on its own after 25 seconds.
 
 A longer reply goes out as a few short messages, the way people write on
 WhatsApp, each after its own typing; never more than three. Each one is billed by

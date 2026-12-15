@@ -2,7 +2,8 @@ import { userWithPhone } from "#/lib/whatsapp-messages.ts";
 import { runDurableObjectAlarm } from "cloudflare:test";
 import { vi } from "vite-plus/test";
 
-import { assistantModelId, assistantWaitMs } from "#/lib/assistant.ts";
+import { assistantModelId } from "#/lib/assistant.ts";
+import { longTurnWaitMs } from "#/lib/turn-wait.ts";
 import type { AssistantToolName } from "#/lib/assistant.ts";
 import type { AssistantToolArgs } from "#/organization/assistant-model.ts";
 
@@ -293,7 +294,7 @@ export async function patientSends(
 
 /** Moves the object's faked clock past the assistant's wait, and runs its alarm. */
 export async function afterTheWait(organization: DurableObjectStub<Organization>) {
-  vi.setSystemTime(Date.now() + assistantWaitMs);
+  vi.setSystemTime(Date.now() + longTurnWaitMs);
   await runDurableObjectAlarm(organization);
 }
 

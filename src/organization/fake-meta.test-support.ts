@@ -109,6 +109,18 @@ type MetaAnswer = { status: number; body: unknown };
  * (`meta-graph.test-support.ts`) sends to `fetch` here, so a test reads the
  * requests the object's calls to the channel made, and chooses Meta's answer.
  */
+/**
+ * A promise the test resolves, made in the test's own context: the object
+ * awaits it, as it awaits a held typing pause.
+ */
+function renewalGate() {
+  let renew!: () => void;
+  const due = new Promise<void>((resolve) => {
+    renew = resolve;
+  });
+  return { due, renew };
+}
+
 class FakeMeta {
   settings: GraphApiSettings = {};
   requests: MetaRequest[] = [];
@@ -126,6 +138,10 @@ class FakeMeta {
   /** The typing pauses the assistant waited, in milliseconds, in order (`typing-pause.test-support.ts`). */
   typingPauses: number[] = [];
   #heldPause: { index: number; until: Promise<void> } | null = null;
+  /** When the assistant's typing next renews: when a test says 20 seconds passed (`renewTyping`). */
+  #renewal = renewalGate();
+  /** How long the assistant waited before each renewal of its typing, in milliseconds, in order. */
+  typingRenewalWaits: number[] = [];
   #waits = new Waits();
   /** How many templates Meta lists per page. */
   templatesPerPage = 100;
@@ -155,6 +171,8 @@ class FakeMeta {
     this.requests = [];
     this.typingPauses = [];
     this.#heldPause = null;
+    this.#renewal = renewalGate();
+    this.typingRenewalWaits = [];
     this.#waits = new Waits();
     this.#nextAnswers = [];
     this.#losesNextTextAnswer = false;
@@ -249,6 +267,25 @@ class FakeMeta {
     if (this.#heldPause?.index === this.typingPauses.length - 1) {
       await this.#heldPause.until;
     }
+  }
+
+  /**
+   * The wait before the assistant renews its typing, as the object's tests
+   * run it: recorded, it lasts until the test calls `renewTyping`, or the turn ends it.
+   */
+  typingRenewalWait(ms: number, signal: AbortSignal) {
+    this.typingRenewalWaits.push(ms);
+    const ended = new Promise<void>((resolve) => {
+      signal.addEventListener("abort", () => resolve(), { once: true });
+    });
+    return Promise.race([this.#renewal.due, ended]);
+  }
+
+  /** Ends every wait before a renewal of the assistant's typing: 20 seconds pass. */
+  renewTyping() {
+    const { renew } = this.#renewal;
+    this.#renewal = renewalGate();
+    renew();
   }
 
   /** Resolves once the assistant in `organization` has started `count` typing pauses. */

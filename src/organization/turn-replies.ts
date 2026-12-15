@@ -1,14 +1,12 @@
-import { and, desc, eq } from "drizzle-orm";
-
 import { splitReply, typingPauseOf } from "#/lib/reply-pacing.ts";
 
 import type { Database } from "#/organization/database.ts";
 import type { WhatsappCloud } from "#/organization/whatsapp-cloud.ts";
 import type { ReplyKind, ReplyOutlet, Said } from "#/organization/turn-answer.ts";
 import { typingPause } from "#/organization/typing-pause.ts";
+import { typeReplyPart } from "#/organization/turn-typing.ts";
 import { newestOf, personReplyAfter } from "#/organization/person-answers.ts";
 import { reach, send } from "#/organization/sending.ts";
-import { whatsappMessage } from "#/organization/whatsapp-schema.ts";
 
 // How the patient assistant's replies go out on WhatsApp (`assistant.ts`,
 // `button-taps.ts`): at a person's pace, typing before each part, and only
@@ -22,24 +20,6 @@ import { whatsappMessage } from "#/organization/whatsapp-schema.ts";
  */
 export function maySend(database: Database, cloud: WhatsappCloud, conversationId: string) {
   return reach(database, cloud, { conversationId, whoeverHolds: false }).ok;
-}
-
-/** Marks the patient's latest message read and shows them typing; a failure only skips it. */
-async function showTyping(database: Database, cloud: WhatsappCloud, conversationId: string) {
-  const latest = database
-    .select({ whatsappId: whatsappMessage.whatsappId })
-    .from(whatsappMessage)
-    .where(
-      and(
-        eq(whatsappMessage.conversationId, conversationId),
-        eq(whatsappMessage.direction, "incoming"),
-      ),
-    )
-    .orderBy(desc(whatsappMessage.sentAt))
-    .get();
-  if (latest) {
-    await cloud.showTyping(latest.whatsappId).catch(() => null);
-  }
 }
 
 /**
@@ -70,7 +50,7 @@ export async function sendReply(
   const emergency = reply.urgent ?? false;
   const said: string[] = [];
   for (const text of splitReply(reply.text, { whole: reply.whole ?? false })) {
-    await showTyping(database, cloud, reply.conversationId);
+    await typeReplyPart(database, cloud, reply.conversationId);
     if (!emergency) {
       await typingPause(typingPauseOf(text));
     }
