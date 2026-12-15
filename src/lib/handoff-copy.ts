@@ -36,12 +36,13 @@ const mediaNames: Record<MediaType, string> = {
  * archivo`); a handoff that kept none of it says all three. One whose held
  * reply was dropped says so (`heldReplyDropped` in `handoffs.ts`).
  */
-export function handoffReasonLabel(
-  reason: HandoffReason,
-  media: readonly MediaType[] = [],
-  heldReplyDropped = false,
-) {
-  if (heldReplyDropped) {
+export function handoffReasonLabel(handoff: {
+  reason: HandoffReason;
+  media?: readonly MediaType[];
+  heldReplyDropped: boolean;
+}) {
+  const { reason, media = [] } = handoff;
+  if (handoff.heldReplyDropped) {
     return "Respuesta retenida descartada";
   }
   const names = [...new Set(media)].map((type) => mediaNames[type]);

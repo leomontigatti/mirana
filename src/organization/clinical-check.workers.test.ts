@@ -294,6 +294,7 @@ describe("a held reply", () => {
       await world.organization.replyToConversation(world.juan.caller, { ...data, text: "Vení." }),
     );
 
+    expect(await openHandoffs(world.juan.caller)).toEqual([]);
     expect(await notifiedHandoffDropped()).toEqual([false]);
   });
 

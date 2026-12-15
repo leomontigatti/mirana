@@ -293,7 +293,7 @@ function handoffWhy(handoff: HandoffFacts, named = false) {
     const subject = handoff.patient && !named ? `${handoff.patient} pide` : "Pide";
     return `${subject} un turno de ${asked}, que el asistente no puede dar.`;
   }
-  const label = handoffReasonLabel(handoff.reason, handoff.detail?.media, handoff.heldReplyDropped);
+  const label = handoffReasonLabel({ ...handoff, media: handoff.detail?.media });
   return handoff.patient && !named ? `${label}: ${handoff.patient}.` : `${label}.`;
 }
 

@@ -54,7 +54,7 @@ function sentTo(handoff: Pick<ListedHandoff, "recipients">) {
 }
 
 function reasonOf(handoff: Pick<ListedHandoff, "reason" | "media" | "heldReplyDropped">) {
-  return handoffReasonLabel(handoff.reason, handoff.media, handoff.heldReplyDropped);
+  return handoffReasonLabel(handoff);
 }
 
 function ClinicalBadge() {
