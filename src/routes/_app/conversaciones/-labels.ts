@@ -186,9 +186,11 @@ export function suggestedReply(
   return null;
 }
 
-/** The suggestion still offered: not the held reply that went, or may have; a reply its handoff holds in its place is. */
-export function stillSuggested(offered: Suggestion | null, sent: Suggestion | null) {
-  const went = offered?.handoffId === sent?.handoffId && offered?.text === sent?.text;
+/** The suggestion still offered: none of the held replies that went, or may have; a reply its handoff holds in their place is. */
+export function stillSuggested(offered: Suggestion | null, sent: readonly Suggestion[]) {
+  const went = sent.some(
+    (one) => one.handoffId === offered?.handoffId && one.text === offered.text,
+  );
   return went ? null : offered;
 }
 

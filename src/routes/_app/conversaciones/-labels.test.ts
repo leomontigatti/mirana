@@ -302,19 +302,18 @@ describe("the reply the box suggests", () => {
     expect(sendsSuggestion("Te esperamos el viernes.", "Te esperamos el jueves.")).toBe(false);
   });
 
-  it("is offered again once its handoff holds a reply other than the one sent", () => {
-    const sent = { handoffId: "c", text: "Te esperamos el jueves." };
-    expect(stillSuggested(sent, sent)).toBeNull();
-    expect(stillSuggested({ handoffId: "c", text: "Te esperamos el viernes." }, sent)).toEqual({
-      handoffId: "c",
-      text: "Te esperamos el viernes.",
-    });
-    expect(stillSuggested({ handoffId: "d", text: "Te esperamos el jueves." }, sent)).toEqual({
+  it("is offered again once its handoff holds a reply other than the ones sent", () => {
+    const thursday = { handoffId: "c", text: "Te esperamos el jueves." };
+    const friday = { handoffId: "c", text: "Te esperamos el viernes." };
+    expect(stillSuggested(thursday, [thursday])).toBeNull();
+    expect(stillSuggested(friday, [thursday])).toEqual(friday);
+    expect(stillSuggested({ ...thursday, handoffId: "d" }, [thursday])).toEqual({
+      ...thursday,
       handoffId: "d",
-      text: "Te esperamos el jueves.",
     });
-    expect(stillSuggested(null, sent)).toBeNull();
-    expect(stillSuggested(sent, null)).toEqual(sent);
+    expect(stillSuggested(thursday, [thursday, friday])).toBeNull();
+    expect(stillSuggested(null, [thursday])).toBeNull();
+    expect(stillSuggested(thursday, [])).toEqual(thursday);
   });
 });
 

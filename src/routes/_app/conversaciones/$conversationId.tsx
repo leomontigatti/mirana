@@ -48,8 +48,10 @@ function ConversationPage() {
   } = useSuspenseQuery(conversationQuery(viewer, conversationId));
   const { mensaje } = Route.useSearch();
   const [unsent, setUnsent] = useState({ conversationId: "", text: "" });
-  // The held reply that went, or may have, with its handoff: not offered again, unless the handoff holds another.
-  const [sentSuggestion, setSentSuggestion] = useState<ReturnType<typeof suggestedReply>>(null);
+  // The held replies that went, or may have, with their handoffs: none is offered again while the page lives.
+  const [sentSuggestions, setSentSuggestions] = useState<
+    NonNullable<ReturnType<typeof suggestedReply>>[]
+  >([]);
 
   if (!result.ok) {
     return (
@@ -69,7 +71,7 @@ function ConversationPage() {
     optOuts,
   } = result;
   const open = handoffs.ok ? handoffs.handoffs : [];
-  const suggestion = stillSuggested(suggestedReply(open), sentSuggestion);
+  const suggestion = stillSuggested(suggestedReply(open), sentSuggestions);
   const unsentText = unsent.conversationId === conversation.id ? unsent.text : "";
 
   return (
@@ -100,7 +102,11 @@ function ConversationPage() {
               hold={hold}
               window={window}
               suggestion={suggestion?.text ?? null}
-              onSuggestionSent={() => setSentSuggestion(suggestion)}
+              onSuggestionSent={() => {
+                if (suggestion !== null) {
+                  setSentSuggestions((sent) => [...sent, suggestion]);
+                }
+              }}
               unsent={unsentText}
               onUnsent={(text) => setUnsent({ conversationId: conversation.id, text })}
               onSent={showNewest}
