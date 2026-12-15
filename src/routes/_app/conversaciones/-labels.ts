@@ -145,12 +145,12 @@ export function clinicSender(message: InboxMessage): ClinicSender | null {
   return { kind: "member", name: message.sentBy };
 }
 
-/** Who answers the conversation: a member, the practice's phone, or the assistant. */
+/** Who answers the conversation: a member, the practice's WhatsApp app (its phone or a linked device), or the assistant. */
 export function holdLabel(hold: ConversationHold | null) {
   if (!hold) {
     return "Asistente";
   }
-  return hold.fromPhone ? "Respondida desde el teléfono" : `Tomada por ${hold.holder}`;
+  return hold.fromPhone ? "Respondida desde WhatsApp" : `Tomada por ${hold.holder}`;
 }
 
 /** The patients the conversation's number stands for, or none when it stands for no patient. */

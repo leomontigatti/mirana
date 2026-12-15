@@ -253,11 +253,9 @@ describe("who wrote a message", () => {
 describe("who answers the conversation", () => {
   const hold = { holder: "Rita Paz", fromPhone: false, heldUntil: 0, mine: false };
 
-  it("names the member holding it, the practice's phone, or the assistant", () => {
+  it("names the member holding it, the practice's WhatsApp app, or the assistant", () => {
     expect(holdLabel(hold)).toBe("Tomada por Rita Paz");
-    expect(holdLabel({ ...hold, holder: null, fromPhone: true })).toBe(
-      "Respondida desde el teléfono",
-    );
+    expect(holdLabel({ ...hold, holder: null, fromPhone: true })).toBe("Respondida desde WhatsApp");
     expect(holdLabel(null)).toBe("Asistente");
   });
 });
