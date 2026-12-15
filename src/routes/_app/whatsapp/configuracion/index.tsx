@@ -22,7 +22,7 @@ import { SandboxSection } from "#/routes/_app/whatsapp/configuracion/-sandbox.ts
 export const Route = createFileRoute("/_app/whatsapp/configuracion/")({
   head: () => ({ meta: [{ title: "Configuración · mirana" }] }),
   // PROTOTYPE (#598): which checklist variant shows.
-  validateSearch: z.object({ variant: z.enum(["A", "B", "C"]).optional().catch(undefined) }),
+  validateSearch: z.object({ variant: z.enum(["A", "B", "C", "D"]).optional().catch(undefined) }),
   loader: () => getWhatsappSettings(),
   component: WhatsappSettings,
 });
@@ -38,10 +38,18 @@ function WhatsappSettings() {
   return (
     <div className="flex flex-col gap-6">
       <StubPanel stubs={stubs} onChange={setStubs} />
-      <ChecklistVariant variant={variant} stubs={stubs} />
-      <NumberSection settings={settings} />
+      <ChecklistVariant
+        variant={variant}
+        stubs={stubs}
+        cards={{
+          number: <NumberSection settings={settings} />,
+          contacts: <HandoffContactsSection settings={settings} />,
+        }}
+      />
+      {/* PROTOTYPE (#598): D holds these two cards in its items instead. */}
+      {variant !== "D" && <NumberSection settings={settings} />}
       <CommunicationRulesSection settings={settings} />
-      <HandoffContactsSection settings={settings} />
+      {variant !== "D" && <HandoffContactsSection settings={settings} />}
       <ReturnTimeSection settings={settings} />
       <MessagesSection settings={settings} />
       <SandboxSection />

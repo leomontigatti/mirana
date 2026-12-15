@@ -2,8 +2,15 @@ import { Link } from "@tanstack/react-router";
 import type { LinkProps } from "@tanstack/react-router";
 import { ChevronDownIcon, CircleAlertIcon, CircleCheckIcon, TriangleAlertIcon } from "lucide-react";
 import { useState } from "react";
+import type { ReactNode } from "react";
 
 import { AlertStack } from "#/components/alert-stack.tsx";
+import {
+  Accordion,
+  AccordionContent,
+  AccordionItem,
+  AccordionTrigger,
+} from "#/components/ui/accordion.tsx";
 import { RecordSection } from "#/components/record-section.tsx";
 import { Alert, AlertAction, AlertDescription, AlertTitle } from "#/components/ui/alert.tsx";
 import { Badge } from "#/components/ui/badge.tsx";
@@ -15,15 +22,17 @@ import {
   CollapsibleTrigger,
 } from "#/components/ui/collapsible.tsx";
 
-// PROTOTYPE (#598), never merged: three variants of what the assistant can do
+// PROTOTYPE (#598), never merged: four variants of what the assistant can do
 // and what blocks the rest, on WhatsApp `Configuración`, switchable via
-// `?variant=` (A, B, C). Each requirement's state is forced from the stub panel
+// `?variant=` (A, B, C, D; D is A as an accordion, holding the page's own
+// cards that fix a requirement). Each requirement's state is forced from the stub panel
 // under them; nothing reads the organization's data.
 
 export const variants = [
   { key: "A", name: "Lista de requisitos" },
   { key: "B", name: "Lo que puede y lo que no" },
   { key: "C", name: "Avisos arriba" },
+  { key: "D", name: "A en acordeón" },
 ] as const;
 export type VariantKey = (typeof variants)[number]["key"];
 
@@ -404,7 +413,81 @@ function VariantC({ stubs }: { stubs: Stubs }) {
   );
 }
 
-export function ChecklistVariant({ variant, stubs }: { variant: VariantKey; stubs: Stubs }) {
+/** The page's own cards a requirement is fixed on, shown inside its item in D. */
+export interface PageCards {
+  number: ReactNode;
+  contacts: ReactNode;
+}
+
+/** The card a requirement in `status` is fixed on, when it is on this page. */
+function cardFor(id: RequirementId, status: Status, cards: PageCards) {
+  if (id === "number") {
+    return cards.number;
+  }
+  // No practitioner keeps clinical records: that is fixed on `Personal`, not here.
+  if (id === "handoff" && status !== "fail") {
+    return cards.contacts;
+  }
+  return null;
+}
+
+/** D: A as an accordion; an item not met starts open, and the page's own card sits in its item. */
+function VariantD({ stubs, cards }: { stubs: Stubs; cards: PageCards }) {
+  const pending = order.filter((id) => stubs[id] !== "ok");
+  const [open, setOpen] = useState<RequirementId[]>(pending);
+  return (
+    <RecordSection title="Estado del asistente" action={<NewBadge />}>
+      <div className="flex flex-col gap-2">
+        <p className="text-muted-foreground text-sm">
+          {pending.length === 0 && "El asistente puede responder, dar turnos y derivar."}
+          {pending.length === 1 &&
+            "Falta resolver 1 punto para que el asistente haga todo lo que puede. Mientras tanto funciona como dice."}
+          {pending.length > 1 &&
+            `Faltan resolver ${pending.length} puntos para que el asistente haga todo lo que puede. Mientras tanto funciona como dice cada uno.`}
+        </p>
+        <Accordion multiple value={open} onValueChange={(value: RequirementId[]) => setOpen(value)}>
+          {order.map((id) => {
+            const item = shown(stubs, id);
+            const card = cardFor(id, item.status, cards);
+            return (
+              <AccordionItem key={id} value={id}>
+                <AccordionTrigger>
+                  <span className="flex items-start gap-2.5">
+                    <span className="mt-0.5">{statusIcons[item.status]}</span>
+                    {item.title}
+                  </span>
+                </AccordionTrigger>
+                <AccordionContent>
+                  <div className="flex flex-col gap-3 pr-1 pl-6.5">
+                    {/* An item that holds its card lets the card say it. */}
+                    {item.description && !card && (
+                      <span className="text-muted-foreground">{item.description}</span>
+                    )}
+                    {item.details && (
+                      <ul className="text-muted-foreground list-disc pl-5">
+                        {item.details.map((detail) => (
+                          <li key={detail}>{detail}</li>
+                        ))}
+                      </ul>
+                    )}
+                    {card ?? (item.status !== "ok" && <FixLinks items={item.fixes} />)}
+                  </div>
+                </AccordionContent>
+              </AccordionItem>
+            );
+          })}
+        </Accordion>
+      </div>
+    </RecordSection>
+  );
+}
+
+export function ChecklistVariant(props: { variant: VariantKey; stubs: Stubs; cards: PageCards }) {
+  const { variant, stubs, cards } = props;
+  if (variant === "D") {
+    // Keyed by the stubs so a forced state opens its items again.
+    return <VariantD key={JSON.stringify(stubs)} stubs={stubs} cards={cards} />;
+  }
   if (variant === "B") {
     return <VariantB stubs={stubs} />;
   }
