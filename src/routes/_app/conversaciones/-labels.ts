@@ -120,21 +120,28 @@ export function mediaAction(media: MessageMedia, now: number) {
   return now < media.availableUntil ? mediaActions[media.kind] : null;
 }
 
+/** Who sent a clinic message, as its footer names it: a member, the practice's phone, or the assistant. */
+export interface ClinicSender {
+  kind: "member" | "phone" | "assistant";
+  name: string;
+}
+
 /**
- * Who wrote an outgoing message: a template, the member who replied, staff
- * on the practice's phone, or the assistant. None for the patient's: their side of the chat says it.
+ * Who wrote an outgoing message: the member who replied, staff on the
+ * practice's phone, or the assistant, which sends the templates too. None for
+ * the patient's: their side of the chat says it.
  */
-export function messageSender(message: InboxMessage) {
+export function clinicSender(message: InboxMessage): ClinicSender | null {
   if (message.direction === "incoming") {
     return null;
   }
-  if (message.type === "template") {
-    return "Plantilla";
-  }
   if (message.fromPhone) {
-    return "Desde el teléfono";
+    return { kind: "phone", name: "Desde el teléfono" };
   }
-  return message.sentBy ?? "Asistente";
+  if (message.type === "template" || message.sentBy === null) {
+    return { kind: "assistant", name: "Asistente" };
+  }
+  return { kind: "member", name: message.sentBy };
 }
 
 /** Who answers the conversation: a member, the practice's phone, or the assistant. */
@@ -150,24 +157,6 @@ export function registeredName(conversation: Pick<ConversationSummary, "patients
   return conversation.patients.length > 0
     ? conversation.patients.map((patient) => patient.name).join(", ")
     : null;
-}
-
-/**
- * What the patient's avatar in the chat shows: the first letters of the first
- * two words of their name, or none when the number stands for no patient, or
- * for several, whose messages no one name answers for.
- */
-export function patientInitials(conversation: Pick<ConversationSummary, "patients">) {
-  const [only, ...others] = conversation.patients;
-  if (!only || others.length > 0) {
-    return null;
-  }
-  return only.name
-    .split(/\s+/)
-    .filter((word) => word !== "")
-    .slice(0, 2)
-    .map((word) => word.charAt(0).toUpperCase())
-    .join("");
 }
 
 /** The number a conversation is with, or what names a user Meta gave no number of. */

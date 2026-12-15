@@ -2,6 +2,7 @@ import { useCallback, useState } from "react";
 import type { ReactNode } from "react";
 
 import { Card, CardFooter } from "#/components/ui/card.tsx";
+import { Marker, MarkerContent } from "#/components/ui/marker.tsx";
 import {
   MessageScroller,
   MessageScrollerButton,
@@ -30,12 +31,11 @@ import {
 } from "#/routes/_app/conversaciones/-chat-items.ts";
 import type { ChatItem, ChatRow } from "#/routes/_app/conversaciones/-chat-items.ts";
 import { ChatMessage, InboxChatMessage } from "#/routes/_app/conversaciones/-chat-message.tsx";
-import type { RunPlace } from "#/routes/_app/conversaciones/-chat-message.tsx";
 import { messageClock } from "#/routes/_app/conversaciones/-labels.ts";
 import { LateReplyMessage } from "#/routes/_app/conversaciones/-late-replies.tsx";
 
 // The conversation as a chat on shadcn's `message-scroller`, opening at the
-// newest message: by day, oldest first, each run of one sender's items a
+// newest message: by day under a `marker` separator, oldest first, each run of one sender's items a
 // `MessageGroup` (`-chat-items.ts`, `-chat-message.tsx`), and where a waiting
 // reply was withdrawn, a muted line saying who withdrew it, without its
 // words. It scrolls with no bar, fading at an edge with more past it, and the
@@ -50,8 +50,6 @@ export function ConversationChat(props: {
   lateReplies: ShownLateReply[];
   withdrawnReplies: WithdrawnReply[];
   optOuts: ShownOptOut[];
-  /** The patient's initials for their avatar, or `null` for a number with no one patient. */
-  patientInitials: string | null;
   /** The message a link pointed at, such as an opt-out's notification. */
   highlighted?: string;
   /** What sits under the chat, in the card's footer: the reply's box, told how to show a reply that went. */
@@ -73,7 +71,6 @@ export function ConversationChat(props: {
     conversationId: props.conversationId,
     now,
     optOuts: props.optOuts,
-    patientInitials: props.patientInitials,
     highlighted: props.highlighted,
   };
   return (
@@ -89,11 +86,10 @@ export function ConversationChat(props: {
             >
               <MessageScrollerContent>
                 {days.map((day, index) => [
-                  <MessageScrollerItem
-                    key={`day-${index}-${day.label}`}
-                    className="flex justify-center"
-                  >
-                    <p className="text-muted-foreground text-xs">{day.label}</p>
+                  <MessageScrollerItem key={`day-${index}-${day.label}`}>
+                    <Marker variant="separator">
+                      <MarkerContent>{day.label}</MarkerContent>
+                    </Marker>
                   </MessageScrollerItem>,
                   ...day.rows.map((row) => (
                     <ChatRowItem
@@ -187,7 +183,6 @@ function ChatRowItem({
   conversationId: string;
   now: number;
   optOuts: ShownOptOut[];
-  patientInitials: string | null;
   highlighted: string | undefined;
 }) {
   if (row.kind === "withdrawn") {
@@ -204,17 +199,8 @@ function ChatRowItem({
   return (
     <MessageScrollerItem messageId={row.id}>
       <MessageGroup>
-        {row.items.map((item, at) => (
-          <ChatRunItem
-            key={itemKey(item)}
-            item={item}
-            place={{
-              first: at === 0,
-              last: at === row.items.length - 1,
-              patientInitials: shown.patientInitials,
-            }}
-            {...shown}
-          />
+        {row.items.map((item) => (
+          <ChatRunItem key={itemKey(item)} item={item} {...shown} />
         ))}
       </MessageGroup>
     </MessageScrollerItem>
@@ -224,37 +210,28 @@ function ChatRowItem({
 /** One item of a run: a stored message, the queued reopen template, or a late reply. */
 function ChatRunItem({
   item,
-  place,
   ...shown
 }: {
   item: Exclude<ChatItem, { kind: "withdrawn" }>;
-  place: RunPlace;
   conversationId: string;
   now: number;
   optOuts: ShownOptOut[];
   highlighted: string | undefined;
 }) {
   if (item.kind === "lateReply") {
-    return <LateReplyMessage reply={item.reply} place={place} />;
+    return <LateReplyMessage reply={item.reply} />;
   }
   if (item.kind === "reopen") {
     return (
       <ChatMessage
-        outgoing
-        sender="Plantilla"
-        avatar="assistant"
-        place={place}
+        sender={{ kind: "assistant", name: "Asistente" }}
         pending
-        footer={
-          <>
-            {messageClock(item.at)}
-            <WhatsappStatus status="queued" />
-          </>
-        }
+        time={messageClock(item.at)}
+        status={<WhatsappStatus status="queued" />}
       >
         {item.reopen.text}
       </ChatMessage>
     );
   }
-  return <InboxChatMessage message={item.message} place={place} {...shown} />;
+  return <InboxChatMessage message={item.message} {...shown} />;
 }

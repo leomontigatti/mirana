@@ -9,7 +9,6 @@ import type { ShownLateReply } from "#/organization/late-replies-shown.ts";
 import { withdrawLateReply } from "#/server/inbox.functions.ts";
 
 import { ChatMessage } from "#/routes/_app/conversaciones/-chat-message.tsx";
-import type { RunPlace } from "#/routes/_app/conversaciones/-chat-message.tsx";
 import { messageClock } from "#/routes/_app/conversaciones/-labels.ts";
 import { useInboxAction } from "#/routes/_app/conversaciones/-messages.tsx";
 
@@ -47,21 +46,14 @@ const withdrawRefusals = {
  * bubble with a clock while it waits, as a message not sent yet, with what it
  * waits for under it.
  */
-export function LateReplyMessage({ reply, place }: { reply: ShownLateReply; place: RunPlace }) {
+export function LateReplyMessage({ reply }: { reply: ShownLateReply }) {
   const waiting = reply.state === "waiting";
   return (
     <ChatMessage
-      outgoing
-      sender={reply.writer}
-      avatar="member"
-      place={place}
+      sender={{ kind: "member", name: reply.writer }}
       pending={waiting}
-      footer={
-        <>
-          {messageClock(reply.writtenAt)}
-          <WhatsappStatus status={lateReplyStatuses[reply.state]} />
-        </>
-      }
+      time={messageClock(reply.writtenAt)}
+      status={<WhatsappStatus status={lateReplyStatuses[reply.state]} />}
       under={
         <>
           <p className="text-muted-foreground text-xs">{lateReplyHints[reply.state]}</p>

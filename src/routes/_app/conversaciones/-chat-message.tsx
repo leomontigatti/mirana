@@ -1,65 +1,48 @@
-import { BotIcon, SmartphoneIcon, UserIcon } from "lucide-react";
+import { BotIcon, DotIcon, SmartphoneIcon, UserIcon } from "lucide-react";
 import { cn } from "cn";
 import type { ReactNode } from "react";
 
 import { Bubble, BubbleContent, BubbleReactions } from "#/components/ui/bubble.tsx";
-import {
-  Message,
-  MessageAvatar,
-  MessageContent,
-  MessageFooter,
-  MessageHeader,
-} from "#/components/ui/message.tsx";
+import { Message, MessageContent, MessageFooter } from "#/components/ui/message.tsx";
 import type { InboxMessage } from "#/organization/inbox.ts";
 import type { ShownOptOut } from "#/organization/opt-out-holds.ts";
 
-import { messageClock, messageSender, messageText } from "#/routes/_app/conversaciones/-labels.ts";
+import { clinicSender, messageClock, messageText } from "#/routes/_app/conversaciones/-labels.ts";
+import type { ClinicSender } from "#/routes/_app/conversaciones/-labels.ts";
 import { MessageMediaControl } from "#/routes/_app/conversaciones/-media.tsx";
 import { MessageStatus } from "#/routes/_app/conversaciones/-messages.tsx";
 import { OptOutRows } from "#/routes/_app/conversaciones/-opt-outs.tsx";
 
 // One message of a run in the chat (`-chat.tsx`), on shadcn's `message` and
 // `bubble`: the patient's on the left in a muted bubble, the clinic's on the
-// right in the primary one. The run's first names who sent it (none for the
-// patient's or the assistant's), its last has the sender's avatar beside it,
-// and each closes with its time and status. What the patient never reads
-// sits under it, outside the bubble.
+// right in the primary one. Under each, its time; under the clinic's, first
+// who sent it, by icon and name. What the patient never reads sits under it,
+// outside the bubble.
 
-/** Who a run's avatar stands for. */
-type AvatarKind = "patient" | "member" | "phone" | "assistant";
-
-/** Where a message sits in its run, and whose avatar the run shows. */
-export interface RunPlace {
-  first: boolean;
-  last: boolean;
-  patientInitials: string | null;
-}
+const senderIcons = { member: UserIcon, phone: SmartphoneIcon, assistant: BotIcon };
 
 export function ChatMessage(props: {
-  outgoing: boolean;
-  /** The run's sender, above its first message; `null` for the patient and the assistant. */
-  sender: string | null;
-  avatar: AvatarKind;
-  place: RunPlace;
+  /** Who sent it from the clinic; `null` for the patient's. */
+  sender: ClinicSender | null;
   /** One that has not gone yet: a queued template, a reply waiting for the patient. */
   pending?: boolean;
   /** The message a link pointed at. */
   highlighted?: boolean;
-  /** Its time and status, under the bubble. */
-  footer: ReactNode;
+  /** Its time, with what to say before it (`Editado`). */
+  time: ReactNode;
+  /** An outgoing message's status, after its time. */
+  status?: ReactNode;
   reaction?: string | null;
   /** What the patient never reads, under it. */
   under?: ReactNode;
   children: ReactNode;
 }) {
-  const { outgoing, place } = props;
+  const outgoing = props.sender !== null;
   const align = outgoing ? "end" : "start";
   return (
     <>
       <Message align={align}>
-        <RunAvatar kind={props.avatar} place={place} />
         <MessageContent>
-          {place.first && props.sender !== null && <MessageHeader>{props.sender}</MessageHeader>}
           <Ringed ringed={props.highlighted === true}>
             <Bubble variant={bubbleVariant(outgoing, props.pending === true)} align={align}>
               <BubbleContent className="whitespace-pre-wrap">{props.children}</BubbleContent>
@@ -67,11 +50,30 @@ export function ChatMessage(props: {
             </Bubble>
           </Ringed>
           <MessageFooter>
-            <span className="flex items-center gap-1">{props.footer}</span>
+            <span className="flex items-center gap-1">
+              <SentBy sender={props.sender} />
+              {props.time}
+              {props.status}
+            </span>
           </MessageFooter>
         </MessageContent>
       </Message>
       {props.under && <UnderMessage outgoing={outgoing}>{props.under}</UnderMessage>}
+    </>
+  );
+}
+
+/** Who sent a clinic message, before its time: their icon, their name and a dot. */
+function SentBy(props: { sender: ClinicSender | null }) {
+  if (props.sender === null) {
+    return null;
+  }
+  const Icon = senderIcons[props.sender.kind];
+  return (
+    <>
+      <Icon className="size-4" aria-hidden />
+      {props.sender.name}
+      <DotIcon className="size-4" aria-hidden />
     </>
   );
 }
@@ -98,14 +100,6 @@ function Reaction(props: { emoji: string | null; outgoing: boolean }) {
   );
 }
 
-/** The sender's avatar beside a run's last message; the column it keeps beside the others. */
-function RunAvatar(props: { kind: AvatarKind; place: RunPlace }) {
-  if (!props.place.last) {
-    return <div className="size-8 shrink-0" />;
-  }
-  return <SenderAvatar kind={props.kind} initials={props.place.patientInitials} />;
-}
-
 /** The bubble, ringed when a link pointed at its message; it keeps its slot, so it lines up as the bubble does. */
 function Ringed(props: { ringed: boolean; children: ReactNode }) {
   if (!props.ringed) {
@@ -121,62 +115,40 @@ function Ringed(props: { ringed: boolean; children: ReactNode }) {
   );
 }
 
-/** What sits under a message, outside its bubble, lined up with it past the avatar's column. */
+/** What sits under a message, outside its bubble, on its side of the chat. */
 function UnderMessage(props: { outgoing: boolean; children: ReactNode }) {
   return (
     <div
-      className={cn(
-        "flex flex-col gap-1",
-        props.outgoing ? "items-end pr-10 text-right" : "items-start pl-10",
-      )}
+      className={cn("flex flex-col gap-1", props.outgoing ? "items-end text-right" : "items-start")}
     >
       {props.children}
     </div>
   );
 }
 
-/** The avatar beside a run's last message: the patient's initials, or who sent the clinic's. */
-function SenderAvatar(props: { kind: AvatarKind; initials: string | null }) {
-  let content: ReactNode = <UserIcon className="size-4" aria-hidden />;
-  if (props.kind === "patient" && props.initials !== null) {
-    content = props.initials;
-  } else if (props.kind === "phone") {
-    content = <SmartphoneIcon className="size-4" aria-hidden />;
-  } else if (props.kind === "assistant") {
-    content = <BotIcon className="size-4" aria-hidden />;
-  }
-  return <MessageAvatar className="size-8">{content}</MessageAvatar>;
-}
-
 /** A message the inbox stores: its words or what stands for them, its media, and an opt-out's decision under it. */
 export function InboxChatMessage(props: {
   message: InboxMessage;
-  place: RunPlace;
   conversationId: string;
   now: number;
   optOuts: ShownOptOut[];
   highlighted: string | undefined;
 }) {
   const { message } = props;
-  const outgoing = message.direction === "outgoing";
-  const sender = messageSender(message);
   const { media } = message;
   const under = props.optOuts.filter((one) => one.messageId === message.id);
   return (
     <ChatMessage
-      outgoing={outgoing}
-      sender={sender === "Asistente" ? null : sender}
-      avatar={avatarOf(message)}
-      place={props.place}
+      sender={clinicSender(message)}
       highlighted={props.highlighted === message.id}
       reaction={message.reaction}
-      footer={
+      time={
         <>
-          {message.edited && !message.deleted && "Editado · "}
+          {message.edited && !message.deleted && "Editado "}
           {messageClock(message.sentAt)}
-          <MessageStatus message={message} />
         </>
       }
+      status={<MessageStatus message={message} />}
       under={under.length > 0 && <OptOutRows optOuts={under} />}
     >
       {messageText(message)}
@@ -191,14 +163,4 @@ export function InboxChatMessage(props: {
       )}
     </ChatMessage>
   );
-}
-
-function avatarOf(message: InboxMessage): AvatarKind {
-  if (message.direction === "incoming") {
-    return "patient";
-  }
-  if (message.fromPhone) {
-    return "phone";
-  }
-  return message.sentBy === null ? "assistant" : "member";
 }

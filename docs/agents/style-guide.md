@@ -465,11 +465,12 @@ The pages that are only their form show one problem in an `ErrorAlert`: `/ingres
   (`-chat.tsx`, Leo's pick in [#605](https://github.com/leomontigatti/mirana/issues/605#issuecomment-7714976246)):
   oldest first, the patient's on the left in a `muted` bubble, the clinic's (templates, the
   assistant's, staff replies) on the right in the `default` one, opening at the newest message. A
-  run of one sender's messages is a `MessageGroup`: a member, the phone or a template names it
-  above its first message (the patient and the assistant do not), and its avatar sits by its last
-  (the patient's initials, `user`, `smartphone`, `bot`). Each message closes with its time alone
-  (`17:31`) and its status as WhatsApp's ticks, `WhatsappStatus`, named by its label and in a
-  tooltip. A day's separator says `Hoy`, `Ayer`, the weekday within the week, else the date. What
+  run of one sender's messages is a `MessageGroup`, with no avatar and no header. Under each of the
+  clinic's, its footer says who sent it, the `user`, `bot` (the assistant and its templates) or
+  `smartphone` icon and the name (`Rita Prueba`, `Asistente`), a `dot`, its time alone (`17:31`)
+  and its status as WhatsApp's ticks, `WhatsappStatus`, named by its label and in a tooltip; under
+  the patient's, the time alone. A day's separator is shadcn's `marker`, `separator` variant:
+  `Hoy`, `Ayer`, the weekday within the week, else the date. What
   has not gone yet shows where the patient will get it, in an `outline` bubble with the clock: a
   queued template, a reply waiting for the patient. What the patient never reads, such as a late
   reply's hint or an opt-out's decision, sits under the bubble, outside it.

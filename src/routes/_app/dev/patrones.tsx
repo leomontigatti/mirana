@@ -31,6 +31,7 @@ import {
   FieldSet,
 } from "#/components/ui/field.tsx";
 import { Input } from "#/components/ui/input.tsx";
+import { Marker, MarkerContent } from "#/components/ui/marker.tsx";
 import { MessageGroup } from "#/components/ui/message.tsx";
 import { WhatsappBubble, WhatsappChat } from "#/components/whatsapp-bubble.tsx";
 import { toast } from "#/components/ui/toast.tsx";
@@ -498,23 +499,14 @@ function Patterns() {
         </WhatsappChat>
       </Pattern>
       <Pattern title="Conversación de WhatsApp">
+        <Marker variant="separator">
+          <MarkerContent>Hoy</MarkerContent>
+        </Marker>
         <MessageGroup>
-          <ChatMessage
-            outgoing={false}
-            sender={null}
-            avatar="patient"
-            place={{ first: true, last: false, patientInitials: "LG" }}
-            footer="17:41"
-          >
+          <ChatMessage sender={null} time="17:41">
             ¿Puedo pasar el turno al viernes?
           </ChatMessage>
-          <ChatMessage
-            outgoing={false}
-            sender={null}
-            avatar="patient"
-            place={{ first: false, last: true, patientInitials: "LG" }}
-            footer="17:42"
-          >
+          <ChatMessage sender={null} time="17:42">
             Foto
             <div className="mt-2">
               <Button variant="outline" size="sm">
@@ -525,36 +517,31 @@ function Patterns() {
         </MessageGroup>
         <MessageGroup>
           <ChatMessage
-            outgoing
-            sender="Rita Prueba"
-            avatar="member"
-            place={{ first: true, last: false, patientInitials: null }}
-            footer={
-              <>
-                17:43
-                <WhatsappStatus status="read" />
-              </>
-            }
+            sender={{ kind: "member", name: "Rita Prueba" }}
+            time="17:43"
+            status={<WhatsappStatus status="read" />}
           >
             Sí, te lo pasamos al viernes 13 a las 10:30.
           </ChatMessage>
           <ChatMessage
-            outgoing
-            sender="Rita Prueba"
-            avatar="member"
-            place={{ first: false, last: true, patientInitials: null }}
+            sender={{ kind: "member", name: "Rita Prueba" }}
             pending
-            footer={
-              <>
-                17:50
-                <WhatsappStatus status="waiting" />
-              </>
-            }
+            time="17:50"
+            status={<WhatsappStatus status="waiting" />}
             under={
               <p className="text-muted-foreground text-xs">Se envía cuando el paciente responda.</p>
             }
           >
             Te esperamos.
+          </ChatMessage>
+        </MessageGroup>
+        <MessageGroup>
+          <ChatMessage
+            sender={{ kind: "assistant", name: "Asistente" }}
+            time="17:51"
+            status={<WhatsappStatus status="delivered" />}
+          >
+            Cualquier otra consulta, escribinos por acá.
           </ChatMessage>
         </MessageGroup>
       </Pattern>

@@ -6,9 +6,8 @@ import {
   dayLabel,
   holdLabel,
   mediaAction,
-  patientInitials,
   messageClock,
-  messageSender,
+  clinicSender,
   messageText,
   registeredName,
 } from "#/routes/_app/conversaciones/-labels.ts";
@@ -41,26 +40,6 @@ describe("who a conversation is with", () => {
   it("names no one in the list's contact when the number stands for no patient", () => {
     expect(registeredName({ patients: [] })).toBeNull();
     expect(registeredName({ patients: [{ id: "1", name: "Martina Paz" }] })).toBe("Martina Paz");
-  });
-});
-
-describe("the patient's avatar", () => {
-  it("shows the first letters of the first two words of the patient's name, capitalised", () => {
-    expect(patientInitials({ patients: [{ id: "1", name: "Marta Quiroga" }] })).toBe("MQ");
-    expect(patientInitials({ patients: [{ id: "1", name: " ángela  de la Torre" }] })).toBe("ÁD");
-    expect(patientInitials({ patients: [{ id: "1", name: "Bruno" }] })).toBe("B");
-  });
-
-  it("shows none when the number stands for no patient, or for several", () => {
-    expect(patientInitials({ patients: [] })).toBeNull();
-    expect(
-      patientInitials({
-        patients: [
-          { id: "1", name: "Martina Paz" },
-          { id: "2", name: "Bruno Paz" },
-        ],
-      }),
-    ).toBeNull();
   });
 });
 
@@ -233,17 +212,26 @@ describe("who wrote a message", () => {
   } as const;
 
   it("names no one for the patient's own messages, which sit on their side of the chat", () => {
-    expect(messageSender({ ...reply, direction: "incoming", status: null })).toBeNull();
+    expect(clinicSender({ ...reply, direction: "incoming", status: null })).toBeNull();
   });
 
-  it("names the member who replied from the inbox, and the assistant otherwise", () => {
-    expect(messageSender({ ...reply, sentBy: "Rita Paz" })).toBe("Rita Paz");
-    expect(messageSender(reply)).toBe("Asistente");
-    expect(messageSender({ ...reply, type: "template" })).toBe("Plantilla");
+  it("names the member who replied from the inbox, and the assistant otherwise, templates included", () => {
+    expect(clinicSender({ ...reply, sentBy: "Rita Paz" })).toEqual({
+      kind: "member",
+      name: "Rita Paz",
+    });
+    expect(clinicSender(reply)).toEqual({ kind: "assistant", name: "Asistente" });
+    expect(clinicSender({ ...reply, type: "template" })).toEqual({
+      kind: "assistant",
+      name: "Asistente",
+    });
   });
 
   it("names the practice's phone for a reply staff typed there, not the assistant", () => {
-    expect(messageSender({ ...reply, fromPhone: true })).toBe("Desde el teléfono");
+    expect(clinicSender({ ...reply, fromPhone: true })).toEqual({
+      kind: "phone",
+      name: "Desde el teléfono",
+    });
   });
 });
 

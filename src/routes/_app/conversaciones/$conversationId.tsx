@@ -11,11 +11,7 @@ import { takeOverConversation } from "#/server/inbox.functions.ts";
 import { ConversationChat } from "#/routes/_app/conversaciones/-chat.tsx";
 import { conversationQuery } from "#/routes/_app/conversaciones/-inbox-queries.ts";
 import { pageHead } from "#/lib/page-title.ts";
-import {
-  conversationName,
-  patientInitials,
-  registeredName,
-} from "#/routes/_app/conversaciones/-labels.ts";
+import { conversationName, registeredName } from "#/routes/_app/conversaciones/-labels.ts";
 import {
   HandoffActions,
   HandoffBadges,
@@ -130,7 +126,6 @@ function ConversationPage() {
         lateReplies={lateReplies}
         withdrawnReplies={withdrawnReplies}
         optOuts={optOuts}
-        patientInitials={patientInitials(conversation)}
         highlighted={mensaje}
         footer={(showNewest) => (
           // Keyed, so a draft never follows a navigation to another conversation.
