@@ -2,7 +2,7 @@ import { and, eq, gte, isNull, lt, or } from "drizzle-orm";
 
 import { readinessMet, requiredEventTemplates } from "#/lib/assistant-readiness.ts";
 import type { AssistantReadiness, ReadinessStatus } from "#/lib/assistant-readiness.ts";
-import { practiceTimeZone } from "#/lib/dates.ts";
+import { formatTime, practiceTimeZone } from "#/lib/dates.ts";
 import { today } from "#/lib/schedules.ts";
 
 import type { AssistantModel } from "#/organization/assistant-model.ts";
@@ -68,8 +68,8 @@ function handoffStatus(writer: Writer): ReadinessStatus {
  */
 function practitionersWithSchedules(writer: Writer, now: number) {
   const day = today(practiceTimeZone, new Date(now));
-  // A schedule starting on the window's last day may open after the window closes.
-  const windowEnd = today(practiceTimeZone, new Date(now + bookingWindowMs));
+  const end = new Date(now + bookingWindowMs);
+  const endDay = today(practiceTimeZone, end);
   return new Set(
     writer
       .selectDistinct({ id: schedule.practitionerId })
@@ -80,7 +80,14 @@ function practitionersWithSchedules(writer: Writer, now: number) {
         and(
           eq(room.active, true),
           eq(office.active, true),
-          lt(schedule.firstDate, windowEnd),
+          // On the window's last day, only a schedule that opens before it closes.
+          or(
+            lt(schedule.firstDate, endDay),
+            and(
+              eq(schedule.firstDate, endDay),
+              lt(schedule.startTime, formatTime(end, practiceTimeZone)),
+            ),
+          ),
           or(isNull(schedule.lastDate), gte(schedule.lastDate, day)),
         ),
       )

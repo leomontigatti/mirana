@@ -148,14 +148,21 @@ describe("booking by WhatsApp", () => {
     expect((await assistant()).booking).toEqual({ status: "fail", services: 0, practitioners: 0 });
   });
 
-  it("leaves out a schedule that starts on the booking window's last day, which may open after it closes", async () => {
+  it("counts a schedule starting on the booking window's last day only if it opens before the window closes", async () => {
     vi.useFakeTimers({ toFake: ["Date"] });
-    // Sixty days on from noon of Thursday 8 January is Monday 9 March.
+    // Sixty days on from noon of Thursday 8 January is noon of Monday 9 March.
     vi.setSystemTime(new Date("2026-01-08T15:00:00Z"));
     await world.addMedicalService(world.juan.practitionerId);
+    await world.addMedicalService(world.lucia.practitionerId);
     await world.addSchedule({ practitionerId: world.juan.practitionerId, firstDate: "2026-03-09" });
+    await world.addSchedule({
+      practitionerId: world.lucia.practitionerId,
+      firstDate: "2026-03-09",
+      startTime: "13:00",
+      endTime: "15:00",
+    });
 
-    expect((await assistant()).booking).toEqual({ status: "fail", services: 0, practitioners: 0 });
+    expect((await assistant()).booking).toEqual({ status: "warn", services: 1, practitioners: 1 });
   });
 
   it("leaves out a schedule in a deactivated room", async () => {
