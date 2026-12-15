@@ -96,8 +96,13 @@ test("keeps what a member typed when a colleague replies, and asks before replyi
   await page.getByRole("button", { name: "Enviar" }).click();
   const chat = page.getByRole("region", { name: "Mensajes" });
   await expect(page.getByRole("button", { name: "Responder" })).toBeVisible();
-  await expect(chat).not.toContainText(reply);
-  await expect(whoAnswers).toContainText(`Tomada por ${people.admin.name}`);
+  // The dialog hides the page behind it from the accessibility tree.
+  await expect(
+    page.getByRole("region", { name: "Mensajes", includeHidden: true }),
+  ).not.toContainText(reply);
+  await expect(
+    page.getByRole("region", { name: "Quién responde", includeHidden: true }),
+  ).toContainText(`Tomada por ${people.admin.name}`);
   await page.getByRole("button", { name: "Responder" }).click();
 
   await expect(chat).toContainText(reply);
