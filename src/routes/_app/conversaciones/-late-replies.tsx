@@ -3,13 +3,11 @@ import { useState } from "react";
 import { ConfirmDialog } from "#/components/confirm-dialog.tsx";
 import { Button } from "#/components/ui/button.tsx";
 import { Spinner } from "#/components/ui/spinner.tsx";
-import { WhatsappStatus } from "#/components/whatsapp-status.tsx";
-import type { ShownStatus } from "#/components/whatsapp-status.tsx";
 import type { ShownLateReply } from "#/organization/late-replies-shown.ts";
 import { withdrawLateReply } from "#/server/inbox.functions.ts";
 
 import { ChatMessage } from "#/routes/_app/conversaciones/-chat-message.tsx";
-import { messageClock } from "#/routes/_app/conversaciones/-labels.ts";
+import type { RunFooter } from "#/routes/_app/conversaciones/-chat-message.tsx";
 import { useInboxAction } from "#/routes/_app/conversaciones/-messages.tsx";
 
 // A reply written after the window closed (ui: "Respuesta en espera"), in
@@ -24,12 +22,6 @@ const lateReplyHints = {
   unconfirmed:
     "Puede que no le haya llegado: la enviamos, pero WhatsApp no confirmó el envío. Antes de enviarla de nuevo, fijate si el paciente la recibió.",
 } as const;
-
-const lateReplyStatuses = {
-  waiting: "waiting",
-  notDelivered: "failed",
-  unconfirmed: "unconfirmed",
-} as const satisfies Record<ShownLateReply["state"], ShownStatus>;
 
 const withdrawRefusals = {
   unauthenticated: "Tu sesión terminó. Ingresá de nuevo.",
@@ -46,14 +38,19 @@ const withdrawRefusals = {
  * bubble with a clock while it waits, as a message not sent yet, with what it
  * waits for under it.
  */
-export function LateReplyMessage({ reply }: { reply: ShownLateReply }) {
+export function LateReplyMessage({
+  reply,
+  footer,
+}: {
+  reply: ShownLateReply;
+  footer: RunFooter | undefined;
+}) {
   const waiting = reply.state === "waiting";
   return (
     <ChatMessage
       sender={{ kind: "member", name: reply.writer }}
       pending={waiting}
-      time={messageClock(reply.writtenAt)}
-      status={<WhatsappStatus status={lateReplyStatuses[reply.state]} />}
+      footer={footer}
       under={
         <>
           <p className="text-muted-foreground text-xs">{lateReplyHints[reply.state]}</p>

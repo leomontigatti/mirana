@@ -15,7 +15,6 @@ import {
   useMessageScrollerVisibility,
 } from "#/components/ui/message-scroller.tsx";
 import { MessageGroup } from "#/components/ui/message.tsx";
-import { WhatsappStatus } from "#/components/whatsapp-status.tsx";
 import { formatDateTime, practiceTimeZone } from "#/lib/dates.ts";
 import type { InboxMessage } from "#/organization/inbox.ts";
 import type { QueuedReopen } from "#/organization/late-replies.ts";
@@ -28,9 +27,11 @@ import {
   floatingDay,
   itemKey,
   runHolding,
+  statusOf,
 } from "#/routes/_app/conversaciones/-chat-items.ts";
-import type { ChatItem, ChatRow } from "#/routes/_app/conversaciones/-chat-items.ts";
+import type { ChatRow, RunItem } from "#/routes/_app/conversaciones/-chat-items.ts";
 import { ChatMessage, InboxChatMessage } from "#/routes/_app/conversaciones/-chat-message.tsx";
+import type { RunFooter } from "#/routes/_app/conversaciones/-chat-message.tsx";
 import { messageClock } from "#/routes/_app/conversaciones/-labels.ts";
 import { LateReplyMessage } from "#/routes/_app/conversaciones/-late-replies.tsx";
 
@@ -199,39 +200,46 @@ function ChatRowItem({
   return (
     <MessageScrollerItem messageId={row.id}>
       <MessageGroup>
-        {row.items.map((item) => (
-          <ChatRunItem key={itemKey(item)} item={item} {...shown} />
+        {row.items.map((item, index) => (
+          <ChatRunItem
+            key={itemKey(item)}
+            item={item}
+            footer={index === row.items.length - 1 ? runFooter(item) : undefined}
+            {...shown}
+          />
         ))}
       </MessageGroup>
     </MessageScrollerItem>
   );
 }
 
+/** The footer a run's last item carries for the run: its time, and its status, which every item of the run shares. */
+function runFooter(item: RunItem): RunFooter {
+  return { time: messageClock(item.at), status: statusOf(item) };
+}
+
 /** One item of a run: a stored message, the queued reopen template, or a late reply. */
 function ChatRunItem({
   item,
+  footer,
   ...shown
 }: {
-  item: Exclude<ChatItem, { kind: "withdrawn" }>;
+  item: RunItem;
+  footer: RunFooter | undefined;
   conversationId: string;
   now: number;
   optOuts: ShownOptOut[];
   highlighted: string | undefined;
 }) {
   if (item.kind === "lateReply") {
-    return <LateReplyMessage reply={item.reply} />;
+    return <LateReplyMessage reply={item.reply} footer={footer} />;
   }
   if (item.kind === "reopen") {
     return (
-      <ChatMessage
-        sender={{ kind: "assistant", name: "Asistente" }}
-        pending
-        time={messageClock(item.at)}
-        status={<WhatsappStatus status="queued" />}
-      >
+      <ChatMessage sender={{ kind: "assistant", name: "Asistente" }} pending footer={footer}>
         {item.reopen.text}
       </ChatMessage>
     );
   }
-  return <InboxChatMessage message={item.message} {...shown} />;
+  return <InboxChatMessage message={item.message} footer={footer} {...shown} />;
 }

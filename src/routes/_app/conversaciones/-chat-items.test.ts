@@ -94,8 +94,50 @@ describe("the chat's runs", () => {
       reopen: { id: "reopen", queuedAt: 2, text: "Hola" },
     };
 
-    expect(shape([sent, late])).toEqual([["sent", "late"]]);
+    const sentAgain = message("sent again", 2, { sentBy: "Rita Prueba", status: "failed" });
+    const failed: ChatItem = {
+      ...late,
+      reply: { ...late.reply, id: "failed", state: "notDelivered" },
+    };
+
+    expect(shape([sentAgain, failed])).toEqual([["sent again", "failed"]]);
     expect(shape([sent, reopen, late])).toEqual([["sent"], ["reopen"], ["late"]]);
+  });
+
+  it("starts another run when 5 minutes or more pass between two messages", () => {
+    const minute = 60_000;
+    expect(
+      shape([
+        message("a", 0, patient),
+        message("b", 4 * minute + 59_999, patient),
+        message("c", 9 * minute + 59_999, patient),
+        message("d", 10 * minute, { sentBy: "Rita Prueba" }),
+        message("e", 15 * minute, { sentBy: "Rita Prueba" }),
+      ]),
+    ).toEqual([["a", "b"], ["c"], ["d"], ["e"]]);
+  });
+
+  it("starts another run where an outgoing message's status changes, since a run shows one", () => {
+    const late: ChatItem = {
+      kind: "lateReply",
+      at: 4,
+      reply: {
+        id: "late",
+        writer: "Rita Prueba",
+        writtenAt: 4,
+        state: "waiting",
+        mine: true,
+        text: "Te esperamos",
+      },
+    };
+    expect(
+      shape([
+        message("a", 1, { sentBy: "Rita Prueba" }),
+        message("b", 2, { sentBy: "Rita Prueba" }),
+        message("c", 3, { sentBy: "Rita Prueba", status: "delivered" }),
+        late,
+      ]),
+    ).toEqual([["a", "b"], ["c"], ["late"]]);
   });
 
   it("breaks a run at a withdrawn reply's line", () => {
@@ -142,6 +184,20 @@ describe("the run a link points into", () => {
 
     expect(runHolding(rows, "c")).toBe("message-b");
     expect(runHolding(rows, "missing")).toBeNull();
+  });
+});
+
+describe("the chat's days", () => {
+  it("starts another run at midnight, even minutes after the same sender's last", () => {
+    const days = chatDays(
+      [
+        message("yesterday", Date.parse("2026-11-10T02:58:00Z"), patient),
+        message("today", Date.parse("2026-11-10T03:01:00Z"), patient),
+      ],
+      Date.parse("2026-11-10T15:00:00Z"),
+    );
+
+    expect(days.map((day) => day.rows.length)).toEqual([1, 1]);
   });
 });
 

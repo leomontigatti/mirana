@@ -4,20 +4,21 @@ import type { ReactNode } from "react";
 
 import { Bubble, BubbleContent, BubbleReactions } from "#/components/ui/bubble.tsx";
 import { Message, MessageContent, MessageFooter } from "#/components/ui/message.tsx";
+import { WhatsappStatus } from "#/components/whatsapp-status.tsx";
+import type { ShownStatus } from "#/components/whatsapp-status.tsx";
 import type { InboxMessage } from "#/organization/inbox.ts";
 import type { ShownOptOut } from "#/organization/opt-out-holds.ts";
 
-import { clinicSender, messageClock, messageText } from "#/routes/_app/conversaciones/-labels.ts";
+import { clinicSender, messageText } from "#/routes/_app/conversaciones/-labels.ts";
 import type { ClinicSender } from "#/routes/_app/conversaciones/-labels.ts";
 import { MessageMediaControl } from "#/routes/_app/conversaciones/-media.tsx";
-import { MessageStatus } from "#/routes/_app/conversaciones/-messages.tsx";
 import { OptOutRows } from "#/routes/_app/conversaciones/-opt-outs.tsx";
 
 // One message of a run in the chat (`-chat.tsx`), on shadcn's `message` and
 // `bubble`: the patient's on the left in a muted bubble, the clinic's on the
-// right in the primary one. Under each, its time; under the clinic's, first
-// who sent it, by icon and name. What the patient never reads sits under it,
-// outside the bubble.
+// right in the primary one. Under a run's last, the run's footer: its time,
+// and on the clinic's side, first who sent it, by icon and name, and after it
+// its status. What the patient never reads sits under each, outside the bubble.
 
 const senderIcons = { member: UserIcon, phone: SmartphoneIcon, assistant: BotIcon };
 
@@ -28,10 +29,10 @@ export function ChatMessage(props: {
   pending?: boolean;
   /** The message a link pointed at. */
   highlighted?: boolean;
-  /** Its time, with what to say before it (`Editado`). */
-  time: ReactNode;
-  /** An outgoing message's status, after its time. */
-  status?: ReactNode;
+  /** The run's footer, on its last message alone: its time, and an outgoing run's status. */
+  footer?: RunFooter;
+  /** Said in its footer, or in one of its own within a run. */
+  edited?: boolean;
   reaction?: string | null;
   /** What the patient never reads, under it. */
   under?: ReactNode;
@@ -49,17 +50,43 @@ export function ChatMessage(props: {
               <Reaction emoji={props.reaction ?? null} outgoing={outgoing} />
             </Bubble>
           </Ringed>
-          <MessageFooter>
-            <span className="flex min-w-0 items-center gap-1">
-              <SentBy sender={props.sender} />
-              {props.time}
-              {props.status}
-            </span>
-          </MessageFooter>
+          <ChatMessageFooter
+            sender={props.sender}
+            footer={props.footer}
+            edited={props.edited === true}
+          />
         </MessageContent>
       </Message>
       {props.under && <UnderMessage outgoing={outgoing}>{props.under}</UnderMessage>}
     </>
+  );
+}
+
+/** A run's footer, on its last message: when it went, and how it went. */
+export interface RunFooter {
+  time: string;
+  status: ShownStatus | null;
+}
+
+/** The run's footer on its last message; on another, `Editado` alone when it was edited, or nothing. */
+function ChatMessageFooter(props: {
+  sender: ClinicSender | null;
+  footer: RunFooter | undefined;
+  edited: boolean;
+}) {
+  const { footer } = props;
+  if (footer === undefined) {
+    return props.edited && <MessageFooter>Editado</MessageFooter>;
+  }
+  return (
+    <MessageFooter>
+      <span className="flex min-w-0 items-center gap-1">
+        <SentBy sender={props.sender} />
+        {props.edited && "Editado "}
+        {footer.time}
+        {footer.status && <WhatsappStatus status={footer.status} />}
+      </span>
+    </MessageFooter>
   );
 }
 
@@ -133,6 +160,7 @@ export function InboxChatMessage(props: {
   now: number;
   optOuts: ShownOptOut[];
   highlighted: string | undefined;
+  footer: RunFooter | undefined;
 }) {
   const { message } = props;
   const { media } = message;
@@ -142,13 +170,8 @@ export function InboxChatMessage(props: {
       sender={clinicSender(message)}
       highlighted={props.highlighted === message.id}
       reaction={message.reaction}
-      time={
-        <>
-          {message.edited && !message.deleted && "Editado "}
-          {messageClock(message.sentAt)}
-        </>
-      }
-      status={<MessageStatus message={message} />}
+      footer={props.footer}
+      edited={message.edited && !message.deleted}
       under={under.length > 0 && <OptOutRows optOuts={under} />}
     >
       {messageText(message)}

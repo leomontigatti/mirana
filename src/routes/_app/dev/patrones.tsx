@@ -35,7 +35,6 @@ import { Marker, MarkerContent } from "#/components/ui/marker.tsx";
 import { MessageGroup } from "#/components/ui/message.tsx";
 import { WhatsappBubble, WhatsappChat } from "#/components/whatsapp-bubble.tsx";
 import { toast } from "#/components/ui/toast.tsx";
-import { WhatsappStatus } from "#/components/whatsapp-status.tsx";
 import {
   PatternOptionalAndPassword,
   PatternReadOnlyFields,
@@ -503,10 +502,8 @@ function Patterns() {
           <MarkerContent>Hoy</MarkerContent>
         </Marker>
         <MessageGroup>
-          <ChatMessage sender={null} time="17:41">
-            ¿Puedo pasar el turno al viernes?
-          </ChatMessage>
-          <ChatMessage sender={null} time="17:42">
+          <ChatMessage sender={null}>¿Puedo pasar el turno al viernes?</ChatMessage>
+          <ChatMessage sender={null} footer={{ time: "17:42", status: null }}>
             Foto
             <div className="mt-2">
               <Button variant="outline" size="sm">
@@ -516,18 +513,21 @@ function Patterns() {
           </ChatMessage>
         </MessageGroup>
         <MessageGroup>
-          <ChatMessage
-            sender={{ kind: "member", name: "Rita Prueba" }}
-            time="17:43"
-            status={<WhatsappStatus status="read" />}
-          >
+          <ChatMessage sender={{ kind: "member", name: "Rita Prueba" }}>
             Sí, te lo pasamos al viernes 13 a las 10:30.
           </ChatMessage>
           <ChatMessage
             sender={{ kind: "member", name: "Rita Prueba" }}
+            footer={{ time: "17:44", status: "read" }}
+          >
+            Te mandamos la confirmación por acá.
+          </ChatMessage>
+        </MessageGroup>
+        <MessageGroup>
+          <ChatMessage
+            sender={{ kind: "member", name: "Rita Prueba" }}
             pending
-            time="17:50"
-            status={<WhatsappStatus status="waiting" />}
+            footer={{ time: "17:50", status: "waiting" }}
             under={
               <p className="text-muted-foreground text-xs">Se envía cuando el paciente responda.</p>
             }
@@ -538,8 +538,7 @@ function Patterns() {
         <MessageGroup>
           <ChatMessage
             sender={{ kind: "assistant", name: "Asistente" }}
-            time="17:51"
-            status={<WhatsappStatus status="delivered" />}
+            footer={{ time: "17:51", status: "delivered" }}
           >
             Cualquier otra consulta, escribinos por acá.
           </ChatMessage>
