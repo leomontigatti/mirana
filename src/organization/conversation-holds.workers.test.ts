@@ -432,6 +432,15 @@ describe("a person's reply", () => {
     expect((await openHandoffs()).map((one) => one.id)).toEqual([newer!.id]);
   });
 
+  it("as long as Meta takes goes whole, with nothing added to it", async () => {
+    expectOk(await takeOver(world.receptionist));
+    const longest = "a".repeat(4096);
+
+    expectOk(await reply(world.receptionist, longest));
+
+    expect(fakeMeta.textsSent()).toEqual([{ to: "5491155550000", text: longest }]);
+  });
+
   it("is refused to a member who does not hold the conversation, sending nothing", async () => {
     expect(await reply(world.receptionist, "Hola")).toEqual({ ok: false, reason: "notHolding" });
     expect(fakeMeta.textsSent()).toEqual([]);
