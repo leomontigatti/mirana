@@ -30,12 +30,13 @@ export interface PageCards {
   number: ReactNode;
 }
 
+/** Where an item's `Ver …` links go. */
 const review = {
-  contacts: { label: "Revisar derivaciones", to: "/whatsapp/configuracion/contactos" },
-  staff: { label: "Revisar personal", to: "/personal" },
-  services: { label: "Revisar prestaciones", to: "/prestaciones" },
-  schedules: { label: "Revisar horarios", to: "/horarios" },
-  templates: { label: "Revisar plantillas", to: "/whatsapp/plantillas" },
+  contacts: { label: "derivaciones", to: "/whatsapp/configuracion/contactos" },
+  staff: { label: "personal", to: "/personal" },
+  services: { label: "prestaciones", to: "/prestaciones" },
+  schedules: { label: "horarios", to: "/horarios" },
+  templates: { label: "plantillas", to: "/whatsapp/plantillas" },
 } satisfies Record<string, Fix>;
 
 interface DItem {
@@ -168,18 +169,19 @@ export function VariantD({ stubs, cards }: { stubs: Stubs; cards: PageCards }) {
                   <div className="flex flex-col pl-6.5">
                     <p className="text-muted-foreground">
                       {item.description}
-                      {item.links.map((link) => (
+                      {item.links.length > 0 && " Ver "}
+                      {item.links.map((link, index) => (
                         <span key={link.label}>
-                          {" "}
+                          {index > 0 && (index === item.links.length - 1 ? " y " : ", ")}
                           <Link
                             to={link.to}
                             className="text-foreground font-medium underline underline-offset-4"
                           >
                             {link.label}
                           </Link>
-                          .
                         </span>
                       ))}
+                      {item.links.length > 0 && "."}
                     </p>
                     {id === "number" && <FlatSection value>{cards.number}</FlatSection>}
                   </div>
