@@ -8,8 +8,8 @@ Scripts that call `scripts/*.ts` run under `tsx`.
 
 ## Development
 
-- `dev`: `scripts/worktree-port.ts` (writes this worktree's own port to `.env.local` on
-  first use; nothing in the main checkout), then `vp dev`, the dev server on `PORT`
+- `dev`: `scripts/worktree-port.ts` (writes this worktree's own port and the fake WhatsApp
+  channel to `.env.local` on first use; nothing in the main checkout), then `vp dev`, the dev server on `PORT`
   (default 3000): the Worker and the organization objects in Miniflare, with the dev
   sign-in when no `BETTER_AUTH_SECRET` is set. Strict port: if the port is taken, it fails rather
   than moving.
