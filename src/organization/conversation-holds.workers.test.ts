@@ -217,18 +217,18 @@ describe("who may hold, reply, return and set the return time", () => {
 });
 
 describe("a person's reply", () => {
-  it("goes to the patient under their name inside the window, and closes the open handoff", async () => {
+  it("goes to the patient as written, without its writer's name, inside the window, and closes the open handoff", async () => {
     await handedOff(false);
     expectOk(await takeOver(world.receptionist));
 
     expectOk(await reply(world.receptionist, "  Hola Martina, te llamo en un rato.  "));
 
     expect(fakeMeta.textsSent()).toEqual([
-      { to: "5491155550000", text: "*Rita Paz*\nHola Martina, te llamo en un rato." },
+      { to: "5491155550000", text: "Hola Martina, te llamo en un rato." },
     ]);
     expect((await read()).messages.at(-1)).toMatchObject({
       direction: "outgoing",
-      text: "*Rita Paz*\nHola Martina, te llamo en un rato.",
+      text: "Hola Martina, te llamo en un rato.",
       sentBy: "Rita Paz",
     });
     expect(await openHandoffs()).toEqual([]);
@@ -256,7 +256,7 @@ describe("a person's reply", () => {
     expect(await openHandoffs()).toEqual([]);
     expect((await read(world.receptionist)).messages.at(-1)).toMatchObject({
       direction: "outgoing",
-      text: "*Juan Gómez*\nTomá un analgésico y venite mañana.",
+      text: "Tomá un analgésico y venite mañana.",
       sentBy: "Juan Gómez",
     });
   });
@@ -270,7 +270,7 @@ describe("a person's reply", () => {
       database
         .select({ whatsappId: whatsappMessage.whatsappId })
         .from(whatsappMessage)
-        .where(eq(whatsappMessage.text, "*Rita Paz*\nHola Martina, te llamo en un rato."))
+        .where(eq(whatsappMessage.text, "Hola Martina, te llamo en un rato."))
         .all(),
     );
 
@@ -309,7 +309,7 @@ describe("a person's reply", () => {
       database
         .select({ whatsappId: whatsappMessage.whatsappId })
         .from(whatsappMessage)
-        .where(eq(whatsappMessage.text, "*Rita Paz*\nHola, te llamo en un rato."))
+        .where(eq(whatsappMessage.text, "Hola, te llamo en un rato."))
         .all(),
     );
 
@@ -370,7 +370,7 @@ describe("a person's reply", () => {
       database
         .select({ whatsappId: whatsappMessage.whatsappId })
         .from(whatsappMessage)
-        .where(eq(whatsappMessage.text, "*Rita Paz*\nHola Martina, te llamo en un rato."))
+        .where(eq(whatsappMessage.text, "Hola Martina, te llamo en un rato."))
         .all(),
     );
 
@@ -412,8 +412,8 @@ describe("a person's reply", () => {
     // Both replies carry the same time.
     vi.setSystemTime(repliedAt);
     expectOk(await reply(world.receptionist, "Segunda respuesta."));
-    const first = await sentWhatsappId("*Rita Paz*\nPrimera respuesta.");
-    const second = await sentWhatsappId("*Rita Paz*\nSegunda respuesta.");
+    const first = await sentWhatsappId("Primera respuesta.");
+    const second = await sentWhatsappId("Segunda respuesta.");
 
     expectOk(
       await world.organization.storeWhatsappEvents({
@@ -430,16 +430,6 @@ describe("a person's reply", () => {
     );
 
     expect((await openHandoffs()).map((one) => one.id)).toEqual([newer!.id]);
-  });
-
-  it("refuses a reply too long for Meta once signed with the name, sending nothing", async () => {
-    expectOk(await takeOver(world.receptionist));
-
-    expect(await reply(world.receptionist, "a".repeat(4096))).toEqual({
-      ok: false,
-      reason: "tooLong",
-    });
-    expect(fakeMeta.textsSent()).toEqual([]);
   });
 
   it("is refused to a member who does not hold the conversation, sending nothing", async () => {
@@ -465,9 +455,7 @@ describe("a person's reply", () => {
       reason: "sendUnconfirmed",
     });
     expect(fakeMeta.textsSent()).toHaveLength(1);
-    expect((await read()).messages.map((message) => message.text)).not.toContain(
-      "*Rita Paz*\nHola",
-    );
+    expect((await read()).messages.map((message) => message.text)).not.toContain("Hola");
   });
 
   it("keeps a status Meta reports while the reply's send is still on its way", async () => {
@@ -494,7 +482,7 @@ describe("a person's reply", () => {
     expectOk(await replied);
 
     expect((await read()).messages.at(-1)).toMatchObject({
-      text: "*Rita Paz*\nHola",
+      text: "Hola",
       status: "delivered",
     });
   });
@@ -547,7 +535,7 @@ describe("giving the conversation back", () => {
 
     expect(scriptedModel.turns.at(-1)!.messages).toContainEqual({
       role: "assistant",
-      content: `Hola, en qué te puedo ayudar?\n${staffReplyNote}\n*Rita Paz*\nListo, ya está.`,
+      content: `Hola, en qué te puedo ayudar?\n${staffReplyNote}\nListo, ya está.`,
     });
   });
 
@@ -612,7 +600,7 @@ describe("a handoff to reception while a member holds the conversation (#597)", 
       database
         .select({ whatsappId: whatsappMessage.whatsappId })
         .from(whatsappMessage)
-        .where(eq(whatsappMessage.text, `*Rita Paz*\n${text}`))
+        .where(eq(whatsappMessage.text, text))
         .get(),
     );
     expectOk(
@@ -696,9 +684,7 @@ describe("a handoff to reception while a member holds the conversation (#597)", 
     await turn();
 
     expect(await openHandoffs()).toEqual([]);
-    expect(fakeMeta.textsSent().map((sent) => sent.text)).toEqual([
-      "*Rita Paz*\nHola, te escucho.",
-    ]);
+    expect(fakeMeta.textsSent().map((sent) => sent.text)).toEqual(["Hola, te escucho."]);
   });
 
   it("is not answered by a reply still sending when it arrived, though Meta stamps it in that second", async () => {

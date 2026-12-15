@@ -21,9 +21,9 @@ import { useInboxAction } from "#/routes/_app/conversaciones/-messages.tsx";
 // Who answers the conversation: the assistant, or the member who took it
 // over, as a badge beside the page's title, with taking it over or giving it
 // back among the page's actions. Anyone who reads it takes it over at any
-// time; its holder replies to the patient under their name, and gives it
-// back. After the window closed the reply waits behind the reopen template
-// until the patient answers.
+// time; its holder replies to the patient, and gives it back. After the
+// window closed the reply waits behind the reopen template until the patient
+// answers.
 
 const refusals = {
   unauthenticated: "Tu sesión terminó. Ingresá de nuevo.",
@@ -41,7 +41,6 @@ const refusals = {
   sendFailed: "WhatsApp no aceptó el mensaje. Probá de nuevo.",
   sendUnconfirmed:
     "WhatsApp no confirmó si el mensaje salió, y puede haberle llegado al paciente: escribilo de nuevo solo si hace falta.",
-  tooLong: "Acortá la respuesta: con tu nombre supera el largo que acepta WhatsApp.",
 };
 
 /** Runs one of the hold's calls, then reloads the page; a refusal is a toast. */
@@ -162,8 +161,8 @@ function ReplyForm(props: {
   const { open, closesAt } = props.window;
   const sending =
     open && closesAt !== null
-      ? `Le llega al paciente por WhatsApp con tu nombre. La ventana de conversación se cierra el ${messageTime(closesAt)}.`
-      : "La ventana de conversación está cerrada: le enviamos al paciente una plantilla para reabrirla, y tu respuesta le llega con tu nombre cuando conteste.";
+      ? `Le llega al paciente por WhatsApp. La ventana de conversación se cierra el ${messageTime(closesAt)}.`
+      : "La ventana de conversación está cerrada: le enviamos al paciente una plantilla para reabrirla, y tu respuesta le llega cuando conteste.";
   const returns = `La conversación vuelve al asistente el ${messageTime(props.heldUntil)}.`;
   const readers = props.readByReception ? " Recepción también lee esta conversación." : "";
   const hint = `${sending} ${returns}${readers}`;

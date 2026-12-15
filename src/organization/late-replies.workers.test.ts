@@ -275,7 +275,7 @@ describe("a person's reply after the window closed", () => {
         writer: "Rita Paz",
         writtenAt: Date.now(),
         state: "waiting",
-        text: `*Rita Paz*\n${reply}`,
+        text: reply,
         mine: false,
       },
     ]);
@@ -349,13 +349,13 @@ describe("a person's reply after the window closed", () => {
     await writes("sí, decime");
     await runDurableObjectAlarm(world.organization);
 
-    expect(fakeMeta.textsSent()).toEqual([{ to: martinaTo, text: `*Rita Paz*\n${reply}` }]);
+    expect(fakeMeta.textsSent()).toEqual([{ to: martinaTo, text: reply }]);
     expect(await openHandoffs()).toEqual([]);
     const after = await read();
     expect(after.lateReplies).toEqual([]);
     expect(after.messages.at(-1)).toMatchObject({
       sentBy: "Rita Paz",
-      text: `*Rita Paz*\n${reply}`,
+      text: reply,
     });
     // The patient answered the person, who holds the conversation again: the assistant stays silent.
     expect(after.hold).toMatchObject({ mine: false, holder: "Rita Paz" });
@@ -376,7 +376,7 @@ describe("a person's reply after the window closed", () => {
     });
     await afterTheWait(world.organization);
 
-    expect(fakeMeta.textsSent()).toEqual([{ to: martinaTo, text: `*Rita Paz*\n${reply}` }]);
+    expect(fakeMeta.textsSent()).toEqual([{ to: martinaTo, text: reply }]);
     expect(scriptedModel.turns).toHaveLength(0);
   });
 
@@ -430,10 +430,7 @@ describe("a person's reply after the window closed", () => {
     await writes("hola");
     await runDurableObjectAlarm(world.organization);
 
-    expect(fakeMeta.textsSent().map((one) => one.text)).toEqual([
-      "*Rita Paz*\nPrimera",
-      "*Rita Paz*\nSegunda",
-    ]);
+    expect(fakeMeta.textsSent().map((one) => one.text)).toEqual(["Primera", "Segunda"]);
   });
 
   it("goes without the template when the patient writes before it could go", async () => {
@@ -449,7 +446,7 @@ describe("a person's reply after the window closed", () => {
     vi.setSystemTime(Date.now() + day);
     await runDurableObjectAlarm(world.organization);
 
-    expect(fakeMeta.textsSent()).toEqual([{ to: martinaTo, text: `*Rita Paz*\n${reply}` }]);
+    expect(fakeMeta.textsSent()).toEqual([{ to: martinaTo, text: reply }]);
     expect(templatesSent()).toEqual([]);
   });
 
@@ -571,7 +568,7 @@ describe("a person's reply after the window closed", () => {
     await writes("sí, decime");
     await runDurableObjectAlarm(world.organization);
 
-    expect(fakeMeta.textsSent()).toEqual([{ to: martinaTo, text: `*Rita Paz*\n${reply}` }]);
+    expect(fakeMeta.textsSent()).toEqual([{ to: martinaTo, text: reply }]);
     expect((await read()).lateReplies).toEqual([
       expect.objectContaining({ state: "unconfirmed", writer: "Rita Paz" }),
     ]);
@@ -675,7 +672,7 @@ describe("a person's reply after the window closed", () => {
 
     await writes("acá estoy");
     await runDurableObjectAlarm(world.organization);
-    expect(fakeMeta.textsSent()).toEqual([{ to: martinaTo, text: `*Rita Paz*\n${reply}` }]);
+    expect(fakeMeta.textsSent()).toEqual([{ to: martinaTo, text: reply }]);
   });
 
   it("sends one template when Meta holds the number from before the first could go until after the window", async () => {
@@ -721,7 +718,7 @@ describe("a person's reply after the window closed", () => {
     await numberTurns({ kind: "unrestricted" });
     await runDurableObjectAlarm(world.organization);
 
-    expect(fakeMeta.textsSent()).toEqual([{ to: martinaTo, text: `*Rita Paz*\n${reply}` }]);
+    expect(fakeMeta.textsSent()).toEqual([{ to: martinaTo, text: reply }]);
     expect(await openHandoffs()).toEqual([expect.objectContaining({ reason: "clinical" })]);
   });
 
@@ -757,10 +754,10 @@ describe("a person's reply after the window closed", () => {
     expectOk(await replyAs(world.juan.caller, "Tomá un ibuprofeno"));
 
     expect((await read(world.receptionist)).lateReplies).toEqual([
-      expect.objectContaining({ writer: "Juan Gómez", text: "*Juan Gómez*\nTomá un ibuprofeno" }),
+      expect.objectContaining({ writer: "Juan Gómez", text: "Tomá un ibuprofeno" }),
     ]);
     expect((await read(world.juan.caller)).lateReplies).toEqual([
-      expect.objectContaining({ text: "*Juan Gómez*\nTomá un ibuprofeno" }),
+      expect.objectContaining({ text: "Tomá un ibuprofeno" }),
     ]);
   });
 });
@@ -862,7 +859,7 @@ describe("withdrawing a late reply", () => {
     await writes("hola");
     await runDurableObjectAlarm(world.organization);
 
-    expect(fakeMeta.textsSent().map((one) => one.text)).toEqual(["*Rita Paz*\nSegunda"]);
+    expect(fakeMeta.textsSent().map((one) => one.text)).toEqual(["Segunda"]);
   });
 
   it("never goes when withdrawn while the alarm sends another conversation's reply", async () => {
@@ -907,7 +904,7 @@ describe("withdrawing a late reply", () => {
     await settling;
     await runDurableObjectAlarm(world.organization);
 
-    expect(fakeMeta.textsSent().map((one) => one.text)).toEqual(["*Rita Paz*\nPara Martina"]);
+    expect(fakeMeta.textsSent().map((one) => one.text)).toEqual(["Para Martina"]);
   });
 
   it("is refused to anyone but its writer", async () => {
@@ -947,7 +944,7 @@ describe("withdrawing a late reply", () => {
 
     await numberTurns({ kind: "unrestricted" });
     await runDurableObjectAlarm(world.organization);
-    expect(fakeMeta.textsSent()).toEqual([{ to: martinaTo, text: `*Rita Paz*\n${reply}` }]);
+    expect(fakeMeta.textsSent()).toEqual([{ to: martinaTo, text: reply }]);
     expect(await withdraw(world.receptionist, id)).toEqual({ ok: false, reason: "notWaiting" });
   });
 });
@@ -1015,7 +1012,7 @@ describe("a late reply whose settling throws", () => {
       await expect(runDurableObjectAlarm(world.organization)).rejects.toThrow();
       expect((await read()).lateReplies).toEqual([expect.objectContaining({ state: "waiting" })]);
     }
-    expect(fakeMeta.textsSent()).toEqual([{ to: martinaTo, text: "*Rita Paz*\nY traé la orden." }]);
+    expect(fakeMeta.textsSent()).toEqual([{ to: martinaTo, text: "Y traé la orden." }]);
     expect(await notificationsOf(world.receptionist)).toEqual([]);
 
     await expect(runDurableObjectAlarm(world.organization)).rejects.toThrow();
@@ -1043,7 +1040,7 @@ describe("a late reply whose settling throws", () => {
 
     await runDurableObjectAlarm(world.organization);
 
-    expect(fakeMeta.textsSent()).toEqual([{ to: martinaTo, text: `*Rita Paz*\n${reply}` }]);
+    expect(fakeMeta.textsSent()).toEqual([{ to: martinaTo, text: reply }]);
     expect((await read()).lateReplies).toEqual([
       expect.objectContaining({ state: "unconfirmed", writer: "Rita Paz" }),
     ]);
@@ -1065,7 +1062,7 @@ describe("a late reply whose settling throws", () => {
 
     await runDurableObjectAlarm(world.organization).catch(() => null);
 
-    expect(fakeMeta.textsSent()).toEqual([{ to: martinaTo, text: `*Rita Paz*\n${reply}` }]);
+    expect(fakeMeta.textsSent()).toEqual([{ to: martinaTo, text: reply }]);
     expect((await read()).lateReplies).toEqual([
       expect.objectContaining({ state: "unconfirmed", writer: "Rita Paz" }),
     ]);

@@ -42,8 +42,3 @@ export const lateReplyReferenceSchema = z.object({ lateReplyId: z.uuid() });
 export type LateReplyReference = z.input<typeof lateReplyReferenceSchema>;
 
 export const lateReplyChanceMs = 7 * 24 * 60 * 60_000;
-
-/** A person's reply as the patient reads it on WhatsApp: under their name, in bold. */
-export function withSenderName(text: string, name: string): string {
-  return `*${name}*\n${text}`;
-}
