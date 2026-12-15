@@ -793,9 +793,10 @@ describe("withdrawing a late reply", () => {
     expect(await notificationsOf(world.receptionist)).toEqual([]);
   });
 
-  it("leaves a trace in the conversation with who withdrew it and when, without its words", async () => {
+  it("leaves a trace with who withdrew it and when, without its words, once the template announcing it went", async () => {
     await handedOffThenClosed();
     expectOk(await replyAs(world.receptionist));
+    await runDurableObjectAlarm(world.organization);
     const { id } = (await read()).lateReplies[0]!;
     vi.setSystemTime(Date.now() + hour);
 
@@ -804,6 +805,16 @@ describe("withdrawing a late reply", () => {
     const expected = [{ id, writer: "Rita Paz", withdrawnAt: Date.now() }];
     expect((await read()).withdrawnReplies).toEqual(expected);
     expect((await read(world.receptionist)).withdrawnReplies).toEqual(expected);
+  });
+
+  it("leaves no trace when the template never went, since the patient was promised nothing", async () => {
+    await handedOffThenClosed();
+    expectOk(await replyAs(world.receptionist));
+    const { id } = (await read()).lateReplies[0]!;
+
+    expectOk(await withdraw(world.receptionist, id));
+
+    expect((await read()).withdrawnReplies).toEqual([]);
   });
 
   it("tells the assistant the team withdrew its pending reply when the template had gone", async () => {

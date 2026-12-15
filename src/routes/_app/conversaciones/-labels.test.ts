@@ -245,7 +245,7 @@ describe("who wrote a message", () => {
   it("names the practice's phone for a reply staff typed there, not the assistant", () => {
     expect(clinicSender({ ...reply, fromPhone: true })).toEqual({
       kind: "phone",
-      name: "Desde el teléfono",
+      name: "Desde WhatsApp",
     });
   });
 });

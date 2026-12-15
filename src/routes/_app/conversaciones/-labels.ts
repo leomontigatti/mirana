@@ -127,16 +127,17 @@ export interface ClinicSender {
 }
 
 /**
- * Who wrote an outgoing message: the member who replied, staff on the
- * practice's phone, or the assistant, which sends the templates too. None for
- * the patient's: their side of the chat says it.
+ * Who wrote an outgoing message: the member who replied, staff in the
+ * practice's WhatsApp Business app, on its phone or a linked device, which
+ * Meta does not tell apart, so `Desde WhatsApp`; or the assistant, which sends
+ * the templates too. None for the patient's: their side of the chat says it.
  */
 export function clinicSender(message: InboxMessage): ClinicSender | null {
   if (message.direction === "incoming") {
     return null;
   }
   if (message.fromPhone) {
-    return { kind: "phone", name: "Desde el teléfono" };
+    return { kind: "phone", name: "Desde WhatsApp" };
   }
   if (message.type === "template" || message.sentBy === null) {
     return { kind: "assistant", name: "Asistente" };

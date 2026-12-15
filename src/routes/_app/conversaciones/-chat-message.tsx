@@ -1,9 +1,10 @@
-import { BotIcon, DotIcon, SmartphoneIcon, UserIcon } from "lucide-react";
+import { BotIcon, DotIcon, UserIcon } from "lucide-react";
 import { cn } from "cn";
 import type { ReactNode } from "react";
 
 import { Bubble, BubbleContent, BubbleReactions } from "#/components/ui/bubble.tsx";
 import { Message, MessageContent, MessageFooter } from "#/components/ui/message.tsx";
+import { WhatsappIcon } from "#/components/whatsapp-icon.tsx";
 import { WhatsappStatus } from "#/components/whatsapp-status.tsx";
 import type { ShownStatus } from "#/components/whatsapp-status.tsx";
 import type { ConversationSummary, InboxMessage } from "#/organization/inbox.ts";
@@ -20,7 +21,7 @@ import { OptOutRows } from "#/routes/_app/conversaciones/-opt-outs.tsx";
 // and on the clinic's side, first who sent it, by icon and name, and after it
 // its status. What the patient never reads sits under each, outside the bubble.
 
-const senderIcons = { member: UserIcon, phone: SmartphoneIcon, assistant: BotIcon };
+const senderIcons = { member: UserIcon, phone: WhatsappIcon, assistant: BotIcon };
 
 export function ChatMessage(props: {
   /** Who sent it from the clinic; `null` for the patient's. */

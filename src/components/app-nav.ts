@@ -6,7 +6,6 @@ import {
   CalendarXIcon,
   ClockIcon,
   DoorOpenIcon,
-  MessageCircleIcon,
   MessagesSquareIcon,
   ShieldIcon,
   StethoscopeIcon,
@@ -14,9 +13,11 @@ import {
   UserCogIcon,
   UsersIcon,
 } from "lucide-react";
-import type { LucideIcon } from "lucide-react";
+import type { ComponentType } from "react";
 
 import type { Role } from "#/lib/access.ts";
+
+import { WhatsappIcon } from "#/components/whatsapp-icon.tsx";
 
 // What the sidebar shows, apart from how: its groups, and who sees each link.
 // It only spares a member a link to a screen that has nothing for them: each
@@ -30,17 +31,20 @@ export const notificationsPath = "/notificaciones";
 
 type Path = NonNullable<LinkProps["to"]>;
 
+/** A link's icon: lucide's, or a brand's mark lucide leaves out (`WhatsappIcon`). */
+type NavIcon = ComponentType<{ className?: string }>;
+
 interface NavLink {
   label: string;
   to: Path;
-  icon: LucideIcon;
+  icon: NavIcon;
   adminOnly?: boolean;
 }
 
 /** A link that only opens its entries, each a page of its own. */
 interface NavFolder {
   label: string;
-  icon: LucideIcon;
+  icon: NavIcon;
   adminOnly?: boolean;
   entries: { label: string; to: Path }[];
 }
@@ -73,7 +77,7 @@ const groups: { label: string; items: (NavLink | NavFolder)[] }[] = [
       { label: "Personal", to: "/personal", icon: UserCogIcon, adminOnly: true },
       {
         label: "WhatsApp",
-        icon: MessageCircleIcon,
+        icon: WhatsappIcon,
         adminOnly: true,
         entries: [
           { label: "Configuración", to: "/whatsapp/configuracion" },

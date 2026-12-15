@@ -24,7 +24,10 @@ What is settled already:
 - **The type is Inter on Tailwind's scale, with `text-sm` at 13px** on a 20px line (`src/styles.css`). Rows stay 40px. Numbers are
   proportional, the font's own (`ui/no-tabular-nums`).
 - **Icons are `lucide` at a stroke of 1.5**, set once for every icon in `src/styles.css`, and sized by
-  the component that holds them (`size-4`; `ui/no-icon-stroke`).
+  the component that holds them (`size-4`; `ui/no-icon-stroke`). The one brand's mark lucide
+  leaves out, WhatsApp's logo, is `WhatsappIcon` (`src/components/whatsapp-icon.tsx`, Simple
+  Icons', filled), where an icon stands for WhatsApp itself: its sidebar link, a reply typed in
+  the WhatsApp app.
 - **Whatever a click acts on shows the pointer**, by one rule in `src/styles.css`
   (`ui/no-cursor-class`).
 - **A control is at least 24px a side** (WCAG 2.5.8, `ui/hit-slop`): a small icon button widens
@@ -100,7 +103,8 @@ beside it, as a rounded panel inset on the sidebar's background (`Sidebar`'s `va
   the menu.
 - **A link is hidden only when the screen has nothing for that role.** The menu spares a click and
   guards nothing: the screen's server functions decide what a member may do.
-- **Every link has a `lucide` icon**, the only thing left when the sidebar is collapsed.
+- **Every link has an icon**, `lucide`'s or WhatsApp's logo, the only thing left when the sidebar
+  is collapsed.
 - **The sidebar is shadcn's stock one**: links in the sidebar's foreground at regular weight,
   filled grey on hover; the current page keeps that grey fill (`sidebar-accent`), in semibold
   for a link and medium for a folder's entry, and moves at once when the page changes. Opening a
@@ -468,7 +472,8 @@ The pages that are only their form show one problem in an `ErrorAlert`: `/ingres
   run is a `MessageGroup`, with no avatar and no header: one sender's messages in a row, each less
   than 5 minutes after the last, on one day, and on the clinic's side in one status (Leo's rule).
   Its last message carries the run's one footer: on the clinic's side who sent it, the `user`,
-  `bot` (the assistant and its templates) or `smartphone` icon and the name (`Rita Prueba`,
+  `bot` (the assistant and its templates) or WhatsApp's logo (`WhatsappIcon`, a reply typed in the
+  WhatsApp app) and the name (`Rita Prueba`, `Desde WhatsApp`,
   `Asistente`), a `dot`, the latest time alone (`17:31`) and the run's status as WhatsApp's ticks,
   `WhatsappStatus`, named by its label and in a tooltip; on the patient's, the latest time alone.
   An edited message within a run says `Editado` in a footer of its own. A day's separator is shadcn's `marker`, `separator` variant:

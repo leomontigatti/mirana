@@ -1,4 +1,4 @@
-import { and, asc, eq, sql } from "drizzle-orm";
+import { and, asc, eq, lte, sql } from "drizzle-orm";
 
 import { isOneOf } from "#/lib/is-one-of.ts";
 
@@ -6,6 +6,7 @@ import { inList } from "#/organization/database.ts";
 import type { Database } from "#/organization/database.ts";
 import { lateReply } from "#/organization/late-reply-schema.ts";
 import { member } from "#/organization/schema.ts";
+import { outboxMessage, whatsappMessage } from "#/organization/whatsapp-schema.ts";
 
 // The late replies (`late-replies.ts`) as the inbox shows them.
 
@@ -33,7 +34,12 @@ export interface WithdrawnReply {
   withdrawnAt: number;
 }
 
-/** The late replies of `conversationId` their writers withdrew, oldest first. */
+/**
+ * The late replies of `conversationId` their writers withdrew after the
+ * reopen template announcing them went, oldest first: the patient was told of
+ * a reply, so whoever reads the conversation sees why none came. One withdrawn
+ * before that promised nothing, and shows nowhere.
+ */
 export function withdrawnRepliesShown(
   database: Database,
   conversationId: string,
@@ -44,7 +50,15 @@ export function withdrawnRepliesShown(
       .select({ id: lateReply.id, writer: member.name, withdrawnAt: lateReply.updatedAt })
       .from(lateReply)
       .innerJoin(member, eq(member.userId, lateReply.writtenBy))
-      .where(and(eq(lateReply.conversationId, conversationId), eq(lateReply.state, "withdrawn")))
+      .innerJoin(outboxMessage, eq(outboxMessage.id, lateReply.reopenId))
+      .innerJoin(whatsappMessage, eq(whatsappMessage.id, outboxMessage.whatsappMessageId))
+      .where(
+        and(
+          eq(lateReply.conversationId, conversationId),
+          eq(lateReply.state, "withdrawn"),
+          lte(whatsappMessage.sentAt, lateReply.updatedAt),
+        ),
+      )
       .orderBy(asc(lateReply.updatedAt), asc(sql`${lateReply}.rowid`))
       .all()
   );
