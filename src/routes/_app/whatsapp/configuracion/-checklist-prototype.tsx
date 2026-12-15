@@ -2,16 +2,9 @@ import { Link } from "@tanstack/react-router";
 import type { LinkProps } from "@tanstack/react-router";
 import { ChevronDownIcon, CircleAlertIcon, CircleCheckIcon, TriangleAlertIcon } from "lucide-react";
 import { useState } from "react";
-import type { ReactNode } from "react";
 
 import { AlertStack } from "#/components/alert-stack.tsx";
-import {
-  Accordion,
-  AccordionContent,
-  AccordionItem,
-  AccordionTrigger,
-} from "#/components/ui/accordion.tsx";
-import { FlatSection, RecordSection } from "#/components/record-section.tsx";
+import { RecordSection } from "#/components/record-section.tsx";
 import { Alert, AlertAction, AlertDescription, AlertTitle } from "#/components/ui/alert.tsx";
 import { Badge } from "#/components/ui/badge.tsx";
 import { Button } from "#/components/ui/button.tsx";
@@ -36,8 +29,8 @@ export const variants = [
 ] as const;
 export type VariantKey = (typeof variants)[number]["key"];
 
-type Status = "ok" | "warn" | "fail";
-type RequirementId = "number" | "model" | "handoff" | "booking" | "templates";
+export type Status = "ok" | "warn" | "fail";
+export type RequirementId = "number" | "model" | "handoff" | "booking" | "templates";
 export type Stubs = Record<RequirementId, Status>;
 
 export const allPassing: Stubs = {
@@ -75,7 +68,7 @@ const stubLabels: Record<RequirementId, string> = {
 
 const statusLabels: Record<Status, string> = { ok: "Cumple", warn: "Aviso", fail: "Falta" };
 
-interface Fix {
+export interface Fix {
   label: string;
   to: LinkProps["to"];
 }
@@ -177,7 +170,7 @@ const copy: Record<RequirementId, Partial<Record<Status, Shown>>> = {
   },
 };
 
-const order: RequirementId[] = ["number", "model", "handoff", "booking", "templates"];
+export const order: RequirementId[] = ["number", "model", "handoff", "booking", "templates"];
 
 function shown(stubs: Stubs, id: RequirementId): Shown & { status: Status } {
   const status = stubs[id];
@@ -206,13 +199,13 @@ function FixLinks({ items }: { items: Fix[] }) {
   );
 }
 
-const statusIcons = {
+export const statusIcons = {
   ok: <CircleCheckIcon className="text-success size-4 shrink-0" aria-label="Cumple" />,
   warn: <TriangleAlertIcon className="text-warning size-4 shrink-0" aria-label="Aviso" />,
   fail: <CircleAlertIcon className="text-destructive size-4 shrink-0" aria-label="Falta" />,
 };
 
-function NewBadge() {
+export function NewBadge() {
   return <Badge variant="outline">nuevo</Badge>;
 }
 
@@ -413,82 +406,9 @@ function VariantC({ stubs }: { stubs: Stubs }) {
   );
 }
 
-/** The page's own cards a requirement is fixed on, shown inside its item in D. */
-export interface PageCards {
-  number: ReactNode;
-  contacts: ReactNode;
-}
-
-/** The card a requirement in `status` is fixed on, when it is on this page. */
-function cardFor(id: RequirementId, status: Status, cards: PageCards) {
-  if (id === "number") {
-    return cards.number;
-  }
-  // No practitioner keeps clinical records: that is fixed on `Personal`, not here.
-  if (id === "handoff" && status !== "fail") {
-    return cards.contacts;
-  }
-  return null;
-}
-
-/** D: A as an accordion; an item not met starts open, and the page's own card sits in its item. */
-function VariantD({ stubs, cards }: { stubs: Stubs; cards: PageCards }) {
-  const pending = order.filter((id) => stubs[id] !== "ok");
-  const [open, setOpen] = useState<RequirementId[]>(pending);
-  return (
-    <RecordSection title="Estado del asistente" action={<NewBadge />}>
-      <div className="flex flex-col gap-2">
-        <p className="text-muted-foreground text-sm">
-          {pending.length === 0 && "El asistente puede responder, dar turnos y derivar."}
-          {pending.length === 1 &&
-            "Falta resolver 1 punto para que el asistente haga todo lo que puede. Mientras tanto funciona como dice."}
-          {pending.length > 1 &&
-            `Faltan resolver ${pending.length} puntos para que el asistente haga todo lo que puede. Mientras tanto funciona como dice cada uno.`}
-        </p>
-        <Accordion multiple value={open} onValueChange={(value: RequirementId[]) => setOpen(value)}>
-          {order.map((id) => {
-            const item = shown(stubs, id);
-            const card = cardFor(id, item.status, cards);
-            return (
-              <AccordionItem key={id} value={id}>
-                <AccordionTrigger>
-                  <span className="flex items-start gap-2.5">
-                    <span className="mt-0.5">{statusIcons[item.status]}</span>
-                    {item.title}
-                  </span>
-                </AccordionTrigger>
-                <AccordionContent>
-                  <div className="flex flex-col gap-3 pr-1 pl-6.5">
-                    {/* An item that holds its card lets the card say it. */}
-                    {item.description && !card && (
-                      <span className="text-muted-foreground">{item.description}</span>
-                    )}
-                    {item.details && (
-                      <ul className="text-muted-foreground list-disc pl-5">
-                        {item.details.map((detail) => (
-                          <li key={detail}>{detail}</li>
-                        ))}
-                      </ul>
-                    )}
-                    {card ? <FlatSection value>{card}</FlatSection> : null}
-                    {!card && item.status !== "ok" && <FixLinks items={item.fixes} />}
-                  </div>
-                </AccordionContent>
-              </AccordionItem>
-            );
-          })}
-        </Accordion>
-      </div>
-    </RecordSection>
-  );
-}
-
-export function ChecklistVariant(props: { variant: VariantKey; stubs: Stubs; cards: PageCards }) {
-  const { variant, stubs, cards } = props;
-  if (variant === "D") {
-    // Keyed by the stubs so a forced state opens its items again.
-    return <VariantD key={JSON.stringify(stubs)} stubs={stubs} cards={cards} />;
-  }
+/** A, B or C; D lives in `-checklist-prototype-d.tsx`. */
+export function ChecklistVariant(props: { variant: Exclude<VariantKey, "D">; stubs: Stubs }) {
+  const { variant, stubs } = props;
   if (variant === "B") {
     return <VariantB stubs={stubs} />;
   }

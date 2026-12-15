@@ -12,6 +12,7 @@ import {
   useStubs,
   variants,
 } from "#/routes/_app/whatsapp/configuracion/-checklist-prototype.tsx";
+import { VariantD } from "#/routes/_app/whatsapp/configuracion/-checklist-prototype-d.tsx";
 import { CommunicationRulesSection } from "#/routes/_app/whatsapp/configuracion/-communication-rules.tsx";
 import { HandoffContactsSection } from "#/routes/_app/whatsapp/configuracion/-handoff-contacts.tsx";
 import { MessagesSection } from "#/routes/_app/whatsapp/configuracion/-messages.tsx";
@@ -38,15 +39,17 @@ function WhatsappSettings() {
   return (
     <div className="flex flex-col gap-6">
       <StubPanel stubs={stubs} onChange={setStubs} />
-      <ChecklistVariant
-        variant={variant}
-        stubs={stubs}
-        cards={{
-          number: <NumberSection settings={settings} />,
-          contacts: <HandoffContactsSection settings={settings} />,
-        }}
-      />
-      {/* PROTOTYPE (#598): D holds these two cards in its items instead. */}
+      {variant === "D" ? (
+        // Keyed by the stubs so a forced state opens its items again.
+        <VariantD
+          key={JSON.stringify(stubs)}
+          stubs={stubs}
+          cards={{ number: <NumberSection settings={settings} /> }}
+        />
+      ) : (
+        <ChecklistVariant variant={variant} stubs={stubs} />
+      )}
+      {/* PROTOTYPE (#598): D holds the number in its item, and links to the contacts. */}
       {variant !== "D" && <NumberSection settings={settings} />}
       <CommunicationRulesSection settings={settings} />
       {variant !== "D" && <HandoffContactsSection settings={settings} />}
