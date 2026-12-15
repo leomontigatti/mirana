@@ -1,5 +1,5 @@
-import { QueryClient } from "@tanstack/react-query";
-import { describe, expect, it } from "vite-plus/test";
+import { QueryClient, QueryObserver } from "@tanstack/react-query";
+import { describe, expect, it, vi } from "vite-plus/test";
 
 import {
   invalidateLiveQueries,
@@ -88,6 +88,33 @@ describe("what the browser reads again", () => {
 
     expect(reads).toBe(2);
     expect(queryClient.getQueryData(key)).toBe(2);
+  });
+
+  it("includes an observed query's first read, which a signal cannot restart, so its answer is read again", async () => {
+    const queryClient = new QueryClient();
+    const key = liveKey("inbox", viewer, "search");
+    const releases: (() => void)[] = [];
+    let reads = 0;
+    const queryFn = () =>
+      new Promise<number>((resolve) => {
+        reads += 1;
+        const read = reads;
+        releases.push(() => resolve(read));
+      });
+    const observer = new QueryObserver(queryClient, {
+      queryKey: key,
+      queryFn,
+      staleTime: Infinity,
+    });
+    const unsubscribe = observer.subscribe(() => undefined);
+
+    const signalled = invalidateTopic(queryClient, "inbox");
+    releases.splice(0).forEach((release) => release());
+    await vi.waitFor(() => expect(reads).toBe(2));
+    releases.splice(0).forEach((release) => release());
+    await signalled;
+    await vi.waitFor(() => expect(queryClient.getQueryData(key)).toBe(2));
+    unsubscribe();
   });
 });
 

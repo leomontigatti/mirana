@@ -68,14 +68,16 @@ export interface LiveViewer {
 
 /**
  * Reads the queries of `topic` that are on screen again, in the background. A
- * query a loader is reading for the first time (a week being opened) cannot be
- * restarted, so it is marked stale again once it lands: its answer may
- * predate the change.
+ * read a signal cannot restart (a loader's, as a week opens, or the first of a
+ * query on screen, which has no answer yet to cancel) is marked stale again
+ * once it lands: its answer may predate the change.
  */
 export async function invalidateTopic(queryClient: QueryClient, topic: LiveTopic): Promise<void> {
   const loading = queryClient.getQueryCache().findAll({
     queryKey: [topic],
-    predicate: (query) => query.state.fetchStatus === "fetching" && !query.isActive(),
+    predicate: (query) =>
+      query.state.fetchStatus === "fetching" &&
+      (!query.isActive() || query.state.data === undefined),
   });
   for (const query of loading) {
     void query.promise

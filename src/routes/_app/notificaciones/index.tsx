@@ -40,8 +40,13 @@ import {
 
 export const Route = createFileRoute("/_app/notificaciones/")({
   head: () => ({ meta: [{ title: "Notificaciones · mirana" }] }),
+  // Read on each visit too: a notification shows its appointment's current
+  // time, which a reschedule changes with no signal on `notifications`.
   loader: async ({ context }) => {
-    await context.queryClient.fetchQuery(notificationListQuery(context.viewer));
+    await context.queryClient.fetchQuery({
+      ...notificationListQuery(context.viewer),
+      staleTime: 0,
+    });
   },
   component: NotificationList,
 });
