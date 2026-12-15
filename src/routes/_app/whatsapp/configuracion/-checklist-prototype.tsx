@@ -26,6 +26,7 @@ export const variants = [
   { key: "B", name: "Lo que puede y lo que no" },
   { key: "C", name: "Avisos arriba" },
   { key: "D", name: "A en acordeón" },
+  { key: "E", name: "Item de shadcn" },
 ] as const;
 export type VariantKey = (typeof variants)[number]["key"];
 
@@ -406,8 +407,8 @@ function VariantC({ stubs }: { stubs: Stubs }) {
   );
 }
 
-/** A, B or C; D lives in `-checklist-prototype-d.tsx`. */
-export function ChecklistVariant(props: { variant: Exclude<VariantKey, "D">; stubs: Stubs }) {
+/** A, B or C; D and E live in files of their own. */
+export function ChecklistVariant(props: { variant: Exclude<VariantKey, "D" | "E">; stubs: Stubs }) {
   const { variant, stubs } = props;
   if (variant === "B") {
     return <VariantB stubs={stubs} />;

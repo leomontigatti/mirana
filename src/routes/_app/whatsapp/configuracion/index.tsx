@@ -12,6 +12,7 @@ import {
   useStubs,
   variants,
 } from "#/routes/_app/whatsapp/configuracion/-checklist-prototype.tsx";
+import { VariantE } from "#/routes/_app/whatsapp/configuracion/-checklist-prototype-e.tsx";
 import { VariantD } from "#/routes/_app/whatsapp/configuracion/-checklist-prototype-d.tsx";
 import { CommunicationRulesSection } from "#/routes/_app/whatsapp/configuracion/-communication-rules.tsx";
 import { HandoffContactsSection } from "#/routes/_app/whatsapp/configuracion/-handoff-contacts.tsx";
@@ -23,7 +24,9 @@ import { SandboxSection } from "#/routes/_app/whatsapp/configuracion/-sandbox.ts
 export const Route = createFileRoute("/_app/whatsapp/configuracion/")({
   head: () => ({ meta: [{ title: "Configuración · mirana" }] }),
   // PROTOTYPE (#598): which checklist variant shows.
-  validateSearch: z.object({ variant: z.enum(["A", "B", "C", "D"]).optional().catch(undefined) }),
+  validateSearch: z.object({
+    variant: z.enum(["A", "B", "C", "D", "E"]).optional().catch(undefined),
+  }),
   loader: () => getWhatsappSettings(),
   component: WhatsappSettings,
 });
@@ -39,16 +42,16 @@ function WhatsappSettings() {
   return (
     <div className="flex flex-col gap-6">
       <StubPanel stubs={stubs} onChange={setStubs} />
-      {variant === "D" ? (
+      {variant === "E" && <VariantE stubs={stubs} />}
+      {variant === "D" && (
         // Keyed by the stubs so a forced state opens its items again.
         <VariantD
           key={JSON.stringify(stubs)}
           stubs={stubs}
           cards={{ number: <NumberSection settings={settings} /> }}
         />
-      ) : (
-        <ChecklistVariant variant={variant} stubs={stubs} />
       )}
+      {variant !== "D" && variant !== "E" && <ChecklistVariant variant={variant} stubs={stubs} />}
       {/* PROTOTYPE (#598): D holds the number in its item, and links to the contacts. */}
       {variant !== "D" && <NumberSection settings={settings} />}
       <CommunicationRulesSection settings={settings} />

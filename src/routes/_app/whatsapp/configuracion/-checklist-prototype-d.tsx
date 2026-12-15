@@ -39,7 +39,7 @@ const review = {
   templates: { label: "plantillas", to: "/whatsapp/plantillas" },
 } satisfies Record<string, Fix>;
 
-interface DItem {
+export interface DItem {
   title: string;
   description: string;
   links: Fix[];
@@ -131,7 +131,7 @@ const dCopy: Record<RequirementId, Partial<Record<Status, DItem>>> = {
   },
 };
 
-function dItem(stubs: Stubs, id: RequirementId): DItem & { status: Status } {
+export function dItem(stubs: Stubs, id: RequirementId): DItem & { status: Status } {
   const status = stubs[id];
   const entry = dCopy[id][status] ?? dCopy[id].ok;
   if (!entry) {
