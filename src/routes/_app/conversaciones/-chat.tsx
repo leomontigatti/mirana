@@ -1,5 +1,5 @@
 import { BanIcon } from "lucide-react";
-import { useCallback, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import type { ReactNode } from "react";
 
 import { Card, CardFooter } from "#/components/ui/card.tsx";
@@ -144,28 +144,36 @@ function ChatViewport(props: {
 }) {
   const { scrollToMessage } = useMessageScroller();
   const { linkedRun } = props;
-  // The viewport's ref attaches after its items have registered, so the scroller can reach the run.
-  const scrollToLinked = useCallback(
+  const [scrolledDay, setScrolledDay] = useState<string | null>(null);
+  // The viewport's ref attaches after its items have registered, so the scroller can reach the run;
+  // from then on it keeps the floating day current.
+  // The scroller passes the ref on without its cleanup, calling it with `null` when it goes.
+  const stopWatching = useRef<(() => void) | null>(null);
+  const attach = useCallback(
     (node: HTMLDivElement | null) => {
-      if (node && linkedRun !== null) {
+      stopWatching.current?.();
+      stopWatching.current = null;
+      if (node === null) {
+        return;
+      }
+      if (linkedRun !== null) {
         scrollToMessage(linkedRun, {
           align: "center",
           scrollMargin: ringOffset(node, linkedRun),
         });
       }
+      stopWatching.current = watchDayAtTop(node, setScrolledDay);
     },
     [linkedRun, scrollToMessage],
   );
   const scrollable = useMessageScrollerScrollable();
-  const [scrolledDay, setScrolledDay] = useState<string | null>(null);
   const day = scrollable.start ? scrolledDay : null;
   return (
     <>
       <MessageScrollerViewport
         aria-label="Mensajes"
-        ref={scrollToLinked}
+        ref={attach}
         data-scroll-restoration-id={props.restorationId}
-        onScroll={(event) => setScrolledDay(dayAtTop(event.currentTarget))}
         className="scrollbar-none"
         data-hidden-above={scrollable.start || undefined}
         data-hidden-below={scrollable.end || undefined}
@@ -174,7 +182,7 @@ function ChatViewport(props: {
       </MessageScrollerViewport>
       {day && (
         // A separator held at the top, on the card's colour, where the day's own one meets it.
-        <div className="bg-card absolute inset-x-0 top-0 z-10">
+        <div className="bg-card pointer-events-none absolute inset-x-0 top-0 z-10">
           <Marker variant="separator">
             <MarkerContent>{day}</MarkerContent>
           </Marker>
@@ -182,6 +190,29 @@ function ChatViewport(props: {
       )}
     </>
   );
+}
+
+/**
+ * Keeps `setDay` on the day at `viewport`'s top as it scrolls, as its items
+ * change (a live update can add or drop a day) and as they resize; returns
+ * what stops it.
+ */
+function watchDayAtTop(viewport: HTMLElement, setDay: (day: string | null) => void) {
+  const update = () => setDay(dayAtTop(viewport));
+  const items = new MutationObserver(update);
+  items.observe(viewport, { childList: true, subtree: true });
+  const sizes = new ResizeObserver(update);
+  sizes.observe(viewport);
+  if (viewport.firstElementChild) {
+    sizes.observe(viewport.firstElementChild);
+  }
+  viewport.addEventListener("scroll", update, { passive: true });
+  update();
+  return () => {
+    items.disconnect();
+    sizes.disconnect();
+    viewport.removeEventListener("scroll", update);
+  };
 }
 
 /** The day of the separator last scrolled to `viewport`'s top, as the one floating there names it. */
