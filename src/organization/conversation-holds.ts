@@ -154,11 +154,13 @@ interface HeldBefore {
  * time again from it. After the window closed the reply is held instead,
  * behind the reopen template (`late-replies.ts`), and goes when the patient
  * answers. A reply that did not go leaves the hold as it found it; one that
- * may have gone keeps it.
+ * may have gone keeps it. A second reply to the conversation while one is
+ * still sending is refused (`inFlight`).
  */
 export async function replyToConversation(
   database: Database,
   cloud: WhatsappCloud,
+  inFlight: Set<string>,
   acting: Acting,
   input: PersonalReply,
 ) {
@@ -167,12 +169,21 @@ export async function replyToConversation(
     return checked;
   }
   const { reply } = checked;
+  // Each reply takes the hold and may give it back after Meta answers: one at a time per conversation.
+  if (inFlight.has(reply.conversationId)) {
+    return { ok: false as const, reason: "replySending" as const };
+  }
   const reached = reach(database, cloud, {
     conversationId: reply.conversationId,
     whoeverHolds: true,
   });
   if (reached.ok) {
-    return sendTakingOver(database, cloud, acting, reply);
+    inFlight.add(reply.conversationId);
+    try {
+      return await sendTakingOver(database, cloud, acting, reply);
+    } finally {
+      inFlight.delete(reply.conversationId);
+    }
   }
   if (reached.reason === "notConnected") {
     return { ok: false as const, reason: "notConnected" as const };
@@ -205,14 +216,12 @@ type Replyable = Extract<ReturnType<typeof replyable>, { ok: true }>["reply"];
 
 /** Holds the reply behind the reopen template, which waits out a hold of Meta's like any other, and takes the conversation with it. */
 function queueTakingOver(database: Database, acting: Acting, reply: Replyable) {
-  const queued = queueLateReply(database, reply.answerer, reply);
-  if (!queued.ok) {
-    return queued;
-  }
-  if (!reply.mine) {
-    database.transaction((tx) => hold(tx, acting, reply.conversationId));
-  }
-  return { ok: true as const, held: true };
+  const queued = queueLateReply(database, reply.answerer, reply, (tx) => {
+    if (!reply.mine) {
+      hold(tx, acting, reply.conversationId);
+    }
+  });
+  return queued.ok ? { ok: true as const, held: true } : queued;
 }
 
 /** Sends the reply inside the window, holding the conversation before the send so the assistant is silent while it goes. */

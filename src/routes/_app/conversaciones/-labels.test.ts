@@ -14,6 +14,7 @@ import {
   suggestedReply,
   takenFrom,
   windowLeft,
+  windowOpenAt,
 } from "#/routes/_app/conversaciones/-labels.ts";
 
 describe("who a conversation is with", () => {
@@ -273,7 +274,7 @@ describe("whom a reply takes the conversation from", () => {
     );
   });
 
-  it("names nobody while the assistant or the reader holds it, so the reply asks nothing", () => {
+  it("names nobody while the assistant or the reader holds it", () => {
     expect(takenFrom(null)).toBeNull();
     expect(takenFrom({ ...hold, mine: true })).toBeNull();
   });
@@ -288,6 +289,7 @@ describe("the reply the box suggests", () => {
         handoff,
         { heldReply: "Solo para el profesional.", mayUseHeldReply: false },
         { heldReply: "Te esperamos el jueves.", mayUseHeldReply: true },
+        { heldReply: "Te llamamos mañana.", mayUseHeldReply: true },
       ]),
     ).toBe("Te esperamos el jueves.");
     expect(suggestedReply([handoff])).toBeNull();
@@ -304,6 +306,12 @@ describe("how long the window stays open", () => {
 
   it("says none is left once it closed, never a negative time", () => {
     expect(windowLeft(now - 60_000, now)).toBe("Quedan 0h 0m");
+  });
+
+  it("is closed once its close passed, though the page read it open", () => {
+    expect(windowOpenAt({ open: true, closesAt: now + 60_000 }, now)).toBe(true);
+    expect(windowOpenAt({ open: true, closesAt: now }, now)).toBe(false);
+    expect(windowOpenAt({ open: false, closesAt: null }, now)).toBe(false);
   });
 });
 

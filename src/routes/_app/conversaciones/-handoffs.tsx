@@ -91,7 +91,12 @@ const heldBecause: Record<HeldReplyCheck, string> = {
 };
 
 /** The open handoffs, with what the assistant leaves to them said once. */
-export function OpenHandoffs({ handoffs }: { handoffs: OpenHandoff[] }) {
+export function OpenHandoffs(props: {
+  handoffs: OpenHandoff[];
+  /** The held reply the reply's box suggests, which shows there instead of here. */
+  suggestion: string | null;
+}) {
+  const { handoffs } = props;
   return (
     <div className="flex flex-col gap-3">
       <p className="text-muted-foreground">
@@ -100,14 +105,18 @@ export function OpenHandoffs({ handoffs }: { handoffs: OpenHandoff[] }) {
           : "El asistente no contesta sobre estos temas hasta que alguien le responda al paciente o los marque como resueltos."}
       </p>
       {handoffs.map((handoff) => (
-        <HandoffItem key={handoff.id} handoff={handoff} />
+        <HandoffItem
+          key={handoff.id}
+          handoff={handoff}
+          suggested={handoff.heldReply === props.suggestion}
+        />
       ))}
     </div>
   );
 }
 
 /** One open handoff: why, to whom, why it holds a reply, and its actions in a menu. */
-function HandoffItem({ handoff }: { handoff: OpenHandoff }) {
+function HandoffItem({ handoff, suggested }: { handoff: OpenHandoff; suggested: boolean }) {
   const held = handoff.heldReply !== null;
   return (
     <article className="flex flex-col gap-1">
@@ -122,7 +131,7 @@ function HandoffItem({ handoff }: { handoff: OpenHandoff }) {
           Retuvo una respuesta: {heldBecause[handoff.heldBecause]}
         </p>
       )}
-      {held && !handoff.mayUseHeldReply && (
+      {held && !suggested && (
         <p className="bg-muted/50 mt-1 rounded-lg p-3 whitespace-pre-wrap">{handoff.heldReply}</p>
       )}
     </article>

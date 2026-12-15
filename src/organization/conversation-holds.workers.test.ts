@@ -208,6 +208,17 @@ describe("a reply that takes the conversation over", () => {
     expect((await read(world.receptionist)).hold).toMatchObject({ holder: "Rita Paz", mine: true });
   });
 
+  it("is refused while another reply to the conversation is still sending, sending nothing more", async () => {
+    const [first, second] = await Promise.all([
+      reply(world.receptionist, "Hola"),
+      reply(adminCaller, "Buen día", true),
+    ]);
+
+    expectOk(first);
+    expect(second).toEqual({ ok: false, reason: "replySending" });
+    expect(fakeMeta.textsSent()).toEqual([{ to: "5491155550000", text: "Hola" }]);
+  });
+
   it("that Meta refuses gives the conversation back to whoever held it", async () => {
     await handedOff(true);
     expectOk(await takeOver(world.juan.caller));
@@ -219,6 +230,7 @@ describe("a reply that takes the conversation over", () => {
       reason: "sendFailed",
     });
     expect((await read()).hold).toEqual(before);
+    expect((await read()).messages.map((message) => message.text)).not.toContain("Hola");
   });
 
   it("that Meta refuses leaves the conversation with the assistant when nobody held it", async () => {
@@ -226,16 +238,7 @@ describe("a reply that takes the conversation over", () => {
 
     expect(await reply(world.receptionist, "Hola")).toEqual({ ok: false, reason: "sendFailed" });
     expect((await read()).hold).toBeNull();
-  });
-
-  it("keeps its writer the holder when Meta's answer to it was lost, since it may have gone", async () => {
-    fakeMeta.loseNextTextAnswer();
-
-    expect(await reply(world.receptionist, "Hola")).toEqual({
-      ok: false,
-      reason: "sendUnconfirmed",
-    });
-    expect((await read(world.receptionist)).hold?.mine).toBe(true);
+    expect((await read()).messages.map((message) => message.text)).not.toContain("Hola");
   });
 });
 
@@ -501,8 +504,7 @@ describe("a person's reply", () => {
     expect(await openHandoffs()).toHaveLength(1);
   });
 
-  it("tells the member it may have gone when Meta's answer to it was lost, storing nothing", async () => {
-    expectOk(await takeOver(world.receptionist));
+  it("tells the member it may have gone when Meta's answer to it was lost, storing nothing and keeping the conversation they took with it", async () => {
     fakeMeta.loseNextTextAnswer();
 
     expect(await reply(world.receptionist, "Hola")).toEqual({
@@ -511,6 +513,7 @@ describe("a person's reply", () => {
     });
     expect(fakeMeta.textsSent()).toHaveLength(1);
     expect((await read()).messages.map((message) => message.text)).not.toContain("Hola");
+    expect((await read(world.receptionist)).hold?.mine).toBe(true);
   });
 
   it("keeps a status Meta reports while the reply's send is still on its way", async () => {

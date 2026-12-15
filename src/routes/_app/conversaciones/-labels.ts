@@ -12,7 +12,12 @@ import type { MediaKind, MessageMedia } from "#/lib/message-media.ts";
 import { practiceTimeZone } from "#/lib/dates.ts";
 import { reactionType } from "#/lib/reactions.ts";
 import type { OpenHandoff } from "#/organization/handoff-inbox.ts";
-import type { ConversationHold, ConversationSummary, InboxMessage } from "#/organization/inbox.ts";
+import type {
+  ConversationHold,
+  ConversationSummary,
+  ConversationWindow,
+  InboxMessage,
+} from "#/organization/inbox.ts";
 
 // How the inbox writes a message, in the list and in the conversation.
 
@@ -172,6 +177,11 @@ export function suggestedReply(handoffs: Pick<OpenHandoff, "heldReply" | "mayUse
     handoffs.find((handoff) => handoff.heldReply !== null && handoff.mayUseHeldReply)?.heldReply ??
     null
   );
+}
+
+/** Whether the conversation's window is still open at `now`: the page's copy of it does not close by itself. */
+export function windowOpenAt(window: ConversationWindow, now: number) {
+  return window.open && window.closesAt !== null && window.closesAt > now;
 }
 
 /** How long the conversation's window stays open from `now`: `Quedan 20h 14m`. */

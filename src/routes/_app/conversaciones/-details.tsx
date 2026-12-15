@@ -8,7 +8,7 @@ import type { ConversationHold, ConversationWindow } from "#/organization/inbox.
 
 import { OpenHandoffs } from "#/routes/_app/conversaciones/-handoffs.tsx";
 import { WhoAnswers } from "#/routes/_app/conversaciones/-hold.tsx";
-import { windowLeft } from "#/routes/_app/conversaciones/-labels.ts";
+import { windowLeft, windowOpenAt } from "#/routes/_app/conversaciones/-labels.ts";
 
 // A conversation's "Detalles": who answers it, its window and its open
 // handoffs, in a card in a fixed column beside the chat on a wide screen,
@@ -26,8 +26,8 @@ function DetailsSection(props: { label: string; children: ReactNode }) {
 /** The conversation window, as a badge: open and how long it stays so, or closed. */
 function WindowBadge({ window }: { window: ConversationWindow }) {
   const now = useNow(30_000);
-  const { open, closesAt } = window;
-  return open && closesAt !== null ? (
+  const { closesAt } = window;
+  return windowOpenAt(window, now) && closesAt !== null ? (
     <Badge variant="success">Abierta · {windowLeft(closesAt, now)}</Badge>
   ) : (
     <Badge variant="secondary">Cerrada</Badge>
@@ -40,6 +40,8 @@ export function DetailsLayout(props: {
   hold: ConversationHold | null;
   window: ConversationWindow;
   handoffs: OpenHandoff[];
+  /** The held reply the reply's box suggests. */
+  suggestion: string | null;
   chat: ReactNode;
 }) {
   return (
@@ -61,7 +63,7 @@ export function DetailsLayout(props: {
               </div>
             </DetailsSection>
             <DetailsSection label="Derivaciones">
-              <OpenHandoffs handoffs={props.handoffs} />
+              <OpenHandoffs handoffs={props.handoffs} suggestion={props.suggestion} />
             </DetailsSection>
           </div>
         </CardContent>

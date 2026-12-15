@@ -66,6 +66,7 @@ function ConversationPage() {
     optOuts,
   } = result;
   const open = handoffs.ok ? handoffs.handoffs : [];
+  const suggestion = suggestedReply(open);
 
   return (
     // Grows into the height the app's layout leaves it, which bounds the chat's card.
@@ -74,6 +75,7 @@ function ConversationPage() {
       hold={hold}
       window={window}
       handoffs={open}
+      suggestion={suggestion}
       chat={
         <ConversationChat
           // Keyed, so each conversation, and each link into one, opens at its newest message or the linked one.
@@ -93,7 +95,7 @@ function ConversationPage() {
               conversationId={conversation.id}
               hold={hold}
               window={window}
-              suggestion={suggestedReply(open)}
+              suggestion={suggestion}
               unsent={unsent.conversationId === conversation.id ? unsent.text : ""}
               onUnsent={(text) => setUnsent({ conversationId: conversation.id, text })}
               onSent={showNewest}

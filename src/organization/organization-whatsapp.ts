@@ -63,6 +63,8 @@ import { refreshWhatsappTemplates } from "#/organization/whatsapp-templates.ts";
 export abstract class OrganizationWhatsapp extends OrganizationRuntime {
   /** The sandbox turns running now, held against the sandbox's hourly limit. */
   readonly #sandboxTurns: SandboxTurnsRunning = { count: 0 };
+  /** The conversations a person's reply is sending to right now (`src/organization/conversation-holds.ts`). */
+  readonly #repliesInFlight = new Set<string>();
 
   /**
    * Meta's events in the object's own terms: what the dev seed writes, and
@@ -137,7 +139,7 @@ export abstract class OrganizationWhatsapp extends OrganizationRuntime {
 
   async replyToConversation(caller: Caller, input: PersonalReply) {
     return this.as(caller, patientEditors, (acting) =>
-      replyToConversation(this.database, this.whatsapp, acting, input),
+      replyToConversation(this.database, this.whatsapp, this.#repliesInFlight, acting, input),
     );
   }
 

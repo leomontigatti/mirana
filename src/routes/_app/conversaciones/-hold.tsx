@@ -8,11 +8,12 @@ import { Field, FieldDescription } from "#/components/ui/field.tsx";
 import { InputGroup, InputGroupTextarea } from "#/components/ui/input-group.tsx";
 import { Kbd } from "#/components/ui/kbd.tsx";
 import { Spinner } from "#/components/ui/spinner.tsx";
+import { useNow } from "#/hooks/use-now.ts";
 import { maxReplyLength } from "#/lib/conversation-holds.ts";
 import type { ConversationHold, ConversationWindow } from "#/organization/inbox.ts";
 import { replyToConversation, returnConversation } from "#/server/inbox.functions.ts";
 
-import { holdLabel, takenFrom } from "#/routes/_app/conversaciones/-labels.ts";
+import { holdLabel, takenFrom, windowOpenAt } from "#/routes/_app/conversaciones/-labels.ts";
 import { useInboxAction } from "#/routes/_app/conversaciones/-messages.tsx";
 
 // Who answers the conversation: the assistant, the member holding it, or the
@@ -30,6 +31,8 @@ const refusals = {
   invalidInput: "Escribí la respuesta.",
   notFound: "No encontramos esa conversación, o no te la derivaron.",
   notHolding: "Otra persona tomó la conversación, o volvió al asistente. Recargá la página.",
+  replySending:
+    "Otra respuesta a esta conversación se está enviando. Probá de nuevo en un momento.",
   heldByOther:
     "Otra persona tomó la conversación mientras escribías. Volvé a enviar para responder en su lugar.",
   noReopenTemplate:
@@ -42,10 +45,6 @@ const refusals = {
   sendUnconfirmed:
     "WhatsApp no confirmó si el mensaje salió, y puede haberle llegado al paciente: escribilo de nuevo solo si hace falta.",
 };
-
-function useHoldAction() {
-  return useInboxAction(refusals);
-}
 
 /** What the assistant does while `hold` stands, and how the reader takes the conversation. */
 function assistantWhile(hold: ConversationHold | null) {
@@ -60,7 +59,7 @@ function assistantWhile(hold: ConversationHold | null) {
 /** Who answers the conversation, what that means for the assistant, and giving it back. */
 export function WhoAnswers(props: { conversationId: string; hold: ConversationHold | null }) {
   const { hold } = props;
-  const action = useHoldAction();
+  const action = useInboxAction(refusals);
   const data = { conversationId: props.conversationId };
   return (
     <>
@@ -112,7 +111,8 @@ export function ReplyBox(props: {
   /** A reply went: the chat shows it. */
   onSent: () => void;
 }) {
-  const { running, run } = useHoldAction();
+  const { running, run } = useInboxAction(refusals);
+  const open = windowOpenAt(props.window, useNow(30_000));
   const [text, setText] = useState(props.unsent);
   // The suggestion just sent stays out of the box until the page reloads without it.
   const [used, setUsed] = useState<string | null>(null);
@@ -137,7 +137,9 @@ export function ReplyBox(props: {
     // A reply that may have gone leaves the box, so Send does not offer it again.
     if (sent || unconfirmed) {
       change("");
-      setUsed(props.suggestion);
+      if (text === props.suggestion) {
+        setUsed(text);
+      }
     }
     if (sent) {
       props.onSent();
@@ -158,12 +160,7 @@ export function ReplyBox(props: {
       <Field>
         <div className="flex items-end gap-2">
           <InputGroup className="h-auto">
-            <ReplyText
-              text={text}
-              suggestion={suggestion}
-              described={!props.window.open}
-              onChange={change}
-            />
+            <ReplyText text={text} suggestion={suggestion} described={!open} onChange={change} />
           </InputGroup>
           <Button
             type="submit"
@@ -174,7 +171,7 @@ export function ReplyBox(props: {
             {running ? <Spinner aria-hidden /> : <SendIcon aria-hidden />}
           </Button>
         </div>
-        {!props.window.open && (
+        {!open && (
           <FieldDescription id="reply-hint">
             La ventana de conversación está cerrada: le enviamos al paciente una plantilla para
             reabrirla, y tu respuesta le llega cuando conteste.
@@ -226,7 +223,6 @@ function ReplyText(props: {
         className="col-start-1 row-start-1"
         aria-label="Respuesta"
         aria-describedby={props.described ? "reply-hint" : undefined}
-        aria-description={showSuggestion ? `Sugerencia, Tab para usarla: ${suggestion}` : undefined}
         value={props.text}
         maxLength={maxReplyLength}
         placeholder={showSuggestion ? undefined : "Escribí una respuesta"}

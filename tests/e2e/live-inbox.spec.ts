@@ -94,9 +94,13 @@ test("keeps what a member typed when a colleague replies, and asks before replyi
   await expect(page.getByLabel("Respuesta")).toHaveValue(reply);
 
   await page.getByRole("button", { name: "Enviar" }).click();
+  const chat = page.getByRole("region", { name: "Mensajes" });
+  await expect(page.getByRole("button", { name: "Responder" })).toBeVisible();
+  await expect(chat).not.toContainText(reply);
+  await expect(whoAnswers).toContainText(`Tomada por ${people.admin.name}`);
   await page.getByRole("button", { name: "Responder" }).click();
 
-  await expect(page.getByRole("region", { name: "Mensajes" })).toContainText(reply);
+  await expect(chat).toContainText(reply);
   await expect(whoAnswers).toContainText(`Tomada por ${people.receptionist.name}`);
   await admin.context().close();
 });

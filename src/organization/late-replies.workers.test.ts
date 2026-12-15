@@ -617,15 +617,17 @@ describe("a person's reply after the window closed", () => {
 
     expectOk(await replyAs(world.receptionist));
 
+    expect((await read()).lateReplies).toHaveLength(1);
     expect((await read(world.receptionist)).hold).toMatchObject({ holder: "Rita Paz", mine: true });
   });
 
-  it("refused leaves the conversation with the assistant", async () => {
+  it("refused leaves the conversation with the assistant, holding nothing", async () => {
     vi.setSystemTime(Date.now() + 25 * hour);
     await pauseReopen();
 
     expect(await replyAs(world.receptionist)).toEqual({ ok: false, reason: "noReopenTemplate" });
     expect((await read()).hold).toBeNull();
+    expect((await read()).lateReplies).toEqual([]);
   });
 
   it("gives a whole chance from when its template was counted sent, though the channel could not tell whether it went", async () => {
