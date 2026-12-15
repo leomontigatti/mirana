@@ -11,6 +11,9 @@ import {
   messageText,
   namedByHeader,
   registeredName,
+  suggestedReply,
+  takenFrom,
+  windowLeft,
 } from "#/routes/_app/conversaciones/-labels.ts";
 
 describe("who a conversation is with", () => {
@@ -257,6 +260,50 @@ describe("who answers the conversation", () => {
     expect(holdLabel(hold)).toBe("Tomada por Rita Paz");
     expect(holdLabel({ ...hold, holder: null, fromPhone: true })).toBe("Respondida desde WhatsApp");
     expect(holdLabel(null)).toBe("Asistente");
+  });
+});
+
+describe("whom a reply takes the conversation from", () => {
+  const hold = { holder: "Rita Paz", fromPhone: false, heldUntil: 0, mine: false };
+
+  it("names another member holding it, or the practice's phone", () => {
+    expect(takenFrom(hold)).toBe("Rita Paz");
+    expect(takenFrom({ ...hold, holder: null, fromPhone: true })).toBe(
+      "el teléfono del consultorio",
+    );
+  });
+
+  it("names nobody while the assistant or the reader holds it, so the reply asks nothing", () => {
+    expect(takenFrom(null)).toBeNull();
+    expect(takenFrom({ ...hold, mine: true })).toBeNull();
+  });
+});
+
+describe("the reply the box suggests", () => {
+  const handoff = { heldReply: null, mayUseHeldReply: true };
+
+  it("is the first held reply the reader may send, never one they may not", () => {
+    expect(
+      suggestedReply([
+        handoff,
+        { heldReply: "Solo para el profesional.", mayUseHeldReply: false },
+        { heldReply: "Te esperamos el jueves.", mayUseHeldReply: true },
+      ]),
+    ).toBe("Te esperamos el jueves.");
+    expect(suggestedReply([handoff])).toBeNull();
+  });
+});
+
+describe("how long the window stays open", () => {
+  const now = Date.parse("2026-11-10T15:00:00Z");
+
+  it("counts whole hours and minutes left, the last minute's seconds dropped", () => {
+    expect(windowLeft(now + (20 * 60 + 14) * 60_000 + 59_000, now)).toBe("Quedan 20h 14m");
+    expect(windowLeft(now + 45 * 60_000, now)).toBe("Quedan 0h 45m");
+  });
+
+  it("says none is left once it closed, never a negative time", () => {
+    expect(windowLeft(now - 60_000, now)).toBe("Quedan 0h 0m");
   });
 });
 

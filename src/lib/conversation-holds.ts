@@ -18,6 +18,8 @@ export const maxReplyLength = 4096;
 export const personalReplySchema = z.object({
   conversationId: z.uuid(),
   text: z.string().trim().min(1).max(maxReplyLength),
+  /** The writer agreed to take the conversation from whoever else holds it. */
+  takeOver: z.boolean().default(false),
 });
 
 export type PersonalReply = z.input<typeof personalReplySchema>;

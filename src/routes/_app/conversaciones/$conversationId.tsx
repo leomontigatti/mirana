@@ -4,36 +4,26 @@ import { useState } from "react";
 import * as z from "zod";
 
 import { ErrorAlert } from "#/components/admin-form.tsx";
-import { AlertStack } from "#/components/alert-stack.tsx";
-import { PageHeader } from "#/components/page-header.tsx";
-import { takeOverConversation } from "#/server/inbox.functions.ts";
 
 import { ConversationChat } from "#/routes/_app/conversaciones/-chat.tsx";
+import { DetailsLayout } from "#/routes/_app/conversaciones/-details.tsx";
 import { conversationQuery } from "#/routes/_app/conversaciones/-inbox-queries.ts";
 import { pageHead } from "#/lib/page-title.ts";
-import { conversationName, registeredName } from "#/routes/_app/conversaciones/-labels.ts";
 import {
-  HandoffActions,
-  HandoffBadges,
-  HandoffAlerts,
-  HeldReplies,
-} from "#/routes/_app/conversaciones/-handoffs.tsx";
-import {
-  HoldActions,
-  HoldBadge,
-  ReplyBox,
-  useHoldAction,
-} from "#/routes/_app/conversaciones/-hold.tsx";
-import type { ReplyDraft } from "#/routes/_app/conversaciones/-hold.tsx";
+  conversationName,
+  registeredName,
+  suggestedReply,
+} from "#/routes/_app/conversaciones/-labels.ts";
+import { ReplyBox } from "#/routes/_app/conversaciones/-hold.tsx";
 import { refusalMessages } from "#/routes/_app/conversaciones/-messages.tsx";
 import { PageCrumbs } from "#/components/app-breadcrumbs.tsx";
 
-// One conversation in the inbox as a chat (`-chat.tsx`) as tall as the
-// screen leaves it, with who answers it and its open handoffs beside its
-// title, where a member takes it over, resolves a handoff and replies in the
-// chat's footer. A reply the clinical check held goes to the reply's box to
-// be sent or fixed, by a practitioner who keeps clinical records. `mensaje` marks out the message a notification links to, as an
-// opt-out's, whose decision is under it.
+// One conversation in the inbox as a chat (`-chat.tsx`) as tall as the screen
+// leaves it, with the reply's box always in its footer, beside its "Detalles"
+// (`-details.tsx`): who answers it, its window and its open handoffs.
+// Replying takes the conversation over; a reply a check held is the box's
+// suggestion for whoever may send it. `mensaje` marks out the message a
+// notification links to, as an opt-out's, whose decision is under it.
 
 export const Route = createFileRoute("/_app/conversaciones/$conversationId")({
   validateSearch: z.object({ mensaje: z.uuid().optional().catch(undefined) }),
@@ -56,9 +46,7 @@ function ConversationPage() {
     data: { conversation: result, handoffs },
   } = useSuspenseQuery(conversationQuery(viewer, conversationId));
   const { mensaje } = Route.useSearch();
-  const [draft, setDraft] = useState<ReplyDraft | null>(null);
   const [unsent, setUnsent] = useState({ conversationId: "", text: "" });
-  const action = useHoldAction();
 
   if (!result.ok) {
     return (
@@ -78,73 +66,42 @@ function ConversationPage() {
     optOuts,
   } = result;
   const open = handoffs.ok ? handoffs.handoffs : [];
-  // Offered only while an open handoff of this conversation still holds the
-  // reply: once sent, dropped or its handoff closed, it never comes back.
-  const stillHeld = open.some((handoff) => handoff.heldReply === draft?.text);
-  const liveDraft = draft?.conversationId === conversation.id && stillHeld ? draft : null;
-
-  /** Takes the conversation over when the member does not hold it, then puts `text` in the reply's box. */
-  async function putInReply(text: string) {
-    const data = { conversationId: conversation.id };
-    if (
-      !hold?.mine &&
-      !(await action.run("take-over-conversation", () => takeOverConversation({ data })))
-    ) {
-      return;
-    }
-    setDraft({ id: Date.now(), conversationId: conversation.id, text });
-    setUnsent({ conversationId: conversation.id, text });
-  }
 
   return (
     // Grows into the height the app's layout leaves it, which bounds the chat's card.
-    <div className="flex flex-1 flex-col gap-6">
-      <PageHeader
-        status={
-          <>
-            <HoldBadge hold={hold} />
-            <HandoffBadges handoffs={open} />
-          </>
-        }
-        actions={
-          <>
-            <HandoffActions handoffs={open} />
-            <HoldActions conversationId={conversation.id} hold={hold} />
-          </>
-        }
-      />
-      <AlertStack>
-        <HandoffAlerts handoffs={open} />
-      </AlertStack>
-      <HeldReplies handoffs={open} onUseReply={(text) => void putInReply(text)} />
-      <ConversationChat
-        // Keyed, so each conversation, and each link into one, opens at its newest message or the linked one.
-        key={`${conversation.id}:${mensaje ?? ""}`}
-        conversationId={conversation.id}
-        messages={messages}
-        queuedReopen={queuedReopen}
-        lateReplies={lateReplies}
-        withdrawnReplies={withdrawnReplies}
-        optOuts={optOuts}
-        patients={conversation.patients}
-        highlighted={mensaje}
-        footer={(showNewest) => (
-          // Keyed, so a draft never follows a navigation to another conversation.
-          <ReplyBox
-            key={conversation.id}
-            conversationId={conversation.id}
-            hold={hold}
-            window={window}
-            draft={liveDraft}
-            unsent={unsent.conversationId === conversation.id ? unsent.text : ""}
-            onUnsent={(text) => setUnsent({ conversationId: conversation.id, text })}
-            // A practitioner answering what was handed to them is told reception reads it too.
-            readByReception={open.some((handoff) => handoff.forPractitioner && handoff.mayAnswer)}
-            onSent={showNewest}
-          />
-        )}
-      />
-    </div>
+    <DetailsLayout
+      conversationId={conversation.id}
+      hold={hold}
+      window={window}
+      handoffs={open}
+      chat={
+        <ConversationChat
+          // Keyed, so each conversation, and each link into one, opens at its newest message or the linked one.
+          key={`${conversation.id}:${mensaje ?? ""}`}
+          conversationId={conversation.id}
+          messages={messages}
+          queuedReopen={queuedReopen}
+          lateReplies={lateReplies}
+          withdrawnReplies={withdrawnReplies}
+          optOuts={optOuts}
+          patients={conversation.patients}
+          highlighted={mensaje}
+          footer={(showNewest) => (
+            // Keyed, so what was typed never follows a navigation to another conversation.
+            <ReplyBox
+              key={conversation.id}
+              conversationId={conversation.id}
+              hold={hold}
+              window={window}
+              suggestion={suggestedReply(open)}
+              unsent={unsent.conversationId === conversation.id ? unsent.text : ""}
+              onUnsent={(text) => setUnsent({ conversationId: conversation.id, text })}
+              onSent={showNewest}
+            />
+          )}
+        />
+      }
+    />
   );
 }
 

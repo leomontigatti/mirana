@@ -11,6 +11,7 @@ import {
 import type { MediaKind, MessageMedia } from "#/lib/message-media.ts";
 import { practiceTimeZone } from "#/lib/dates.ts";
 import { reactionType } from "#/lib/reactions.ts";
+import type { OpenHandoff } from "#/organization/handoff-inbox.ts";
 import type { ConversationHold, ConversationSummary, InboxMessage } from "#/organization/inbox.ts";
 
 // How the inbox writes a message, in the list and in the conversation.
@@ -151,6 +152,32 @@ export function holdLabel(hold: ConversationHold | null) {
     return "Asistente";
   }
   return hold.fromPhone ? "Respondida desde WhatsApp" : `Tomada por ${hold.holder}`;
+}
+
+/**
+ * Whom a reply takes the conversation from, as the question before it names
+ * them: another member, or the practice's phone; `null` while the assistant or
+ * the reader holds it, when the reply asks nothing.
+ */
+export function takenFrom(hold: ConversationHold | null) {
+  if (!hold || hold.mine) {
+    return null;
+  }
+  return hold.fromPhone || hold.holder === null ? "el teléfono del consultorio" : hold.holder;
+}
+
+/** The held reply the reader may send, which the reply's box suggests; `null` when none. */
+export function suggestedReply(handoffs: Pick<OpenHandoff, "heldReply" | "mayUseHeldReply">[]) {
+  return (
+    handoffs.find((handoff) => handoff.heldReply !== null && handoff.mayUseHeldReply)?.heldReply ??
+    null
+  );
+}
+
+/** How long the conversation's window stays open from `now`: `Quedan 20h 14m`. */
+export function windowLeft(closesAt: number, now: number) {
+  const minutes = Math.max(0, Math.floor((closesAt - now) / 60_000));
+  return `Quedan ${Math.floor(minutes / 60)}h ${minutes % 60}m`;
 }
 
 /** The patients the conversation's number stands for, or none when it stands for no patient. */

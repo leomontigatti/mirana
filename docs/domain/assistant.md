@@ -264,7 +264,8 @@ patient's media seven days after it was sent: the button then gives way to
 stays.
 
 Anyone allowed to read a conversation can take it over at any time, not only on a
-handoff, from whoever held it. While a person holds a conversation, the assistant
+handoff, from whoever held it: replying takes it, after the app asks when someone
+else holds it, and a reply that did not go leaves it with whoever held it. While a person holds a conversation, the assistant
 stays silent in it. The person's reply goes to the patient as written, inside the
 window: WhatsApp does not say who wrote it, and the app does. The assistant takes the conversation back when the person returns it, or
 after a time the admin sets (4 hours until they do), counted from the hold or the
@@ -290,7 +291,7 @@ and the phone holds the conversation the same way, taking it from a member who
 held it: the assistant stays silent and still judges, and its reply not sent yet
 is dropped. The return time counts from when Meta says the reply was typed, so
 one Meta delivers late holds for what is left of it, or not at all. Anyone who
-reads the conversation takes it from the phone or gives it back to the assistant.
+reads the conversation takes it from the phone by replying, or gives it back to the assistant.
 The phone cannot say who typed, so its reply closes an open handoff to reception,
 never one to the practitioner, and no handoff opened after it was typed. It
 opens or extends no window, and Meta does not bill it.
@@ -353,8 +354,8 @@ puede dar`, and what the same turn did anyway, such as another appointment it
 moved. That reason, in the app and in the notification, never quotes the patient;
 the patient's own words are in the inbox. The
 person replies in the app, and the reply reaches the patient on
-WhatsApp as written, without their name. The reply box of a practitioner answering a handoff
-says that reception reads the conversation too.
+WhatsApp as written, without their name, and ends every open handoff the
+person may answer.
 
 What the patient is told:
 
