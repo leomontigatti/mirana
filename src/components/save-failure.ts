@@ -31,7 +31,7 @@ export async function serverAnswer<T>(
 }
 
 /** The toast a server call that threw shows: a save, or any other action. */
-export function showSaveFailed() {
+function showSaveFailed() {
   toast.add({ title: saveFailedMessage, type: "destructive" });
 }
 

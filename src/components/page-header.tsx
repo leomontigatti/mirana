@@ -2,12 +2,8 @@ import { createContext, useContext } from "react";
 import type { ReactNode } from "react";
 import { createPortal } from "react-dom";
 
-/**
- * Where a page's status and actions go: the top bar's slots after the
- * breadcrumbs, or `inline` beside what the page shows, as on `/dev/patrones`,
- * where several forms share one page.
- */
-type TopBarSlots = { status: HTMLElement | null; actions: HTMLElement | null } | "inline";
+/** Where a page's status and actions go: the top bar's slots after the breadcrumbs. */
+type TopBarSlots = { status: HTMLElement | null; actions: HTMLElement | null };
 
 export const TopBarSlotsContext = createContext<TopBarSlots>({ status: null, actions: null });
 
@@ -17,14 +13,6 @@ export const TopBarSlotsContext = createContext<TopBarSlots>({ status: null, act
  */
 export function PageHeader(props: { status?: ReactNode; actions?: ReactNode }) {
   const slots = useContext(TopBarSlotsContext);
-  if (slots === "inline") {
-    return (
-      <div className="flex flex-wrap items-center gap-2 empty:hidden">
-        {props.status}
-        {props.actions && <div className="ml-auto flex items-center gap-2">{props.actions}</div>}
-      </div>
-    );
-  }
   return (
     <>
       {props.status && slots.status && createPortal(props.status, slots.status)}

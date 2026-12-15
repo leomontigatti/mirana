@@ -25,7 +25,6 @@ import { Route as AppConsultoriosIndexRouteImport } from './routes/_app/consulto
 import { Route as AppConsultoriosSedeRouteImport } from './routes/_app/consultorios/sede'
 import { Route as AppConversacionesIndexRouteImport } from './routes/_app/conversaciones/index'
 import { Route as AppConversacionesConversationIdRouteImport } from './routes/_app/conversaciones/$conversationId'
-import { Route as AppDevPatronesRouteImport } from './routes/_app/dev/patrones'
 import { Route as AppDisponibilidadIndexRouteImport } from './routes/_app/disponibilidad/index'
 import { Route as AppHorariosIndexRouteImport } from './routes/_app/horarios/index'
 import { Route as AppHorariosPractitionerIdRouteImport } from './routes/_app/horarios/$practitionerId'
@@ -149,11 +148,6 @@ const AppConversacionesConversationIdRoute =
     path: '/conversaciones/$conversationId',
     getParentRoute: () => AppRoute,
   } as any)
-const AppDevPatronesRoute = AppDevPatronesRouteImport.update({
-  id: '/dev/patrones',
-  path: '/dev/patrones',
-  getParentRoute: () => AppRoute,
-} as any)
 const AppDisponibilidadIndexRoute = AppDisponibilidadIndexRouteImport.update({
   id: '/disponibilidad/',
   path: '/disponibilidad/',
@@ -401,7 +395,6 @@ export interface FileRoutesByFullPath {
   '/cierres/nuevo': typeof AppCierresNuevoRoute
   '/consultorios/sede': typeof AppConsultoriosSedeRoute
   '/conversaciones/$conversationId': typeof AppConversacionesConversationIdRoute
-  '/dev/patrones': typeof AppDevPatronesRoute
   '/horarios/$practitionerId': typeof AppHorariosPractitionerIdRoute
   '/licencias/$timeOffId': typeof AppLicenciasTimeOffIdRoute
   '/licencias/nueva': typeof AppLicenciasNuevaRoute
@@ -461,7 +454,6 @@ export interface FileRoutesByTo {
   '/cierres/nuevo': typeof AppCierresNuevoRoute
   '/consultorios/sede': typeof AppConsultoriosSedeRoute
   '/conversaciones/$conversationId': typeof AppConversacionesConversationIdRoute
-  '/dev/patrones': typeof AppDevPatronesRoute
   '/horarios/$practitionerId': typeof AppHorariosPractitionerIdRoute
   '/licencias/$timeOffId': typeof AppLicenciasTimeOffIdRoute
   '/licencias/nueva': typeof AppLicenciasNuevaRoute
@@ -523,7 +515,6 @@ export interface FileRoutesById {
   '/_app/cierres/nuevo': typeof AppCierresNuevoRoute
   '/_app/consultorios/sede': typeof AppConsultoriosSedeRoute
   '/_app/conversaciones/$conversationId': typeof AppConversacionesConversationIdRoute
-  '/_app/dev/patrones': typeof AppDevPatronesRoute
   '/_app/horarios/$practitionerId': typeof AppHorariosPractitionerIdRoute
   '/_app/licencias/$timeOffId': typeof AppLicenciasTimeOffIdRoute
   '/_app/licencias/nueva': typeof AppLicenciasNuevaRoute
@@ -585,7 +576,6 @@ export interface FileRouteTypes {
     | '/cierres/nuevo'
     | '/consultorios/sede'
     | '/conversaciones/$conversationId'
-    | '/dev/patrones'
     | '/horarios/$practitionerId'
     | '/licencias/$timeOffId'
     | '/licencias/nueva'
@@ -645,7 +635,6 @@ export interface FileRouteTypes {
     | '/cierres/nuevo'
     | '/consultorios/sede'
     | '/conversaciones/$conversationId'
-    | '/dev/patrones'
     | '/horarios/$practitionerId'
     | '/licencias/$timeOffId'
     | '/licencias/nueva'
@@ -706,7 +695,6 @@ export interface FileRouteTypes {
     | '/_app/cierres/nuevo'
     | '/_app/consultorios/sede'
     | '/_app/conversaciones/$conversationId'
-    | '/_app/dev/patrones'
     | '/_app/horarios/$practitionerId'
     | '/_app/licencias/$timeOffId'
     | '/_app/licencias/nueva'
@@ -878,13 +866,6 @@ declare module '@tanstack/react-router' {
       path: '/conversaciones/$conversationId'
       fullPath: '/conversaciones/$conversationId'
       preLoaderRoute: typeof AppConversacionesConversationIdRouteImport
-      parentRoute: typeof AppRoute
-    }
-    '/_app/dev/patrones': {
-      id: '/_app/dev/patrones'
-      path: '/dev/patrones'
-      fullPath: '/dev/patrones'
-      preLoaderRoute: typeof AppDevPatronesRouteImport
       parentRoute: typeof AppRoute
     }
     '/_app/disponibilidad/': {
@@ -1191,7 +1172,6 @@ interface AppRouteChildren {
   AppCierresNuevoRoute: typeof AppCierresNuevoRoute
   AppConsultoriosSedeRoute: typeof AppConsultoriosSedeRoute
   AppConversacionesConversationIdRoute: typeof AppConversacionesConversationIdRoute
-  AppDevPatronesRoute: typeof AppDevPatronesRoute
   AppHorariosPractitionerIdRoute: typeof AppHorariosPractitionerIdRoute
   AppLicenciasTimeOffIdRoute: typeof AppLicenciasTimeOffIdRoute
   AppLicenciasNuevaRoute: typeof AppLicenciasNuevaRoute
@@ -1246,7 +1226,6 @@ const AppRouteChildren: AppRouteChildren = {
   AppCierresNuevoRoute: AppCierresNuevoRoute,
   AppConsultoriosSedeRoute: AppConsultoriosSedeRoute,
   AppConversacionesConversationIdRoute: AppConversacionesConversationIdRoute,
-  AppDevPatronesRoute: AppDevPatronesRoute,
   AppHorariosPractitionerIdRoute: AppHorariosPractitionerIdRoute,
   AppLicenciasTimeOffIdRoute: AppLicenciasTimeOffIdRoute,
   AppLicenciasNuevaRoute: AppLicenciasNuevaRoute,
