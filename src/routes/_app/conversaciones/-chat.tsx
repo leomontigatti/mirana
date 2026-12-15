@@ -84,7 +84,8 @@ export function ConversationChat(props: {
           <MessageScroller>
             <ChatViewport
               day={(visible) => floatingDay(days, visible)}
-              restorationId={`${props.conversationId}:${newest ? itemKey(newest) : ""}`}
+              restorationId={`${props.conversationId}:${props.highlighted ?? ""}:${newest ? itemKey(newest) : ""}`}
+              linkedRun={linkedRun}
             >
               <MessageScrollerContent>
                 {days.map((day, index) => [
@@ -98,7 +99,6 @@ export function ConversationChat(props: {
                     <ChatRowItem
                       key={row.kind === "run" ? row.id : itemKey(row.item)}
                       row={row}
-                      linked={row.kind === "run" && row.id === linkedRun}
                       {...shown}
                     />
                   )),
@@ -121,12 +121,26 @@ function ChatViewport(props: {
   /**
    * What the router's scroll restoration knows the viewport by. After a
    * refresh it puts an element back where it was before, which would undo
-   * following a new message to the end: naming the viewport by its newest
-   * item, it finds the old one only when nothing new came.
+   * following a new message to the end, or the jump to a linked message:
+   * naming the viewport by the link and its newest item, it finds the old one
+   * only when neither changed.
    */
   restorationId: string;
+  /** The run a link points into, scrolled to in place of the newest message. */
+  linkedRun: string | null;
   children: ReactNode;
 }) {
+  const { scrollToMessage } = useMessageScroller();
+  const { linkedRun } = props;
+  // The viewport's ref attaches after its items have registered, so the scroller can reach the run.
+  const scrollToLinked = useCallback(
+    (node: HTMLDivElement | null) => {
+      if (node && linkedRun !== null) {
+        scrollToMessage(linkedRun, { align: "center" });
+      }
+    },
+    [linkedRun, scrollToMessage],
+  );
   const scrollable = useMessageScrollerScrollable();
   const { visibleMessageIds } = useMessageScrollerVisibility();
   const day = scrollable.start ? props.day(visibleMessageIds) : null;
@@ -134,6 +148,7 @@ function ChatViewport(props: {
     <>
       <MessageScrollerViewport
         aria-label="Mensajes"
+        ref={scrollToLinked}
         data-scroll-restoration-id={props.restorationId}
         className="no-scrollbar"
         data-hidden-above={scrollable.start || undefined}
@@ -153,28 +168,15 @@ function ChatViewport(props: {
 /** One row of a day: a run of one sender's items, or a withdrawn reply's line. */
 function ChatRowItem({
   row,
-  linked,
   ...shown
 }: {
   row: ChatRow;
-  linked: boolean;
   conversationId: string;
   now: number;
   optOuts: ShownOptOut[];
   patientInitials: string | null;
   highlighted: string | undefined;
 }) {
-  const { scrollToMessage } = useMessageScroller();
-  const id = row.kind === "run" ? row.id : undefined;
-  // Once the run a link points into is on the page, it is scrolled to, in place of the newest message.
-  const scrollHere = useCallback(
-    (node: HTMLDivElement | null) => {
-      if (node && id !== undefined) {
-        scrollToMessage(id, { align: "center" });
-      }
-    },
-    [id, scrollToMessage],
-  );
   if (row.kind === "withdrawn") {
     const { reply } = row.item;
     return (
@@ -187,7 +189,7 @@ function ChatRowItem({
     );
   }
   return (
-    <MessageScrollerItem messageId={row.id} ref={linked ? scrollHere : undefined}>
+    <MessageScrollerItem messageId={row.id}>
       <MessageGroup>
         {row.items.map((item, at) => (
           <ChatRunItem

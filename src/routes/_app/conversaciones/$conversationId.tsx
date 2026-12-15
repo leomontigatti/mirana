@@ -122,8 +122,8 @@ function ConversationPage() {
       </AlertStack>
       <HeldReplies handoffs={open} onUseReply={(text) => void putInReply(text)} />
       <ConversationChat
-        // Keyed, so each conversation opens at its newest message, or at the one a link points at.
-        key={conversation.id}
+        // Keyed, so each conversation, and each link into one, opens at its newest message or the linked one.
+        key={`${conversation.id}:${mensaje ?? ""}`}
         conversationId={conversation.id}
         messages={messages}
         queuedReopen={queuedReopen}

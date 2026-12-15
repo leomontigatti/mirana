@@ -457,7 +457,8 @@ The pages that are only their form show one problem in an `ErrorAlert`: `/ingres
 
 - **A message the patient will read is a `WhatsappBubble` in a `WhatsappChat`**
   (`src/components/whatsapp-bubble.tsx`), with its line breaks kept: the template preview and its
-  versions, and the assistant's test chat. The bubbles use WhatsApp's own light-theme colours, so
+  versions, and the assistant's test chat. A screen that shows what a patient will get, or got, uses
+  them rather than plain text; the inbox's conversation is the chat below. The bubbles use WhatsApp's own light-theme colours, so
   the screen looks like the patient's phone: the clinic's in its outgoing green
   (`whatsapp-outgoing`) with the app's foreground text, the patient's white, on the sidebar's grey.
 - **A conversation reads as a chat on shadcn's `message`, `bubble` and `message-scroller`**

@@ -1,6 +1,8 @@
 // Local edits, a pass onto the repo's tokens (docs/agents/shadcn.md): no
 // `scroll-fade-b`, a utility this Tailwind does not define; the button's
-// motion on the scale (200ms, Tailwind's `ease-in` and `ease-out`).
+// motion on the scale (200ms, Tailwind's `ease-in` and `ease-out`); and an
+// item lays out whole, without `content-visibility: auto`, whose estimated
+// heights put a jump to a linked message short of it.
 import * as React from "react";
 import {
   MessageScroller as MessageScrollerPrimitive,
@@ -73,10 +75,7 @@ function MessageScrollerItem({
     <MessageScrollerPrimitive.Item
       data-slot="message-scroller-item"
       scrollAnchor={scrollAnchor}
-      className={cn(
-        "min-w-0 shrink-0 [contain-intrinsic-size:auto_10rem] [content-visibility:auto]",
-        className,
-      )}
+      className={cn("min-w-0 shrink-0", className)}
       {...props}
     />
   );
