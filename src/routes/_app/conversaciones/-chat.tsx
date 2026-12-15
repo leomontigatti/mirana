@@ -16,7 +16,7 @@ import {
   useMessageScrollerVisibility,
 } from "#/components/ui/message-scroller.tsx";
 import { MessageGroup } from "#/components/ui/message.tsx";
-import type { InboxMessage } from "#/organization/inbox.ts";
+import type { ConversationSummary, InboxMessage } from "#/organization/inbox.ts";
 import type { QueuedReopen } from "#/organization/late-replies.ts";
 import type { ShownLateReply, WithdrawnReply } from "#/organization/late-replies-shown.ts";
 import type { ShownOptOut } from "#/organization/opt-out-holds.ts";
@@ -44,6 +44,8 @@ import { LateReplyMessage } from "#/routes/_app/conversaciones/-late-replies.tsx
 // at is ringed, and its run scrolled to: the scroller tracks only its
 // content's direct children, so a run is one item.
 
+type Patient = ConversationSummary["patients"][number];
+
 export function ConversationChat(props: {
   conversationId: string;
   messages: InboxMessage[];
@@ -51,6 +53,8 @@ export function ConversationChat(props: {
   lateReplies: ShownLateReply[];
   withdrawnReplies: WithdrawnReply[];
   optOuts: ShownOptOut[];
+  /** The patients the header names, whom an opt-out of theirs need not name again. */
+  patients: Patient[];
   /** The message a link pointed at, such as an opt-out's notification. */
   highlighted?: string;
   /** What sits under the chat, in the card's footer: the reply's box, told how to show a reply that went. */
@@ -72,6 +76,7 @@ export function ConversationChat(props: {
     conversationId: props.conversationId,
     now,
     optOuts: props.optOuts,
+    patients: props.patients,
     highlighted: props.highlighted,
   };
   return (
@@ -203,6 +208,7 @@ function ChatRowItem({
   conversationId: string;
   now: number;
   optOuts: ShownOptOut[];
+  patients: Patient[];
   highlighted: string | undefined;
 }) {
   if (row.kind === "withdrawn") {
@@ -257,6 +263,7 @@ function ChatRunItem({
   conversationId: string;
   now: number;
   optOuts: ShownOptOut[];
+  patients: Patient[];
   highlighted: string | undefined;
 }) {
   if (item.kind === "lateReply") {

@@ -6,15 +6,17 @@ import { Spinner } from "#/components/ui/spinner.tsx";
 import { formatDateTime } from "#/lib/dates.ts";
 import { practiceTimeZone } from "#/lib/dates.ts";
 import { useRefresh } from "#/hooks/use-refresh.ts";
+import type { ConversationSummary } from "#/organization/inbox.ts";
 import type { ShownOptOut } from "#/organization/opt-out-holds.ts";
 import { submitOptOutDecision } from "#/server/patients.functions.ts";
 
+import { namedByHeader } from "#/routes/_app/conversaciones/-labels.ts";
 import { useInboxAction } from "#/routes/_app/conversaciones/-messages.tsx";
 
 // An opt-out decided where it was said (docs/domain/patients.md § WhatsApp
 // consent): under the patient's reply that looked like one, a `warning` alert
-// as wide as the chat for each patient it held, named only when the number
-// holds several, with turning their WhatsApp consent off or keeping it, for
+// as wide as the chat for each patient it held, named unless the header names
+// that patient alone, with turning their WhatsApp consent off or keeping it, for
 // whoever reads the conversation, since every reader may change consent. Once
 // decided, here or on the patient's record, the alert is a muted line saying
 // who decided what, and when.
@@ -29,7 +31,14 @@ const refusals = {
 };
 
 /** The opt-out's rows under the patient's message: the held patients' to decide, then the decided lines. */
-export function OptOutRows({ optOuts }: { optOuts: ShownOptOut[] }) {
+export function OptOutRows({
+  optOuts,
+  patients,
+}: {
+  optOuts: ShownOptOut[];
+  /** The patients the conversation's header names. */
+  patients: ConversationSummary["patients"];
+}) {
   const refresh = useRefresh();
   const action = useInboxAction(refusals);
   // The button saving, which shows the spinner while every button waits.
@@ -64,7 +73,11 @@ export function OptOutRows({ optOuts }: { optOuts: ShownOptOut[] }) {
     <>
       {pending.map((one) => (
         <Alert key={one.patient.id} variant="warning" className="w-full">
-          <AlertTitle>{heldTitle(one, optOuts)}</AlertTitle>
+          <AlertTitle>
+            {namedByHeader({ patients }, one.patient.id)
+              ? "Parece un pedido de baja"
+              : `Parece un pedido de baja de ${one.patient.name}`}
+          </AlertTitle>
           <AlertDescription>Sus recordatorios y avisos esperan hasta que decidas.</AlertDescription>
           <AlertAction>
             {button(one, false, "Dejar de enviar")}
@@ -76,22 +89,12 @@ export function OptOutRows({ optOuts }: { optOuts: ShownOptOut[] }) {
         (one) =>
           one.decision && (
             <p key={one.patient.id} className="text-muted-foreground text-xs">
-              {`${one.decision.by} decidió ${one.decision.kept ? "seguir enviando" : "dejar de enviar"}${optOuts.length > 1 ? ` a ${one.patient.name}` : ""} · ${formatDateTime(one.decision.at, practiceTimeZone)}`}
+              {`${one.decision.by} decidió ${one.decision.kept ? "seguir enviando" : "dejar de enviar"}${namedByHeader({ patients }, one.patient.id) ? "" : ` a ${one.patient.name}`} · ${formatDateTime(one.decision.at, practiceTimeZone)}`}
             </p>
           ),
       )}
     </>
   );
-}
-
-/**
- * What the alert says it looks like: the patient goes unnamed, as the
- * conversation's header names them, unless the number holds more than one.
- */
-function heldTitle(one: ShownOptOut, optOuts: ShownOptOut[]) {
-  return optOuts.length > 1
-    ? `Parece un pedido de baja de ${one.patient.name}`
-    : "Parece un pedido de baja";
 }
 
 /** One of the two decisions, with the spinner while it saves. */

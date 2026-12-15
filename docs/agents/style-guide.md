@@ -476,7 +476,7 @@ The pages that are only their form show one problem in an `ErrorAlert`: `/ingres
   has not gone yet shows where the patient will get it, in an `outline` bubble with the clock: a
   queued template, a reply waiting for the patient. What the patient never reads, such as a late
   reply's hint, sits under the bubble, outside it; an opt-out's decision is a `warning` alert as wide
-  as the chat, unnamed unless the number holds several patients. A withdrawn reply stays where it
+  as the chat, unnamed when the header names that patient alone. A withdrawn reply stays where it
   was as an `outline` bubble, `Respuesta retirada` with the `ban` icon and its writer's footer.
 - **The chat scrolls inside its card with no scrollbar**, fading at an edge with more past it as
   the sidebar does, with the day of the first message in view floating at its top, on a

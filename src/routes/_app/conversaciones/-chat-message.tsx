@@ -6,7 +6,7 @@ import { Bubble, BubbleContent, BubbleReactions } from "#/components/ui/bubble.t
 import { Message, MessageContent, MessageFooter } from "#/components/ui/message.tsx";
 import { WhatsappStatus } from "#/components/whatsapp-status.tsx";
 import type { ShownStatus } from "#/components/whatsapp-status.tsx";
-import type { InboxMessage } from "#/organization/inbox.ts";
+import type { ConversationSummary, InboxMessage } from "#/organization/inbox.ts";
 import type { ShownOptOut } from "#/organization/opt-out-holds.ts";
 
 import { clinicSender, messageText } from "#/routes/_app/conversaciones/-labels.ts";
@@ -159,6 +159,7 @@ export function InboxChatMessage(props: {
   conversationId: string;
   now: number;
   optOuts: ShownOptOut[];
+  patients: ConversationSummary["patients"];
   highlighted: string | undefined;
   footer: RunFooter | undefined;
 }) {
@@ -172,7 +173,7 @@ export function InboxChatMessage(props: {
       reaction={message.reaction}
       footer={props.footer}
       edited={message.edited && !message.deleted}
-      under={under.length > 0 && <OptOutRows optOuts={under} />}
+      under={under.length > 0 && <OptOutRows optOuts={under} patients={props.patients} />}
     >
       {messageText(message)}
       {media && (

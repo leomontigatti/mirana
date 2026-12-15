@@ -159,6 +159,14 @@ export function registeredName(conversation: Pick<ConversationSummary, "patients
     : null;
 }
 
+/** Whether the conversation's header names patient `patientId` alone, so what concerns them need not. */
+export function namedByHeader(
+  conversation: Pick<ConversationSummary, "patients">,
+  patientId: string,
+) {
+  return conversation.patients.length === 1 && conversation.patients[0]?.id === patientId;
+}
+
 /** The number a conversation is with, or what names a user Meta gave no number of. */
 export function numberName(conversation: Pick<ConversationSummary, "phone" | "username">) {
   if (conversation.phone !== null) {

@@ -9,6 +9,7 @@ import {
   messageClock,
   clinicSender,
   messageText,
+  namedByHeader,
   registeredName,
 } from "#/routes/_app/conversaciones/-labels.ts";
 
@@ -40,6 +41,20 @@ describe("who a conversation is with", () => {
   it("names no one in the list's contact when the number stands for no patient", () => {
     expect(registeredName({ patients: [] })).toBeNull();
     expect(registeredName({ patients: [{ id: "1", name: "Martina Paz" }] })).toBe("Martina Paz");
+  });
+});
+
+describe("an opt-out's patient, in the chat", () => {
+  const martina = { id: "1", name: "Martina Paz" };
+  const bruno = { id: "2", name: "Bruno Paz" };
+
+  it("goes unnamed when the header names that patient alone", () => {
+    expect(namedByHeader({ patients: [martina] }, martina.id)).toBe(true);
+  });
+
+  it("is named when the header names others too, even with only them held", () => {
+    expect(namedByHeader({ patients: [martina, bruno] }, martina.id)).toBe(false);
+    expect(namedByHeader({ patients: [bruno] }, martina.id)).toBe(false);
   });
 });
 

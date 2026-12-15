@@ -126,6 +126,7 @@ function ConversationPage() {
         lateReplies={lateReplies}
         withdrawnReplies={withdrawnReplies}
         optOuts={optOuts}
+        patients={conversation.patients}
         highlighted={mensaje}
         footer={(showNewest) => (
           // Keyed, so a draft never follows a navigation to another conversation.
