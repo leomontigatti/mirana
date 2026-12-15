@@ -243,7 +243,7 @@ describe("a held reply", () => {
   it("is not kept once its handoff is closed without a reply", async () => {
     const [held] = await openHandoffs(world.juan.caller);
 
-    expectOk(await world.organization.closeHandoff(world.juan.caller, { handoffId: held!.id }));
+    expectOk(await world.organization.resolveHandoff(world.juan.caller, { handoffId: held!.id }));
 
     expect(await heldRepliesStored()).toEqual([null]);
   });

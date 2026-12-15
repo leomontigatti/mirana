@@ -910,7 +910,7 @@ describe("a handoff to reception while a member holds the conversation (#597)", 
     await handedOff(true);
     await failed("Hola, te escucho.");
     const [theirs] = await openHandoffs();
-    expectOk(await world.organization.closeHandoff(world.juan.caller, { handoffId: theirs!.id }));
+    expectOk(await world.organization.resolveHandoff(world.juan.caller, { handoffId: theirs!.id }));
     expectOk(await takeOver(world.receptionist));
     expectOk(await reply(world.receptionist, "¿Algo más?"));
     expectOk(await giveBack());

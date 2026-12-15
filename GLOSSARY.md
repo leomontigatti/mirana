@@ -250,8 +250,8 @@ health question about what they treat, or an emergency (marked ui: `Clínica`);
 otherwise to reception, which directs any other health question and can pass a
 handoff to the practitioner (ui: `Pasar al profesional`). The assistant leaves its topic to that
 person and keeps answering the rest. It is open until a person's reply reaches the
-patient or a person closes it.
-_Avoid_: escalation, transfer, takeover
+patient or a person marks it resolved (ui: `Marcar como resuelta`).
+_Avoid_: escalation, transfer, takeover; "cerrar" for resolving one, which reads as closing the conversation
 
 **`heldReply`** — ui: "Respuesta retenida"
 A reply of the `assistant` that a check kept from the patient. The clinical check holds

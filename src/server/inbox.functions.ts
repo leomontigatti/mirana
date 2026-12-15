@@ -37,10 +37,10 @@ export const getOpenHandoffs = createServerFn({ method: "GET" })
     withOrganization((organization, caller) => organization.listOpenHandoffs(caller, data)),
   );
 
-export const closeHandoff = createServerFn({ method: "POST" })
+export const resolveHandoff = createServerFn({ method: "POST" })
   .validator((data: HandoffReference) => data)
   .handler(({ data }) =>
-    withOrganization((organization, caller) => organization.closeHandoff(caller, data)),
+    withOrganization((organization, caller) => organization.resolveHandoff(caller, data)),
   );
 
 export const dropHeldReply = createServerFn({ method: "POST" })

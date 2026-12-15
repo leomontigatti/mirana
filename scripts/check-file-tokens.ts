@@ -26,10 +26,7 @@ const exemptFilePattern = /\.test\.tsx?$|\.d\.ts$|\.gen\.ts$|^src\/components\/u
 // landed: each is held at that size until a split takes it under, and its entry
 // then goes, so the list only shrinks.
 export const maxDocBytes = 20_000;
-export const oversizedDocAllowance = new Map([
-  ["docs/agents/style-guide.md", 48_569],
-  ["docs/agents/verification.md", 49_098],
-]);
+export const oversizedDocAllowance = new Map([["docs/agents/style-guide.md", 48_569]]);
 
 export type DocSizeReport = {
   oversized: DocSizeViolation[];

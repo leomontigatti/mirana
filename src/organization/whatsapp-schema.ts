@@ -350,7 +350,7 @@ export const inboxSettings = sqliteTable(
 
 /**
  * A conversation the assistant handed to a person (`src/lib/handoffs.ts`):
- * open until a person's reply reaches the patient, or a person closes it
+ * open until a person's reply reaches the patient, or a person resolves it
  * without one. A handoff to the practitioner goes to practitioners who keep
  * clinical records, and only they answer it; anyone who reads the
  * conversation reads its words.
@@ -369,7 +369,7 @@ export const handoff = sqliteTable(
     appointmentId: text("appointment_id").references(() => appointment.id),
     state: text("state", { enum: handoffStates }).notNull().default("open"),
     closedAt: instant("closed_at"),
-    /** The member who closed it without a reply. */
+    /** The member who resolved it without a reply. */
     closedBy: text("closed_by").references(() => member.userId),
     /** The person's reply that closed it, which reopens it if Meta reports it failed. */
     answeredBy: text("answered_by").references(() => whatsappMessage.id),

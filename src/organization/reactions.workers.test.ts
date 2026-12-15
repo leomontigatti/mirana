@@ -421,7 +421,9 @@ describe("the patient's reactions", () => {
     const alarm = runDurableObjectAlarm(world.organization);
     await scriptedModel.turnsStarted(world.organization, turns + 1);
 
-    expectOk(await world.organization.closeHandoff(world.receptionist, { handoffId: handoff!.id }));
+    expectOk(
+      await world.organization.resolveHandoff(world.receptionist, { handoffId: handoff!.id }),
+    );
     release();
     await alarm;
 

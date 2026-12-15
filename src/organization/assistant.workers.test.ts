@@ -963,7 +963,7 @@ describe("a message the model could not read", () => {
     await afterTheWait();
     const [handedOff] = await openHandoffs();
     expectOk(
-      await world.organization.closeHandoff(world.receptionist, { handoffId: handedOff!.id }),
+      await world.organization.resolveHandoff(world.receptionist, { handoffId: handedOff!.id }),
     );
 
     await patientWrites("ok gracias");
@@ -983,7 +983,7 @@ describe("a message the model could not read", () => {
     await afterTheWait();
     const [photoHandoff] = await openHandoffs();
     expectOk(
-      await world.organization.closeHandoff(world.receptionist, { handoffId: photoHandoff!.id }),
+      await world.organization.resolveHandoff(world.receptionist, { handoffId: photoHandoff!.id }),
     );
 
     await runAlarmsUntil(Date.now() + 24 * hourMs);
@@ -1021,7 +1021,7 @@ describe("a message the model could not read", () => {
     await scriptedModel.turnsStarted(world.organization, 2);
 
     expectOk(
-      await world.organization.closeHandoff(world.receptionist, { handoffId: photoHandoff!.id }),
+      await world.organization.resolveHandoff(world.receptionist, { handoffId: photoHandoff!.id }),
     );
     release();
     await alarm;
