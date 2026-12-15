@@ -6,6 +6,7 @@ import {
   formatDayHeading,
   formatDayHeadingWithYear,
   formatTime,
+  formatWeekday,
 } from "#/lib/dates.ts";
 import type { MediaKind, MessageMedia } from "#/lib/message-media.ts";
 import { practiceTimeZone } from "#/lib/dates.ts";
@@ -41,7 +42,11 @@ function dayOf(at: number) {
   return format(at, "yyyy-MM-dd", inOffices);
 }
 
-/** The chat's separator for the day of `at`: `Hoy`, `Ayer`, or `Martes 10 de noviembre`, with its year when not this one's. */
+/**
+ * The chat's separator for the day of `at`: `Hoy`, `Ayer`, the weekday within
+ * the last week (`Jueves`), or `Martes 10 de noviembre`, with its year when not
+ * this one's.
+ */
 export function dayLabel(at: number, now: number) {
   const day = dayOf(at);
   if (day === dayOf(now)) {
@@ -49,6 +54,10 @@ export function dayLabel(at: number, now: number) {
   }
   if (day === dayOf(subDays(now, 1, inOffices).getTime())) {
     return "Ayer";
+  }
+  // Seven days back is today's weekday again, so it takes its date.
+  if ([2, 3, 4, 5, 6].some((back) => day === dayOf(subDays(now, back, inOffices).getTime()))) {
+    return formatWeekday(at, practiceTimeZone);
   }
   const sameYear = day.slice(0, 4) === dayOf(now).slice(0, 4);
   return sameYear
@@ -141,6 +150,24 @@ export function registeredName(conversation: Pick<ConversationSummary, "patients
   return conversation.patients.length > 0
     ? conversation.patients.map((patient) => patient.name).join(", ")
     : null;
+}
+
+/**
+ * What the patient's avatar in the chat shows: the first letters of the first
+ * two words of their name, or none when the number stands for no patient, or
+ * for several, whose messages no one name answers for.
+ */
+export function patientInitials(conversation: Pick<ConversationSummary, "patients">) {
+  const [only, ...others] = conversation.patients;
+  if (!only || others.length > 0) {
+    return null;
+  }
+  return only.name
+    .split(/\s+/)
+    .filter((word) => word !== "")
+    .slice(0, 2)
+    .map((word) => word.charAt(0).toUpperCase())
+    .join("");
 }
 
 /** The number a conversation is with, or what names a user Meta gave no number of. */

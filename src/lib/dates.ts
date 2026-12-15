@@ -37,6 +37,11 @@ export function formatDayHeading(instant: Instant, timeZone: string): string {
   return capitalized(formatDay(instant, timeZone));
 }
 
+/** `Jueves`, a day the reader places within the week. */
+export function formatWeekday(instant: Instant, timeZone: string): string {
+  return capitalized(format(instant, "EEEE", inZone(timeZone)));
+}
+
 export function formatDayHeadingWithYear(instant: Instant, timeZone: string): string {
   return capitalized(format(instant, "EEEE d 'de' MMMM 'de' yyyy", inZone(timeZone)));
 }

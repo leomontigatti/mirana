@@ -171,7 +171,7 @@ function ReplyForm(props: {
     <form
       method="post"
       noValidate
-      className="flex flex-col gap-3"
+      className="flex w-full flex-col gap-3"
       onSubmit={(event) => void submit(event)}
     >
       <Field>

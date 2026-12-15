@@ -61,7 +61,7 @@ test("a patient's message shows in another member's open inbox and open conversa
   const admin = await pageAs(browser, "admin");
   await visit(admin, "/conversaciones");
   await admin.getByRole("link", { name: new RegExp(lastDigits, "u") }).click();
-  const chat = admin.getByRole("group", { name: "Mensajes" });
+  const chat = admin.getByRole("region", { name: "Mensajes" });
   await expect(chat).toContainText(firstText);
 
   await patientWrites(request, secondText);

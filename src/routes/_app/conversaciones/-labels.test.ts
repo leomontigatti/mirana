@@ -6,6 +6,7 @@ import {
   dayLabel,
   holdLabel,
   mediaAction,
+  patientInitials,
   messageClock,
   messageSender,
   messageText,
@@ -40,6 +41,26 @@ describe("who a conversation is with", () => {
   it("names no one in the list's contact when the number stands for no patient", () => {
     expect(registeredName({ patients: [] })).toBeNull();
     expect(registeredName({ patients: [{ id: "1", name: "Martina Paz" }] })).toBe("Martina Paz");
+  });
+});
+
+describe("the patient's avatar", () => {
+  it("shows the first letters of the first two words of the patient's name, capitalised", () => {
+    expect(patientInitials({ patients: [{ id: "1", name: "Marta Quiroga" }] })).toBe("MQ");
+    expect(patientInitials({ patients: [{ id: "1", name: " ángela  de la Torre" }] })).toBe("ÁD");
+    expect(patientInitials({ patients: [{ id: "1", name: "Bruno" }] })).toBe("B");
+  });
+
+  it("shows none when the number stands for no patient, or for several", () => {
+    expect(patientInitials({ patients: [] })).toBeNull();
+    expect(
+      patientInitials({
+        patients: [
+          { id: "1", name: "Martina Paz" },
+          { id: "2", name: "Bruno Paz" },
+        ],
+      }),
+    ).toBeNull();
   });
 });
 
@@ -242,9 +263,15 @@ describe("the chat's days", () => {
   // Noon in Buenos Aires, where every office starts.
   const now = Date.parse("2026-11-10T15:00:00Z");
 
-  it("names today and yesterday, and any other day by its weekday and date", () => {
+  it("names today and yesterday, and a day a week back or more by its weekday and date", () => {
     expect(dayLabel(Date.parse("2026-11-10T12:00:00Z"), now)).toBe("Hoy");
     expect(dayLabel(Date.parse("2026-11-09T12:00:00Z"), now)).toBe("Ayer");
+    expect(dayLabel(Date.parse("2026-11-03T12:00:00Z"), now)).toBe("Martes 3 de noviembre");
+  });
+
+  it("names a day of the last week by its weekday alone, and one a week back by its date, since today has its weekday", () => {
+    expect(dayLabel(Date.parse("2026-11-08T12:00:00Z"), now)).toBe("Domingo");
+    expect(dayLabel(Date.parse("2026-11-04T12:00:00Z"), now)).toBe("Miércoles");
     expect(dayLabel(Date.parse("2026-11-03T12:00:00Z"), now)).toBe("Martes 3 de noviembre");
   });
 

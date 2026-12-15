@@ -162,11 +162,11 @@ Motion says where something came from and that something changed; it never decor
 duration is a step of shadcn's scale, on Tailwind's easings and `tw-animate-css`'s enter and exit
 (`ui/motion-tokens`), except a toast's, which keeps the swipe and stack motion shadcn ships with it:
 
-| Duration | For                                                               |
-| -------- | ----------------------------------------------------------------- |
-| 100ms    | What opens: a menu, a select, a popover, a dialog                 |
-| 150ms    | A hover, a press, a focus, a sheet's overlay (Tailwind's default) |
-| 200ms    | What slides: a sheet, the sidebar                                 |
+| Duration | For                                                                |
+| -------- | ------------------------------------------------------------------ |
+| 100ms    | What opens: a menu, a select, a popover, a dialog                  |
+| 150ms    | A hover, a press, a focus, a sheet's overlay (Tailwind's default)  |
+| 200ms    | What slides: a sheet, the sidebar, the chat's scroll-to-end button |
 
 - **What opens zooms in from what opened it and fades**; what closes fades. A folder opens at once.
   Nothing else moves: rows, counts
@@ -455,20 +455,26 @@ The pages that are only their form show one problem in an `ErrorAlert`: `/ingres
 
 ## WhatsApp messages
 
-- **A message the patient reads is a `WhatsappBubble` in a `WhatsappChat`**
+- **A message the patient will read is a `WhatsappBubble` in a `WhatsappChat`**
   (`src/components/whatsapp-bubble.tsx`), with its line breaks kept: the template preview and its
-  versions. A screen that shows what a patient will get, or got, uses them rather than plain
-  text. The bubbles use WhatsApp's own light-theme colours, so the screen looks like the patient's
-  phone: the clinic's in its outgoing green (`whatsapp-outgoing`) with the app's foreground text,
-  the patient's white, on the sidebar's grey.
-- **A conversation reads as the chat**: the patient's messages in `PatientBubble`s on one side, the
-  clinic's (templates, the assistant's, staff replies) in `WhatsappBubble`s on the other, oldest
-  first, under a `WhatsappDay` where the day changes (`Hoy`, `Ayer`, `Martes 10 de noviembre`). A
-  clinic bubble names its `author`; every bubble's `footer` holds its time alone (`17:31`) and its
-  status as WhatsApp's ticks, `WhatsappStatus` (`src/components/whatsapp-status.tsx`), named by
-  its label and in a tooltip. What has not gone yet shows where the patient will get it, `pending`
-  with the clock: a queued template, a reply waiting for the patient. What the patient never
-  reads, such as a late reply's hint, sits beside the bubble, outside it.
+  versions, and the assistant's test chat. The bubbles use WhatsApp's own light-theme colours, so
+  the screen looks like the patient's phone: the clinic's in its outgoing green
+  (`whatsapp-outgoing`) with the app's foreground text, the patient's white, on the sidebar's grey.
+- **A conversation reads as a chat on shadcn's `message`, `bubble` and `message-scroller`**
+  (`-chat.tsx`, Leo's pick in [#605](https://github.com/leomontigatti/mirana/issues/605#issuecomment-7714976246)):
+  oldest first, the patient's on the left in a `muted` bubble, the clinic's (templates, the
+  assistant's, staff replies) on the right in the `default` one, opening at the newest message. A
+  run of one sender's messages is a `MessageGroup`: a member, the phone or a template names it
+  above its first message (the patient and the assistant do not), and its avatar sits by its last
+  (the patient's initials, `user`, `smartphone`, `bot`). Each message closes with its time alone
+  (`17:31`) and its status as WhatsApp's ticks, `WhatsappStatus`, named by its label and in a
+  tooltip. A day's separator says `Hoy`, `Ayer`, the weekday within the week, else the date. What
+  has not gone yet shows where the patient will get it, in an `outline` bubble with the clock: a
+  queued template, a reply waiting for the patient. What the patient never reads, such as a late
+  reply's hint or an opt-out's decision, sits under the bubble, outside it.
+- **The chat scrolls inside its card with no scrollbar**, fading at an edge with more past it as
+  the sidebar does, with the day of the first message in view floating at its top. The card
+  grows into what the screen leaves it: the page bounds it, not a `calc` of the chrome.
 - **A patient's media opens from its bubble**: under the words (`Foto`, `Archivo: estudio.pdf`,
   a voice note's transcript), an `outline` `sm` button names what it does: `Ver foto` and
   `Ver video` open a dialog over the chat, `Abrir archivo` a new tab, `Escuchar` a player in

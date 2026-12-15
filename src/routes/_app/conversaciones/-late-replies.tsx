@@ -1,15 +1,15 @@
-import { cn } from "cn";
 import { useState } from "react";
 
 import { ConfirmDialog } from "#/components/confirm-dialog.tsx";
 import { Button } from "#/components/ui/button.tsx";
 import { Spinner } from "#/components/ui/spinner.tsx";
-import { WhatsappBubble } from "#/components/whatsapp-bubble.tsx";
 import { WhatsappStatus } from "#/components/whatsapp-status.tsx";
 import type { ShownStatus } from "#/components/whatsapp-status.tsx";
 import type { ShownLateReply } from "#/organization/late-replies-shown.ts";
 import { withdrawLateReply } from "#/server/inbox.functions.ts";
 
+import { ChatMessage } from "#/routes/_app/conversaciones/-chat-message.tsx";
+import type { RunPlace } from "#/routes/_app/conversaciones/-chat-message.tsx";
 import { messageClock } from "#/routes/_app/conversaciones/-labels.ts";
 import { useInboxAction } from "#/routes/_app/conversaciones/-messages.tsx";
 
@@ -43,31 +43,34 @@ const withdrawRefusals = {
 };
 
 /**
- * The reply as the patient will read it, on the clinic's side: muted with a
- * clock while it waits, as WhatsApp shows a message not sent yet, with what
- * it waits for under it.
+ * The reply as the patient will read it, on the clinic's side: in an outline
+ * bubble with a clock while it waits, as a message not sent yet, with what it
+ * waits for under it.
  */
-export function LateReplyBubble({ reply }: { reply: ShownLateReply }) {
+export function LateReplyMessage({ reply, place }: { reply: ShownLateReply; place: RunPlace }) {
   const waiting = reply.state === "waiting";
   return (
-    <div className="flex max-w-md flex-col items-end gap-1 self-end">
-      <WhatsappBubble
-        author={reply.writer}
-        pending={waiting}
-        footer={
-          <>
-            {messageClock(reply.writtenAt)}
-            <WhatsappStatus status={lateReplyStatuses[reply.state]} />
-          </>
-        }
-      >
-        <span className={cn(reply.text === null && "text-muted-foreground italic")}>
-          {reply.text ?? "Hay una respuesta clínica. Solo la leen los profesionales."}
-        </span>
-      </WhatsappBubble>
-      <p className="text-muted-foreground text-right text-xs">{lateReplyHints[reply.state]}</p>
-      {reply.mine && waiting && <WithdrawButton lateReplyId={reply.id} />}
-    </div>
+    <ChatMessage
+      outgoing
+      sender={reply.writer}
+      avatar="member"
+      place={place}
+      pending={waiting}
+      footer={
+        <>
+          {messageClock(reply.writtenAt)}
+          <WhatsappStatus status={lateReplyStatuses[reply.state]} />
+        </>
+      }
+      under={
+        <>
+          <p className="text-muted-foreground text-xs">{lateReplyHints[reply.state]}</p>
+          {reply.mine && waiting && <WithdrawButton lateReplyId={reply.id} />}
+        </>
+      }
+    >
+      {reply.text}
+    </ChatMessage>
   );
 }
 

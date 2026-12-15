@@ -1,0 +1,166 @@
+import { describe, expect, it } from "vite-plus/test";
+
+import type { InboxMessage } from "#/organization/inbox.ts";
+
+import {
+  chatDays,
+  chatItems,
+  chatRows,
+  floatingDay,
+  runHolding,
+} from "#/routes/_app/conversaciones/-chat-items.ts";
+import type { ChatItem } from "#/routes/_app/conversaciones/-chat-items.ts";
+
+function message(id: string, sentAt: number, from: Partial<InboxMessage> = {}): ChatItem {
+  return {
+    kind: "message",
+    at: sentAt,
+    message: {
+      id,
+      direction: "outgoing",
+      sentAt,
+      type: "text",
+      text: id,
+      status: "read",
+      judgement: null,
+      sentBy: null,
+      fromPhone: false,
+      edited: false,
+      deleted: false,
+      media: null,
+      reaction: null,
+      ...from,
+    },
+  };
+}
+
+const patient = { direction: "incoming", status: null } as const;
+
+/** Each row as the ids it holds: a run's items, or a withdrawn reply's line. */
+function shape(items: ChatItem[]) {
+  return chatRows(items).map((row) =>
+    row.kind === "run" ? row.items.map((item) => itemId(item)) : `line ${row.item.reply.id}`,
+  );
+}
+
+function itemId(item: ChatItem) {
+  if (item.kind === "message") {
+    return item.message.id;
+  }
+  return item.kind === "reopen" ? item.reopen.id : item.reply.id;
+}
+
+describe("the chat's runs", () => {
+  it("keeps a sender's messages in one run and starts another where the sender changes", () => {
+    expect(
+      shape([
+        message("a", 1, patient),
+        message("b", 2, patient),
+        message("c", 3),
+        message("d", 4, patient),
+      ]),
+    ).toEqual([["a", "b"], ["c"], ["d"]]);
+  });
+
+  it("tells apart each member, the practice's phone, a template and the assistant", () => {
+    expect(
+      shape([
+        message("assistant", 1),
+        message("rita", 2, { sentBy: "Rita Prueba" }),
+        message("juan", 3, { sentBy: "Juan Prueba" }),
+        message("phone", 4, { fromPhone: true }),
+        message("template", 5, { type: "template" }),
+      ]),
+    ).toEqual([["assistant"], ["rita"], ["juan"], ["phone"], ["template"]]);
+  });
+
+  it("puts a waiting reply in its writer's run, and the queued reopen template in a template's", () => {
+    const sent = message("sent", 1, { sentBy: "Rita Prueba" });
+    const late: ChatItem = {
+      kind: "lateReply",
+      at: 2,
+      reply: {
+        id: "late",
+        writer: "Rita Prueba",
+        writtenAt: 2,
+        state: "waiting",
+        mine: true,
+        text: "Te esperamos",
+      },
+    };
+    const reopen: ChatItem = {
+      kind: "reopen",
+      at: 2,
+      reopen: { id: "reopen", queuedAt: 2, text: "Hola" },
+    };
+
+    expect(shape([sent, late])).toEqual([["sent", "late"]]);
+    expect(shape([sent, reopen, late])).toEqual([["sent"], ["reopen"], ["late"]]);
+  });
+
+  it("breaks a run at a withdrawn reply's line", () => {
+    expect(
+      shape([
+        message("before", 1, { sentBy: "Rita Prueba" }),
+        { kind: "withdrawn", at: 2, reply: { id: "gone", writer: "Rita Prueba", withdrawnAt: 2 } },
+        message("after", 3, { sentBy: "Rita Prueba" }),
+      ]),
+    ).toEqual([["before"], "line gone", ["after"]]);
+  });
+});
+
+describe("what the chat shows, in order", () => {
+  it("puts the reopen template before the reply queued with it at the same moment", () => {
+    const items = chatItems({
+      messages: [],
+      queuedReopen: { id: "reopen", queuedAt: 5, text: "Hola" },
+      lateReplies: [
+        {
+          id: "late",
+          writer: "Rita Prueba",
+          writtenAt: 5,
+          state: "waiting",
+          mine: false,
+          text: "Te esperamos",
+        },
+      ],
+      withdrawnReplies: [],
+    });
+
+    expect(items.map((item) => item.kind)).toEqual(["reopen", "lateReply"]);
+  });
+});
+
+describe("the run a link points into", () => {
+  it("names the run holding the message, by its first item", () => {
+    const rows = chatRows([
+      message("a", 1, patient),
+      message("b", 2),
+      message("c", 3),
+      message("d", 4, patient),
+    ]);
+
+    expect(runHolding(rows, "c")).toBe("message-b");
+    expect(runHolding(rows, "missing")).toBeNull();
+  });
+});
+
+describe("the day floating over the chat", () => {
+  // Noon in Buenos Aires.
+  const now = Date.parse("2026-11-10T15:00:00Z");
+
+  it("names the day of the first run in view, not of a later one", () => {
+    const days = chatDays(
+      [
+        message("yesterday", Date.parse("2026-11-09T15:00:00Z"), patient),
+        message("today", Date.parse("2026-11-10T13:00:00Z"), patient),
+        message("reply", Date.parse("2026-11-10T14:00:00Z")),
+      ],
+      now,
+    );
+
+    expect(floatingDay(days, ["message-yesterday", "message-today"])).toBe("Ayer");
+    expect(floatingDay(days, ["message-today", "message-reply"])).toBe("Hoy");
+    expect(floatingDay(days, [])).toBeNull();
+  });
+});

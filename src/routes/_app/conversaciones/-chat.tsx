@@ -1,43 +1,47 @@
-import { Fragment, useState } from "react";
+import { useCallback, useState } from "react";
+import type { ReactNode } from "react";
 
+import { Card, CardFooter } from "#/components/ui/card.tsx";
 import {
-  PatientBubble,
-  WhatsappBubble,
-  WhatsappChat,
-  WhatsappDay,
-} from "#/components/whatsapp-bubble.tsx";
+  MessageScroller,
+  MessageScrollerButton,
+  MessageScrollerContent,
+  MessageScrollerItem,
+  MessageScrollerProvider,
+  MessageScrollerViewport,
+  useMessageScroller,
+  useMessageScrollerScrollable,
+  useMessageScrollerVisibility,
+} from "#/components/ui/message-scroller.tsx";
+import { MessageGroup } from "#/components/ui/message.tsx";
 import { WhatsappStatus } from "#/components/whatsapp-status.tsx";
-import { formatDateTime } from "#/lib/dates.ts";
-import { practiceTimeZone } from "#/lib/dates.ts";
+import { formatDateTime, practiceTimeZone } from "#/lib/dates.ts";
 import type { InboxMessage } from "#/organization/inbox.ts";
 import type { QueuedReopen } from "#/organization/late-replies.ts";
 import type { ShownLateReply, WithdrawnReply } from "#/organization/late-replies-shown.ts";
 import type { ShownOptOut } from "#/organization/opt-out-holds.ts";
 
 import {
-  byDay,
-  messageClock,
-  messageSender,
-  messageText,
-} from "#/routes/_app/conversaciones/-labels.ts";
-import { LateReplyBubble } from "#/routes/_app/conversaciones/-late-replies.tsx";
-import { MessageMediaControl } from "#/routes/_app/conversaciones/-media.tsx";
-import { MessageStatus } from "#/routes/_app/conversaciones/-messages.tsx";
-import { OptOutRows } from "#/routes/_app/conversaciones/-opt-outs.tsx";
+  chatDays,
+  chatItems,
+  floatingDay,
+  itemKey,
+  runHolding,
+} from "#/routes/_app/conversaciones/-chat-items.ts";
+import type { ChatItem, ChatRow } from "#/routes/_app/conversaciones/-chat-items.ts";
+import { ChatMessage, InboxChatMessage } from "#/routes/_app/conversaciones/-chat-message.tsx";
+import type { RunPlace } from "#/routes/_app/conversaciones/-chat-message.tsx";
+import { messageClock } from "#/routes/_app/conversaciones/-labels.ts";
+import { LateReplyMessage } from "#/routes/_app/conversaciones/-late-replies.tsx";
 
-// The conversation as the patient's phone shows it, by day, oldest first:
-// the messages, and what has not gone yet where it was written, the reopen
-// template before the replies that wait behind it; where a waiting reply
-// was withdrawn, a muted line saying who withdrew it, without its words; and
-// under a reply that looked like an opt-out, its decision (`-opt-outs.tsx`);
-// on a message the patient reacted to, the reaction (`inbox.ts`).
-// The message a link points at is marked out and scrolled to.
-
-type ChatItem =
-  | { kind: "message"; at: number; message: InboxMessage }
-  | { kind: "reopen"; at: number; reopen: QueuedReopen }
-  | { kind: "lateReply"; at: number; reply: ShownLateReply }
-  | { kind: "withdrawn"; at: number; reply: WithdrawnReply };
+// The conversation as a chat on shadcn's `message-scroller`, opening at the
+// newest message: by day, oldest first, each run of one sender's items a
+// `MessageGroup` (`-chat-items.ts`, `-chat-message.tsx`), and where a waiting
+// reply was withdrawn, a muted line saying who withdrew it, without its
+// words. It scrolls with no bar, fading at an edge with more past it, and the
+// day of the first run in view floats at its top. The message a link points
+// at is ringed, and its run scrolled to: the scroller tracks only its
+// content's direct children, so a run is one item.
 
 export function ConversationChat(props: {
   conversationId: string;
@@ -46,86 +50,185 @@ export function ConversationChat(props: {
   lateReplies: ShownLateReply[];
   withdrawnReplies: WithdrawnReply[];
   optOuts: ShownOptOut[];
+  /** The patient's initials for their avatar, or `null` for a number with no one patient. */
+  patientInitials: string | null;
   /** The message a link pointed at, such as an opt-out's notification. */
   highlighted?: string;
+  /** What sits under the chat, in the card's footer: the reply's box. */
+  footer: ReactNode;
 }) {
   // The day `Hoy` names, read once: a page left open past midnight keeps its labels until it reloads.
   const [now] = useState(() => Date.now());
-  const items: ChatItem[] = [
-    ...props.messages.map((message) => ({
-      kind: "message" as const,
-      at: message.sentAt,
-      message,
-    })),
-    ...(props.queuedReopen
-      ? [{ kind: "reopen" as const, at: props.queuedReopen.queuedAt, reopen: props.queuedReopen }]
-      : []),
-    ...props.lateReplies.map((reply) => ({
-      kind: "lateReply" as const,
-      at: reply.writtenAt,
-      reply,
-    })),
-    ...props.withdrawnReplies.map((reply) => ({
-      kind: "withdrawn" as const,
-      at: reply.withdrawnAt,
-      reply,
-    })),
-  ];
-  // A stable sort: the reopen template, queued with the first reply behind it, stays before it.
-  items.sort((first, second) => first.at - second.at);
+  const items = chatItems(props);
+  const days = chatDays(items, now);
+  const newest = items.at(-1);
+  const linkedRun =
+    props.highlighted === undefined
+      ? null
+      : runHolding(
+          days.flatMap((day) => day.rows),
+          props.highlighted,
+        );
+  const shown = {
+    conversationId: props.conversationId,
+    now,
+    optOuts: props.optOuts,
+    patientInitials: props.patientInitials,
+    highlighted: props.highlighted,
+  };
   return (
-    <WhatsappChat label="Mensajes">
-      {byDay(items, (item) => item.at, now).map((day, index) => (
-        <Fragment key={`${index}-${day.label}`}>
-          <WhatsappDay>{day.label}</WhatsappDay>
-          {day.items.map((item) => (
-            <ChatBubble
-              key={`${item.kind}-${idOf(item)}`}
-              item={item}
-              conversationId={props.conversationId}
-              now={now}
-              optOuts={props.optOuts}
-              highlighted={props.highlighted}
-            />
-          ))}
-        </Fragment>
-      ))}
-    </WhatsappChat>
+    // The page bounds its height: it grows into what the screen leaves it (`$conversationId.tsx`).
+    <Card className="min-h-96 grow basis-0">
+      <div className="min-h-0 flex-1 overflow-hidden px-4">
+        <MessageScrollerProvider defaultScrollPosition="end" autoScroll>
+          <MessageScroller>
+            <ChatViewport
+              day={(visible) => floatingDay(days, visible)}
+              restorationId={`${props.conversationId}:${newest ? itemKey(newest) : ""}`}
+            >
+              <MessageScrollerContent>
+                {days.map((day, index) => [
+                  <MessageScrollerItem
+                    key={`day-${index}-${day.label}`}
+                    className="flex justify-center"
+                  >
+                    <p className="text-muted-foreground text-xs">{day.label}</p>
+                  </MessageScrollerItem>,
+                  ...day.rows.map((row) => (
+                    <ChatRowItem
+                      key={row.kind === "run" ? row.id : itemKey(row.item)}
+                      row={row}
+                      linked={row.kind === "run" && row.id === linkedRun}
+                      {...shown}
+                    />
+                  )),
+                ])}
+              </MessageScrollerContent>
+            </ChatViewport>
+            <MessageScrollerButton aria-label="Ir al último mensaje" />
+          </MessageScroller>
+        </MessageScrollerProvider>
+      </div>
+      {/* Gone while the footer shows nothing, as the reply's box for whoever does not hold the conversation. */}
+      <CardFooter className="empty:hidden">{props.footer}</CardFooter>
+    </Card>
   );
 }
 
-function idOf(item: ChatItem) {
-  if (item.kind === "message") {
-    return item.message.id;
-  }
-  return item.kind === "reopen" ? item.reopen.id : item.reply.id;
+/** The scroller's viewport, faded at an edge past which messages are hidden, under the day of the first run in view. */
+function ChatViewport(props: {
+  day: (visibleRunIds: string[]) => string | null;
+  /**
+   * What the router's scroll restoration knows the viewport by. After a
+   * refresh it puts an element back where it was before, which would undo
+   * following a new message to the end: naming the viewport by its newest
+   * item, it finds the old one only when nothing new came.
+   */
+  restorationId: string;
+  children: ReactNode;
+}) {
+  const scrollable = useMessageScrollerScrollable();
+  const { visibleMessageIds } = useMessageScrollerVisibility();
+  const day = scrollable.start ? props.day(visibleMessageIds) : null;
+  return (
+    <>
+      <MessageScrollerViewport
+        aria-label="Mensajes"
+        data-scroll-restoration-id={props.restorationId}
+        className="no-scrollbar"
+        data-hidden-above={scrollable.start || undefined}
+        data-hidden-below={scrollable.end || undefined}
+      >
+        {props.children}
+      </MessageScrollerViewport>
+      {day && (
+        <p className="bg-card text-muted-foreground absolute top-2 left-1/2 z-10 -translate-x-1/2 rounded-md px-2 py-1 text-xs shadow-xs">
+          {day}
+        </p>
+      )}
+    </>
+  );
 }
 
-function ChatBubble({
-  item,
+/** One row of a day: a run of one sender's items, or a withdrawn reply's line. */
+function ChatRowItem({
+  row,
+  linked,
   ...shown
 }: {
-  item: ChatItem;
+  row: ChatRow;
+  linked: boolean;
+  conversationId: string;
+  now: number;
+  optOuts: ShownOptOut[];
+  patientInitials: string | null;
+  highlighted: string | undefined;
+}) {
+  const { scrollToMessage } = useMessageScroller();
+  const id = row.kind === "run" ? row.id : undefined;
+  // Once the run a link points into is on the page, it is scrolled to, in place of the newest message.
+  const scrollHere = useCallback(
+    (node: HTMLDivElement | null) => {
+      if (node && id !== undefined) {
+        scrollToMessage(id, { align: "center" });
+      }
+    },
+    [id, scrollToMessage],
+  );
+  if (row.kind === "withdrawn") {
+    const { reply } = row.item;
+    return (
+      <MessageScrollerItem className="flex justify-center">
+        <p className="text-muted-foreground text-xs">
+          {reply.writer} retiró una respuesta ·{" "}
+          {formatDateTime(reply.withdrawnAt, practiceTimeZone)}
+        </p>
+      </MessageScrollerItem>
+    );
+  }
+  return (
+    <MessageScrollerItem messageId={row.id} ref={linked ? scrollHere : undefined}>
+      <MessageGroup>
+        {row.items.map((item, at) => (
+          <ChatRunItem
+            key={itemKey(item)}
+            item={item}
+            place={{
+              first: at === 0,
+              last: at === row.items.length - 1,
+              patientInitials: shown.patientInitials,
+            }}
+            {...shown}
+          />
+        ))}
+      </MessageGroup>
+    </MessageScrollerItem>
+  );
+}
+
+/** One item of a run: a stored message, the queued reopen template, or a late reply. */
+function ChatRunItem({
+  item,
+  place,
+  ...shown
+}: {
+  item: Exclude<ChatItem, { kind: "withdrawn" }>;
+  place: RunPlace;
   conversationId: string;
   now: number;
   optOuts: ShownOptOut[];
   highlighted: string | undefined;
 }) {
   if (item.kind === "lateReply") {
-    return <LateReplyBubble reply={item.reply} />;
-  }
-  if (item.kind === "withdrawn") {
-    return (
-      <p className="text-muted-foreground my-1 self-center text-xs">
-        {item.reply.writer} retiró una respuesta ·{" "}
-        {formatDateTime(item.reply.withdrawnAt, practiceTimeZone)}
-      </p>
-    );
+    return <LateReplyMessage reply={item.reply} place={place} />;
   }
   if (item.kind === "reopen") {
     return (
-      <WhatsappBubble
-        author="Plantilla"
+      <ChatMessage
+        outgoing
+        sender="Plantilla"
+        avatar="assistant"
+        place={place}
         pending
         footer={
           <>
@@ -135,82 +238,8 @@ function ChatBubble({
         }
       >
         {item.reopen.text}
-      </WhatsappBubble>
+      </ChatMessage>
     );
   }
-  return <ChatMessage message={item.message} {...shown} />;
-}
-
-/** A message, with an opt-out's decision under it, marked out and scrolled to when a link pointed at it. */
-function ChatMessage({
-  optOuts,
-  highlighted,
-  ...bubble
-}: {
-  message: InboxMessage;
-  conversationId: string;
-  now: number;
-  optOuts: ShownOptOut[];
-  highlighted: string | undefined;
-}) {
-  const under = optOuts.filter((one) => one.messageId === bubble.message.id);
-  const marked = highlighted === bubble.message.id;
-  if (under.length === 0 && !marked) {
-    return <MessageBubble {...bubble} />;
-  }
-  return (
-    <div ref={marked ? scrollTo : undefined} className="flex flex-col items-start gap-1">
-      <MessageBubble {...bubble} highlighted={marked} />
-      <OptOutRows optOuts={under} />
-    </div>
-  );
-}
-
-/** Scrolls the message a link pointed at into view, once it is on the page. */
-function scrollTo(node: HTMLElement | null) {
-  node?.scrollIntoView({ block: "center" });
-}
-
-function MessageBubble({
-  message,
-  conversationId,
-  now,
-  highlighted,
-}: {
-  message: InboxMessage;
-  conversationId: string;
-  now: number;
-  highlighted?: boolean;
-}) {
-  const text = <span>{messageText(message)}</span>;
-  const footer = (
-    <>
-      {message.edited && !message.deleted && "Editado "}
-      {messageClock(message.sentAt)}
-      <MessageStatus message={message} />
-    </>
-  );
-  const sender = messageSender(message);
-  const { media } = message;
-  const opens = media && (
-    <MessageMediaControl
-      conversationId={conversationId}
-      message={{ ...message, media }}
-      now={now}
-    />
-  );
-  return sender === null ? (
-    <PatientBubble
-      footer={footer}
-      media={opens}
-      reaction={message.reaction}
-      highlighted={highlighted}
-    >
-      {text}
-    </PatientBubble>
-  ) : (
-    <WhatsappBubble author={sender} footer={footer} reaction={message.reaction}>
-      {text}
-    </WhatsappBubble>
-  );
+  return <InboxChatMessage message={item.message} place={place} {...shown} />;
 }
