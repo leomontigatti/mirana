@@ -1,13 +1,7 @@
 import { and, eq, isNotNull, lte, min, or } from "drizzle-orm";
 
-import {
-  maxReplyLength,
-  personalReplySchema,
-  returnTimeSchema,
-  withSenderName,
-} from "#/lib/conversation-holds.ts";
+import { personalReplySchema, returnTimeSchema } from "#/lib/conversation-holds.ts";
 import type { PersonalReply, ReturnTimeInput } from "#/lib/conversation-holds.ts";
-import { present } from "#/lib/present.ts";
 import { conversationReferenceSchema } from "#/lib/whatsapp-messages.ts";
 import type { ConversationReference } from "#/lib/whatsapp-messages.ts";
 
@@ -19,7 +13,6 @@ import { queueLateReply } from "#/organization/late-replies.ts";
 import { returnAfterHours, settleReply } from "#/organization/personal-replies.ts";
 import { openWaiting } from "#/organization/waiting-handoffs.ts";
 import type { Acting } from "#/organization/members.ts";
-import { member } from "#/organization/schema.ts";
 import { conversation, inboxSettings } from "#/organization/whatsapp-schema.ts";
 import { reach, send } from "#/organization/sending.ts";
 import type { SendFailure } from "#/organization/sending.ts";
@@ -28,7 +21,7 @@ import type { Job } from "#/organization/jobs.ts";
 // Taking a conversation over from the inbox (docs/domain/assistant.md §
 // Inbox): anyone who reads a conversation can hold it, at any time, and the
 // assistant stays silent in it while they do (`assistant.ts`), still judging
-// each message. The holder replies to the patient under their name: inside
+// each message. The holder replies to the patient, as written: inside
 // the window it goes at once, after it the reply waits behind the reopen
 // template (`late-replies.ts`); a reply that reaches the patient closes the
 // open handoffs its writer may answer (`personal-replies.ts`). The conversation goes back to the assistant when the
@@ -105,7 +98,7 @@ export function takeOverConversation(
 }
 
 /**
- * Sends `acting`'s reply to the patient under their name, when they hold the
+ * Sends `acting`'s reply to the patient, when they hold the
  * conversation; the open handoffs they may answer close with it (one to the
  * practitioner only for a practitioner who keeps clinical records), and
  * their hold runs the return time again
@@ -134,18 +127,7 @@ export async function replyToConversation(
   if (!reached.ok && reached.reason === "notConnected") {
     return { ok: false as const, reason: "notConnected" as const };
   }
-  const { name } = present(
-    database
-      .select({ name: member.name })
-      .from(member)
-      .where(eq(member.userId, acting.userId))
-      .get(),
-    "The member holding the conversation is a member",
-  );
-  const text = withSenderName(parsed.data.text, name);
-  if (text.length > maxReplyLength) {
-    return { ok: false as const, reason: "tooLong" as const };
-  }
+  const { text } = parsed.data;
   if (!reached.ok && reached.reason === "windowClosed") {
     // Held behind the reopen template, which waits out a hold of Meta's like any other.
     const queued = queueLateReply(database, found.answerer, {

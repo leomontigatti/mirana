@@ -265,8 +265,8 @@ stays.
 
 Anyone allowed to read a conversation can take it over at any time, not only on a
 handoff, from whoever held it. While a person holds a conversation, the assistant
-stays silent in it. The person's reply goes to the patient under their name, inside
-the window. The assistant takes the conversation back when the person returns it, or
+stays silent in it. The person's reply goes to the patient as written, inside the
+window: WhatsApp does not say who wrote it, and the app does. The assistant takes the conversation back when the person returns it, or
 after a time the admin sets (4 hours until they do), counted from the hold or the
 person's latest reply. It takes the conversation back without a word, and answers
 the patient's next message. A handoff nobody answered stays open either way
@@ -353,7 +353,7 @@ puede dar`, and what the same turn did anyway, such as another appointment it
 moved. That reason, in the app and in the notification, never quotes the patient;
 the patient's own words are in the inbox. The
 person replies in the app, and the reply reaches the patient on
-WhatsApp under their name. The reply box of a practitioner answering a handoff
+WhatsApp as written, without their name. The reply box of a practitioner answering a handoff
 says that reception reads the conversation too.
 
 What the patient is told:
