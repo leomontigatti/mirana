@@ -45,6 +45,11 @@ adoption, declare every shortcut in one module with `defineAppHotkeys` and exten
 which catches only `onKeyDown` and `keydown` listeners, to allow `useHotkey` only for a shortcut declared
 there, so each shortcut stays Leo's call (coding-standards.md § Keyboard).
 
+Amended 2026-12-16 (#589): the Worker builds with `@cloudflare/vite-plugin` 2.x from
+`cloudflare.config.ts`, and the repo's `cf` deploys it and sets its secrets, D1 migrations
+and rollbacks; Wrangler and `wrangler.jsonc` go
+([ADR-0021](./0021-the-worker-builds-with-the-vite-plugin-2-and-deploys-with-cf.md)).
+
 Amended 2026-11-02: TanStack Virtual is dropped. Nothing imported it, and no list needs it: the
 patient registry is paged and the calendar is a fixed grid. A list that grows past paging adds it back.
 
