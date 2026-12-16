@@ -8,6 +8,7 @@ import { metaTemplateName } from "#/lib/whatsapp-templates.ts";
 import {
   adminCaller,
   at,
+  connectAnotherAccount,
   expectOk,
   fakeChannel,
   fakeMeta,
@@ -435,6 +436,45 @@ describe("sending the booking confirmation", () => {
         numberEvents: [],
       }),
     );
+    expect(await runDurableObjectAlarm(world.organization)).toBe(true);
+
+    expect(sentToMeta()).toHaveLength(1);
+    expect(await outbox()).toEqual([expect.objectContaining({ state: "sent" })]);
+  });
+
+  it("waits once the number moves to another Business account, and sends once that account approves the template (#618)", async () => {
+    await submitConfirmation("APPROVED", "900000000000001");
+    await bookMartina();
+    await connectAnotherAccount(world.organization);
+
+    await runDurableObjectAlarm(world.organization);
+    expect(sentToMeta()).toEqual([]);
+    expect(await outbox()).toEqual([expect.objectContaining({ state: "queued", attempts: 0 })]);
+
+    // The same text, submitted again to the account it moved to.
+    await submitConfirmation("APPROVED", "900000000000002");
+    fakeMeta.answerWith(200, metaSent("wamid.confirmation"));
+    expect(await runDurableObjectAlarm(world.organization)).toBe(true);
+
+    expect(sentToMeta().map((request) => request.body)).toEqual([
+      expect.objectContaining({
+        template: expect.objectContaining({ name: metaTemplateName(confirmationId, 2) }),
+      }),
+    ]);
+    expect(await outbox()).toEqual([expect.objectContaining({ state: "sent" })]);
+  });
+
+  it("queues the confirmation of a booking made while the account it moved to has not approved the template yet, and sends it once it does (#618)", async () => {
+    await submitConfirmation("APPROVED", "900000000000001");
+    await connectAnotherAccount(world.organization);
+    await bookMartina();
+
+    await runDurableObjectAlarm(world.organization);
+    expect(sentToMeta()).toEqual([]);
+    expect(await outbox()).toEqual([expect.objectContaining({ state: "queued", attempts: 0 })]);
+
+    await submitConfirmation("APPROVED", "900000000000002");
+    fakeMeta.answerWith(200, metaSent("wamid.confirmation"));
     expect(await runDurableObjectAlarm(world.organization)).toBe(true);
 
     expect(sentToMeta()).toHaveLength(1);

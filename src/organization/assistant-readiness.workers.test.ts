@@ -5,10 +5,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test"
 import {
   adminCaller,
   addStaff,
+  connectAnotherAccount,
   expectOk,
   fakeChannel,
   fakeMeta,
   inStorage,
+  metaBusinessAccountId,
   scriptedModel,
   setUpBookingWorld,
   submitTemplate,
@@ -51,14 +53,17 @@ async function assistant(organization: OrganizationStub = world.organization) {
   return expectOk(await organization.whatsappSettings(adminCaller)).assistant;
 }
 
-/** The event templates the outbox sends, approved by Meta. */
-async function approveEventTemplates() {
+/** The event templates the outbox sends, approved by Meta as `${idPrefix}-0`, `-1`… */
+async function approveEventTemplates(idPrefix = "event") {
   for (const [index, id] of [
     "turno_movido",
     "turno_no_disponible",
     "reabrir_conversacion",
   ].entries()) {
-    await submitTemplate(world.organization, id, { status: "APPROVED", metaId: `event-${index}` });
+    await submitTemplate(world.organization, id, {
+      status: "APPROVED",
+      metaId: `${idPrefix}-${index}`,
+    });
   }
 }
 
@@ -221,6 +226,19 @@ describe("the templates", () => {
     expect((await assistant()).templates).toBe("ok");
   });
 
+  it("fail again once the number moves to another Business account, until that account approves them (#618)", async () => {
+    await approveEventTemplates();
+    expect((await assistant()).templates).toBe("ok");
+
+    await connectAnotherAccount(world.organization);
+
+    expect((await assistant()).templates).toBe("fail");
+
+    await approveEventTemplates("on-new-account");
+
+    expect((await assistant()).templates).toBe("ok");
+  });
+
   it("warn while a template a medical service picks waits for Meta's approval", async () => {
     await approveEventTemplates();
     const service = await world.addMedicalService(world.juan.practitionerId);
@@ -285,6 +303,8 @@ describe("the assistant-setup notification", () => {
 
   it("does not go when the number is connected with everything in place", async () => {
     await everythingReady();
+    // The account the templates were approved on: another one would have none approved (#618).
+    fakeMeta.signupNumber = { ...fakeMeta.signupNumber, businessAccountId: metaBusinessAccountId };
 
     await reconnect();
 

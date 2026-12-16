@@ -25,6 +25,7 @@ import type { getWhatsappSettings } from "#/server/whatsapp.functions.ts";
 import {
   problemText,
   rejectionText,
+  otherAccountLabel,
   templateCategoryLabels,
   templateStatusLabels,
   templateStatusVariants,
@@ -119,8 +120,8 @@ function MetaReview() {
 
 /**
  * The versions submitted to Meta, newest first, each by the day it was sent
- * with Meta's verdict: the newest and the one in use side by side, the older
- * ones behind `Ver anteriores`.
+ * with Meta's verdict, or marked as another Business account's: the newest
+ * and the one in use side by side, the older ones behind `Ver anteriores`.
  */
 export function TemplateVersions({
   versions,
@@ -162,15 +163,20 @@ function VersionItem(props: { version: TemplateVersion; organizationName: string
     <li className="flex flex-col gap-3">
       <div className="flex flex-wrap items-center gap-2">
         <h3 className="text-sm font-medium">{sent}</h3>
-        <Badge variant={templateStatusVariants[version.status]}>
-          {templateStatusLabels[version.status]}
-        </Badge>
-        {version.category !== "utility" && (
+        {version.otherAccount ? (
+          // Meta's verdict there no longer says whether it goes from this number.
+          <Badge variant="secondary">{otherAccountLabel}</Badge>
+        ) : (
+          <Badge variant={templateStatusVariants[version.status]}>
+            {templateStatusLabels[version.status]}
+          </Badge>
+        )}
+        {!version.otherAccount && version.category !== "utility" && (
           <Badge variant="warning">{templateCategoryLabels[version.category]}</Badge>
         )}
         {version.inUse && <Badge variant="outline">En uso</Badge>}
       </div>
-      {version.status === "rejected" && (
+      {!version.otherAccount && version.status === "rejected" && (
         <p className="text-destructive text-sm">
           {version.rejectionReason
             ? rejectionText(version.rejectionReason)

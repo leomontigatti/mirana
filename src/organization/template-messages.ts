@@ -27,7 +27,12 @@ import {
 /** Statuses an appointment is still told about before it: it has not started or been cancelled. */
 export const upcomingStatuses: readonly AppointmentStatus[] = ["booked", "confirmed"];
 
-/** Templates Meta approved a version of at least once: a paused or disabled version was approved first. */
+/**
+ * Templates Meta approved a version of at least once: a paused or disabled
+ * version was approved first. One approved on another Business account than
+ * the number's still queues, and its messages wait for this account's
+ * approval (#618).
+ */
 function liveTemplateIds(tx: Writer) {
   return tx
     .select({ id: whatsappTemplate.templateId })

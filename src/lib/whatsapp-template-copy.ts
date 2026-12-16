@@ -67,6 +67,15 @@ export const templateStatusLabels: Record<TemplateStatus, string> = {
 /** A template of the set no version of which was ever submitted. */
 export const unsentLabel = "Sin enviar";
 
+/**
+ * A template whose versions are all on another WhatsApp Business account than
+ * the number's (#618): it goes once submitted again, to this one.
+ */
+export const unsentToAccountLabel = "Sin enviar a esta cuenta";
+
+/** A version on another WhatsApp Business account than the number's, which no longer goes. */
+export const otherAccountLabel = "De otra cuenta";
+
 export const templateCategoryLabels: Record<TemplateCategory, string> = {
   utility: "Utilidad",
   marketing: "Marketing",

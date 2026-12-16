@@ -56,7 +56,7 @@ organization's data: the organization object's methods and the area modules in
   nothing makes a write it knows the topics of next and expects those to be the first signal.
 - **Fixtures**: `src/organization/organization.test-support.ts` (`setUpTestOrganization`,
   `adminCaller`, `addMember`, `addRefusedAdmin`, `addStaff`, `theOffice`, `addRoom`, `setUpBookingWorld` with its
-  `appointmentOf`, `at`, `expectOk`, `inStorage`, `auditEntriesFor`, `fakeAccounts`, `fakeMeta`). Extend it before adding another support file
+  `appointmentOf`, `at`, `expectOk`, `inStorage`, `auditEntriesFor`, `connectAnotherAccount`, `fakeAccounts`, `fakeMeta`). Extend it before adding another support file
   ([coding-standards.md](./coding-standards.md#test-support-files)).
 - **A schema change** is an edit to a schema file `drizzle.organization.config.ts` lists plus `pnpm organization:generate`, and the
   generated SQL is read before it is committed. A migration on `main` is never edited

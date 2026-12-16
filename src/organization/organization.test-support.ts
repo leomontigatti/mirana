@@ -15,6 +15,7 @@ import { auditLog, member } from "#/organization/schema.ts";
 import { modelUsage, transcriptionUsage } from "#/organization/assistant-usage-schema.ts";
 import {
   fakeMeta,
+  freshMetaId,
   metaBusinessAccountId,
   metaPhoneNumberId,
 } from "#/organization/fake-meta.test-support.ts";
@@ -391,6 +392,27 @@ export async function submitTemplate(
     throw new Error(`editTemplate refused: ${result.reason}`);
   }
   fakeMeta.requests = [];
+}
+
+/**
+ * Connects the organization's number again through Embedded Signup, as the
+ * admin, under a WhatsApp Business account no other test uses, as Meta's
+ * per-partner account model does on a reconnection (#618); returns its id.
+ */
+export async function connectAnotherAccount(organization: OrganizationStub) {
+  const businessAccountId = freshMetaId();
+  fakeMeta.signupNumber = { ...fakeMeta.signupNumber, businessAccountId };
+  const connected = await organization.connectWhatsapp(adminCaller, {
+    mode: "cloudApi",
+    code: "signup-code",
+    phoneNumberId: fakeMeta.signupNumber.phoneNumberId,
+    businessAccountId,
+  });
+  if (!connected.ok) {
+    throw new Error(`connectWhatsapp refused: ${connected.reason}`);
+  }
+  fakeMeta.requests = [];
+  return businessAccountId;
 }
 
 /** The audit entries about `entityId`, oldest first, as the log keeps them. */
