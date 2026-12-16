@@ -139,7 +139,8 @@ with its tag in a comment. A weekly T3 Labs workflow bumps the npm packages, min
 patch within each package's major, with the `vite` and `vitest` overrides moved beside
 `vite-plus` and the dependency skills copied again, and gitleaks, actionlint, zizmor,
 Node and pnpm within their major, by § How to bump. It opens a PR for each npm package's
-major too, which Leo merges ([dependency-updates.md](../agents/dependency-updates.md)).
+major too, which the run merges when its § Merging a major allows and otherwise leaves for Leo
+([dependency-updates.md](../agents/dependency-updates.md)).
 Dependabot opens weekly PRs for minor and patch updates of the action pins only
 (`.github/dependabot.yml`). A major of an action or of a pin above stays a hand-written
 issue, bumped by hand.

@@ -32,12 +32,17 @@ reviewed like code. Dependabot still bumps the action pins ([ci.md](../operation
   4. `major-<package>`: one agent per npm major whose issue links no open PR yet, one at a time in
      the pool `mirana-validate`, each in its own worktree, runs step 12 for that package: it opens
      the PR, or, when the tree cannot pass, comments on the issue and opens none. Then
-     `major-<package>-babysit`, in the same thread, brings the PR to ready without merging it, or
-     reports what blocks it. A failed agent or babysit does not stop the run: the next major goes
-     on.
-  5. The run's result lists the week's PR, what was held back, the audit's findings, and for Leo
-     each major's PR, or why it has none, with what its breaking changes touched and whether it is
-     ready.
+     `major-<package>-babysit`, in the same thread, brings the PR to ready and merges it when
+     § Merging a major allows, or leaves it ready for Leo, or reports what blocks it; a merge it
+     reports, or a babysit that failed, is checked by `major-<package>-merged` against GitHub,
+     and a merge it reports that GitHub does not show stops the run, so no later major branches
+     from a `main` without it. Since the
+     majors run one at a time, the next one branches from a `main` that has the last one's
+     merge. A failed agent or babysit does not stop the run: the next major goes on.
+  5. The run's result lists the week's PR, what was held back, the audit's findings,
+     `majorsMerged`, each major the run merged, with what its breaking changes touched, so Leo
+     sees what went in, and `majorsForLeo`, each other major's PR, or why it has none, with what
+     its breaking changes touched, whether it is ready, and why it was not merged.
 - **Following a run:** Open workflows in T3's command palette, or `t3 workflow list` and
   `t3 workflow show <run>`. A run paused on a failed step goes on with `t3 workflow resume <run>`,
   which runs that step again; `t3 workflow cancel <run>` stops it. A run the week's PR stops
@@ -136,7 +141,7 @@ Each agent of the workflow runs its steps in its own worktree. None calls the `i
     and pins held back, the audit's findings and the majors waiting, each with its issue. The
     review tier is the one `review.py tier` prints. Then the PR is babysat by the `babysit-pr`
     skill until it is ready to merge, and merged under the standing merge permission in the root
-    `AGENTS.md`. That permission covers this PR only, never step 12's. In the workflow, the
+    `AGENTS.md`. Step 12's PRs are merged only as § Merging a major allows. In the workflow, the
     `update` agent stops once the PR is open, and the `babysit` step does this in the same thread.
 12. **Bump each major in its own PR**, once step 11's PR has merged or when there is none, so
     each branches from the week's `main`. One PR per package, so a bad major reverts alone and
@@ -160,15 +165,57 @@ Each agent of the workflow runs its steps in its own worktree. None calls the `i
       breaks and where, and leaves the issue open.
 
     Each PR is babysat by the `babysit-pr` skill until it is ready (in the workflow, the
-    `major-<package>-babysit` step, in that package's thread), and none is merged: each one waits
-    for Leo, which the run's result says, with a line per PR on what its breaking changes touched.
+    `major-<package>-babysit` step, in that package's thread). Then it is merged when
+    § Merging a major allows it, before the next package's major branches; otherwise it is left
+    ready and waits for Leo. The run's result has a line per PR: what its breaking changes
+    touched, and either that it merged or why it waits for Leo. Every major the run merged is
+    listed, so Leo sees what went in.
+
+## Merging a major
+
+The root `AGENTS.md` lets the agent merge a major's PR from step 12 when all of these hold:
+
+1. **The release notes leave nothing to decide.** The PR's `## Release notes` shows no breaking
+   change that touches this repo, or only ones the run fixed mechanically: no design choice, no
+   ADR.
+2. **It is clean.** The full validation (step 7), the e2e in CI and the review are clean: every
+   check passed, the review left no open finding or **ask**, and the branch merges clean
+   (`gh pr merge <n> --squash --match-head-commit <head sha>`).
+3. **The package is not kept for Leo** (the list below).
+
+A major that fails any of them is left ready for Leo, and the run's result says which one it
+failed.
+
+### Kept for Leo
+
+Their majors change what runs in production, or the stack [ADR-0001](../adr/0001-stack.md)
+chose, so a green tree says too little; Leo merges them.
+
+- **The runtime stack**: `@tanstack/react-start`, `@tanstack/react-router`,
+  `@tanstack/react-router-ssr-query`, `@tanstack/router-cli`; `react`, `react-dom`,
+  `@types/react`, `@types/react-dom`; `wrangler` and every `@cloudflare/*` package
+  (`@cloudflare/vite-plugin`, `@cloudflare/vitest-plugin`, `@cloudflare/workers-types`);
+  `drizzle-orm`, `drizzle-kit`; `better-auth`.
+- **The rest of ADR-0001's stack**: `vite-plus` and `vite` (the toolchain); `@tanstack/react-query`,
+  `@tanstack/react-form`, `@tanstack/react-table` (client data); `zod`; `date-fns`,
+  `@date-fns/tz`; `@base-ui/react`, `shadcn`, `@shadcn/react`, `tailwindcss`,
+  `@tailwindcss/vite` (the UI).
+- **The hand pins**: Node, pnpm, gitleaks, actionlint, zizmor, which step 12 never bumps
+  (§ What stays by hand).
+- **A major whose fix needs an ADR**, whatever the package: #589, `@cloudflare/vite-plugin` 2.x,
+  is one.
+
+A package added to `package.json` that ADR-0001 names as a stack choice joins the list in the same
+PR.
 
 ## What stays by hand
 
-- **A major's merge** of a direct dependency: the run opens its issue (step 10) and its PR
-  (step 12), and Leo merges it, because a green tree does not show that a major is safe: its
-  release notes are read against this repo ([ADR-0001](../adr/0001-stack.md)), and the PR's
-  `## Release notes` is that reading. A transitive dependency's major comes with its parent's.
+- **The merge of a major that § Merging a major does not cover**: a package kept for Leo, a
+  breaking change that needs a design choice or an ADR, or a PR that is not clean. The run opens
+  its issue (step 10) and its PR (step 12), brings the PR to ready, and Leo merges it, because a
+  green tree does not show that such a major is safe: its release notes are read against this repo
+  ([ADR-0001](../adr/0001-stack.md)), and the PR's `## Release notes` is that reading. A
+  transitive dependency's major comes with its parent's.
 - **A major of a hand pin** (gitleaks, actionlint, zizmor, Node, pnpm): the run opens its issue
   (step 10), and a person bumps it, by ci.md § How to bump.
 - **A package in `update.ignoreDeps`**: its comment says what has to happen before it
