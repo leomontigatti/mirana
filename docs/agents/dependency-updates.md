@@ -29,11 +29,15 @@ reviewed like code. Dependabot still bumps the action pins ([ci.md](../operation
   2. `babysit`: the same thread babysits that PR and merges it under the standing permission
      (step 11).
   3. `week-merged`: the workflow waits until the PR shows as merged, so step 12 branches after it.
-  4. `major-<package>`: one agent per npm major, one at a time in the pool `mirana-validate`, each
-     in its own worktree, opens that major's PR (step 12). Then `major-<package>-babysit`, in the
-     same thread, brings the PR to ready without merging it.
-  5. The run's result lists the week's PR, what was held back, the audit's findings, and each
-     major's PR for Leo.
+  4. `major-<package>`: one agent per npm major whose issue links no open PR yet, one at a time in
+     the pool `mirana-validate`, each in its own worktree, runs step 12 for that package: it opens
+     the PR, or, when the tree cannot pass, comments on the issue and opens none. Then
+     `major-<package>-babysit`, in the same thread, brings the PR to ready without merging it, or
+     reports what blocks it. A failed agent or babysit does not stop the run: the next major goes
+     on.
+  5. The run's result lists the week's PR, what was held back, the audit's findings, and for Leo
+     each major's PR, or why it has none, with what its breaking changes touched and whether it is
+     ready.
 - **Following a run:** Open workflows in T3's command palette, or `t3 workflow list` and
   `t3 workflow show <run>`. A run paused on a failed step goes on with `t3 workflow resume <run>`,
   which runs that step again; `t3 workflow cancel <run>` stops it. A run the week's PR stops
