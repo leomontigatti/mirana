@@ -135,7 +135,7 @@ non-zero when one failed. After a force-push, check the run id it reports agains
 ## Pins
 
 Every external tool is pinned to an exact version, and every action to a commit SHA
-with its tag in a comment. A weekly T3 scheduled task bumps the npm packages, minor and
+with its tag in a comment. A weekly T3 Labs workflow bumps the npm packages, minor and
 patch within each package's major, with the `vite` and `vitest` overrides moved beside
 `vite-plus` and the dependency skills copied again, and gitleaks, actionlint, zizmor,
 Node and pnpm within their major, by § How to bump. It opens a PR for each npm package's

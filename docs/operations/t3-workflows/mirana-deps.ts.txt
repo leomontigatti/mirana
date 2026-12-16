@@ -1,0 +1,198 @@
+// mirana's weekly dependency update as a T3 Labs workflow.
+// Installed at ~/.t3/workflows/mirana-deps.ts; the reviewed copy is
+// docs/operations/t3-workflows/mirana-deps.ts.txt in the repo, and the two must match.
+//
+// Procedure: mirana/docs/agents/dependency-updates.md § The run. This file only orders
+// the steps and checkpoints them; the procedure stays in the repo, reviewed like code.
+//
+// Why `every("1 hour")` and not `daily("09:00", { weekdays: [3] })`: `daily` skips a slot
+// missed by more than 10 minutes, so a sleeping laptop loses the week. An hourly tick
+// collapses downtime into one run, and the `claim` step lets only the first tick from
+// Wednesday 09:00 on through Sunday start the week's run; every other tick is skipped,
+// and skipped runs stay out of run lists.
+
+const { workflow, step, agent, stop, skip, title, tags, subject, within, every, store, pullRequests, Tick } =
+  T3;
+
+const PROJECT = "/home/poto/.t3/projects/mirana";
+const DOC = "docs/agents/dependency-updates.md";
+const UNATTENDED =
+  "This run is unattended: there is no user to ask, so make every call yourself. " +
+  "When you are done, submit your result with t3_submit_output.";
+
+// The ISO week ("2026-W51") a week's run is claimed under.
+const claimed = store.entry("mirana/deps/claimed-week", Schema.String);
+
+const Major = Schema.Struct({
+  package: Schema.String,
+  version: Schema.String,
+  issueUrl: Schema.String,
+  hasOpenPr: Schema.Boolean,
+});
+
+const Update = Schema.Struct({
+  prUrl: Schema.NullOr(Schema.String),
+  movedCount: Schema.Number,
+  heldBack: Schema.Array(Schema.String),
+  auditFindings: Schema.Array(Schema.String),
+  majors: Schema.Array(Major),
+});
+
+const Babysat = Schema.Struct({ merged: Schema.Boolean, note: Schema.String });
+
+const MajorPr = Schema.Struct({
+  package: Schema.String,
+  prUrl: Schema.NullOr(Schema.String),
+  note: Schema.String,
+});
+
+// Local-time ISO week and whether the week's slot (Wednesday 09:00) has passed.
+const weekOf = (iso: string) => {
+  const at = new Date(iso);
+  const day = at.getDay() === 0 ? 7 : at.getDay(); // Monday 1 … Sunday 7
+  const thursday = new Date(at.getFullYear(), at.getMonth(), at.getDate() + 4 - day);
+  const jan1 = new Date(thursday.getFullYear(), 0, 1);
+  const week = Math.ceil(((thursday.getTime() - jan1.getTime()) / 86_400_000 + 1) / 7);
+  return {
+    week: `${thursday.getFullYear()}-W${String(week).padStart(2, "0")}`,
+    due: day > 3 || (day === 3 && at.getHours() >= 9),
+  };
+};
+
+workflow(
+  "mirana-deps",
+  {
+    version: 1,
+    payload: Tick,
+    triggers: [every("1 hour")],
+    concurrency: 1,
+  },
+  Effect.fn(function* (tick) {
+    // 1. Claim the week, atomically, so a paused run is not started again next hour.
+    const claim = yield* step(
+      "claim",
+      { returns: Schema.Struct({ week: Schema.String, mine: Schema.Boolean }) },
+      Effect.gen(function* () {
+        const { week, due } = weekOf(tick.scheduledAt);
+        if (!due) return { week, mine: false };
+        return yield* store.transaction(
+          Effect.gen(function* () {
+            const current = yield* claimed.get;
+            if (Option.isSome(current) && current.value === week) return { week, mine: false };
+            yield* claimed.set(week);
+            return { week, mine: true };
+          }),
+        );
+      }),
+    );
+    if (!claim.mine) return yield* skip(`not due, or ${claim.week} already claimed`);
+
+    yield* title(`mirana dependencies ${claim.week}`);
+    yield* tags(["mirana", "deps"]);
+
+    // 2. Steps 0–11 up to opening the PR. No babysitting here, so the PR is checkpointed.
+    const update = yield* agent("update", {
+      project: PROJECT,
+      workspace: { type: "worktree", baseRef: "origin/main", startFromOrigin: true },
+      runtimeMode: "full-access",
+      title: `deps ${claim.week}`,
+      timeout: "3 hours",
+      returns: Update,
+      brief:
+        `Update the npm dependencies by ${DOC} § The run, steps 0 to 11, but stop once the ` +
+        `step 11 PR is open: do not babysit or merge it, and do not start step 12; later ` +
+        `steps of this workflow do that. Open the step 10 issues as the doc says. ` +
+        `Return prUrl (null when steps 1 to 6 changed nothing), movedCount, heldBack ` +
+        `(packages and hand pins held back, each with why), auditFindings, and majors: every ` +
+        `npm package major step 10 found, with its issue URL and whether that issue already ` +
+        `links an open PR. ${UNATTENDED}`,
+    });
+
+    // 3. See the week's PR to its merge under the standing permission in AGENTS.md.
+    if (update.value.prUrl !== null) {
+      const pr = { project: PROJECT, url: update.value.prUrl };
+      yield* subject(update.value.prUrl);
+
+      const babysat = yield* agent("babysit", {
+        thread: update.thread,
+        timeout: "4 hours",
+        quiet: "45 minutes",
+        returns: Babysat,
+        brief:
+          `See ${update.value.prUrl} through CI and review by the babysit-pr skill, and merge ` +
+          `it under the standing merge permission in AGENTS.md once it qualifies. While you ` +
+          `wait on checks or review, end your turn without submitting a result. Submit ` +
+          `{ merged, note } when it is merged, or when it is blocked on something only Leo ` +
+          `can decide (note says what). ${UNATTENDED}`,
+      });
+      if (!babysat.value.merged) {
+        return yield* stop(`week PR not merged: ${babysat.value.note}`);
+      }
+
+      // Belt and braces: the merge is the agent's, but step 12 must branch after it.
+      const merged = yield* pullRequests.wait("week-merged", pr, { until: "merged", timeout: "1 hour" });
+      if (Option.isNone(merged) || merged.value.state !== "merged") {
+        return yield* stop("the week's PR did not reach merged");
+      }
+    }
+
+    // 4. Step 12: one PR per major, one at a time (`pnpm test:workers` shares one limit).
+    const majors = update.value.majors.filter((m) => !m.hasOpenPr);
+    const opened: Array<typeof MajorPr.Type> = [];
+    for (const major of majors) {
+      const name = `major-${major.package.replace(/[^A-Za-z0-9]+/g, "-")}`;
+      const result = yield* within(
+        "mirana-validate",
+        { limit: 1 },
+        agent.try(name, {
+          project: PROJECT,
+          workspace: { type: "worktree", baseRef: "origin/main", startFromOrigin: true },
+          runtimeMode: "full-access",
+          title: `deps ${major.package} ${major.version}`,
+          timeout: "3 hours",
+          returns: MajorPr,
+          brief:
+            `Bump ${major.package} to its new major by ${DOC} § The run, step 12, for this ` +
+            `one package only (issue: ${major.issueUrl}). Open its PR, or, when the tree ` +
+            `cannot pass, comment on the issue and open none. Do not merge, and do not ` +
+            `babysit yet: a later step does. Return { package, prUrl (null if none), note: ` +
+            `one line on what its breaking changes touched }. ${UNATTENDED}`,
+        }),
+      );
+      if (result.outcome !== "done") {
+        opened.push({ package: major.package, prUrl: null, note: `agent failed: ${result.reason}` });
+        continue;
+      }
+      if (result.value.prUrl === null) {
+        opened.push(result.value);
+        continue;
+      }
+
+      // The doc's step 12 babysits each major's PR to ready; Leo merges it.
+      const ready = yield* agent.try(`${name}-babysit`, {
+        thread: result.thread,
+        timeout: "4 hours",
+        quiet: "45 minutes",
+        returns: Babysat,
+        brief:
+          `See ${result.value.prUrl} through CI and review by the babysit-pr skill until it ` +
+          `is ready to merge, and do not merge it: a major's merge is Leo's. While you wait ` +
+          `on checks or review, end your turn without submitting a result. Submit ` +
+          `{ merged: false, note } once it is ready (note: ready) or blocked (note says ` +
+          `why). ${UNATTENDED}`,
+      });
+      opened.push({
+        ...result.value,
+        note: `${result.value.note} · ${ready.outcome === "done" ? ready.value.note : `babysit failed: ${ready.reason}`}`,
+      });
+    }
+
+    return {
+      week: claim.week,
+      weekPr: update.value.prUrl,
+      heldBack: update.value.heldBack,
+      auditFindings: update.value.auditFindings,
+      majorsForLeo: opened,
+    };
+  }),
+);

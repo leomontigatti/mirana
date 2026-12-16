@@ -48,7 +48,7 @@ repo's `agents/models.md`. This repo keeps only its own facts, in the files the 
 ## Session hooks
 
 Hooks are configuration, so they run in a headless Claude Code or Codex session too, a T3
-scheduled task's run included.
+scheduled task's run or a T3 workflow's agent included.
 The project's two:
 
 - **`PostToolUse` on `Write|Edit`**: `format-edited-file.sh` runs `vp fmt` on each file the
