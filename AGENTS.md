@@ -30,9 +30,10 @@ and follow it in full, whatever the harness: `~/.agents/skills/X/` for a shared 
   investigating before editing, and the thread's branch and worktree: the `implement`
   skill's `THREADS.md`.
 - **Merging, standing permission from Leo**: you may merge a PR you opened without
-  asking when it changes only files under `docs/`, or is the weekly dependency update PR
-  [dependency-updates.md](docs/agents/dependency-updates.md) describes (never a major's PR it
-  opens), once every
+  asking when it changes only files under `docs/`, is the weekly dependency update PR
+  [dependency-updates.md](docs/agents/dependency-updates.md) describes, or is a major's PR that
+  run opens and that meets its § [Merging a major](docs/agents/dependency-updates.md#merging-a-major)
+  (never a package on its kept-for-Leo list), once every
   check passed, the review left no open finding or **ask**, and the branch merges clean
   (`gh pr merge <n> --squash --match-head-commit <head sha>`). This grant is the ask the
   `babysit-pr` skill and `THREADS.md` wait for. Every other PR's merge stays Leo's.

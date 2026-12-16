@@ -62,7 +62,7 @@ const weekOf = (iso: string) => {
 workflow(
   "mirana-deps",
   {
-    version: 1,
+    version: 2,
     payload: Tick,
     triggers: [every("1 hour")],
     concurrency: 1,
@@ -136,9 +136,11 @@ workflow(
       }
     }
 
-    // 4. Step 12: one PR per major, one at a time (`pnpm test:workers` shares one limit).
+    // 4. Step 12: one PR per major, one at a time (`pnpm test:workers` shares one limit,
+    // and a merged major must be on main before the next one branches).
     const majors = update.value.majors.filter((m) => !m.hasOpenPr);
-    const opened: Array<typeof MajorPr.Type> = [];
+    const mergedMajors: Array<typeof MajorPr.Type> = [];
+    const forLeo: Array<typeof MajorPr.Type> = [];
     for (const major of majors) {
       const name = `major-${major.package.replace(/[^A-Za-z0-9]+/g, "-")}`;
       const result = yield* within(
@@ -160,31 +162,46 @@ workflow(
         }),
       );
       if (result.outcome !== "done") {
-        opened.push({ package: major.package, prUrl: null, note: `agent failed: ${result.reason}` });
+        forLeo.push({ package: major.package, prUrl: null, note: `agent failed: ${result.reason}` });
         continue;
       }
       if (result.value.prUrl === null) {
-        opened.push(result.value);
+        forLeo.push(result.value);
         continue;
       }
 
-      // The doc's step 12 babysits each major's PR to ready; Leo merges it.
-      const ready = yield* agent.try(`${name}-babysit`, {
+      // The doc's step 12 babysits each major's PR to ready, and merges it only when
+      // § Merging a major allows; otherwise it waits for Leo.
+      const babysat = yield* agent.try(`${name}-babysit`, {
         thread: result.thread,
         timeout: "4 hours",
         quiet: "45 minutes",
         returns: Babysat,
         brief:
           `See ${result.value.prUrl} through CI and review by the babysit-pr skill until it ` +
-          `is ready to merge, and do not merge it: a major's merge is Leo's. While you wait ` +
-          `on checks or review, end your turn without submitting a result. Submit ` +
-          `{ merged: false, note } once it is ready (note: ready) or blocked (note says ` +
-          `why). ${UNATTENDED}`,
+          `is ready to merge. Then merge it only when ${DOC} § Merging a major allows it for ` +
+          `${major.package}: read that section and check each condition, the kept-for-Leo ` +
+          `list included. Otherwise do not merge: leave it ready for Leo. While you wait on ` +
+          `checks or review, end your turn without submitting a result. Submit { merged, ` +
+          `note }: merged true only once the PR shows as merged; note says which condition ` +
+          `kept it for Leo, or what blocks it. ${UNATTENDED}`,
       });
-      opened.push({
+      const entry = {
         ...result.value,
-        note: `${result.value.note} · ${ready.outcome === "done" ? ready.value.note : `babysit failed: ${ready.reason}`}`,
-      });
+        note: `${result.value.note} · ${babysat.outcome === "done" ? babysat.value.note : `babysit failed: ${babysat.reason}`}`,
+      };
+      if (babysat.outcome !== "done" || !babysat.value.merged) {
+        forLeo.push(entry);
+        continue;
+      }
+      // The result lists a major as merged only once GitHub shows it merged.
+      const shown = yield* pullRequests.wait(
+        `${name}-merged`,
+        { project: PROJECT, url: result.value.prUrl },
+        { until: "merged", timeout: "15 minutes" },
+      );
+      if (Option.isSome(shown) && shown.value.state === "merged") mergedMajors.push(entry);
+      else forLeo.push({ ...entry, note: `${entry.note} · reported merged, but not merged on GitHub` });
     }
 
     return {
@@ -192,7 +209,8 @@ workflow(
       weekPr: update.value.prUrl,
       heldBack: update.value.heldBack,
       auditFindings: update.value.auditFindings,
-      majorsForLeo: opened,
+      majorsMerged: mergedMajors,
+      majorsForLeo: forLeo,
     };
   }),
 );
