@@ -1,13 +1,16 @@
 ---
 name: formal-verification
-description: "Model-check a design with TLA+ and everystate (no Java needed): write a small model of the code, check every reachable state, and report any counterexample in the code's own words. Use for races, retries, timeouts, locks, leases, queues, state machines, distributed protocols, or when asked to \"model-check this\", \"prove this invariant\", or \"can these steps happen in a bad order?\"."
+description: "Model-check a design with TLA+ and everystate (no Java needed): write a small model of the code, check every reachable state, and report any counterexample in the code's own words. Use for races, retries, timeouts, locks, leases, queues, state machines, workflows whose records move through guarded statuses (one client is enough), distributed protocols, or when asked to \"model-check this\", \"prove this invariant\", or \"can these steps happen in a bad order?\"."
 ---
 
 # Formal verification with everystate
 
 A test checks the cases someone thought to write. A model checker checks every order of steps in a
 small model of the design. Use it when the question is "can these events happen in an order that
-breaks a promise?" and the answer depends on interleavings that tests rarely reach.
+breaks a promise?" and the answer depends on orders of steps that tests rarely reach. No concurrency
+is needed: one client calling a workflow whose records move through guarded statuses is enough,
+since the order and combination of its calls can break a promise (two invoices matched against one
+receipt, a record stuck in a status it cannot leave).
 
 It verifies the model, not the code. It does not answer "is this function correct for every input";
 use property-based tests or a verifier that runs on the code for that. To check that the running
@@ -57,7 +60,9 @@ small enough to enumerate; a few million states is fine.
    design bugs show up at these sizes.
 4. **State the properties.** A type invariant first, since it catches modelling mistakes. Then the
    promise as an `INVARIANT` ("never bad") or a `PROPERTY` ("eventually good", which needs fairness
-   in `Spec`).
+   in `Spec`). For a workflow, add the liveness property that every record reaches a final status:
+   it finds a record that can get stuck. A finished workflow has no next step, so set
+   `CHECK_DEADLOCK FALSE`, or every run ends in a deadlock (exit 11) and hides that property.
 5. **Run it and read the result.** On a violation, retell the trace as a short story in the code's
    words. Then decide: is this a real bug, or did the model allow a step the code cannot take?
    Check against the code before changing either.
