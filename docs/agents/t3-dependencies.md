@@ -46,19 +46,24 @@ Status of an entry:
 - **Breaks if:** T3 gives each thread its own limit or drops the shared one; then a whole
   `pnpm test:workers` no longer competes with other threads.
 
-### scheduled-task-weekly
+### workflow-weekly-deps
 
-- **Relies on:** a T3 scheduled task with a `fixed_time` schedule runs on its weekday while this
-  machine and T3 are up, with no turn active. A task bound to no thread starts each run in a new
-  thread, which `t3.json`'s `defaultThreadEnvMode: worktree` puts in its own worktree and branch,
-  set up by the `t3.json` setup script. Nothing relies on the worktree's base commit (the run
-  merges `origin/main` first), nor on a missed run being made up later: the next run updates to
-  the newest versions anyway.
-- **Used by:** [dependency-updates.md](./dependency-updates.md) § The scheduled task
-- **Breaks if:** T3 stops running scheduled tasks unattended, starts an unbound task's run in the
-  project root instead of a worktree (the run's branch and PR then land in the main checkout), or
-  a run's worktree no longer gets the setup script (the run then starts with no `node_modules`).
-  npm packages then stop being bumped, and nothing else says so.
+- **Relies on:** T3 Labs → Workflows is on and runs `~/.t3/workflows/mirana-deps.ts` (reviewed
+  copy: [mirana-deps.ts.txt](../operations/t3-workflows/mirana-deps.ts.txt)). An `every("1 hour")`
+  trigger collapses the time the laptop or T3 was down into one run on wake, rather than skipping
+  the slot as `daily` does past 10 minutes. `store.transaction` reads and sets
+  `mirana/deps/claimed-week` atomically, so only one tick claims a week. An agent step's `returns`
+  schema comes back as its value through `t3_submit_output`, and with `quiet` a babysitting agent
+  may end turns without a result while it waits on checks. An agent's `worktree` workspace from
+  `origin/main` runs `t3.json`'s setup script. Evidence: the first run, 2026-12-16 (run
+  `9700e8cf4be088e2c1a3db9bcbf6c5cd`, about 32 minutes), merged #628, opened #629 for promptfoo
+  0.128.0 and brought it to ready, and commented on #589 for `@cloudflare/vite-plugin` 2.0.3,
+  whose major needs an ADR; waiting by `quiet` across turns and the setup script both worked.
+- **Used by:** [dependency-updates.md](./dependency-updates.md) § The workflow
+- **Breaks if:** Labs workflows are turned off or removed, an `every` tick stops firing after the
+  laptop sleeps, or an agent's worktree no longer gets the setup script (the run then starts with
+  no `node_modules`). npm packages then stop being bumped, and nothing else says so; the paused
+  scheduled task "Weekly dependency updates" is the fallback.
 
 ## Watching
 
