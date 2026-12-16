@@ -100,12 +100,15 @@ The migration PR, item by item:
 7. Every Wrangler command and mention elsewhere follows: `infrastructure.md` (deploy,
    secrets, D1, rollback with the table above, removing a copy), `scripts.md`, `ci.md`,
    `verification.md`, `review.md`, `research.md`, `scripts/setup-organization.ts`'s
-   message, `drizzle.auth.config.ts`'s comment, and the comments in `src/`. `git grep -i
-   wrangler` finds none left but in git history.
+   message, `drizzle.auth.config.ts`'s comment, and the comments in `src/`. Afterwards
+   `git grep -il wrangler` lists only what keeps Wrangler as history: this ADR, ADR-0001's
+   amendment, the ADR index, and the infrastructure doc's record of the move to `mirana`,
+   done with Wrangler.
 8. `dependency-updates.md` drops #589 as the parked example and names `cf` with the
    runtime stack whose majors Leo merges, in `wrangler`'s place.
-9. ADR-0001's amendment and this ADR's `Governs:` line name `cloudflare.config.ts` in
-   place of `wrangler.jsonc`; the Status line loses "not built yet".
+9. The `Governs:` lines of this ADR and ADR-0008, and ADR-0018's line on what names the
+   deployed Worker, name `cloudflare.config.ts` in place of `wrangler.jsonc`; this ADR's
+   Status line loses "not built yet".
 10. Before merging, `pnpm exec cf deploy --dry-run` shows `Organization` unchanged with no
     class created or deleted, and the same bindings, domain and `workers_dev: false`.
 11. The deploy: record the live version's id (the last one Wrangler deployed), run
