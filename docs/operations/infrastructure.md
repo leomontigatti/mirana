@@ -25,11 +25,6 @@ calls it through the `CHANNEL` service binding (entrypoint `WhatsappChannel`, pr
 token and the directory of numbers; mirana holds no Meta setting or secret. How the
 channel deploys is in underthing's README § The channel.
 
-The D1 database keeps the name the product had before it was renamed mirana
-([ADR-0018](../adr/0018-product-named-mirana-underthing-the-channel.md)). Until the move
-below is done, production still runs as the Worker `underthing` at app.underthing.dev,
-with mirana's own Graph API path and webhook.
-
 Deploys are manual: a person runs them from a checkout of `main`. Pushing to `main`
 deploys nothing.
 
