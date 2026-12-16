@@ -41,9 +41,12 @@ work outside it, such as DNS or the rate-limiting rule below, they use the `cf` 
 
 ## Status
 
-Deployed as `underthing`, with one organization, `rubens` ("Ruben's"), and no real
-patient data yet; the move to `mirana` and the channel (§ Moving to the Worker mirana) is
-written, not done. Still TBD:
+Deployed as `mirana` at `app.rubenssalud.com.ar`, beside underthing's channel at
+`channel.underthing.dev`, with one organization, `rubens` ("Ruben's"), and no real
+patient data yet. The move (§ Moving to the Worker mirana) was done on 2026-12-11 and
+the old Worker `underthing` deleted, except two of step 9's checks: removing the app
+from the test business (underthing#18), and coexistence, which waits on App Review.
+Still TBD:
 
 - Backups of the objects' storage beyond Cloudflare's own (below).
 - Alerting channel and who receives it.
@@ -204,9 +207,11 @@ which is deleted.
 
 ## Moving to the Worker mirana
 
-The cut-over from the Worker `underthing`, which calls Meta itself, to the Worker
-`mirana` beside underthing's channel (ADR-0019 § Consequences; underthing's README §
-The channel, whose steps 2, 3, 5 and 6 are the channel's). The two Workers bind each
+Done on 2026-12-11, but for two of step 9's checks (§ Status); kept as the record of how,
+and for step 4, which § Before real patient data reuses. The cut-over from the Worker
+`underthing`, which calls Meta itself, to the Worker `mirana` beside underthing's
+channel (ADR-0019 § Consequences; underthing's README § The channel, whose steps 2, 3,
+5 and 6 are the channel's). The two Workers bind each
 other, so the order matters. Each step needs the owner's go-ahead. The channel's
 directory starts empty, which is safe while no practice has a number connected
 (ADR-0018): a number connected before the move signs up again through the channel
