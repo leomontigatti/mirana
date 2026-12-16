@@ -34,7 +34,9 @@ reviewed like code. Dependabot still bumps the action pins ([ci.md](../operation
      the PR, or, when the tree cannot pass, comments on the issue and opens none. Then
      `major-<package>-babysit`, in the same thread, brings the PR to ready and merges it when
      § Merging a major allows, or leaves it ready for Leo, or reports what blocks it; a merge it
-     reports counts only once `major-<package>-merged` sees the PR merged. Since the
+     reports, or a babysit that failed, is checked by `major-<package>-merged` against GitHub,
+     and a merge it reports that GitHub does not show stops the run, so no later major branches
+     from a `main` without it. Since the
      majors run one at a time, the next one branches from a `main` that has the last one's
      merge. A failed agent or babysit does not stop the run: the next major goes on.
   5. The run's result lists the week's PR, what was held back, the audit's findings,
@@ -175,7 +177,7 @@ The root `AGENTS.md` lets the agent merge a major's PR from step 12 when all of 
 
 1. **The release notes leave nothing to decide.** The PR's `## Release notes` shows no breaking
    change that touches this repo, or only ones the run fixed mechanically: no design choice, no
-   ADR, no change to what the app does.
+   ADR.
 2. **It is clean.** The full validation (step 7), the e2e in CI and the review are clean: every
    check passed, the review left no open finding or **ask**, and the branch merges clean
    (`gh pr merge <n> --squash --match-head-commit <head sha>`).

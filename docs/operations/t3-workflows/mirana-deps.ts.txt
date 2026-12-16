@@ -190,18 +190,27 @@ workflow(
         ...result.value,
         note: `${result.value.note} · ${babysat.outcome === "done" ? babysat.value.note : `babysit failed: ${babysat.reason}`}`,
       };
-      if (babysat.outcome !== "done" || !babysat.value.merged) {
+      const reported = babysat.outcome === "done" && babysat.value.merged;
+      if (babysat.outcome === "done" && !reported) {
         forLeo.push(entry);
         continue;
       }
-      // The result lists a major as merged only once GitHub shows it merged.
+      // GitHub decides: a reported merge must show there, and a failed babysit may have merged.
       const shown = yield* pullRequests.wait(
         `${name}-merged`,
         { project: PROJECT, url: result.value.prUrl },
-        { until: "merged", timeout: "15 minutes" },
+        { until: "merged", timeout: reported ? "15 minutes" : "2 minutes" },
       );
-      if (Option.isSome(shown) && shown.value.state === "merged") mergedMajors.push(entry);
-      else forLeo.push({ ...entry, note: `${entry.note} · reported merged, but not merged on GitHub` });
+      if (Option.isSome(shown) && shown.value.state === "merged") {
+        mergedMajors.push(entry);
+        continue;
+      }
+      if (reported) {
+        // The next major must branch after this merge, so stop rather than branch early.
+        const done = mergedMajors.map((m) => m.prUrl).join(", ") || "none";
+        return yield* stop(`${result.value.prUrl} reported merged, but GitHub does not show it (majors merged: ${done})`);
+      }
+      forLeo.push(entry);
     }
 
     return {
