@@ -1,6 +1,6 @@
 // mirana's weekly dependency update as a T3 Labs workflow.
-// Draft: install by copying to ~/.t3/workflows/mirana-deps.ts, with Labs → Workflows on,
-// and turn off the Wednesday scheduled task it replaces.
+// Installed at ~/.t3/workflows/mirana-deps.ts; the reviewed copy is
+// docs/operations/t3-workflows/mirana-deps.ts.txt in the repo, and the two must match.
 //
 // Procedure: mirana/docs/agents/dependency-updates.md § The run. This file only orders
 // the steps and checkpoints them; the procedure stays in the repo, reviewed like code.
