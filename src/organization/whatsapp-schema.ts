@@ -254,6 +254,12 @@ export const whatsappTemplate = sqliteTable(
     buttons: text("buttons", { enum: templateButtonKinds }).notNull().default("none"),
     /** Meta's id for the template. */
     metaId: text("meta_id").notNull().unique(),
+    /**
+     * The WhatsApp Business account it was submitted to, where Meta keeps it:
+     * it goes only while the number is connected to that account (#618).
+     * `null` for none known, which goes nowhere.
+     */
+    businessAccountId: text("business_account_id"),
     status: text("status", { enum: templateStatuses }).notNull(),
     /** Meta's reason for a rejection, such as `INVALID_FORMAT`. */
     rejectionReason: text("rejection_reason"),

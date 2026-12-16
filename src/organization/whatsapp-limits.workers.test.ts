@@ -475,7 +475,7 @@ describe("a hold on the number and what changes it", () => {
     await submit("confirmation", "APPROVED", "900000000000001");
   });
 
-  it("ends when the organization connects a number on another account, which sends the held messages", async () => {
+  it("ends when the organization connects a number on another account, which sends the held messages once it approves their template", async () => {
     await numberTurns({ kind: "disabled" });
     await bookMartina();
 
@@ -489,9 +489,11 @@ describe("a hold on the number and what changes it", () => {
     );
 
     expect(expectOk(await world.organization.whatsappSettings(adminCaller)).hold).toBeNull();
+    // The account it left keeps the approved version (#618).
+    await submit("confirmation", "APPROVED", "900000000000002");
     fakeMeta.requests = [];
     await runDurableObjectAlarm(world.organization);
-    expect(sentTemplates()).toEqual([metaTemplateName(ids.confirmation, 1)]);
+    expect(sentTemplates()).toEqual([metaTemplateName(ids.confirmation, 2)]);
   });
 
   it("keeps a hold Meta puts on the new account while its signup is still completing", async () => {

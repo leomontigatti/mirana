@@ -25,6 +25,7 @@ import type { Acting } from "#/organization/members.ts";
 import { findPractitioner } from "#/organization/practitioners.ts";
 import { medicalService } from "#/organization/schema.ts";
 import { rebuildPicks } from "#/organization/template-messages.ts";
+import { onConnectedAccount } from "#/organization/template-accounts.ts";
 import {
   medicalServiceTemplate,
   template,
@@ -112,7 +113,13 @@ function pickableTemplates(database: Database) {
     database
       .selectDistinct({ id: whatsappTemplate.templateId })
       .from(whatsappTemplate)
-      .where(and(eq(whatsappTemplate.status, "approved"), eq(whatsappTemplate.category, "utility")))
+      .where(
+        and(
+          eq(whatsappTemplate.status, "approved"),
+          eq(whatsappTemplate.category, "utility"),
+          onConnectedAccount(database),
+        ),
+      )
       .all()
       .map((row) => row.id),
   );

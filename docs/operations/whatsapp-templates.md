@@ -49,11 +49,23 @@ template's id and the version, such as `t_<id>_v2`, so renaming one submits
 nothing; an event template's is its name and the version, such as
 `turno_movido_v2`.
 
+A version lives on the WhatsApp Business account it was submitted to, and mirana
+keeps which one (#618). Connecting the number under another account, which Meta's
+Embedded Signup can do on a reconnection, leaves every version on the account it
+left: none of them goes, counts as approved in the assistant's checklist, or is
+read again by `Actualizar estados`, since Meta refuses them to the new account's
+token. Each such template shows `Sin enviar a esta cuenta` and its versions `De otra
+cuenta`; saving it, its text unchanged included, submits it to the account
+connected now as its next version, which Meta reviews there. A number connected
+back to an account finds that account's versions in use again. Versions stored
+before mirana kept their account were given the account of the connection audited
+last before each was submitted.
+
 `Plantillas` lists every template, each with its timing (or, for an event
 template, its event) under its name; `Nueva plantilla` creates one of the
 organization's own. A template's page edits its name and timing, which save on
 their own, and its text and its `Botones`, which a save submits to Meta when either
-differs from the latest version's; a template never sent and picked by no medical service can be
+differs from the latest version's on the number's account; a template never sent and picked by no medical service can be
 deleted from it. Between `Texto` and its box, the variables it may use, each a
 chip named in Spanish (`Paciente`, `Organización`) that writes it in at the
 cursor; under the box, the hint `No escribas cuándo se envía (mañana, en 2

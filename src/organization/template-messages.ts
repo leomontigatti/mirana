@@ -9,6 +9,7 @@ import type { TimingKind } from "#/lib/template-timing.ts";
 import { inList } from "#/organization/database.ts";
 import type { Writer } from "#/organization/database.ts";
 import { appointment, patient } from "#/organization/schema.ts";
+import { onConnectedAccount } from "#/organization/template-accounts.ts";
 import {
   medicalServiceTemplate,
   outboxMessage,
@@ -27,12 +28,20 @@ import {
 /** Statuses an appointment is still told about before it: it has not started or been cancelled. */
 export const upcomingStatuses: readonly AppointmentStatus[] = ["booked", "confirmed"];
 
-/** Templates Meta approved a version of at least once: a paused or disabled version was approved first. */
+/**
+ * Templates Meta approved a version of at least once on the number's Business
+ * account: a paused or disabled version was approved first.
+ */
 function liveTemplateIds(tx: Writer) {
   return tx
     .select({ id: whatsappTemplate.templateId })
     .from(whatsappTemplate)
-    .where(inList(whatsappTemplate.status, ["approved", "paused", "disabled"]));
+    .where(
+      and(
+        inList(whatsappTemplate.status, ["approved", "paused", "disabled"]),
+        onConnectedAccount(tx),
+      ),
+    );
 }
 
 /** The templates of `kinds` the medical service `medicalServiceId` picks that queue now. */

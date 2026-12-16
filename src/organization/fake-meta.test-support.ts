@@ -79,7 +79,7 @@ export class Waits {
 const mediaHost = "lookaside.fbsbx.com";
 
 /** Digits no other test uses, for a number's or an account's id at Meta. */
-function freshMetaId() {
+export function freshMetaId() {
   return String(crypto.getRandomValues(new Uint32Array(2)).join("")).slice(0, 15);
 }
 

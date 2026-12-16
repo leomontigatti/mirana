@@ -29,6 +29,7 @@ import { heldAppointmentIds } from "#/organization/opt-out-holds.ts";
 import { requeueBefore, upcomingStatuses } from "#/organization/template-messages.ts";
 import { isToReschedule } from "#/organization/to-reschedule.ts";
 import { reach, send } from "#/organization/sending.ts";
+import { onConnectedAccount } from "#/organization/template-accounts.ts";
 import { approvedVersion } from "#/organization/whatsapp-templates.ts";
 import type { Job } from "#/organization/jobs.ts";
 
@@ -92,7 +93,7 @@ export function requeueForPatient(tx: Writer, patientId: string) {
 /**
  * The templates whose messages can go now: Meta's settings are complete, the
  * number is not held (`whatsapp-limits.ts`), and the template has an approved
- * utility version: a subquery, since an organization may have more of them
+ * utility version on the number's account (`approvedVersion`): a subquery, since an organization may have more of them
  * than one statement binds; `null` when none can go.
  */
 function sendableTemplates(database: Database, cloud: WhatsappCloud) {
@@ -102,7 +103,13 @@ function sendableTemplates(database: Database, cloud: WhatsappCloud) {
   return database
     .select({ id: whatsappTemplate.templateId })
     .from(whatsappTemplate)
-    .where(and(eq(whatsappTemplate.status, "approved"), eq(whatsappTemplate.category, "utility")));
+    .where(
+      and(
+        eq(whatsappTemplate.status, "approved"),
+        eq(whatsappTemplate.category, "utility"),
+        onConnectedAccount(database),
+      ),
+    );
 }
 
 /**

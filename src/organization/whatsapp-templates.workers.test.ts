@@ -1,3 +1,4 @@
+import { sql } from "drizzle-orm";
 import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { z } from "zod";
 
@@ -6,6 +7,7 @@ import {
   addRefusedAdmin,
   adminCaller,
   auditEntriesFor,
+  connectAnotherAccount,
   expectOk,
   fakeChannel,
   fakeMeta,
@@ -15,7 +17,9 @@ import {
   setUpTestOrganization,
 } from "#/organization/organization.test-support.ts";
 import type { OrganizationStub } from "#/organization/organization.test-support.ts";
+import migrations from "#/organization/migrations/migrations.js";
 import { whatsappConnection } from "#/organization/whatsapp-number-schema.ts";
+import { whatsappTemplate } from "#/organization/whatsapp-schema.ts";
 
 // The object reaches Meta only through underthing's channel, faked over the
 // fake Meta: each test reads the requests it received.
@@ -30,6 +34,13 @@ const body =
 const confirmation = { templateId: "turno_movido", body, settings: null } as const;
 
 let organization: OrganizationStub;
+
+/** Migration 0054's backfill of each stored version's account: its statements after the column's. */
+const accountBackfill = z
+  .string()
+  .parse(migrations.migrations.m0054)
+  .split("--> statement-breakpoint")
+  .slice(1);
 
 /** Meta's answer to a template it accepted for review. */
 function metaCreated(id: string, status = "PENDING") {
@@ -61,6 +72,7 @@ function statusEvent(metaId: string, status: string, reason: string | null = nul
 }
 
 beforeEach(async () => {
+  vi.restoreAllMocks();
   fakeMeta.reset();
   ({ organization } = await setUpTestOrganization());
 });
@@ -454,5 +466,103 @@ describe("a template's versions", () => {
     await submitVersions(1);
 
     expect(await versionsOf("turno_movido")).toMatchObject([{ inUse: false }]);
+  });
+});
+
+describe("moving the number to another Business account (#618)", () => {
+  /** Submits the confirmation's text to the account connected now, and has Meta approve it there as `metaId`. */
+  async function approvedOnCurrentAccount(metaId: string) {
+    fakeMeta.answerNextWith(200, metaCreated(metaId, "APPROVED"));
+    expect(await organization.editTemplate(adminCaller, confirmation)).toEqual({
+      ok: true,
+      submitted: true,
+    });
+  }
+
+  it("stops using the versions the account it left approved, and lists them as that account's", async () => {
+    await approvedOnCurrentAccount("on-old-account");
+
+    await connectAnotherAccount(organization);
+
+    expect(await versionsOf("turno_movido")).toMatchObject([
+      { version: 1, status: "approved", inUse: false, otherAccount: true },
+    ]);
+  });
+
+  it("submits the same text again, to the account it moved to, as the template's next version", async () => {
+    await approvedOnCurrentAccount("on-old-account");
+    const moved = await connectAnotherAccount(organization);
+
+    await approvedOnCurrentAccount("on-new-account");
+
+    expect(fakeMeta.requests.find((request) => request.method === "POST")?.url).toBe(
+      `https://graph.facebook.com/v26.0/${moved}/message_templates`,
+    );
+    expect(createdAtMeta()).toEqual(["turno_movido_v2"]);
+    expect(await versionsOf("turno_movido")).toMatchObject([
+      { version: 2, body, inUse: true, otherAccount: false },
+      { version: 1, body, inUse: false, otherAccount: true },
+    ]);
+  });
+
+  it("refreshes only the versions on the account it moved to, which Meta still answers for", async () => {
+    await approvedOnCurrentAccount("on-old-account");
+    await connectAnotherAccount(organization);
+    fakeMeta.answerNextWith(200, metaCreated("on-new-account"));
+    expectOk(await organization.editTemplate(adminCaller, confirmation));
+    fakeMeta.requests = [];
+    fakeMeta.answerWith(200, { id: "on-new-account", status: "APPROVED" });
+
+    expect(await organization.refreshWhatsappTemplates(adminCaller)).toEqual({
+      ok: true,
+      failures: [],
+    });
+
+    expect(fakeMeta.requests.map((request) => new URL(request.url).pathname)).toEqual([
+      "/v26.0/on-new-account",
+    ]);
+    expect(await versionsOf("turno_movido")).toMatchObject([
+      { version: 2, status: "approved", inUse: true },
+      { version: 1, status: "approved", inUse: false },
+    ]);
+  });
+
+  it("takes the versions stored before it recorded their account as the account's each was submitted to", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-12-01T12:00:00Z"));
+    await connectAnotherAccount(organization);
+    vi.setSystemTime(new Date("2026-12-02T12:00:00Z"));
+    await approvedOnCurrentAccount("on-old-account");
+    vi.setSystemTime(new Date("2026-12-16T19:20:00Z"));
+    await connectAnotherAccount(organization);
+    vi.setSystemTime(new Date("2026-12-16T20:00:00Z"));
+    await approvedOnCurrentAccount("on-new-account");
+    vi.useRealTimers();
+    // As migration 0054 finds them: every version with no account.
+    await inStorage(organization, (database) => {
+      database.update(whatsappTemplate).set({ businessAccountId: null }).run();
+      for (const statement of accountBackfill) {
+        database.run(sql.raw(statement));
+      }
+    });
+
+    expect(await versionsOf("turno_movido")).toMatchObject([
+      { version: 2, inUse: true, otherAccount: false },
+      { version: 1, inUse: false, otherAccount: true },
+    ]);
+  });
+
+  it("keeps a version stored before any audited connection going, as the account's it is connected to", async () => {
+    await approvedOnCurrentAccount("on-test-number");
+    await inStorage(organization, (database) => {
+      database.update(whatsappTemplate).set({ businessAccountId: null }).run();
+      for (const statement of accountBackfill) {
+        database.run(sql.raw(statement));
+      }
+    });
+
+    expect(await versionsOf("turno_movido")).toMatchObject([
+      { version: 1, inUse: true, otherAccount: false },
+    ]);
   });
 });

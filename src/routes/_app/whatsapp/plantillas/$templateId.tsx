@@ -21,6 +21,7 @@ import {
   templateStatusLabels,
   templateStatusVariants,
   unsentLabel,
+  unsentToAccountLabel,
 } from "#/lib/whatsapp-template-copy.ts";
 
 import { TemplateForm } from "#/routes/_app/whatsapp/plantillas/-template-form.tsx";
@@ -67,8 +68,24 @@ function EditTemplate() {
   );
 }
 
-/** What Meta last said of the latest version, when it keeps the template from going. */
-function LatestWarning({ latest }: { latest: TemplateVersion | undefined }) {
+/**
+ * What Meta last said of the latest version on the number's account, when it
+ * keeps the template from going, or that the template was sent only to another
+ * account (#618).
+ */
+function LatestWarning(props: { latest: TemplateVersion | undefined; otherAccountOnly: boolean }) {
+  const { latest } = props;
+  if (props.otherAccountOnly) {
+    return (
+      <Alert variant="warning">
+        <AlertTitle>Hay que enviarla de nuevo a Meta</AlertTitle>
+        <AlertDescription>
+          Se envió a otra cuenta de WhatsApp Business, y el número ahora está conectado a una nueva.
+          Guardala para enviarla a esta cuenta: Meta la revisa antes de que se pueda usar.
+        </AlertDescription>
+      </Alert>
+    );
+  }
   if (latest && latest.category !== "utility") {
     return (
       <Alert variant="warning">
@@ -138,8 +155,11 @@ function DeleteButton(props: { templateId: string; busy: boolean }) {
 
 function EditForm(props: { template: ListedTemplate; organizationName: string }) {
   const { template } = props;
-  const latest = template.versions[0];
-  const deletable = !template.event && !latest && !template.picked;
+  // The latest version on the number's account; another account's no longer goes (#618).
+  const latest = template.versions.find((version) => !version.otherAccount);
+  const newest = template.versions[0];
+  const otherAccountOnly = !latest && newest !== undefined;
+  const deletable = !template.event && !newest && !template.picked;
   const settings =
     template.timing && !template.event
       ? {
@@ -151,13 +171,15 @@ function EditForm(props: { template: ListedTemplate; organizationName: string })
 
   const versionNote = latest
     ? "Si cambiás el texto, se envía a Meta como una versión nueva, que Meta revisa de nuevo."
-    : "Todavía no se envió a Meta. Al guardarla, se envía y Meta la revisa antes de que se pueda usar.";
+    : otherAccountOnly
+      ? "Al guardarla, se envía a esta cuenta como una versión nueva, que Meta revisa de nuevo."
+      : "Todavía no se envió a Meta. Al guardarla, se envía y Meta la revisa antes de que se pueda usar.";
 
   return (
     <TemplateForm
       templateId={template.id}
       settings={settings}
-      body={latest?.body ?? template.draft ?? ""}
+      body={newest?.body ?? template.draft ?? ""}
       sent={latest ? { body: latest.body, buttons: latest.buttons } : null}
       organizationName={props.organizationName}
       submitLabel={(submits) => (submits ? "Guardar y enviar a Meta" : "Guardar")}
@@ -168,6 +190,8 @@ function EditForm(props: { template: ListedTemplate; organizationName: string })
           <Badge variant={templateStatusVariants[latest.status]}>
             {templateStatusLabels[latest.status]}
           </Badge>
+        ) : otherAccountOnly ? (
+          <Badge variant="warning">{unsentToAccountLabel}</Badge>
         ) : (
           <Badge variant="secondary">{unsentLabel}</Badge>
         ),
@@ -175,7 +199,7 @@ function EditForm(props: { template: ListedTemplate; organizationName: string })
           deletable ? <DeleteButton templateId={template.id} busy={busy} /> : null,
         error: null,
       }}
-      lead={<LatestWarning latest={latest} />}
+      lead={<LatestWarning latest={latest} otherAccountOnly={otherAccountOnly} />}
       save={(values) => editTemplate({ data: { templateId: template.id, ...values } })}
       review={(body) => reviewTemplate({ data: { body } })}
     />

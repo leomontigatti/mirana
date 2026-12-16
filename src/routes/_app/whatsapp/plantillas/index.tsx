@@ -21,6 +21,7 @@ import {
   templateStatusVariants,
   timingLabel,
   unsentLabel,
+  unsentToAccountLabel,
 } from "#/lib/whatsapp-template-copy.ts";
 import { isEventTemplate } from "#/lib/whatsapp-templates.ts";
 
@@ -34,13 +35,15 @@ type Settings = Extract<Awaited<ReturnType<typeof getWhatsappSettings>>, { ok: t
 
 type ListedTemplate = Settings["templates"][number];
 
-/** A template, with its latest version, if it was ever submitted. */
+/** A template, with its latest version on the number's account, if it was ever submitted there. */
 interface TemplateRow {
   id: string;
   name: string;
   /** When it goes, or for an event template its event. */
   when: string;
   latest: ListedTemplate["versions"][number] | undefined;
+  /** Whether it was submitted to another account only (#618). */
+  otherAccountOnly: boolean;
 }
 
 function rowOf(template: ListedTemplate): TemplateRow {
@@ -49,7 +52,14 @@ function rowOf(template: ListedTemplate): TemplateRow {
     : template.timing
       ? timingLabel(template.timing)
       : "";
-  return { id: template.id, name: template.name, when, latest: template.versions[0] };
+  const latest = template.versions.find((version) => !version.otherAccount);
+  return {
+    id: template.id,
+    name: template.name,
+    when,
+    latest,
+    otherAccountOnly: !latest && template.versions.length > 0,
+  };
 }
 
 const columns: DataTableColumn<TemplateRow>[] = [
@@ -60,7 +70,7 @@ const columns: DataTableColumn<TemplateRow>[] = [
       <RowName
         name={row.name}
         link={{ to: "/whatsapp/plantillas/$templateId", params: { templateId: row.id } }}
-        status={<TemplateStates latest={row.latest} />}
+        status={<TemplateStates row={row} />}
         detail={row.when}
       />
     ),
@@ -68,7 +78,10 @@ const columns: DataTableColumn<TemplateRow>[] = [
 ];
 
 /** A template's state in Meta, and a category Meta changed, beside its name. */
-function TemplateStates({ latest }: { latest: TemplateRow["latest"] }) {
+function TemplateStates({ row: { latest, otherAccountOnly } }: { row: TemplateRow }) {
+  if (otherAccountOnly) {
+    return <Badge variant="warning">{unsentToAccountLabel}</Badge>;
+  }
   if (!latest) {
     return <Badge variant="secondary">{unsentLabel}</Badge>;
   }

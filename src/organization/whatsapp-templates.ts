@@ -30,6 +30,7 @@ import type { Acting } from "#/organization/members.ts";
 import { notifyAdmins } from "#/organization/notifications.ts";
 import { rebuildTemplate } from "#/organization/template-messages.ts";
 import { waitingCount } from "#/organization/whatsapp-limits.ts";
+import { onConnectedAccount } from "#/organization/template-accounts.ts";
 import { template, whatsappTemplate } from "#/organization/whatsapp-schema.ts";
 
 // The versions of the organization's WhatsApp templates (#154): a checked body
@@ -71,20 +72,28 @@ const listedColumns = {
 
 /**
  * Every submitted version of the organization's templates, by template, each
- * newest first with the one in use marked (`approvedVersion`'s).
+ * newest first with the one in use marked (`approvedVersion`'s), and those of
+ * another Business account than the number's (`onConnectedAccount`).
  */
 export function versionsByTemplate(database: Database) {
   const rows = database
-    .select(listedColumns)
+    .select({ ...listedColumns, onAccount: sql<number>`${onConnectedAccount(database)}` })
     .from(whatsappTemplate)
     .orderBy(desc(whatsappTemplate.version))
     .all();
-  const byTemplate = new Map<string, ((typeof rows)[number] & { inUse: boolean })[]>();
-  for (const row of rows) {
+  const byTemplate = new Map<
+    string,
+    (Omit<(typeof rows)[number], "onAccount"> & { inUse: boolean; otherAccount: boolean })[]
+  >();
+  for (const { onAccount, ...row } of rows) {
     const versions = byTemplate.get(row.templateId) ?? [];
+    const otherAccount = onAccount !== 1;
     const inUse =
-      row.status === "approved" && row.category === "utility" && !versions.some((one) => one.inUse);
-    versions.push({ ...row, inUse });
+      !otherAccount &&
+      row.status === "approved" &&
+      row.category === "utility" &&
+      !versions.some((one) => one.inUse);
+    versions.push({ ...row, inUse, otherAccount });
     byTemplate.set(row.templateId, versions);
   }
   return byTemplate;
@@ -133,6 +142,8 @@ export async function submitVersion(
   if (!atMeta.ok) {
     return atMeta;
   }
+  // The account the channel creates it on: the one the number is connected to as it is called.
+  const businessAccountId = cloud.businessAccountId();
   const version = nextVersion(database, templateId, atMeta.names);
   const created = await cloud.createTemplate({
     name: metaTemplateName(templateId, version),
@@ -168,6 +179,7 @@ export async function submitVersion(
         body,
         buttons,
         metaId: created.templateId,
+        businessAccountId,
         status: templateStatusOf(created.status) ?? "pending",
         submittedBy: acting.userId,
       })
@@ -197,9 +209,10 @@ export async function submitVersion(
 }
 
 /**
- * The latest approved utility version of template `templateId`, the one that goes;
- * `null` while none is. A version Meta moved to another category waits, like
- * one paused (docs/domain/messages.md § When Meta limits the number).
+ * The latest approved utility version of template `templateId` on the
+ * number's account (`onConnectedAccount`), the one that goes; `null` while
+ * none is. A version Meta moved to another category waits, like one paused
+ * (docs/domain/messages.md § When Meta limits the number).
  */
 export function approvedVersion(database: Writer, templateId: string) {
   return (
@@ -216,6 +229,7 @@ export function approvedVersion(database: Writer, templateId: string) {
           eq(whatsappTemplate.templateId, templateId),
           eq(whatsappTemplate.status, "approved"),
           eq(whatsappTemplate.category, "utility"),
+          onConnectedAccount(database),
         ),
       )
       .orderBy(desc(whatsappTemplate.version))
@@ -298,7 +312,8 @@ export function storeTemplateCategory(tx: Writer, update: WhatsappTemplateCatego
 /**
  * Reads every submitted template's verdict from Meta again and stores it: what
  * a webhook event missed. A template Meta cannot read keeps its status, and
- * Meta's refusal is returned.
+ * Meta's refusal is returned. Another account's versions are not read: Meta
+ * refuses them to this number's token.
  */
 export async function refreshWhatsappTemplates(database: Database, cloud: WhatsappCloud) {
   const missing = cloud.missingSetting();
@@ -314,6 +329,7 @@ export async function refreshWhatsappTemplates(database: Database, cloud: Whatsa
       status: whatsappTemplate.status,
     })
     .from(whatsappTemplate)
+    .where(onConnectedAccount(database))
     .all();
   // Meta's event times are whole seconds: one stamped in the second the reads
   // began, or later, may be newer than what they found.

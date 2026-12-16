@@ -29,6 +29,7 @@ import type { Database, Writer } from "#/organization/database.ts";
 import type { WhatsappCloud } from "#/organization/whatsapp-cloud.ts";
 import type { Acting } from "#/organization/members.ts";
 import { rebuildTemplate } from "#/organization/template-messages.ts";
+import { onConnectedAccount } from "#/organization/template-accounts.ts";
 import {
   medicalServiceTemplate,
   template,
@@ -132,12 +133,21 @@ export function listTemplates(database: Database, cloud: WhatsappCloud) {
   return { missing: cloud.missingSetting(), templates };
 }
 
-/** The text and buttons of the latest version of template `templateId` submitted, whatever Meta said of it. */
-function latestVersion(database: Writer, templateId: string) {
+/**
+ * The text and buttons of the latest version of template `templateId`
+ * submitted, whatever Meta said of it; with `onAccount`, the latest on the
+ * number's Business account (`onConnectedAccount`).
+ */
+function latestVersion(database: Writer, templateId: string, onAccount = false) {
   return database
     .select({ body: whatsappTemplate.body, buttons: whatsappTemplate.buttons })
     .from(whatsappTemplate)
-    .where(eq(whatsappTemplate.templateId, templateId))
+    .where(
+      and(
+        eq(whatsappTemplate.templateId, templateId),
+        onAccount ? onConnectedAccount(database) : undefined,
+      ),
+    )
     .orderBy(sql`${whatsappTemplate.version} desc`)
     .get();
 }
@@ -147,13 +157,17 @@ function buttonsToSubmit(templateId: string, chosen: TemplateButtons) {
   return isEventTemplate(templateId) ? eventTemplateButtons(templateId) : chosen;
 }
 
-/** Whether `submission` differs from the latest version submitted, in its text or its buttons; true for one never sent. */
+/**
+ * Whether `submission` differs from the latest version submitted to the
+ * number's account, in its text or its buttons; true for one never sent there,
+ * so the text another account approved goes to this one too (#618).
+ */
 function differsFromLatest(
   database: Writer,
   templateId: string,
   submission: { body: string; buttons: TemplateButtons },
 ) {
-  const latest = latestVersion(database, templateId);
+  const latest = latestVersion(database, templateId, true);
   return submission.body !== latest?.body || submission.buttons !== latest.buttons;
 }
 
