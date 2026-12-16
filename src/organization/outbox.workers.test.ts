@@ -464,6 +464,23 @@ describe("sending the booking confirmation", () => {
     expect(await outbox()).toEqual([expect.objectContaining({ state: "sent" })]);
   });
 
+  it("queues the confirmation of a booking made while the account it moved to has not approved the template yet, and sends it once it does (#618)", async () => {
+    await submitConfirmation("APPROVED", "900000000000001");
+    await connectAnotherAccount(world.organization);
+    await bookMartina();
+
+    await runDurableObjectAlarm(world.organization);
+    expect(sentToMeta()).toEqual([]);
+    expect(await outbox()).toEqual([expect.objectContaining({ state: "queued", attempts: 0 })]);
+
+    await submitConfirmation("APPROVED", "900000000000002");
+    fakeMeta.answerWith(200, metaSent("wamid.confirmation"));
+    expect(await runDurableObjectAlarm(world.organization)).toBe(true);
+
+    expect(sentToMeta()).toHaveLength(1);
+    expect(await outbox()).toEqual([expect.objectContaining({ state: "sent" })]);
+  });
+
   it("retries a send Meta refuses, and stores the failure after the last attempt", async () => {
     await submitConfirmation("APPROVED");
     fakeMeta.answerWith(400, { error: { code: 131026, message: "Message undeliverable" } });

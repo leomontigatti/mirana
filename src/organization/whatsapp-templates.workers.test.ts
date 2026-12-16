@@ -35,12 +35,12 @@ const confirmation = { templateId: "turno_movido", body, settings: null } as con
 
 let organization: OrganizationStub;
 
-/** Migration 0054's backfill of each stored version's account: its statements after the column's. */
+/** Migration 0054's backfill of each stored version's account: its `UPDATE`s. */
 const accountBackfill = z
   .string()
   .parse(migrations.migrations.m0054)
   .split("--> statement-breakpoint")
-  .slice(1);
+  .filter((statement) => /^\s*UPDATE/i.test(statement));
 
 /** Meta's answer to a template it accepted for review. */
 function metaCreated(id: string, status = "PENDING") {
@@ -505,7 +505,7 @@ describe("moving the number to another Business account (#618)", () => {
     ]);
   });
 
-  it("refreshes only the versions on the account it moved to, which Meta still answers for", async () => {
+  it("refreshes only the versions on the account it moved to", async () => {
     await approvedOnCurrentAccount("on-old-account");
     await connectAnotherAccount(organization);
     fakeMeta.answerNextWith(200, metaCreated("on-new-account"));
@@ -527,7 +527,7 @@ describe("moving the number to another Business account (#618)", () => {
     ]);
   });
 
-  it("takes the versions stored before it recorded their account as the account's each was submitted to", async () => {
+  it("stops using the versions stored before it recorded their account that were submitted before the move", async () => {
     vi.useFakeTimers({ toFake: ["Date"] });
     vi.setSystemTime(new Date("2026-12-01T12:00:00Z"));
     await connectAnotherAccount(organization);
@@ -548,6 +548,46 @@ describe("moving the number to another Business account (#618)", () => {
 
     expect(await versionsOf("turno_movido")).toMatchObject([
       { version: 2, inUse: true, otherAccount: false },
+      { version: 1, inUse: false, otherAccount: true },
+    ]);
+  });
+
+  it("refuses a submission a signup started during, which may have moved the channel to the next account already", async () => {
+    const before = fakeMeta.requests.length;
+    const releaseNames = fakeMeta.holdNext();
+    const saving = organization.editTemplate(adminCaller, confirmation);
+    await fakeMeta.received(organization, before + 1);
+    const releaseSignup = fakeMeta.holdSignupStep("subscribe");
+    const connecting = connectAnotherAccount(organization);
+    await fakeMeta.received(organization, before + 6);
+
+    releaseNames();
+
+    expect(await saving).toEqual({ ok: false, reason: "notConnected" });
+    releaseSignup();
+    await connecting;
+    expect(createdAtMeta()).toEqual([]);
+    expect(await versionsOf("turno_movido")).toEqual([]);
+  });
+
+  it("stops using a version stored with no audited connection before it once an audited connection had another account", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-11-01T12:00:00Z"));
+    // Submitted to the configured account, before signups were audited.
+    await approvedOnCurrentAccount("before-signups");
+    vi.setSystemTime(new Date("2026-12-01T12:00:00Z"));
+    await connectAnotherAccount(organization);
+    vi.setSystemTime(new Date("2026-12-16T19:20:00Z"));
+    await connectAnotherAccount(organization);
+    vi.useRealTimers();
+    await inStorage(organization, (database) => {
+      database.update(whatsappTemplate).set({ businessAccountId: null }).run();
+      for (const statement of accountBackfill) {
+        database.run(sql.raw(statement));
+      }
+    });
+
+    expect(await versionsOf("turno_movido")).toMatchObject([
       { version: 1, inUse: false, otherAccount: true },
     ]);
   });

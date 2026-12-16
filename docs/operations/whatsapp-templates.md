@@ -54,12 +54,16 @@ keeps which one (#618). Connecting the number under another account, which Meta'
 Embedded Signup can do on a reconnection, leaves every version on the account it
 left: none of them goes, counts as approved in the assistant's checklist, or is
 read again by `Actualizar estados`, since Meta refuses them to the new account's
-token. Each such template shows `Sin enviar a esta cuenta` and its versions `De otra
+token. Their messages still queue, and wait as for a paused version until the new
+account approves one. Each such template shows `Sin enviar a esta cuenta` and its versions `De otra
 cuenta`; saving it, its text unchanged included, submits it to the account
 connected now as its next version, which Meta reviews there. A number connected
-back to an account finds that account's versions in use again. Versions stored
-before mirana kept their account were given the account of the connection audited
-last before each was submitted.
+back to an account finds that account's versions in use again. A save refused
+while a signup is still completing submits nothing, since the channel may hold the
+next account already. Versions stored before mirana kept their account were given
+the account of the connection audited last before each was submitted; one with no
+such connection kept the current account only while no audited connection had
+another, and otherwise none.
 
 `Plantillas` lists every template, each with its timing (or, for an event
 template, its event) under its name; `Nueva plantilla` creates one of the

@@ -135,17 +135,21 @@ export function listTemplates(database: Database, cloud: WhatsappCloud) {
 
 /**
  * The text and buttons of the latest version of template `templateId`
- * submitted, whatever Meta said of it; with `onAccount`, the latest on the
+ * submitted, whatever Meta said of it, on any account or only on the
  * number's Business account (`onConnectedAccount`).
  */
-function latestVersion(database: Writer, templateId: string, onAccount = false) {
+function latestVersion(
+  database: Writer,
+  templateId: string,
+  scope: "anyAccount" | "onConnectedAccount" = "anyAccount",
+) {
   return database
     .select({ body: whatsappTemplate.body, buttons: whatsappTemplate.buttons })
     .from(whatsappTemplate)
     .where(
       and(
         eq(whatsappTemplate.templateId, templateId),
-        onAccount ? onConnectedAccount(database) : undefined,
+        scope === "onConnectedAccount" ? onConnectedAccount(database) : undefined,
       ),
     )
     .orderBy(sql`${whatsappTemplate.version} desc`)
@@ -167,7 +171,7 @@ function differsFromLatest(
   templateId: string,
   submission: { body: string; buttons: TemplateButtons },
 ) {
-  const latest = latestVersion(database, templateId, true);
+  const latest = latestVersion(database, templateId, "onConnectedAccount");
   return submission.body !== latest?.body || submission.buttons !== latest.buttons;
 }
 

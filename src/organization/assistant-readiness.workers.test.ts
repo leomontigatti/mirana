@@ -228,6 +228,8 @@ describe("the templates", () => {
 
   it("fail again once the number moves to another Business account, until that account approves them (#618)", async () => {
     await approveEventTemplates();
+    expect((await assistant()).templates).toBe("ok");
+
     await connectAnotherAccount(world.organization);
 
     expect((await assistant()).templates).toBe("fail");

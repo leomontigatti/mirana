@@ -80,8 +80,8 @@ function LatestWarning(props: { latest: TemplateVersion | undefined; otherAccoun
       <Alert variant="warning">
         <AlertTitle>Hay que enviarla de nuevo a Meta</AlertTitle>
         <AlertDescription>
-          Se envió a otra cuenta de WhatsApp Business, y el número ahora está conectado a una nueva.
-          Guardala para enviarla a esta cuenta: Meta la revisa antes de que se pueda usar.
+          Se envió a otra cuenta de WhatsApp Business, y el número ahora está conectado a una nueva,
+          que todavía no la tiene.
         </AlertDescription>
       </Alert>
     );

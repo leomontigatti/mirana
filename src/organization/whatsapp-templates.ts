@@ -142,7 +142,12 @@ export async function submitVersion(
   if (!atMeta.ok) {
     return atMeta;
   }
-  // The account the channel creates it on: the one the number is connected to as it is called.
+  // A signup that started meanwhile may have moved the channel to its account
+  // already, before the object's copy follows: the version's account is unknown.
+  const missing = cloud.missingSetting();
+  if (missing) {
+    return { ok: false, reason: missing } as const;
+  }
   const businessAccountId = cloud.businessAccountId();
   const version = nextVersion(database, templateId, atMeta.names);
   const created = await cloud.createTemplate({
