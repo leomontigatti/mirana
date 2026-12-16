@@ -34,6 +34,17 @@ verification clicks in a real browser. Revisit at 1.0, or when the calendar need
 lacks, such as drag to reschedule with a keyboard alternative or arrow keys across the appointment grid;
 then `@ui-sdk/core` serves that one component beside Base UI.
 
+Amended 2026-12-16: TanStack Hotkeys (`@tanstack/react-hotkeys`, tanstack.com/hotkeys), evaluated at v1
+beta, is not adopted yet. The one shortcut of our own is Tab in the reply's box, four lines of `onKeyDown`
+on the box it acts on; the library would add a beta dependency for it and help least there, since its
+handling of focus in text fields is built for page-wide shortcuts. Adopt it with the first ⌘/Ctrl
+shortcut (such as ⌘+Enter to send), the first shortcut that works outside the box with focus, or a list
+of shortcuts shown to staff: then its `Mod` key, its labels for `Kbd` (`⌘ ↵` or `Ctrl+Enter`),
+`aria-keyshortcuts`, scopes and conflict warnings earn their place, and Tab moves to it too. On
+adoption, declare every shortcut in one module with `defineAppHotkeys` and extend `ui/no-key-handler`,
+which catches only `onKeyDown` and `keydown` listeners, to allow `useHotkey` only for a shortcut declared
+there, so each shortcut stays Leo's call (coding-standards.md § Keyboard).
+
 Amended 2026-11-02: TanStack Virtual is dropped. Nothing imported it, and no list needs it: the
 patient registry is paged and the calendar is a fixed grid. A list that grows past paging adds it back.
 
