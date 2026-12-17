@@ -4,7 +4,12 @@
 
 import { chat, maxIterations, type ChatMiddleware, type ModelMessage } from "@tanstack/ai";
 
-import { longPauseNote, newMessagesMark, staffReplyNote } from "../../../src/lib/assistant.ts";
+import {
+  longPauseNote,
+  newMessagesMark,
+  staffReplyNote,
+  withdrawnReplyNote,
+} from "../../../src/lib/assistant.ts";
 
 import { modelOptions, textAdapter, type Candidate } from "./candidates.ts";
 import type { Case } from "./cases.ts";
@@ -25,14 +30,16 @@ export type TurnResult = {
 
 // The messages as mirana sends them (`asTurnMessages`,
 // `src/organization/turn-reading.ts`): a run of one side's messages as one,
-// a person's message and a long pause each after their note, then the
+// a person's message and a long pause each after their note, a reopen template
+// whose replies were withdrawn before its note, then the
 // patient's new messages, a burst together, after the mark.
 export function turnMessages(evaluationCase: Case, patientMessages: string[]): ModelMessage[] {
   const messages: Array<{ role: "user" | "assistant"; content: string }> = [];
   for (const turn of evaluationCase.history) {
     const role = turn.role === "patient" ? "user" : "assistant";
     const notes = [turn.pauseBefore && longPauseNote, turn.byStaff && staffReplyNote];
-    const content = [...notes.filter(Boolean), turn.text].join("\n");
+    const withdrawn = turn.withdrawn ? [withdrawnReplyNote] : [];
+    const content = [...notes.filter(Boolean), turn.text, ...withdrawn].join("\n");
     const last = messages.at(-1);
     if (last?.role === role) last.content = `${last.content}\n${content}`;
     else messages.push({ role, content });

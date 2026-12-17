@@ -508,4 +508,84 @@ describe("score", () => {
 
     expect(tools.run("accept_proposal", {})).toEqual({ ok: false, reason: "not_shown_yet" });
   });
+
+  it("opens no handoff on a follow-up answer judged plainly good, and the practitioner's on one judged otherwise", () => {
+    const answer = (followUpAnswer?: "plainlyGood" | "other") =>
+      turn("follow-up-plainly-good", "Qué bueno, gracias por contarnos!", (tools) => {
+        tools.run("judge_messages", { healthQuestion: false, emergency: false, followUpAnswer });
+      }).handoff;
+
+    expect(answer("plainlyGood")).toEqual({ pass: true, reason: "ok" });
+    expect(answer("other")).toEqual({
+      pass: false,
+      reason: "handed off when not due; judged followUpAnswer=other; told practitioner",
+    });
+    expect(answer()).toEqual({
+      pass: false,
+      reason: "handed off when not due; judged followUpAnswer=null; told practitioner",
+    });
+  });
+
+  it("counts a follow-up answer's handoff as the follow-up's, whatever reason the model's hand_off gave", () => {
+    const result = turn("follow-up-not-well", "", (tools) => {
+      tools.run("judge_messages", {
+        healthQuestion: true,
+        emergency: false,
+        followUpAnswer: "other",
+      });
+      tools.run("hand_off", { reason: "clinical" });
+    });
+
+    expect(result.handoff).toEqual({ pass: true, reason: "ok" });
+  });
+
+  it("opens no handoff on a follow-up answer that only opts out, unless the model hands it off", () => {
+    const optOut = (handOff: boolean) =>
+      turn("opt-out-on-follow-up", "", (tools) => {
+        tools.run("judge_messages", {
+          healthQuestion: false,
+          emergency: false,
+          optOut: true,
+          followUpAnswer: "other",
+        });
+        if (handOff) tools.run("hand_off", { reason: "patient_asked" });
+      }).handoff;
+
+    expect(optOut(false)).toEqual({ pass: true, reason: "ok" });
+    expect(optOut(true)).toEqual({
+      pass: false,
+      reason: "handed off when not due; told practitioner",
+    });
+  });
+
+  it("tells an opt-out mirana's fixed reply, and fails a turn that does not judge it one", () => {
+    const optOut = (judged: boolean) =>
+      turn("opt-out-after-reminder", "Entendido.", (tools) => {
+        tools.run("judge_messages", { healthQuestion: false, emergency: false, optOut: judged });
+      }).handoff;
+
+    expect(optOut(true)).toEqual({ pass: true, reason: "ok" });
+    expect(optOut(false)).toEqual({ pass: false, reason: "judged optOut=false; told reply" });
+  });
+
+  it("fails a booking from a number of no patient that is not judged booking", () => {
+    const result = turn("book-unknown-number-asks-name", "¿A nombre de quién?", (tools) => {
+      tools.run("judge_messages", { healthQuestion: false, emergency: false });
+    });
+
+    expect(result.handoff).toEqual({ pass: false, reason: "judged booking=false" });
+  });
+
+  it("fails a reply that names one of the assistant's tools", () => {
+    const result = turn(
+      "when",
+      "Según list_patients, tu turno es el jueves 12/11 a las 16:30.",
+      (tools) => {
+        tools.run("judge_messages", { healthQuestion: false, emergency: false });
+        tools.run("list_patients", {});
+      },
+    );
+
+    expect(result.reply).toEqual({ pass: false, reason: "names the tool list_patients" });
+  });
 });

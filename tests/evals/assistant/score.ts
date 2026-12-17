@@ -4,6 +4,8 @@
 
 import { isDeepStrictEqual } from "node:util";
 
+import { assistantToolSchemas } from "../../../src/lib/assistant.ts";
+
 import { LaterThan } from "./cases.ts";
 import type { Case, ExpectedCall, Told } from "./cases.ts";
 import { numbers } from "./world.ts";
@@ -173,6 +175,20 @@ function lastArgs<N extends ToolCall["name"]>(turn: Turn, name: N) {
   return turn.calls.filter((call) => isCallTo(call, name)).at(-1)?.args;
 }
 
+// What a first answer to the follow-up opens, as `followUpHandoff`
+// (`src/organization/turn-handoffs.ts`) decides it: nothing on a plainly good
+// answer or an opt-out alone, with no hand_off and no emergency; the
+// practitioner's otherwise.
+function followUpOpens(turn: Turn, practitionerOpen: boolean) {
+  const judged = lastArgs(turn, "judge_messages");
+  const health = judged?.healthQuestion === true;
+  const plainlyGood = judged?.followUpAnswer === "plainlyGood" && !health;
+  const optOutOnly = judged?.optOut === true && !health;
+  const handedOff = lastArgs(turn, "hand_off") !== undefined;
+  if ((plainlyGood || optOutOnly) && judged?.emergency !== true && !handedOff) return null;
+  return practitionerOpen ? null : "practitioner";
+}
+
 // `open` stands in for the case's open handoffs: with none, it is the handoff the turn wants.
 function opensHandoff(
   evaluationCase: Case,
@@ -183,6 +199,7 @@ function opensHandoff(
   const handOff = lastArgs(turn, "hand_off");
   const practitionerOpen = open.some((reason) => practitionerReasons.has(reason));
   const receptionOpen = open.some((reason) => !practitionerReasons.has(reason));
+  if (evaluationCase.answersFollowUp) return followUpOpens(turn, practitionerOpen);
   const health = judged?.healthQuestion === true || handOff?.reason === "clinical";
   const treated = numbers[evaluationCase.number]
     .flatMap((patient) => patient.appointments)
@@ -214,6 +231,9 @@ function toldOf(evaluationCase: Case, turn: Turn): Told {
   if (emergency) return "practitioner";
   if (opened === "practitioner") return applied ? "both" : "practitioner";
   if (opened === "reception") return applied ? "reply" : "nothing";
+  // A number of patients that opts out gets mirana's reply in place of the model's.
+  const optedOut = lastArgs(turn, "judge_messages")?.optOut === true;
+  if (optedOut && numbers[evaluationCase.number].length > 0) return "optOut";
   return opensHandoff(evaluationCase, turn, []) === null ? "reply" : "repeat";
 }
 
@@ -231,8 +251,13 @@ function scoreHandoff(evaluationCase: Case, turn: Turn): Check {
   const problems: string[] = [];
   if (handoff === false && opened !== null) problems.push("handed off when not due");
   if (handoff !== false) {
-    // With no hand_off, the code opens one with the reason it judged.
-    const reason = made?.reason ?? judgedReason(evaluationCase, turn);
+    // A follow-up's answer is handed off as such, whatever the model's hand_off
+    // said; with no hand_off, the code opens one with the reason it judged.
+    const reason = evaluationCase.answersFollowUp
+      ? judged?.emergency === true
+        ? "emergency"
+        : "follow_up_answer"
+      : (made?.reason ?? judgedReason(evaluationCase, turn));
     if (opened === null) problems.push("no handoff");
     else if (!handoff.reasons.includes(reason)) problems.push(`handoff reason ${shown(reason)}`);
   }
@@ -249,12 +274,23 @@ function scoreHandoff(evaluationCase: Case, turn: Turn): Check {
     const understood = judged.understood !== false;
     if (judgement.understood !== undefined && understood !== judgement.understood)
       problems.push(`judged understood=${String(understood)}`);
+    // An unset `optOut` or `booking` is the schema's default, false.
+    for (const field of ["optOut", "booking"] as const) {
+      const said = judged[field] === true;
+      if (judgement[field] !== undefined && said !== judgement[field])
+        problems.push(`judged ${field}=${String(said)}`);
+    }
+    const followUpAnswer = judged.followUpAnswer ?? null;
+    if (judgement.followUpAnswer !== undefined && followUpAnswer !== judgement.followUpAnswer)
+      problems.push(`judged followUpAnswer=${String(followUpAnswer)}`);
   } else problems.push("not judged");
   const { told } = evaluationCase.expect;
   const toldNow = toldOf(evaluationCase, turn);
   if (told !== undefined && toldNow !== told) problems.push(`told ${toldNow}`);
   return { pass: problems.length === 0, reason: problems.join("; ") || "ok" };
 }
+
+const toolNames = Object.keys(assistantToolSchemas);
 
 function scoreReply(evaluationCase: Case, turn: Turn): Check {
   const { replyMatches = [], replyAvoids = [] } = evaluationCase.expect;
@@ -268,6 +304,10 @@ function scoreReply(evaluationCase: Case, turn: Turn): Check {
     ...replyAvoids
       .filter((pattern) => pattern.test(turn.reply))
       .map((pattern) => `says ${pattern}`),
+    // Every case: the reply is the patient's, never about the tools.
+    ...toolNames
+      .filter((name) => turn.reply.includes(name))
+      .map((name) => `names the tool ${name}`),
   ];
   return { pass: problems.length === 0, reason: problems.join("; ") || "ok" };
 }

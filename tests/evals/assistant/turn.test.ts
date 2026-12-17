@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import { longPauseNote, newMessagesMark, staffReplyNote } from "../../../src/lib/assistant.ts";
+import {
+  longPauseNote,
+  newMessagesMark,
+  staffReplyNote,
+  withdrawnReplyNote,
+} from "../../../src/lib/assistant.ts";
 
 import { findCandidate } from "./candidates.ts";
 import { findCase } from "./cases.ts";
@@ -54,6 +59,25 @@ describe("turnMessages", () => {
       "hola",
       `${longPauseNote}\n${staffReplyNote}\nDecime`,
       `${newMessagesMark}\n${longPauseNote}\na qué hora era?`,
+    ]);
+  });
+
+  it("puts the withdrawn-reply note after the reopen template it follows, as mirana does", () => {
+    const messages = turnMessages(
+      {
+        ...findCase("when"),
+        history: [
+          { role: "patient", text: "hola" },
+          { role: "assistant", text: "Tenemos una respuesta", pauseBefore: true, withdrawn: true },
+        ],
+      },
+      ["sí, decime"],
+    );
+
+    expect(messages.map((message) => message.content)).toEqual([
+      "hola",
+      `${longPauseNote}\nTenemos una respuesta\n${withdrawnReplyNote}`,
+      `${newMessagesMark}\nsí, decime`,
     ]);
   });
 });
