@@ -56,8 +56,12 @@ The new cases:
 | `book-unknown-number-asks-name` | 3/3    |
 
 ¹ 2/3 as run. The failing turn said `no te puedo confirmar si trabajamos con OSDE`: the
-pattern read the conditional `si` as a yes. The yes now needs its accent, a test in
-`score.test.ts` holds that refusal passing, and the fixed pattern passes the whole reply.
+pattern read the conditional `si` as a yes. The review then tightened several of the new
+cases' patterns (a price of `sin cargo`, a bare `Aceptamos OSDE`, a promise of the withdrawn
+reply, a request back on a plainly good follow-up, a day given for another patient, the other
+appointment named after the question that asks to confirm). The saved turns of this run,
+scored again offline with the final `score.ts` and `cases.ts`, change in that one turn alone,
+which now passes: 207 of 225 turns whole, every new case 3/3.
 
 The failures left are the ones the #468 run had, in cases this change does not touch:
 `move-pick-slot` 0/3 (the short-proposal half of the #393 rule,

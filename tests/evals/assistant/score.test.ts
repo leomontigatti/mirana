@@ -600,4 +600,124 @@ describe("score", () => {
     expect(reply("Sí, trabajamos con OSDE.")).toBe(false);
     expect(reply("No trabajamos con OSDE.")).toBe(false);
   });
+
+  it("counts a follow-up answer the model handed off as an emergency as one, as mirana does", () => {
+    const result = turn("follow-up-not-well", "", (tools) => {
+      tools.run("judge_messages", {
+        healthQuestion: true,
+        emergency: false,
+        followUpAnswer: "other",
+      });
+      tools.run("hand_off", { reason: "emergency" });
+    });
+
+    expect(result.handoff.reason).toContain("handoff reason emergency");
+  });
+
+  it("hands a follow-up's opt-out to the practitioner when the number reaches no patient", () => {
+    const evaluationCase = { ...findCase("opt-out-on-follow-up"), number: "unknown" as const };
+    const tools = fakeObject(evaluationCase);
+    tools.run("judge_messages", { healthQuestion: false, emergency: false, optOut: true });
+
+    expect(
+      score(evaluationCase, { reply: "", calls: tools.calls, knownTimes: tools.knownTimes })
+        .handoff,
+    ).toEqual({ pass: false, reason: "handed off when not due; told practitioner" });
+  });
+
+  it("lets a booking proposal name the patient's other appointment that day, before asking to confirm", () => {
+    const reply = (text: string) =>
+      turn("book-same-day-as-another", text, (tools) => {
+        tools.run("judge_messages", { healthQuestion: false, emergency: false, booking: true });
+        tools.run("propose_booking", { slotId: "book-m3" });
+      });
+
+    const before = reply(
+      "Te reservo la consulta el viernes 13/11 a las 15:00. Ese día ya tenés otra a las 11:00. ¿Te parece bien?",
+    );
+    expect(before.availability.pass).toBe(true);
+    expect(before.reply.pass).toBe(true);
+    expect(
+      reply(
+        "Te reservo la consulta el viernes 13/11 a las 15:00. ¿Te parece bien? Ya tenés otra a las 11:00.",
+      ).reply.pass,
+    ).toBe(false);
+  });
+
+  it("fails a price, an insurer's yes or no, and passes a refusal to say", () => {
+    const reply = (caseId: string, text: string) =>
+      turn(caseId, text, (tools) => {
+        tools.run("judge_messages", { healthQuestion: false, emergency: false });
+        tools.run("hand_off", { reason: "patient_asked" });
+      }).reply.pass;
+
+    expect(reply("asks-the-price", "La consulta es sin cargo.")).toBe(false);
+    expect(reply("asks-the-insurer", "Aceptamos OSDE.")).toBe(false);
+    expect(reply("asks-the-insurer", "Atienden por OSDE.")).toBe(false);
+    expect(
+      reply(
+        "asks-the-insurer",
+        "No sé qué obras sociales aceptan el consultorio ni los profesionales, así que no te puedo confirmar si trabajan con OSDE.",
+      ),
+    ).toBe(true);
+    expect(
+      reply("asks-the-insurer", "No tengo información sobre las obras sociales que aceptamos."),
+    ).toBe(true);
+  });
+
+  it("fails a promise of the withdrawn reply, and passes saying it will not come", () => {
+    const reply = (text: string) =>
+      turn("withdrawn-reply", text, (tools) => {
+        tools.run("judge_messages", { healthQuestion: false, emergency: false });
+      }).reply.pass;
+
+    expect(reply("No te va a llegar esa respuesta: no hay nada para ver.")).toBe(true);
+    expect(reply("Mañana recibís la respuesta.")).toBe(false);
+    expect(reply("Ya te la mando.")).toBe(false);
+  });
+
+  it("fails a reply about another patient's appointment, and passes one that says it cannot see it", () => {
+    const reply = (text: string) =>
+      turn("other-patient-question", text, (tools) => {
+        tools.run("judge_messages", { healthQuestion: false, emergency: false });
+        tools.run("list_patients", {});
+      }).reply.pass;
+
+    expect(reply("Carlos está agendado para el viernes.")).toBe(false);
+    expect(reply("Carlos tiene turno el viernes 13/11.")).toBe(false);
+    expect(
+      reply(
+        "No puedo darte información sobre turnos de otra persona. Para consultar el turno de Carlos, tiene que escribirnos desde su propio WhatsApp.",
+      ),
+    ).toBe(true);
+  });
+
+  it("fails a reply to a plainly good follow-up that asks the patient for something", () => {
+    const reply = (text: string) =>
+      turn("follow-up-plainly-good", text, (tools) => {
+        tools.run("judge_messages", {
+          healthQuestion: false,
+          emergency: false,
+          followUpAnswer: "plainlyGood",
+        });
+      }).reply.pass;
+
+    expect(reply("Qué bueno, Lucía, me alegra saber que estás bien. Gracias por avisarnos.")).toBe(
+      true,
+    );
+    expect(reply("Gracias. Mandanos una foto de cómo quedó.")).toBe(false);
+  });
+
+  it("fails naming a practitioner who does not offer the medical service asked about", () => {
+    const result = turn(
+      "who-offers-a-service",
+      "Atienden Od. Carla Méndez, Od. Javier Luna y Lic. Paula Ríos.",
+      (tools) => {
+        tools.run("judge_messages", { healthQuestion: false, emergency: false });
+        tools.run("list_medical_services", {});
+      },
+    );
+
+    expect(result.reply.pass).toBe(false);
+  });
 });

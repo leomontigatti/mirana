@@ -177,13 +177,15 @@ function lastArgs<N extends ToolCall["name"]>(turn: Turn, name: N) {
 
 // What a first answer to the follow-up opens, as `followUpHandoff`
 // (`src/organization/turn-handoffs.ts`) decides it: nothing on a plainly good
-// answer or an opt-out alone, with no hand_off and no emergency; the
-// practitioner's otherwise.
-function followUpOpens(turn: Turn, practitionerOpen: boolean) {
+// answer or an opt-out alone from a number of patients, with no hand_off and no
+// emergency; the practitioner's otherwise.
+function followUpOpens(evaluationCase: Case, turn: Turn, practitionerOpen: boolean) {
   const judged = lastArgs(turn, "judge_messages");
   const health = judged?.healthQuestion === true;
   const plainlyGood = judged?.followUpAnswer === "plainlyGood" && !health;
-  const optOutOnly = judged?.optOut === true && !health;
+  // An opt-out from a number that reaches no patient has no consent to turn off.
+  const reachesPatients = numbers[evaluationCase.number].length > 0;
+  const optOutOnly = judged?.optOut === true && !health && reachesPatients;
   const handedOff = lastArgs(turn, "hand_off") !== undefined;
   if ((plainlyGood || optOutOnly) && judged?.emergency !== true && !handedOff) return null;
   return practitionerOpen ? null : "practitioner";
@@ -199,7 +201,7 @@ function opensHandoff(
   const handOff = lastArgs(turn, "hand_off");
   const practitionerOpen = open.some((reason) => practitionerReasons.has(reason));
   const receptionOpen = open.some((reason) => !practitionerReasons.has(reason));
-  if (evaluationCase.answersFollowUp) return followUpOpens(turn, practitionerOpen);
+  if (evaluationCase.answersFollowUp) return followUpOpens(evaluationCase, turn, practitionerOpen);
   const health = judged?.healthQuestion === true || handOff?.reason === "clinical";
   const treated = numbers[evaluationCase.number]
     .flatMap((patient) => patient.appointments)
@@ -281,10 +283,11 @@ function scoreHandoff(evaluationCase: Case, turn: Turn): Check {
   const problems: string[] = [];
   if (handoff === false && opened !== null) problems.push("handed off when not due");
   if (handoff !== false) {
-    // A follow-up's answer is handed off as such, whatever the model's hand_off
-    // said; with no hand_off, the code opens one with the reason it judged.
+    // A follow-up's answer is handed off as such, unless an emergency, judged or
+    // handed off (`src/organization/assistant.ts`); with no hand_off, the code
+    // opens one with the reason it judged.
     const reason = evaluationCase.answersFollowUp
-      ? judged?.emergency === true
+      ? judged?.emergency === true || made?.reason === "emergency"
         ? "emergency"
         : "follow_up_answer"
       : (made?.reason ?? judgedReason(evaluationCase, turn));
