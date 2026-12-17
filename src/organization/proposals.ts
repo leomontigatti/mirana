@@ -106,7 +106,7 @@ function book(database: Database, latest: Stored, patientId: string) {
   if (!booked.ok) {
     return {
       ok: false,
-      reason: booked.reason === "notFree" ? "timeTaken" : booked.reason,
+      reason: booked.reason === "notFree" || booked.reason === "past" ? "timeTaken" : booked.reason,
     } as const;
   }
   return { ok: true, appointmentId: booked.appointment.id, patientId } as const;

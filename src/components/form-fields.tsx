@@ -1,7 +1,6 @@
 import { createFormHookContexts, useStore } from "@tanstack/react-form";
 import type { AnyFormApi } from "@tanstack/react-form";
 
-import { Badge } from "#/components/ui/badge.tsx";
 import { FieldDescription, FieldLabel } from "#/components/ui/field.tsx";
 
 // What the form kit's fields share: the contexts a field reads its value
@@ -14,13 +13,13 @@ export const { fieldContext, formContext, useFieldContext } = createFormHookCont
 export const joinIds = (...ids: (string | undefined)[]) =>
   ids.filter(Boolean).join(" ") || undefined;
 
-/** A field's label, with an `info` `Opcional` badge at its end when the form can go without it. */
+/** A field's label, with a muted `Opcional` at the end of its row when the form can go without it. */
 export function FormFieldLabel(props: { htmlFor: string; optional?: boolean; children: string }) {
   const label = <FieldLabel htmlFor={props.htmlFor}>{props.children}</FieldLabel>;
   return props.optional ? (
-    <div className="flex items-center justify-between gap-2">
+    <div className="flex items-baseline justify-between gap-2">
       {label}
-      <Badge variant="info">Opcional</Badge>
+      <span className="text-muted-foreground text-sm">Opcional</span>
     </div>
   ) : (
     label

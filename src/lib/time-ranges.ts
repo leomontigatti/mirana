@@ -38,6 +38,14 @@ export function instantOf(date: string, time: string, timeZone: string): Date {
   return new Date(+new TZDate(year, month - 1, day, hours, minutes, timeZone));
 }
 
+/**
+ * Whether a start is gone at `now`. The minute in progress is not: whoever is
+ * at the desk is booked for now.
+ */
+export function hasPassed(start: Date, now: number): boolean {
+  return +start + 60_000 <= now;
+}
+
 function splitLocalDateTime(value: string) {
   const [date, time] = value.split("T");
   if (date === undefined || time === undefined) {

@@ -1,32 +1,27 @@
-import { createFileRoute, useRouter } from "@tanstack/react-router";
+import { useRouter } from "@tanstack/react-router";
 import { useState } from "react";
 
 import { useAppForm } from "#/components/app-form.tsx";
+import { FormDialog, refusalAction } from "#/components/form-dialog.tsx";
 import { fieldProblems, messageIn } from "#/components/form-problems.ts";
 import type { FieldProblem } from "#/components/form-problems.ts";
-import { FormPage, useFormPage } from "#/components/form-page.tsx";
 import { serverAnswer, shownPath } from "#/components/save-failure.ts";
 import {
   appointmentUpdateSchema,
   isActiveStatus,
   receptionNoteMaxLength,
 } from "#/lib/appointments.ts";
-import { getAppointmentRecord, saveAppointment } from "#/server/appointments.functions.ts";
+import { saveAppointment } from "#/server/appointments.functions.ts";
 
-import { AppointmentPage, appointmentBack } from "#/routes/_app/agenda/-appointment-page.tsx";
-import type { LoadedAppointment } from "#/routes/_app/agenda/-appointment-page.tsx";
+import { WithAppointment, appointmentLine } from "#/routes/_app/agenda/-appointment-record.tsx";
+import type {
+  AppointmentDialogProps,
+  LoadedAppointment,
+} from "#/routes/_app/agenda/-appointment-record.tsx";
 import { roomFullMessage } from "#/routes/_app/agenda/-booking.tsx";
-import { fixedCrumbs } from "#/components/app-breadcrumbs.tsx";
 
-// An appointment's own fields, saved together: its room, another of its
-// office at the same time, while it holds its time, and its reception note.
-
-export const Route = createFileRoute("/_app/agenda/turnos/$appointmentId/editar")({
-  head: () => ({ meta: [{ title: "Editar turno · mirana" }] }),
-  loader: ({ params }) => getAppointmentRecord({ data: { appointmentId: params.appointmentId } }),
-  staticData: { crumbs: fixedCrumbs("Editar turno") },
-  component: EditAppointment,
-});
+// `Editar turno`: an appointment's own fields, saved together: its room, another of its office at the same time, while it
+// holds its time, and its reception note.
 
 const refusalMessages = {
   unauthenticated: "Tu sesión terminó. Ingresá de nuevo.",
@@ -56,21 +51,20 @@ function refusalOf(result: Exclude<SaveResult, { ok: true }>): FieldProblem {
   };
 }
 
-function EditAppointment() {
+export function EditDialog(props: AppointmentDialogProps) {
   return (
-    <AppointmentPage loaded={Route.useLoaderData()}>
-      {(loaded) => <AppointmentForm loaded={loaded} />}
-    </AppointmentPage>
+    <WithAppointment {...props} title="Editar turno">
+      {(loaded) => <EditForm {...props} loaded={loaded} />}
+    </WithAppointment>
   );
 }
 
-function AppointmentForm({ loaded }: { loaded: LoadedAppointment }) {
-  const { appointment, office } = loaded;
-  const page = useFormPage(appointmentBack);
+function EditForm(props: AppointmentDialogProps & { loaded: LoadedAppointment }) {
+  const { dialog } = props;
+  const { appointment, office } = props.loaded;
   const router = useRouter();
   const [pending, setPending] = useState(false);
   const [refusal, setRefusal] = useState<FieldProblem | null>(null);
-
   const form = useAppForm({
     defaultValues: { roomId: appointment.roomId, receptionNote: appointment.receptionNote ?? "" },
     onSubmit: async ({ value }) => {
@@ -84,7 +78,7 @@ function AppointmentForm({ loaded }: { loaded: LoadedAppointment }) {
         { reportInput: true },
       );
       if (!input.success) {
-        page.showProblems(fieldProblems(input.error.issues, messageIn(fieldMessages)));
+        dialog.showProblems(fieldProblems(input.error.issues, messageIn(fieldMessages)));
         return;
       }
       setPending(true);
@@ -96,21 +90,21 @@ function AppointmentForm({ loaded }: { loaded: LoadedAppointment }) {
         return;
       }
       if (result.ok) {
-        page.leave();
+        dialog.hide();
+        props.onDone();
       } else {
         setRefusal(refusalOf(result));
       }
     },
   });
-
   return (
-    <FormPage
-      page={page}
+    <FormDialog
+      dialog={dialog}
       form={form}
+      action={refusalAction(pending, refusal, () => setRefusal(null))}
+      title="Editar turno"
+      description={appointmentLine(appointment)}
       submitLabel="Guardar"
-      pending={pending}
-      refusals={refusal ? [refusal] : undefined}
-      onClear={() => setRefusal(null)}
     >
       {/* Only an appointment that holds its time moves to another room. */}
       {isActiveStatus(appointment.status) && (
@@ -132,10 +126,9 @@ function AppointmentForm({ loaded }: { loaded: LoadedAppointment }) {
             hint="La información clínica va en la historia clínica, no acá."
             placeholder="Por ejemplo: trae radiografías"
             maxLength={receptionNoteMaxLength}
-            startsRow
           />
         )}
       </form.AppField>
-    </FormPage>
+    </FormDialog>
   );
 }

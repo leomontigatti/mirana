@@ -44,8 +44,6 @@ import { Route as AppPersonalNuevaRouteImport } from './routes/_app/personal/nue
 import { Route as AppPrestacionesIndexRouteImport } from './routes/_app/prestaciones/index'
 import { Route as AppPrestacionesPractitionerIdRouteImport } from './routes/_app/prestaciones/$practitionerId'
 import { Route as ApiAuthSplatRouteImport } from './routes/api/auth/$'
-import { Route as AppAgendaSobreturnosNuevoRouteImport } from './routes/_app/agenda/sobreturnos/nuevo'
-import { Route as AppAgendaTurnosNuevoRouteImport } from './routes/_app/agenda/turnos/nuevo'
 import { Route as AppHorariosPractitionerIdNuevoRouteImport } from './routes/_app/horarios/$practitionerId_/nuevo'
 import { Route as AppPrestacionesPractitionerIdMedicalServiceIdRouteImport } from './routes/_app/prestaciones/$practitionerId_/$medicalServiceId'
 import { Route as AppPrestacionesPractitionerIdNuevaRouteImport } from './routes/_app/prestaciones/$practitionerId_/nueva'
@@ -57,9 +55,6 @@ import { Route as AppWhatsappConfiguracionReglasRouteImport } from './routes/_ap
 import { Route as AppWhatsappPlantillasIndexRouteImport } from './routes/_app/whatsapp/plantillas/index'
 import { Route as AppWhatsappPlantillasTemplateIdRouteImport } from './routes/_app/whatsapp/plantillas/$templateId'
 import { Route as AppWhatsappPlantillasNuevaRouteImport } from './routes/_app/whatsapp/plantillas/nueva'
-import { Route as AppAgendaTurnosAppointmentIdCancelarRouteImport } from './routes/_app/agenda/turnos/$appointmentId/cancelar'
-import { Route as AppAgendaTurnosAppointmentIdEditarRouteImport } from './routes/_app/agenda/turnos/$appointmentId/editar'
-import { Route as AppAgendaTurnosAppointmentIdReprogramarRouteImport } from './routes/_app/agenda/turnos/$appointmentId/reprogramar'
 import { Route as AppHorariosPractitionerIdScheduleIdCambiarRouteImport } from './routes/_app/horarios/$practitionerId_/$scheduleId/cambiar'
 import { Route as AppHorariosPractitionerIdScheduleIdTerminarRouteImport } from './routes/_app/horarios/$practitionerId_/$scheduleId/terminar'
 import { Route as AppPacientesPatientIdCoberturasCoverageIdRouteImport } from './routes/_app/pacientes/$patientId_/coberturas/$coverageId'
@@ -246,17 +241,6 @@ const ApiAuthSplatRoute = ApiAuthSplatRouteImport.update({
   path: '/api/auth/$',
   getParentRoute: () => rootRouteImport,
 } as any)
-const AppAgendaSobreturnosNuevoRoute =
-  AppAgendaSobreturnosNuevoRouteImport.update({
-    id: '/agenda/sobreturnos/nuevo',
-    path: '/agenda/sobreturnos/nuevo',
-    getParentRoute: () => AppRoute,
-  } as any)
-const AppAgendaTurnosNuevoRoute = AppAgendaTurnosNuevoRouteImport.update({
-  id: '/agenda/turnos/nuevo',
-  path: '/agenda/turnos/nuevo',
-  getParentRoute: () => AppRoute,
-} as any)
 const AppHorariosPractitionerIdNuevoRoute =
   AppHorariosPractitionerIdNuevoRouteImport.update({
     id: '/horarios/$practitionerId_/nuevo',
@@ -321,24 +305,6 @@ const AppWhatsappPlantillasNuevaRoute =
   AppWhatsappPlantillasNuevaRouteImport.update({
     id: '/whatsapp/plantillas/nueva',
     path: '/whatsapp/plantillas/nueva',
-    getParentRoute: () => AppRoute,
-  } as any)
-const AppAgendaTurnosAppointmentIdCancelarRoute =
-  AppAgendaTurnosAppointmentIdCancelarRouteImport.update({
-    id: '/agenda/turnos/$appointmentId/cancelar',
-    path: '/agenda/turnos/$appointmentId/cancelar',
-    getParentRoute: () => AppRoute,
-  } as any)
-const AppAgendaTurnosAppointmentIdEditarRoute =
-  AppAgendaTurnosAppointmentIdEditarRouteImport.update({
-    id: '/agenda/turnos/$appointmentId/editar',
-    path: '/agenda/turnos/$appointmentId/editar',
-    getParentRoute: () => AppRoute,
-  } as any)
-const AppAgendaTurnosAppointmentIdReprogramarRoute =
-  AppAgendaTurnosAppointmentIdReprogramarRouteImport.update({
-    id: '/agenda/turnos/$appointmentId/reprogramar',
-    path: '/agenda/turnos/$appointmentId/reprogramar',
     getParentRoute: () => AppRoute,
   } as any)
 const AppHorariosPractitionerIdScheduleIdCambiarRoute =
@@ -419,8 +385,6 @@ export interface FileRoutesByFullPath {
   '/pacientes/': typeof AppPacientesIndexRoute
   '/personal/': typeof AppPersonalIndexRoute
   '/prestaciones/': typeof AppPrestacionesIndexRoute
-  '/agenda/sobreturnos/nuevo': typeof AppAgendaSobreturnosNuevoRoute
-  '/agenda/turnos/nuevo': typeof AppAgendaTurnosNuevoRoute
   '/horarios/$practitionerId/nuevo': typeof AppHorariosPractitionerIdNuevoRoute
   '/prestaciones/$practitionerId/$medicalServiceId': typeof AppPrestacionesPractitionerIdMedicalServiceIdRoute
   '/prestaciones/$practitionerId/nueva': typeof AppPrestacionesPractitionerIdNuevaRoute
@@ -432,9 +396,6 @@ export interface FileRoutesByFullPath {
   '/whatsapp/plantillas/nueva': typeof AppWhatsappPlantillasNuevaRoute
   '/whatsapp/configuracion/': typeof AppWhatsappConfiguracionIndexRoute
   '/whatsapp/plantillas/': typeof AppWhatsappPlantillasIndexRoute
-  '/agenda/turnos/$appointmentId/cancelar': typeof AppAgendaTurnosAppointmentIdCancelarRoute
-  '/agenda/turnos/$appointmentId/editar': typeof AppAgendaTurnosAppointmentIdEditarRoute
-  '/agenda/turnos/$appointmentId/reprogramar': typeof AppAgendaTurnosAppointmentIdReprogramarRoute
   '/horarios/$practitionerId/$scheduleId/cambiar': typeof AppHorariosPractitionerIdScheduleIdCambiarRoute
   '/horarios/$practitionerId/$scheduleId/terminar': typeof AppHorariosPractitionerIdScheduleIdTerminarRoute
   '/pacientes/$patientId/coberturas/$coverageId': typeof AppPacientesPatientIdCoberturasCoverageIdRoute
@@ -478,8 +439,6 @@ export interface FileRoutesByTo {
   '/pacientes': typeof AppPacientesIndexRoute
   '/personal': typeof AppPersonalIndexRoute
   '/prestaciones': typeof AppPrestacionesIndexRoute
-  '/agenda/sobreturnos/nuevo': typeof AppAgendaSobreturnosNuevoRoute
-  '/agenda/turnos/nuevo': typeof AppAgendaTurnosNuevoRoute
   '/horarios/$practitionerId/nuevo': typeof AppHorariosPractitionerIdNuevoRoute
   '/prestaciones/$practitionerId/$medicalServiceId': typeof AppPrestacionesPractitionerIdMedicalServiceIdRoute
   '/prestaciones/$practitionerId/nueva': typeof AppPrestacionesPractitionerIdNuevaRoute
@@ -491,9 +450,6 @@ export interface FileRoutesByTo {
   '/whatsapp/plantillas/nueva': typeof AppWhatsappPlantillasNuevaRoute
   '/whatsapp/configuracion': typeof AppWhatsappConfiguracionIndexRoute
   '/whatsapp/plantillas': typeof AppWhatsappPlantillasIndexRoute
-  '/agenda/turnos/$appointmentId/cancelar': typeof AppAgendaTurnosAppointmentIdCancelarRoute
-  '/agenda/turnos/$appointmentId/editar': typeof AppAgendaTurnosAppointmentIdEditarRoute
-  '/agenda/turnos/$appointmentId/reprogramar': typeof AppAgendaTurnosAppointmentIdReprogramarRoute
   '/horarios/$practitionerId/$scheduleId/cambiar': typeof AppHorariosPractitionerIdScheduleIdCambiarRoute
   '/horarios/$practitionerId/$scheduleId/terminar': typeof AppHorariosPractitionerIdScheduleIdTerminarRoute
   '/pacientes/$patientId/coberturas/$coverageId': typeof AppPacientesPatientIdCoberturasCoverageIdRoute
@@ -539,8 +495,6 @@ export interface FileRoutesById {
   '/_app/pacientes/': typeof AppPacientesIndexRoute
   '/_app/personal/': typeof AppPersonalIndexRoute
   '/_app/prestaciones/': typeof AppPrestacionesIndexRoute
-  '/_app/agenda/sobreturnos/nuevo': typeof AppAgendaSobreturnosNuevoRoute
-  '/_app/agenda/turnos/nuevo': typeof AppAgendaTurnosNuevoRoute
   '/_app/horarios/$practitionerId_/nuevo': typeof AppHorariosPractitionerIdNuevoRoute
   '/_app/prestaciones/$practitionerId_/$medicalServiceId': typeof AppPrestacionesPractitionerIdMedicalServiceIdRoute
   '/_app/prestaciones/$practitionerId_/nueva': typeof AppPrestacionesPractitionerIdNuevaRoute
@@ -552,9 +506,6 @@ export interface FileRoutesById {
   '/_app/whatsapp/plantillas/nueva': typeof AppWhatsappPlantillasNuevaRoute
   '/_app/whatsapp/configuracion/': typeof AppWhatsappConfiguracionIndexRoute
   '/_app/whatsapp/plantillas/': typeof AppWhatsappPlantillasIndexRoute
-  '/_app/agenda/turnos/$appointmentId/cancelar': typeof AppAgendaTurnosAppointmentIdCancelarRoute
-  '/_app/agenda/turnos/$appointmentId/editar': typeof AppAgendaTurnosAppointmentIdEditarRoute
-  '/_app/agenda/turnos/$appointmentId/reprogramar': typeof AppAgendaTurnosAppointmentIdReprogramarRoute
   '/_app/horarios/$practitionerId_/$scheduleId/cambiar': typeof AppHorariosPractitionerIdScheduleIdCambiarRoute
   '/_app/horarios/$practitionerId_/$scheduleId/terminar': typeof AppHorariosPractitionerIdScheduleIdTerminarRoute
   '/_app/pacientes/$patientId_/coberturas/$coverageId': typeof AppPacientesPatientIdCoberturasCoverageIdRoute
@@ -600,8 +551,6 @@ export interface FileRouteTypes {
     | '/pacientes/'
     | '/personal/'
     | '/prestaciones/'
-    | '/agenda/sobreturnos/nuevo'
-    | '/agenda/turnos/nuevo'
     | '/horarios/$practitionerId/nuevo'
     | '/prestaciones/$practitionerId/$medicalServiceId'
     | '/prestaciones/$practitionerId/nueva'
@@ -613,9 +562,6 @@ export interface FileRouteTypes {
     | '/whatsapp/plantillas/nueva'
     | '/whatsapp/configuracion/'
     | '/whatsapp/plantillas/'
-    | '/agenda/turnos/$appointmentId/cancelar'
-    | '/agenda/turnos/$appointmentId/editar'
-    | '/agenda/turnos/$appointmentId/reprogramar'
     | '/horarios/$practitionerId/$scheduleId/cambiar'
     | '/horarios/$practitionerId/$scheduleId/terminar'
     | '/pacientes/$patientId/coberturas/$coverageId'
@@ -659,8 +605,6 @@ export interface FileRouteTypes {
     | '/pacientes'
     | '/personal'
     | '/prestaciones'
-    | '/agenda/sobreturnos/nuevo'
-    | '/agenda/turnos/nuevo'
     | '/horarios/$practitionerId/nuevo'
     | '/prestaciones/$practitionerId/$medicalServiceId'
     | '/prestaciones/$practitionerId/nueva'
@@ -672,9 +616,6 @@ export interface FileRouteTypes {
     | '/whatsapp/plantillas/nueva'
     | '/whatsapp/configuracion'
     | '/whatsapp/plantillas'
-    | '/agenda/turnos/$appointmentId/cancelar'
-    | '/agenda/turnos/$appointmentId/editar'
-    | '/agenda/turnos/$appointmentId/reprogramar'
     | '/horarios/$practitionerId/$scheduleId/cambiar'
     | '/horarios/$practitionerId/$scheduleId/terminar'
     | '/pacientes/$patientId/coberturas/$coverageId'
@@ -719,8 +660,6 @@ export interface FileRouteTypes {
     | '/_app/pacientes/'
     | '/_app/personal/'
     | '/_app/prestaciones/'
-    | '/_app/agenda/sobreturnos/nuevo'
-    | '/_app/agenda/turnos/nuevo'
     | '/_app/horarios/$practitionerId_/nuevo'
     | '/_app/prestaciones/$practitionerId_/$medicalServiceId'
     | '/_app/prestaciones/$practitionerId_/nueva'
@@ -732,9 +671,6 @@ export interface FileRouteTypes {
     | '/_app/whatsapp/plantillas/nueva'
     | '/_app/whatsapp/configuracion/'
     | '/_app/whatsapp/plantillas/'
-    | '/_app/agenda/turnos/$appointmentId/cancelar'
-    | '/_app/agenda/turnos/$appointmentId/editar'
-    | '/_app/agenda/turnos/$appointmentId/reprogramar'
     | '/_app/horarios/$practitionerId_/$scheduleId/cambiar'
     | '/_app/horarios/$practitionerId_/$scheduleId/terminar'
     | '/_app/pacientes/$patientId_/coberturas/$coverageId'
@@ -1001,20 +937,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiAuthSplatRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/_app/agenda/sobreturnos/nuevo': {
-      id: '/_app/agenda/sobreturnos/nuevo'
-      path: '/agenda/sobreturnos/nuevo'
-      fullPath: '/agenda/sobreturnos/nuevo'
-      preLoaderRoute: typeof AppAgendaSobreturnosNuevoRouteImport
-      parentRoute: typeof AppRoute
-    }
-    '/_app/agenda/turnos/nuevo': {
-      id: '/_app/agenda/turnos/nuevo'
-      path: '/agenda/turnos/nuevo'
-      fullPath: '/agenda/turnos/nuevo'
-      preLoaderRoute: typeof AppAgendaTurnosNuevoRouteImport
-      parentRoute: typeof AppRoute
-    }
     '/_app/horarios/$practitionerId_/nuevo': {
       id: '/_app/horarios/$practitionerId_/nuevo'
       path: '/horarios/$practitionerId/nuevo'
@@ -1090,27 +1012,6 @@ declare module '@tanstack/react-router' {
       path: '/whatsapp/plantillas/nueva'
       fullPath: '/whatsapp/plantillas/nueva'
       preLoaderRoute: typeof AppWhatsappPlantillasNuevaRouteImport
-      parentRoute: typeof AppRoute
-    }
-    '/_app/agenda/turnos/$appointmentId/cancelar': {
-      id: '/_app/agenda/turnos/$appointmentId/cancelar'
-      path: '/agenda/turnos/$appointmentId/cancelar'
-      fullPath: '/agenda/turnos/$appointmentId/cancelar'
-      preLoaderRoute: typeof AppAgendaTurnosAppointmentIdCancelarRouteImport
-      parentRoute: typeof AppRoute
-    }
-    '/_app/agenda/turnos/$appointmentId/editar': {
-      id: '/_app/agenda/turnos/$appointmentId/editar'
-      path: '/agenda/turnos/$appointmentId/editar'
-      fullPath: '/agenda/turnos/$appointmentId/editar'
-      preLoaderRoute: typeof AppAgendaTurnosAppointmentIdEditarRouteImport
-      parentRoute: typeof AppRoute
-    }
-    '/_app/agenda/turnos/$appointmentId/reprogramar': {
-      id: '/_app/agenda/turnos/$appointmentId/reprogramar'
-      path: '/agenda/turnos/$appointmentId/reprogramar'
-      fullPath: '/agenda/turnos/$appointmentId/reprogramar'
-      preLoaderRoute: typeof AppAgendaTurnosAppointmentIdReprogramarRouteImport
       parentRoute: typeof AppRoute
     }
     '/_app/horarios/$practitionerId_/$scheduleId/cambiar': {
@@ -1195,8 +1096,6 @@ interface AppRouteChildren {
   AppPacientesIndexRoute: typeof AppPacientesIndexRoute
   AppPersonalIndexRoute: typeof AppPersonalIndexRoute
   AppPrestacionesIndexRoute: typeof AppPrestacionesIndexRoute
-  AppAgendaSobreturnosNuevoRoute: typeof AppAgendaSobreturnosNuevoRoute
-  AppAgendaTurnosNuevoRoute: typeof AppAgendaTurnosNuevoRoute
   AppHorariosPractitionerIdNuevoRoute: typeof AppHorariosPractitionerIdNuevoRoute
   AppPrestacionesPractitionerIdMedicalServiceIdRoute: typeof AppPrestacionesPractitionerIdMedicalServiceIdRoute
   AppPrestacionesPractitionerIdNuevaRoute: typeof AppPrestacionesPractitionerIdNuevaRoute
@@ -1208,9 +1107,6 @@ interface AppRouteChildren {
   AppWhatsappPlantillasNuevaRoute: typeof AppWhatsappPlantillasNuevaRoute
   AppWhatsappConfiguracionIndexRoute: typeof AppWhatsappConfiguracionIndexRoute
   AppWhatsappPlantillasIndexRoute: typeof AppWhatsappPlantillasIndexRoute
-  AppAgendaTurnosAppointmentIdCancelarRoute: typeof AppAgendaTurnosAppointmentIdCancelarRoute
-  AppAgendaTurnosAppointmentIdEditarRoute: typeof AppAgendaTurnosAppointmentIdEditarRoute
-  AppAgendaTurnosAppointmentIdReprogramarRoute: typeof AppAgendaTurnosAppointmentIdReprogramarRoute
   AppHorariosPractitionerIdScheduleIdCambiarRoute: typeof AppHorariosPractitionerIdScheduleIdCambiarRoute
   AppHorariosPractitionerIdScheduleIdTerminarRoute: typeof AppHorariosPractitionerIdScheduleIdTerminarRoute
   AppPacientesPatientIdCoberturasCoverageIdRoute: typeof AppPacientesPatientIdCoberturasCoverageIdRoute
@@ -1249,8 +1145,6 @@ const AppRouteChildren: AppRouteChildren = {
   AppPacientesIndexRoute: AppPacientesIndexRoute,
   AppPersonalIndexRoute: AppPersonalIndexRoute,
   AppPrestacionesIndexRoute: AppPrestacionesIndexRoute,
-  AppAgendaSobreturnosNuevoRoute: AppAgendaSobreturnosNuevoRoute,
-  AppAgendaTurnosNuevoRoute: AppAgendaTurnosNuevoRoute,
   AppHorariosPractitionerIdNuevoRoute: AppHorariosPractitionerIdNuevoRoute,
   AppPrestacionesPractitionerIdMedicalServiceIdRoute:
     AppPrestacionesPractitionerIdMedicalServiceIdRoute,
@@ -1266,12 +1160,6 @@ const AppRouteChildren: AppRouteChildren = {
   AppWhatsappPlantillasNuevaRoute: AppWhatsappPlantillasNuevaRoute,
   AppWhatsappConfiguracionIndexRoute: AppWhatsappConfiguracionIndexRoute,
   AppWhatsappPlantillasIndexRoute: AppWhatsappPlantillasIndexRoute,
-  AppAgendaTurnosAppointmentIdCancelarRoute:
-    AppAgendaTurnosAppointmentIdCancelarRoute,
-  AppAgendaTurnosAppointmentIdEditarRoute:
-    AppAgendaTurnosAppointmentIdEditarRoute,
-  AppAgendaTurnosAppointmentIdReprogramarRoute:
-    AppAgendaTurnosAppointmentIdReprogramarRoute,
   AppHorariosPractitionerIdScheduleIdCambiarRoute:
     AppHorariosPractitionerIdScheduleIdCambiarRoute,
   AppHorariosPractitionerIdScheduleIdTerminarRoute:

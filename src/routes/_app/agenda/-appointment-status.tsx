@@ -1,5 +1,3 @@
-import { Link } from "@tanstack/react-router";
-
 import { ErrorAlert, useFormAction } from "#/components/admin-form.tsx";
 import { Button } from "#/components/ui/button.tsx";
 import {
@@ -13,7 +11,7 @@ import type { DayAppointment } from "#/organization/appointments.ts";
 import { StatusIcon } from "#/routes/_app/agenda/-status.tsx";
 
 // An appointment's status in its dialog: what it is, the changes the viewer
-// may make now, a link to cancelling it, and the same-day undo.
+// may make now, a button that opens cancelling it, and the same-day undo.
 
 export const statusRefusalMessages = {
   unauthenticated: "Tu sesión terminó. Ingresá de nuevo.",
@@ -30,7 +28,11 @@ export const statusRefusalMessages = {
   roomInactive: "El consultorio del turno está archivado: no se puede volver atrás.",
 };
 
-export function StatusSection(props: { appointment: DayAppointment; onDone: () => void }) {
+export function StatusSection(props: {
+  appointment: DayAppointment;
+  onDone: () => void;
+  onCancel: () => void;
+}) {
   const { appointment } = props;
   const { run, pending, error } = useFormAction(statusRefusalMessages);
 
@@ -50,13 +52,8 @@ export function StatusSection(props: { appointment: DayAppointment; onDone: () =
               key={status}
               variant="outline"
               size="sm"
-              nativeButton={false}
-              render={
-                <Link
-                  to="/agenda/turnos/$appointmentId/cancelar"
-                  params={{ appointmentId: appointment.id }}
-                />
-              }
+              disabled={pending}
+              onClick={props.onCancel}
             >
               {statusActionLabels[status]}
             </Button>

@@ -1,14 +1,12 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useStore } from "@tanstack/react-form";
 import { useRouter } from "@tanstack/react-router";
-import { useReducer, useRef, useState } from "react";
-import type { FormEvent, ReactNode } from "react";
+import { useReducer, useState } from "react";
+import type { ReactNode } from "react";
 import type * as z from "zod";
 
-import { ErrorAlert, FormActions } from "#/components/admin-form.tsx";
-import { FormGrid, useAppForm } from "#/components/app-form.tsx";
+import { useAppForm } from "#/components/app-form.tsx";
 import type { SelectOption } from "#/components/option-select.tsx";
-import { FormProblemsContext } from "#/components/field-problem.tsx";
 import { fieldProblems, messageIn } from "#/components/form-problems.ts";
 import { Alert, AlertDescription, AlertTitle } from "#/components/ui/alert.tsx";
 import type { FieldProblem } from "#/components/form-problems.ts";
@@ -20,7 +18,6 @@ import { patientSearchQueries } from "#/components/patient-search.ts";
 import { serverAnswer, shownPath } from "#/components/save-failure.ts";
 import type { RefusalState, SaveResult } from "#/components/patient-save.ts";
 import { Button } from "#/components/ui/button.tsx";
-import { useFocusProblem } from "#/hooks/use-focus-problem.ts";
 import { isOneOf } from "#/lib/is-one-of.ts";
 import { useRefresh } from "#/hooks/use-refresh.ts";
 import { documentTypeLabels, documentTypes, patientInputSchema } from "#/lib/patients.ts";
@@ -207,7 +204,7 @@ export const contactFields = new Set(["address", "phone"]);
 /**
  * The registration inputs: the names and the phone always, the rest when
  * `full`, in rows: the names; the chosen name and the birth date; the
- * document; the address; the phone, on a row of its own. A
+ * document; the address and the phone. A
  * patient's page shows one `tab` of them at a time (`contactFields`); the
  * form holds every value either way. They are rows of a `FormGrid`.
  */
@@ -288,7 +285,7 @@ function GeneralFields({ form }: { form: PatientForm }) {
   );
 }
 
-/** `Contacto`: the address; the phone on a row of its own. */
+/** `Contacto`: the address and the phone. */
 function ContactFields(props: { form: PatientForm; phoneAction?: ReactNode }) {
   const { form } = props;
   return (
@@ -318,7 +315,6 @@ function PhoneRow(props: { form: PatientForm; full: boolean; action?: ReactNode 
           label="Teléfono"
           required
           size={full ? "half" : undefined}
-          startsRow={full}
           action={props.action}
         />
       )}
@@ -343,8 +339,8 @@ export function IncompleteAlert() {
   );
 }
 
-/** The submit step of registering a patient, for its page and for the booking's picker. */
-function usePatientRegistration(
+/** The submit step of registering a patient, for its page and for the booking's dialog. */
+export function usePatientRegistration(
   onRegistered: (patient: Patient) => void,
   showProblems: (problems: FieldProblem[]) => void,
 ) {
@@ -381,49 +377,6 @@ function RegistrationFields({ form }: { form: ReturnType<typeof usePatientForm> 
         </div>
       )}
     </>
-  );
-}
-
-/** Registers a patient inside another form's flow. */
-export function PatientRegistrationForm(props: {
-  onRegistered: (patient: Patient) => void;
-  /** The user picked an existing patient the duplicate warning offered. */
-  onUseExisting: (patient: Patient) => void;
-  onCancel: () => void;
-}) {
-  const [problems, setProblems] = useState<FieldProblem[]>([]);
-  const { save, form } = usePatientRegistration(props.onRegistered, setProblems);
-  const element = useRef<HTMLFormElement>(null);
-  const alert = useRef<HTMLDivElement>(null);
-
-  useFocusProblem(element, alert, [problems, save.holder, save.error]);
-
-  function submit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    setProblems([]);
-    save.dismiss();
-    void form.handleSubmit();
-  }
-
-  return (
-    <form ref={element} method="post" className="flex flex-col gap-4" onSubmit={submit} noValidate>
-      {save.error && (
-        <div ref={alert} tabIndex={-1} className="outline-none">
-          <ErrorAlert message={save.error} />
-        </div>
-      )}
-      <PatientSaveFeedback save={save} confirmLabel="Registrar igual" onUse={props.onUseExisting} />
-      <FormProblemsContext.Provider value={[...problems, ...patientRefusals(save)]}>
-        <FormGrid>
-          <RegistrationFields form={form} />
-        </FormGrid>
-      </FormProblemsContext.Provider>
-      <FormActions
-        pending={save.pending}
-        submitLabel="Registrar paciente"
-        onCancel={props.onCancel}
-      />
-    </form>
   );
 }
 

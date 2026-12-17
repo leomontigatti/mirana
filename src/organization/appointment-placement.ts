@@ -6,7 +6,7 @@ import { and, asc, eq, ne } from "drizzle-orm";
 import { activeAppointmentStatuses } from "#/lib/appointments.ts";
 import { coveringSchedule, occurrencesDuring } from "#/lib/availability.ts";
 import { findCrowding } from "#/lib/room-space.ts";
-import { toTimeRange } from "#/lib/time-ranges.ts";
+import { hasPassed, toTimeRange } from "#/lib/time-ranges.ts";
 import type { TimeRange } from "#/lib/time-ranges.ts";
 
 import {
@@ -65,10 +65,15 @@ type Placed = { ok: true; roomId: string };
 /** A start that is not free, with the free starts its day has left for that duration. */
 type NotFree = { ok: false; reason: "notFree"; freeStarts: AvailableStart[] };
 
+type Past = { ok: false; reason: "past" };
+
 /** Why a placement of that kind was refused, so a screen's copy map covers each. */
 export type PlacementRefusal<Kind extends NewPlacement["kind"]> = Kind extends "freeStart"
-  ? WarningRefusal | NotFree
-  : WarningRefusal | RoomRefusal | { ok: false; reason: "roomRequired" | "timeOff" | "closed" };
+  ? WarningRefusal | Past | NotFree
+  : | WarningRefusal
+    | Past
+    | RoomRefusal
+    | { ok: false; reason: "roomRequired" | "timeOff" | "closed" };
 
 const intersects = (a: TimeRange, b: TimeRange) => a.start < b.end && b.start < a.end;
 
@@ -285,6 +290,9 @@ export function placeAtTime(
   excludeAppointmentId?: string,
 ): Placed | PlacementRefusal<NewPlacement["kind"]> {
   const { span } = placement;
+  if (hasPassed(span.start, Date.now())) {
+    return { ok: false, reason: "past" };
+  }
   const where =
     placement.kind === "freeStart"
       ? placeFreeStart(writer, bookable, span, excludeAppointmentId)

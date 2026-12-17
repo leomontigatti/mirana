@@ -1,10 +1,14 @@
 import { CalendarSyncIcon } from "lucide-react";
-import { Link, createFileRoute } from "@tanstack/react-router";
+import { createFileRoute } from "@tanstack/react-router";
 import { cn } from "cn";
 
 import { EmptyState } from "#/components/empty-state.tsx";
 import { RefusalMessage } from "#/components/admin-form.tsx";
 import { Button } from "#/components/ui/button.tsx";
+import { useFormDialog } from "#/components/form-dialog.tsx";
+import { useRefresh } from "#/hooks/use-refresh.ts";
+import { CancelDialog } from "#/routes/_app/agenda/-cancel.tsx";
+import { RescheduleDialog } from "#/routes/_app/agenda/-reschedule.tsx";
 import { practitionerColorClasses } from "#/lib/practitioner-colors.ts";
 import { getToReschedule } from "#/server/appointments.functions.ts";
 import type { ToRescheduleEntry, ToRescheduleReason } from "#/organization/to-reschedule.ts";
@@ -14,7 +18,7 @@ import { formatDateTime, practiceTimeZone } from "#/lib/dates.ts";
 // that time off, a closure or a schedule change left outside working time, of
 // someone deactivated or in a deactivated place, soonest first, for reception
 // to call each patient.
-// Each one opens the agenda's own pages to reschedule or cancel it; one of
+// Each one is rescheduled or cancelled in a dialog over the list; one of
 // someone deactivated cannot take a new time until they are reactivated, and
 // one in a deactivated place is told why free times may be missing.
 
@@ -85,7 +89,6 @@ function entryNote(reason: ToRescheduleReason): string | null {
 }
 
 function EntryRow({ entry }: { entry: ToRescheduleEntry }) {
-  const params = { appointmentId: entry.id };
   const note = entryNote(entry.reason);
   return (
     <li className="flex flex-wrap items-center gap-4 p-4">
@@ -102,26 +105,28 @@ function EntryRow({ entry }: { entry: ToRescheduleEntry }) {
         <p className="text-muted-foreground">{reasonLabels[entry.reason]}</p>
         {note && <p className="text-muted-foreground">{note}</p>}
       </div>
-      <div className="flex gap-2">
-        {!blockedReasons.includes(entry.reason) && (
-          <Button
-            variant="outline"
-            size="sm"
-            nativeButton={false}
-            render={<Link to="/agenda/turnos/$appointmentId/reprogramar" params={params} />}
-          >
-            Reprogramar
-          </Button>
-        )}
-        <Button
-          variant="outline"
-          size="sm"
-          nativeButton={false}
-          render={<Link to="/agenda/turnos/$appointmentId/cancelar" params={params} />}
-        >
-          Cancelar
-        </Button>
-      </div>
+      <EntryActions entry={entry} />
     </li>
+  );
+}
+
+function EntryActions({ entry }: { entry: ToRescheduleEntry }) {
+  const reschedule = useFormDialog();
+  const cancel = useFormDialog();
+  const refresh = useRefresh();
+  const common = { appointmentId: entry.id, onDone: () => void refresh() };
+  return (
+    <div className="flex gap-2">
+      {!blockedReasons.includes(entry.reason) && (
+        <Button variant="outline" size="sm" onClick={() => reschedule.show()}>
+          Reprogramar
+        </Button>
+      )}
+      <Button variant="outline" size="sm" onClick={() => cancel.show()}>
+        Cancelar turno
+      </Button>
+      {reschedule.open && <RescheduleDialog {...common} dialog={reschedule} />}
+      {cancel.open && <CancelDialog {...common} dialog={cancel} />}
+    </div>
   );
 }

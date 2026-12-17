@@ -17,8 +17,16 @@ import { formatLocalDate } from "#/lib/dates.ts";
 import { shiftDate, today, weekdayLabels, weekdayOf } from "#/lib/schedules.ts";
 import type { CalendarAppointment, CalendarWeek } from "#/organization/calendar-week.ts";
 
+import { useFormDialog } from "#/components/form-dialog.tsx";
+import type { FormDialogControl } from "#/components/form-dialog.tsx";
+import { useRefresh } from "#/hooks/use-refresh.ts";
+import type { BookingStart } from "#/lib/booking-draft.ts";
+import { NewBookingDialog } from "#/routes/_app/agenda/-new-booking.tsx";
+import { CancelDialog } from "#/routes/_app/agenda/-cancel.tsx";
+import { EditDialog } from "#/routes/_app/agenda/-edit.tsx";
+import { RescheduleDialog } from "#/routes/_app/agenda/-reschedule.tsx";
 import { AppointmentDialog } from "#/routes/_app/agenda/-appointment.tsx";
-import type { PickedAppointment } from "#/routes/_app/agenda/-appointment.tsx";
+import type { AppointmentChange, PickedAppointment } from "#/routes/_app/agenda/-appointment.tsx";
 import { DayColumn, TimeAxis, WeekGridFrame } from "#/routes/_app/agenda/-calendar.tsx";
 import type { PickedCell } from "#/routes/_app/agenda/-calendar.tsx";
 import type { CalendarSearch } from "#/routes/_app/agenda/-filter-changes.ts";
@@ -116,13 +124,21 @@ function Agenda() {
   );
 }
 
+/** What a booking opens with: a clicked cell or appointment, or nothing. */
+interface BookingOpening {
+  from: BookingStart | null;
+  practitionerId: string | null;
+  overbooking: boolean;
+}
+
+const blankBooking: BookingOpening = { from: null, practitionerId: null, overbooking: false };
+
 function Calendar(props: {
   week: CalendarWeek;
   roomChoices: Parameters<typeof CalendarFilters>[0]["roomChoices"];
   search: DatedSearch;
 }) {
   const { week, search } = props;
-  const navigate = useNavigate();
   const [pickedId, setPickedId] = useState<string | null>(null);
   // The dialog shows the appointment as the week now has it, and closes when it left the week.
   const current = week.days.flatMap((day) => day.cards).find((card) => card.id === pickedId);
@@ -135,8 +151,27 @@ function Calendar(props: {
         practitioner: { id: current.practitionerId, displayName: current.practitionerName },
       }
     : null;
-  // A booking's page opens on the room and week viewed.
-  const viewed = { consultorio: week.room.id, fecha: search.fecha };
+  // `Nuevo turno`, `Sobreturno`, a free cell and an appointment's `Dar sobreturno a esta hora` open
+  // the booking dialog; its `Editar`, `Reprogramar` and `Cancelar turno` each open theirs in its place.
+  const booking = useFormDialog();
+  const [opening, setOpening] = useState(blankBooking);
+  const change = useFormDialog();
+  const [changed, setChanged] = useState<ChangedAppointment | null>(null);
+  const openBooking = (next: BookingOpening) => {
+    setOpening(next);
+    booking.show();
+  };
+  const openCell = (cell: PickedCell) =>
+    openBooking({
+      from: {
+        start: cell.start,
+        roomName: week.room.name,
+        // The medical service filtered starts the form, with its duration.
+        medicalService: week.medicalServices.find((one) => one.id === week.filter.medicalServiceId),
+      },
+      practitionerId: cell.practitionerId,
+      overbooking: false,
+    });
 
   return (
     <div className="flex flex-col gap-6">
@@ -145,16 +180,12 @@ function Calendar(props: {
           <>
             <Button
               variant="outline"
-              nativeButton={false}
-              render={<Link to="/agenda/sobreturnos/nuevo" search={viewed} />}
+              onClick={() => openBooking({ ...blankBooking, overbooking: true })}
             >
               <CalendarPlusIcon data-icon="inline-start" aria-hidden />
               Sobreturno
             </Button>
-            <Button
-              nativeButton={false}
-              render={<Link to="/agenda/turnos/nuevo" search={viewed} />}
-            >
+            <Button onClick={() => openBooking(blankBooking)}>
               <PlusIcon data-icon="inline-start" aria-hidden />
               Nuevo turno
             </Button>
@@ -165,27 +196,72 @@ function Calendar(props: {
       <WeekNavigation search={search} />
       <WeekGrid
         week={week}
-        onPick={(cell) =>
-          void navigate({
-            to: "/agenda/turnos/nuevo",
-            search: {
-              ...viewed,
-              // The medical service filtered starts the form, with its duration.
-              prestacion: week.filter.medicalServiceId ?? undefined,
-              inicio: cell.start.toISOString(),
-              profesionales: [cell.practitionerId],
-            },
-          })
-        }
+        onPick={openCell}
         onOpen={(appointment) => setPickedId(appointment.id)}
       />
+      <BookingOverWeek dialog={booking} opening={opening} week={week} fecha={search.fecha} />
+      <ChangeOverWeek dialog={change} changed={changed} />
       <AppointmentDialog
         picked={picked}
         onClose={() => setPickedId(null)}
-        viewed={{ roomId: week.room.id, date: search.fecha }}
+        onChange={(kind, id) => {
+          setPickedId(null);
+          setChanged({ change: kind, id });
+          change.show();
+        }}
+        onOverbook={(appointment) => {
+          setPickedId(null);
+          openBooking({
+            from: { start: appointment.start, roomName: appointment.roomName },
+            practitionerId: appointment.practitionerId,
+            overbooking: true,
+          });
+        }}
       />
     </div>
   );
+}
+
+function BookingOverWeek(props: {
+  dialog: FormDialogControl;
+  opening: BookingOpening;
+  week: CalendarWeek;
+  fecha: string;
+}) {
+  const { opening, fecha } = props;
+  const refresh = useRefresh();
+  const todayDate = today(practiceTimeZone);
+  if (!props.dialog.open) {
+    return null;
+  }
+  return (
+    <NewBookingDialog
+      dialog={props.dialog}
+      from={opening.from}
+      practitionerId={opening.practitionerId}
+      // The viewed week's first day, or today when that is gone already.
+      defaultDate={fecha < todayDate ? todayDate : fecha}
+      overbooking={opening.overbooking ? { rooms: props.week.office.rooms } : null}
+      onBooked={() => void refresh()}
+    />
+  );
+}
+
+const changeDialogs = { edit: EditDialog, reschedule: RescheduleDialog, cancel: CancelDialog };
+
+interface ChangedAppointment {
+  change: AppointmentChange;
+  id: string;
+}
+
+function ChangeOverWeek(props: { dialog: FormDialogControl; changed: ChangedAppointment | null }) {
+  const { dialog, changed } = props;
+  const refresh = useRefresh();
+  if (!dialog.open || !changed) {
+    return null;
+  }
+  const ChangeDialog = changeDialogs[changed.change];
+  return <ChangeDialog appointmentId={changed.id} dialog={dialog} onDone={() => void refresh()} />;
 }
 
 /** The week before and after, and a date to jump to. */

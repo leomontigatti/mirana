@@ -228,8 +228,7 @@ duration is a step of shadcn's scale, on Tailwind's easings and `tw-animate-css`
   in a list, a card or a side panel. The exceptions are [Form dialogs](#form-dialogs).
   `CreateButton` opens a create, with a leading plus: in the `PageHeader`'s
   `actions`, at the end of the top bar, and again in the list's `EmptyState`.
-- **A form that holds a form of its own goes in `lead`**, above the form element: booking's patient
-  picker, whose quick registration submits apart. Its problems still show under its field.
+- **A warning about a form goes in `lead`**, above it.
 - **A create's submit button names the thing**: `Crear prestación` (`ui/create-names-thing`).
 - **A form is one `Card`** (`FormPage` draws it): the fields in rows by their size in its
   content ([Forms](#forms)), and the actions in its footer, which sticks to the bottom of the window
@@ -310,7 +309,12 @@ here take one; a new one is a product decision, added to this list first.
   no list of its own, no history worth a page, nothing that links to it. Anything bigger stays a page:
   a dialog cannot hold tabs, a long form, or a list, and a page can be linked and gone back to.
 - **Today: the rooms** (`/consultorios`), created from the header's `Nuevo consultorio` and
-  edited from the room's name.
+  edited from the room's name, and **an appointment's forms** (`Nuevo turno`, `Sobreturno`,
+  `Editar`, `Reprogramar`, `Cancelar turno`) over `/agenda` and `/a-reprogramar`, whose
+  descriptions name the appointment.
+- **A long one goes in steps** (`advance`), as booking: an answered one folds into its answer with
+  `Editar`, and the submit is `Siguiente` until the last.
+- **`Cancelar turno` closes by `Volver`** (`closeLabel`).
 - **The list opens it**: the row's name is a button (`RowName`'s `onOpen`) that looks like the
   other lists' links, and `CreateButton`'s `onClick` opens an empty one. No URL changes.
 - **Its title is the record's name with its state badge**, like a record's page, and a create's
@@ -402,7 +406,7 @@ carried over from en-escena.
   (`ui/no-raw-date-format`): day first, on a 24-hour clock, with Spanish names, in the zone the
   caller passes, never the process's or the browser's.
 - **An optional field says so; a required one is unmarked.** Every form-kit field a user may leave
-  empty takes `optional`, which puts an `info` `Opcional` badge at the end of its label (`FormFieldLabel`,
+  empty takes `optional`, which puts a muted `Opcional` at the end of its label's row (`FormFieldLabel`,
   `src/components/form-fields.tsx`), never `(opcional)` typed into the label and never an
   asterisk on a required one. A required field keeps `required` on its input.
 - **A password is a `PasswordField`** (`PasswordInput` on a page that reads its `FormData`,
@@ -425,10 +429,11 @@ carried over from en-escena.
   read as empty, so a form parses with `{ reportInput: true }` and its own messages are for wrong
   values.
 - **A refusal keeps everything the user typed**, the fields that passed included.
-- **One record picked from a server search is the form kit's `ComboboxField`**
-  (`src/components/app-form.tsx`), as booking's patient picker: it searches as [Tables](#tables)
-  says, its list opens only on the answer to the text in the box, and the record picked stays in
-  the box.
+- **One record picked by typing is the form kit's `ComboboxField`**
+  (`src/components/combobox-fields.tsx`), over a server search, as booking's patient, or a held
+  list (`options`), as its practitioner. A search works as [Tables](#tables) says, its list
+  opens only on the answer to the text in the box, and the pick stays there. `create` links to
+  a new record.
 - **A few fixed options are picked in place**, as a group of checkboxes (a schedule's days, a
   member's roles), never in a popover that covers what follows.
 - **Several records picked from a list are the form kit's `MultiComboboxField`**: each pick a

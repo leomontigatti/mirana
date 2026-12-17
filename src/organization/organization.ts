@@ -9,7 +9,7 @@ import type {
   StatusChangeInput,
   WarningConfirmation,
 } from "#/lib/appointments.ts";
-import type { AvailabilityQuery } from "#/lib/availability.ts";
+import type { AvailabilityQuery, WorkingTimeQuery } from "#/lib/availability.ts";
 import type {
   CoverageId,
   CoverageInput,
@@ -82,7 +82,11 @@ import {
   bookOverbooking,
   listPatientAppointments,
 } from "#/organization/appointments.ts";
-import { getAvailability, listAvailabilityPractitioners } from "#/organization/availability.ts";
+import {
+  getAvailability,
+  getWorkingTime,
+  listAvailabilityPractitioners,
+} from "#/organization/availability.ts";
 import { getCalendarWeek } from "#/organization/calendar-week.ts";
 import {
   createClosure,
@@ -515,6 +519,10 @@ export class Organization extends OrganizationWhatsapp {
 
   getAvailability(caller: Caller, input: AvailabilityQuery) {
     return this.as(caller, "any", (acting) => getAvailability(this.database, acting, input));
+  }
+
+  getWorkingTime(caller: Caller, input: WorkingTimeQuery) {
+    return this.as(caller, "any", (acting) => getWorkingTime(this.database, acting, input));
   }
 
   // Appointments and the agenda

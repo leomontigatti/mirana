@@ -70,7 +70,7 @@ export function appointmentCard(page: Page, time: string, patient: string) {
   return page.getByRole("button", { name: new RegExp(`${time}.*${patient}`) });
 }
 
-/** Opens the booking page from the free cell at `date` and `time` of the agenda. */
+/** Opens the booking dialog from the free cell at `date` and `time` of the agenda. */
 export async function openBooking(page: Page, date: string, time: string) {
   await visit(page, `/agenda?fecha=${date}`);
   await freeCell(page, date, time).click();
@@ -86,13 +86,14 @@ export async function pickOption(page: Page, label: string, option: string | Reg
   await page.getByRole("option", { name: option }).click();
 }
 
-/** Picks the seeded medical service in the booking form. */
+/** Picks the seeded medical service, and goes on to the booking's confirmation. */
 export async function selectMedicalService(page: Page) {
   // The option names the service and its duration; the spec knows the name.
   await pickOption(page, "Prestación", new RegExp(medicalServiceName));
+  await page.getByRole("button", { name: "Siguiente" }).click();
 }
 
-/** Picks `patient` in the booking's patient box, and the medical service. */
+/** Picks `patient`, which goes on by itself, and the medical service: all a clicked cell leaves to ask. */
 export async function fillBooking(page: Page, patient: string) {
   await page.getByRole("combobox", { name: "Paciente" }).fill(patient);
   await page.getByRole("option", { name: patient }).click();

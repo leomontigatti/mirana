@@ -20,12 +20,15 @@ import { nextWeek, people, storageStateOf } from "./world.test-support.ts";
 test.use({ storageState: storageStateOf("receptionist") });
 
 async function registerFromPicker(page: Page, firstName: string, lastName: string, phone: string) {
-  await page.getByRole("button", { name: "Registrar paciente nuevo" }).click();
+  // The search finds no one, and offers to create them.
+  await page.getByRole("combobox", { name: "Paciente" }).fill(`${firstName} ${lastName}`);
+  await page.getByRole("button", { name: "Crear uno nuevo." }).click();
   await page.getByLabel("Nombre", { exact: true }).fill(firstName);
   await page.getByLabel("Apellido").fill(lastName);
   await page.getByLabel("Teléfono").fill(phone);
   await page.getByRole("button", { name: "Registrar paciente" }).click();
-  await expect(page.getByRole("combobox", { name: "Paciente" })).toHaveValue(
+  // The booking comes back with them picked, and asks the next thing.
+  await expect(page.getByRole("region", { name: "Paciente" })).toContainText(
     `${firstName} ${lastName}`,
   );
 }
@@ -80,17 +83,15 @@ test("refuses a second booking of the practitioner's same start, and offers the 
   await book(other, date, "09:00", first);
 
   await page.getByRole("button", { name: "Dar turno" }).click();
-  // The form stays, with the problem on the start it asked for.
+  // The form stays and goes back to its time, with the problem on the start it asked for.
   const start = page.getByRole("group", { name: "Horario" });
   await expect(start).toHaveAttribute("aria-invalid", "true");
   await expect(start).toHaveAccessibleDescription(/\S/);
-  await expect(page).toHaveURL(/\/agenda\/turnos\/nuevo/);
+  await expect(start).toBeFocused();
 
-  // The form, opened from a cell, lists the free times that day has left, and
-  // keeps them through an edit of something they do not depend on.
-  await expect(page.getByText("Horarios libres que quedan ese día:")).toBeVisible();
-  await page.getByLabel("Nota de recepción").fill("Llamó a las 8");
-  await expect(page.getByText("Horarios libres que quedan ese día:")).toBeVisible();
+  // Opened from a cell, it now asks the time: the free ones its week has left.
+  await start.getByRole("button", { name: new RegExp(`${Number(date.slice(8))} `) }).click();
+  await expect(start.getByRole("button", { name: "09:30" })).toBeVisible();
   await expect(start.getByRole("button", { name: "09:00" })).toHaveCount(0);
   await start.getByRole("button", { name: "09:30" }).click();
   await page.getByRole("button", { name: "Dar turno" }).click();
@@ -131,16 +132,14 @@ test("moves an appointment a time off left outside working time", async ({ page,
   await expect(listed).toBeVisible();
   await listed.getByRole("button", { name: "Reprogramar" }).click();
 
-  await page.getByLabel("Horarios libres desde").fill(formatLocalDate(moveTo));
-  await page
-    .getByRole("group", { name: "Horario" })
-    .getByRole("button", { name: "10:00" })
-    .first()
-    .click();
-  await page.getByRole("button", { name: "Reprogramar" }).click();
-  await expect(page).not.toHaveURL(/\/turnos\/.+\/reprogramar/);
+  // The appointment's own week opens; the day to move it to has free times.
+  const dialog = page.getByRole("dialog", { name: "Reprogramar turno" });
+  const start = dialog.getByRole("group", { name: "Horario" });
+  await start.getByRole("button", { name: new RegExp(`${Number(moveTo.slice(8))} `) }).click();
+  await start.getByRole("button", { name: "10:00" }).click();
+  await dialog.getByRole("button", { name: "Reprogramar" }).click();
+  await expect(dialog).toHaveCount(0);
 
-  await visit(page, "/a-reprogramar");
   await expect(page.getByRole("listitem").filter({ hasText: patient })).toHaveCount(0);
   await visit(page, `/agenda?fecha=${moveTo}`);
   await expect(appointmentCard(page, "10:00", patient)).toBeVisible();

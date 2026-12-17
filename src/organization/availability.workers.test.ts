@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import type { AvailabilityQuery } from "#/lib/availability.ts";
+import type { AvailabilityQuery, WorkingTimeQuery } from "#/lib/availability.ts";
 import type { ScheduleInput } from "#/lib/schedules.ts";
 import type { RangeEntry } from "#/lib/time-ranges.ts";
 
@@ -63,6 +63,14 @@ async function world() {
       ...overrides,
     });
 
+  const workingTime = (caller: Caller, overrides: Partial<WorkingTimeQuery> = {}) =>
+    organization.getWorkingTime(caller, {
+      practitionerId: juan.practitionerId,
+      firstDate: "2099-01-05",
+      lastDate: "2099-01-05",
+      ...overrides,
+    });
+
   async function freeStarts(
     caller: Caller = adminCaller,
     overrides: Partial<AvailabilityQuery> = {},
@@ -83,6 +91,7 @@ async function world() {
     addTimeOff,
     addClosure,
     availability,
+    workingTime,
     freeStarts,
   };
 }
@@ -188,6 +197,58 @@ describe("free times for stored data", () => {
       ok: false,
       reason: "notFound",
     });
+  });
+});
+
+describe("the working time an overbooking is checked against", () => {
+  it("gives the schedules and the blocks that touch the dates asked for, and no other practitioner's", async () => {
+    const { organization, room, centro, addSchedule, addTimeOff, addClosure, workingTime } =
+      await world();
+    await addSchedule();
+    await addTimeOff({ kind: "hours", start: "2099-01-05T09:00", end: "2099-01-05T09:30" });
+    await addTimeOff(day("2099-01-07"));
+    await addClosure(day("2099-01-06"));
+    const lucia = await addStaff(organization, "Lucía Díaz");
+    await addTimeOff(day("2099-01-05"), lucia.practitionerId);
+
+    expect(
+      await workingTime(adminCaller, { firstDate: "2099-01-05", lastDate: "2099-01-06" }),
+    ).toEqual({
+      ok: true,
+      workingTime: {
+        schedules: [
+          expect.objectContaining({
+            officeId: centro.id,
+            roomId: room.id,
+            weekdays: [1],
+            startTime: "09:00",
+            endTime: "11:00",
+          }),
+        ],
+        timeOff: [{ start: new Date("2099-01-05T12:00Z"), end: new Date("2099-01-05T12:30Z") }],
+        closures: [{ start: new Date("2099-01-06T03:00Z"), end: new Date("2099-01-07T03:00Z") }],
+      },
+    });
+  });
+
+  it("is refused to another practitioner, and for a practitioner that does not exist", async () => {
+    const { organization, juan, workingTime } = await world();
+    const lucia = await addStaff(organization, "Lucía Díaz");
+
+    expect(await workingTime(juan.caller)).toMatchObject({ ok: true });
+    expect(await workingTime(lucia.caller)).toEqual({ ok: false, reason: "forbidden" });
+    expect(await workingTime(adminCaller, { practitionerId: crypto.randomUUID() })).toEqual({
+      ok: false,
+      reason: "notFound",
+    });
+  });
+
+  it("refuses a last date before the first", async () => {
+    const { workingTime } = await world();
+
+    expect(
+      await workingTime(adminCaller, { firstDate: "2099-01-06", lastDate: "2099-01-05" }),
+    ).toEqual({ ok: false, reason: "invalidInput" });
   });
 });
 

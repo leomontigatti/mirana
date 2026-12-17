@@ -15,6 +15,7 @@ import {
   DialogTitle,
 } from "#/components/ui/dialog.tsx";
 import { Spinner } from "#/components/ui/spinner.tsx";
+import { cn } from "cn";
 import { useFocusProblem } from "#/hooks/use-focus-problem.ts";
 
 // The exception to a form on a page of its own (style guide, Form dialogs): a
@@ -35,12 +36,31 @@ export interface DialogQuestion {
   onCancel: () => void;
 }
 
-/** What `FormDialog` needs of `useFormAction`. */
+/** What `FormDialog` needs of `useFormAction`, or of `refusalAction`. */
 interface DialogAction {
   pending: boolean;
   error: string | null;
   errorField: string;
   setError: (error: string | null) => void;
+}
+
+/** The action of a form that keeps its own last refusal, under the field it names. */
+export function refusalAction(
+  pending: boolean,
+  refusal: FieldProblem | null | undefined,
+  clear: () => void,
+): DialogAction {
+  const { message, field } = refusal ?? { message: null, field: "" };
+  return {
+    pending,
+    error: message,
+    errorField: field,
+    setError: (error) => {
+      if (error === null) {
+        clear();
+      }
+    },
+  };
 }
 
 /**
@@ -89,12 +109,18 @@ export function FormDialog(props: {
   title: ReactNode;
   description: string;
   submitLabel: string;
+  /** `Volver` where `Cancelar` would read as the action itself. */
+  closeLabel?: string;
   aside?: ReactNode;
   /**
    * Asked in place of the form, never in a second dialog over it: `Cancelar`
    * (or Escape) goes back to the form as it was left.
    */
   question?: DialogQuestion | null;
+  /** A step's submit, which moves on instead of sending the form; `true` when it did. */
+  advance?: () => boolean;
+  /** A wider dialog, its halves side by side, scrolling when taller than the screen. */
+  wide?: boolean;
   children: ReactNode;
 }) {
   const { dialog, form, action, question } = props;
@@ -124,12 +150,15 @@ export function FormDialog(props: {
     event.preventDefault();
     dialog.clearProblems();
     action.setError(null);
+    if (props.advance?.()) {
+      return;
+    }
     void form.handleSubmit();
   }
 
   return (
     <Dialog open={dialog.open} onOpenChange={change} disablePointerDismissal>
-      <DialogContent>
+      <DialogContent className={cn(props.wide && "max-h-dvh overflow-y-auto sm:max-w-2xl")}>
         {question && <QuestionContent question={question} pending={action.pending} />}
         {/* Hidden, not unmounted, while a question is asked: what was typed stays. */}
         <form
@@ -152,13 +181,16 @@ export function FormDialog(props: {
           )}
           <FieldIdPrefixContext.Provider value={`${idPrefix}-`}>
             <FormProblemsContext.Provider value={problems}>
-              <FormGrid disabled={action.pending}>{props.children}</FormGrid>
+              <FormGrid disabled={action.pending} pairs={props.wide}>
+                {props.children}
+              </FormGrid>
             </FormProblemsContext.Provider>
           </FieldIdPrefixContext.Provider>
           <FormFooter
             aside={props.aside}
             pending={action.pending}
             submitLabel={props.submitLabel}
+            closeLabel={props.closeLabel}
             onCancel={() => change(false)}
           />
         </form>
@@ -180,13 +212,14 @@ function FormFooter(props: {
   aside?: ReactNode;
   pending: boolean;
   submitLabel: string;
+  closeLabel?: string;
   onCancel: () => void;
 }) {
   return (
     <DialogFooter className="items-center">
       {props.aside && <div className="mr-auto">{props.aside}</div>}
       <Button type="button" variant="outline" disabled={props.pending} onClick={props.onCancel}>
-        Cancelar
+        {props.closeLabel ?? "Cancelar"}
       </Button>
       <Button type="submit" disabled={props.pending}>
         {props.pending && <Spinner data-icon="inline-start" aria-hidden />}
