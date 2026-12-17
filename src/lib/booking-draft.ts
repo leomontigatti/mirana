@@ -213,21 +213,32 @@ export function rescheduleRequestOf(values: RescheduleValues, appointmentId: str
 }
 
 /** The booking dialog's steps, in order: who, with whom, what, when, and the confirmation. */
-export type BookingStep = "patient" | "practitioner" | "service" | "when" | "confirm";
+export type BookingStep = "patient" | "practitioner" | "medicalService" | "when" | "confirm";
 
-/** The steps a booking asks: what its entry point already knows is left out. */
-export function bookingSteps(asks: {
-  patient: boolean;
-  practitioner: boolean;
-  time: boolean;
-}): BookingStep[] {
-  return [
-    ...(asks.patient ? (["patient"] as const) : []),
-    ...(asks.practitioner ? (["practitioner"] as const) : []),
-    "service",
-    ...(asks.time ? (["when"] as const) : []),
-    "confirm",
-  ];
+const everyStep: readonly BookingStep[] = [
+  "patient",
+  "practitioner",
+  "medicalService",
+  "when",
+  "confirm",
+];
+
+/** The steps a booking asks: what its entry point already knows is left out, unless a refusal `reopened` it. */
+export function bookingSteps(
+  asks: { patient: boolean; practitioner: boolean; time: boolean },
+  reopened: readonly BookingStep[] = [],
+): BookingStep[] {
+  const known = new Set<BookingStep>();
+  if (!asks.patient) {
+    known.add("patient");
+  }
+  if (!asks.practitioner) {
+    known.add("practitioner");
+  }
+  if (!asks.time) {
+    known.add("when");
+  }
+  return everyStep.filter((step) => !known.has(step) || reopened.includes(step));
 }
 
 /** A field a step asks, while it has no answer. */
@@ -246,7 +257,7 @@ export function unansweredField(step: BookingStep, values: BookingValues): Unans
   if (step === "practitioner") {
     return values.practitionerId ? null : "practitionerId";
   }
-  if (step === "service") {
+  if (step === "medicalService") {
     if (!values.medicalServiceId) {
       return "medicalServiceId";
     }
@@ -257,24 +268,19 @@ export function unansweredField(step: BookingStep, values: BookingValues): Unans
 }
 
 /** Whether the step has its answer, so it folds into it. */
-export function isAnswered(step: BookingStep, values: BookingValues, overbooking: boolean) {
+function isAnswered(step: BookingStep, values: BookingValues, overbooking: boolean) {
   return step === "when" && overbooking
     ? typedStart(values) !== null
     : unansweredField(step, values) === null;
 }
 
-/** The next step without an answer after `current`, or the confirmation. */
+/** The first step without an answer, an earlier one cleared meanwhile included, or the confirmation. */
 export function nextBookingStep(
   steps: readonly BookingStep[],
-  current: BookingStep,
   values: BookingValues,
   overbooking: boolean,
 ): BookingStep {
-  return (
-    steps
-      .slice(steps.indexOf(current) + 1)
-      .find((step) => !isAnswered(step, values, overbooking)) ?? "confirm"
-  );
+  return steps.find((step) => !isAnswered(step, values, overbooking)) ?? "confirm";
 }
 
 /** Whether a booking asks its time: an overbooking always, another unless the cell it opened from still fixes it. */
@@ -302,8 +308,8 @@ export function stepStateOf(
 const stepFields = new Map<string, BookingStep>([
   ["patient", "patient"],
   ["practitionerId", "practitioner"],
-  ["medicalServiceId", "service"],
-  ["durationMinutes", "service"],
+  ["medicalServiceId", "medicalService"],
+  ["durationMinutes", "medicalService"],
   ["start", "when"],
   ["date", "when"],
   ["time", "when"],
@@ -313,6 +319,21 @@ const stepFields = new Map<string, BookingStep>([
 /** The step that asks `field`, where its refusal shows. */
 export function stepOfField(field: string): BookingStep {
   return stepFields.get(field) ?? "confirm";
+}
+
+/** The step open, and those a refusal asked again though the entry point knew their answer. */
+export interface BookingProgress {
+  step: BookingStep;
+  reopened: readonly BookingStep[];
+}
+
+/** Where a refusal about `field` leaves the steps: at the one that asks it, or as they were for a refusal about none. */
+export function refusedAt(progress: BookingProgress, field: string): BookingProgress {
+  if (field === "") {
+    return progress;
+  }
+  const step = stepOfField(field);
+  return { step, reopened: [...progress.reopened, step] };
 }
 
 const covers = (range: TimeRange, span: TimeRange) =>
@@ -377,10 +398,10 @@ export function workingMonthQueryOf(
   return { practitionerId, firstDate, lastDate: shiftDate(firstDate, 30) };
 }
 
-interface OverbookingProblem {
-  field: "date" | "time" | "roomId";
-  reason: "untyped" | "past" | "timeOff" | "closed" | "roomRequired";
-}
+type OverbookingProblem =
+  | { field: "date" | "time"; reason: "untyped" }
+  | { field: "time"; reason: "past" | "timeOff" | "closed" }
+  | { field: "roomId"; reason: "roomRequired" };
 
 /**
  * What the server would refuse of an overbooking's typed time, before sending

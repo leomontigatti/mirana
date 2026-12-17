@@ -319,7 +319,7 @@ here take one; a new one is a product decision, added to this list first.
   other lists' links, and `CreateButton`'s `onClick` opens an empty one. No URL changes.
 - **Its title is the record's name with its state badge**, like a record's page, and a create's
   is the thing (`Nuevo consultorio`). The description says what it holds.
-- **The fields stack in one column**, in the create's order, as on the page they replace.
+- **The fields stack in one column**, in the create's order; a `wide` one pairs its halves.
 - **The footer holds every action**: the record's state action (`Archivar` in red or
   `Restaurar`) on the left; `Cancelar` and the submit, named as on a page, on the right. No
   `Acciones` menu: there is room for the one action a small record has.
@@ -365,7 +365,7 @@ carried over from en-escena.
   `15`; everywhere else a phone shows as stored, in E.164 with no spaces (`+5493515551234`).
   Every phone a person is reached at takes it: a
   patient's, a guardian's and the organization's `Teléfono para urgencias`; only a search box
-  reads a phone typed as text. In a patient's `Contacto` it is a `half` on a row of its own, with
+  reads a phone typed as text. In a patient's `Contacto` it is a `half` beside the address, with
   `Ver conversación` after the number once their number has a conversation the reader may open.
 - **A form's fields sit in rows of up to twelve columns, by the form's own width** (`FormGrid`,
   `src/components/app-form.tsx`, which `FormPage` holds its fields in, a container query rather
@@ -386,8 +386,8 @@ carried over from en-escena.
     a checkbox whose label fits.
 - **Related fields share a row; a field that starts a new subject starts a new row**
   (`startsRow`). A patient's: `Nombre` · `Apellido`, then `Apodo` · `Fecha de
-  nacimiento`, then `Tipo de documento` · `Número de documento`, then `Domicilio`
-  (in `Contacto`), then `Teléfono` alone; a quick registration has only `Nombre` · `Apellido` · `Teléfono`. A
+  nacimiento`, then `Tipo de documento` · `Número de documento`, then `Domicilio` · `Teléfono`
+  (in `Contacto`); a quick registration has only `Nombre` · `Apellido` · `Teléfono`. A
   child that is no field (a section, an alert, a line of text) takes the whole row; a section is a
   `FormGrid` of its own, inside the form's. What a missing
   field means for the record is an `Alert` above the form, not a section's description: a

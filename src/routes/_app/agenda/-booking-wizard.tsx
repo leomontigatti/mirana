@@ -3,7 +3,7 @@ import { useState } from "react";
 import type { ReactNode } from "react";
 
 import { FormGrid } from "#/components/app-form.tsx";
-import { FormDialog, refusalAction } from "#/components/form-dialog.tsx";
+import { FormDialog, refusalAction, useFormDialog } from "#/components/form-dialog.tsx";
 import type { FormDialogControl } from "#/components/form-dialog.tsx";
 import type { FieldProblem } from "#/components/form-problems.ts";
 import { alertTones } from "#/components/ui/alert.tsx";
@@ -11,12 +11,12 @@ import { Button } from "#/components/ui/button.tsx";
 import {
   asksBookingTime,
   bookingSteps,
-  isAnswered,
   nextBookingStep,
-  stepOfField,
+  refusedAt,
   stepStateOf,
 } from "#/lib/booking-draft.ts";
-import type { BookingStep, BookingValues } from "#/lib/booking-draft.ts";
+import type { BookingProgress, BookingStep, BookingValues } from "#/lib/booking-draft.ts";
+import type { Patient } from "#/organization/patients.ts";
 import { cn } from "cn";
 
 import { bookingTitle, useBooking } from "#/routes/_app/agenda/-booking.tsx";
@@ -28,23 +28,23 @@ import {
   stepTitles,
   useBookingAnswers,
 } from "#/routes/_app/agenda/-booking-wizard-steps.tsx";
+import { NewPatientDialog } from "#/routes/_app/agenda/-new-patient.tsx";
+import { pickedPatient } from "#/routes/_app/agenda/-patient-picker.tsx";
 
 // Booking in a dialog, a step at a time. Every step is on screen: an answered
 // one folds into its answer with an `Editar`, so the summary builds up as the
-// steps are answered, and the last one confirms.
+// steps are answered, and the last one confirms. The patient search's
+// `Crear uno nuevo.` puts the patient's form in its place; registering brings
+// the patient back, picked, and cancelling comes back too, the booking as it was.
 
 export function BookingWizard(props: {
   dialog: FormDialogControl;
   setup: BookingSetup;
-  /** The values it opens with: the setup's, or those it had before a new patient was registered. */
-  initial: BookingValues;
-  /** Registers a patient, giving what the form holds so it comes back to it. */
-  onNewPatient: (held: BookingValues) => void;
   onBooked: () => void;
 }) {
-  const { dialog, setup, initial } = props;
+  const { dialog, setup } = props;
   const overbooking = setup.overbooking !== null;
-  const booking = useBooking(setup, initial, {
+  const booking = useBooking(setup, {
     showProblems: (problems) => dialog.showProblems(problems),
     clearProblems: dialog.clearProblems,
     done: () => {
@@ -53,8 +53,9 @@ export function BookingWizard(props: {
     },
   });
   const { refusal } = booking.answer;
-  const { steps, step, setStep } = useSteps(setup, initial, refusal);
   const answers = useBookingAnswers(booking);
+  const { steps, step, setStep } = useSteps(setup, answers.values, refusal);
+  const registration = useFormDialog();
 
   const advance = () => {
     if (step === "confirm") {
@@ -67,7 +68,7 @@ export function BookingWizard(props: {
       dialog.showProblems([problem]);
     } else {
       dialog.clearProblems();
-      setStep(nextBookingStep(steps, step, held, overbooking));
+      setStep(nextBookingStep(steps, held, overbooking));
     }
     return true;
   };
@@ -75,71 +76,79 @@ export function BookingWizard(props: {
     dialog.clearProblems();
     setStep(edited);
   };
+  const pickRegistered = (patient: Patient) => {
+    booking.form.setFieldValue("patient", pickedPatient(patient));
+    registration.hide();
+    advance();
+  };
   return (
-    <FormDialog
-      dialog={dialog}
-      form={booking.form}
-      action={refusalAction(booking.pending, refusal, booking.clearAnswer)}
-      title={bookingTitle(setup.overbooking)}
-      description={describe(setup)}
-      submitLabel={submitLabelOf(step, overbooking)}
-      advance={advance}
-      wide
-    >
-      <div className="flex flex-col">
-        {steps.map((one, index) => (
-          <StepSection
-            key={one}
-            number={index + 1}
-            step={one}
-            state={stepStateOf(one, step, answers.values, overbooking)}
-            answer={answers.answers[one]}
-            last={index === steps.length - 1}
-            onEdit={() => edit(one)}
-          >
-            <BookingStepFields
+    <>
+      <FormDialog
+        dialog={dialog}
+        covered={registration.open}
+        form={booking.form}
+        action={refusalAction(booking.pending, refusal, booking.clearAnswer)}
+        title={bookingTitle(setup.overbooking)}
+        description={describe(setup, steps)}
+        submitLabel={submitLabelOf(step, overbooking)}
+        advance={advance}
+        wide
+      >
+        <div className="flex flex-col">
+          {steps.map((one, index) => (
+            <StepSection
+              key={one}
+              number={index + 1}
               step={one}
-              booking={booking}
-              answers={answers}
-              onPicked={advance}
-              onNewPatient={() => props.onNewPatient(booking.form.state.values)}
-            />
-          </StepSection>
-        ))}
-      </div>
-    </FormDialog>
+              state={stepStateOf(one, step, answers.values, overbooking)}
+              answer={answers.answers[one]}
+              last={index === steps.length - 1}
+              onEdit={() => edit(one)}
+            >
+              <BookingStepFields
+                step={one}
+                booking={booking}
+                answers={answers}
+                onPicked={advance}
+                onNewPatient={() => registration.show()}
+              />
+            </StepSection>
+          ))}
+        </div>
+      </FormDialog>
+      {registration.mounted && (
+        <NewPatientDialog
+          key={registration.opening}
+          dialog={registration}
+          onRegistered={pickRegistered}
+        />
+      )}
+    </>
   );
 }
 
 /** The steps asked and the one open; a refusal about an earlier step's field goes back to it, where it shows. */
-function useSteps(setup: BookingSetup, initial: BookingValues, refusal: FieldProblem | null) {
+function useSteps(setup: BookingSetup, values: BookingValues, refusal: FieldProblem | null) {
   const overbooking = setup.overbooking !== null;
-  const [asksTime, setAsksTime] = useState(() => asksBookingTime(setup.from, initial, overbooking));
-  const steps = bookingSteps({
+  const asks = {
     patient: true,
     practitioner: setup.practitioners.length !== 1,
-    time: asksTime,
-  });
-  const [step, setStep] = useState(() => firstStepOf(steps, initial, overbooking));
+    time: asksBookingTime(setup.from, values, overbooking),
+  };
+  const [progress, setProgress] = useState<BookingProgress>(() => ({
+    step: nextBookingStep(bookingSteps(asks), values, overbooking),
+    reopened: [],
+  }));
   const [shownRefusal, setShownRefusal] = useState(refusal);
   if (refusal !== shownRefusal) {
     setShownRefusal(refusal);
-    if (refusal?.field) {
-      const refusedStep = stepOfField(refusal.field);
-      // A clicked cell's time, taken meanwhile, is now asked.
-      setAsksTime((asked) => asked || refusedStep === "when");
-      setStep(refusedStep);
-    }
+    setProgress(refusedAt(progress, refusal?.field ?? ""));
   }
-  return { steps, step, setStep };
-}
-
-/** Where the dialog opens: the first step without an answer, or the first one when nothing is asked yet. */
-function firstStepOf(steps: BookingStep[], initial: BookingValues, overbooking: boolean) {
-  const [first = "confirm"] = steps;
-  return isAnswered(first, initial, overbooking)
-    ? nextBookingStep(steps, first, initial, overbooking)
-    : first;
+  return {
+    steps: bookingSteps(asks, progress.reopened),
+    step: progress.step,
+    setStep: (step: BookingStep) => setProgress((last) => ({ ...last, step })),
+  };
 }
 
 function submitLabelOf(step: BookingStep, overbooking: boolean): string {
@@ -149,9 +158,14 @@ function submitLabelOf(step: BookingStep, overbooking: boolean): string {
   return overbooking ? "Dar sobreturno" : "Dar turno";
 }
 
-/** The time a clicked cell or appointment gave. */
-function describe({ from }: BookingSetup): string {
-  return from ? placedAt(from.start, from.roomName) : "Completá los datos del turno, paso a paso.";
+/** The time a clicked cell fixed, while no step asks it; otherwise where the booking's room comes from. */
+function describe({ from, overbooking }: BookingSetup, steps: readonly BookingStep[]): string {
+  if (from && !steps.includes("when")) {
+    return placedAt(from.start, from.roomName);
+  }
+  return overbooking
+    ? "Un turno encima de otro o fuera del horario del profesional."
+    : "El consultorio sale del horario del profesional.";
 }
 
 /**

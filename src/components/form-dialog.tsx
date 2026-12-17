@@ -68,23 +68,26 @@ export function refusalAction(
  * the server; `showProblems` is the form's `onSubmit`'s, like a form page's.
  */
 export function useFormDialog() {
-  const [open, setOpen] = useState(false);
+  // `mounted` outlasts `open` by the closing animation, so the focus goes back
+  // to what opened it; `opening` keys a form that starts over on each one.
+  const [shown, setShown] = useState({ open: false, mounted: false, opening: 0 });
   const [problems, setProblems] = useState<FieldProblem[]>([]);
   const [problemsShown, setProblemsShown] = useState(0);
   return {
-    open,
+    ...shown,
     problems,
     problemsShown,
     // Each opening starts without the last one's refusals, however that one closed.
     show() {
       setProblems([]);
-      setOpen(true);
+      setShown(({ opening }) => ({ open: true, mounted: true, opening: opening + 1 }));
     },
     hide() {
       setProblems([]);
-      setOpen(false);
+      setShown((last) => ({ ...last, open: false }));
     },
-    setOpen,
+    /** Once its closing animation ends. */
+    unmount: () => setShown((last) => (last.open ? last : { ...last, mounted: false })),
     showProblems(refused: FieldProblem[]) {
       setProblems(refused);
       setProblemsShown((shown) => shown + 1);
@@ -100,7 +103,7 @@ export type FormDialogControl = ReturnType<typeof useFormDialog>;
  * one column, a refusal above them or under the field it names, `aside` (a
  * record's `Archivar`) on the footer's left, `Cancelar` and the submit on its
  * right. Closing it, by `Cancelar`, Escape or the close button, drops what it
- * holds; a click outside does not close it.
+ * holds; a click outside does not close it, and nothing does while it saves.
  */
 export function FormDialog(props: {
   dialog: FormDialogControl;
@@ -121,6 +124,8 @@ export function FormDialog(props: {
   advance?: () => boolean;
   /** A wider dialog, its halves side by side, scrolling when taller than the screen. */
   wide?: boolean;
+  /** Hidden while another dialog stands in its place, keeping what it holds. */
+  covered?: boolean;
   children: ReactNode;
 }) {
   const { dialog, form, action, question } = props;
@@ -133,17 +138,22 @@ export function FormDialog(props: {
 
   useFocusProblem(content, alert, [problemsShown, action.error]);
 
-  function change(open: boolean) {
-    if (!open && question) {
-      question.onCancel();
+  function close() {
+    if (action.pending) {
       return;
     }
-    if (!open) {
-      form.reset();
-      dialog.clearProblems();
-      action.setError(null);
+    if (question) {
+      question.onCancel();
+    } else {
+      dialog.hide();
     }
-    dialog.setOpen(open);
+  }
+
+  // Emptied only once out of sight, so it does not empty as it fades.
+  function closed() {
+    form.reset();
+    action.setError(null);
+    dialog.unmount();
   }
 
   function submit(event: FormEvent<HTMLFormElement>) {
@@ -157,7 +167,12 @@ export function FormDialog(props: {
   }
 
   return (
-    <Dialog open={dialog.open} onOpenChange={change} disablePointerDismissal>
+    <Dialog
+      open={dialog.open && !props.covered}
+      onOpenChange={(open) => !open && close()}
+      onOpenChangeComplete={(open) => !open && !dialog.open && closed()}
+      disablePointerDismissal
+    >
       <DialogContent className={cn(props.wide && "max-h-dvh overflow-y-auto sm:max-w-2xl")}>
         {question && <QuestionContent question={question} pending={action.pending} />}
         {/* Hidden, not unmounted, while a question is asked: what was typed stays. */}
@@ -191,7 +206,7 @@ export function FormDialog(props: {
             pending={action.pending}
             submitLabel={props.submitLabel}
             closeLabel={props.closeLabel}
-            onCancel={() => change(false)}
+            onCancel={close}
           />
         </form>
       </DialogContent>

@@ -5,6 +5,7 @@ import type { ScheduleInput } from "#/lib/schedules.ts";
 import type { RangeEntry } from "#/lib/time-ranges.ts";
 
 import {
+  addRefusedAdmin,
   addRoom,
   addStaff,
   adminCaller,
@@ -208,7 +209,10 @@ describe("the working time an overbooking is checked against", () => {
     await addTimeOff({ kind: "hours", start: "2099-01-05T09:00", end: "2099-01-05T09:30" });
     await addTimeOff(day("2099-01-07"));
     await addClosure(day("2099-01-06"));
+    await addClosure(day("2099-01-08"));
     const lucia = await addStaff(organization, "Lucía Díaz");
+    const other = await addRoom(organization, centro.id, "Consultorio 2");
+    await addSchedule({ practitionerId: lucia.practitionerId, roomId: other.id });
     await addTimeOff(day("2099-01-05"), lucia.practitionerId);
 
     expect(
@@ -240,6 +244,19 @@ describe("the working time an overbooking is checked against", () => {
     expect(await workingTime(adminCaller, { practitionerId: crypto.randomUUID() })).toEqual({
       ok: false,
       reason: "notFound",
+    });
+  });
+
+  it("is refused without a session, and before a first password change", async () => {
+    const { organization, workingTime } = await world();
+
+    expect(await workingTime({ userId: "user-nobody" })).toEqual({
+      ok: false,
+      reason: "unauthenticated",
+    });
+    expect(await workingTime(await addRefusedAdmin(organization, "mustChangePassword"))).toEqual({
+      ok: false,
+      reason: "mustChangePassword",
     });
   });
 

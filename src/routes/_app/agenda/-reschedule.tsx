@@ -197,7 +197,7 @@ function RescheduleFields({ reschedule }: { reschedule: Reschedule }) {
   );
 }
 
-/** `Reprogramar`, over the calendar or the `A reprogramar` list. Mounted while `dialog` is open. */
+/** `Reprogramar`, over the calendar or the `A reprogramar` list. Rendered while `dialog` is `mounted`. */
 export function RescheduleDialog(props: AppointmentDialogProps) {
   return (
     <WithAppointment {...props} title="Reprogramar turno">

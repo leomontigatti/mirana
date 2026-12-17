@@ -20,8 +20,8 @@ import type {
 } from "#/routes/_app/agenda/-appointment-record.tsx";
 import { roomFullMessage } from "#/routes/_app/agenda/-booking.tsx";
 
-// `Editar turno`: an appointment's own fields, saved together: its room, another of its office at the same time, while it
-// holds its time, and its reception note.
+// `Editar turno`: an appointment's own fields, saved together: its room, another
+// of its office at the same time, while it holds its time, and its reception note.
 
 const refusalMessages = {
   unauthenticated: "Tu sesión terminó. Ingresá de nuevo.",
@@ -61,7 +61,9 @@ export function EditDialog(props: AppointmentDialogProps) {
 
 function EditForm(props: AppointmentDialogProps & { loaded: LoadedAppointment }) {
   const { dialog } = props;
-  const { appointment, office } = props.loaded;
+  const { office } = props.loaded;
+  // As it opened: read again meanwhile, its room may be one someone else moved it to.
+  const [appointment] = useState(props.loaded.appointment);
   const router = useRouter();
   const [pending, setPending] = useState(false);
   const [refusal, setRefusal] = useState<FieldProblem | null>(null);

@@ -125,8 +125,10 @@ function EntryActions({ entry }: { entry: ToRescheduleEntry }) {
       <Button variant="outline" size="sm" onClick={() => cancel.show()}>
         Cancelar turno
       </Button>
-      {reschedule.open && <RescheduleDialog {...common} dialog={reschedule} />}
-      {cancel.open && <CancelDialog {...common} dialog={cancel} />}
+      {reschedule.mounted && (
+        <RescheduleDialog key={reschedule.opening} {...common} dialog={reschedule} />
+      )}
+      {cancel.mounted && <CancelDialog key={cancel.opening} {...common} dialog={cancel} />}
     </div>
   );
 }

@@ -30,6 +30,7 @@ import {
 import { Field } from "#/components/ui/field.tsx";
 import { InputGroupAddon } from "#/components/ui/input-group.tsx";
 import { Spinner } from "#/components/ui/spinner.tsx";
+import { normalizeText } from "#/lib/search-text.ts";
 
 // The form kit's comboboxes, registered in `app-form.tsx`: one pick, from a
 // server search or a list the page holds, and several picked from a list the page holds.
@@ -115,19 +116,13 @@ function SearchCombobox<Item>(props: ComboboxSearchProps<Item>) {
   );
 }
 
-const folded = (text: string) =>
-  text
-    .normalize("NFD")
-    .replace(/\p{Diacritic}/gu, "")
-    .toLowerCase();
-
 function OptionsCombobox(props: ComboboxOptionsProps) {
   const field = useFieldContext<string>();
   const picked = props.options.find((option) => option.value === field.state.value) ?? null;
   const box = useComboboxText(picked?.label ?? null, picked !== null, () => field.handleChange(""));
-  const query = folded(box.query.trim());
+  const query = normalizeText(box.query);
   const items = props.options.filter((option) =>
-    folded(`${option.label} ${option.detail ?? ""}`).includes(query),
+    normalizeText(`${option.label} ${option.detail ?? ""}`).includes(query),
   );
   return (
     <ComboboxBox

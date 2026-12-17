@@ -1,5 +1,5 @@
 import { ChevronLeftIcon, ChevronRightIcon } from "lucide-react";
-import { keepPreviousData, skipToken, useQuery } from "@tanstack/react-query";
+import { skipToken, useQuery } from "@tanstack/react-query";
 import { useRouteContext } from "@tanstack/react-router";
 import { tz } from "@date-fns/tz";
 import { format } from "date-fns";
@@ -60,23 +60,24 @@ interface WeekStartPickerProps {
 /** The week shown and its days, the day open in it, and how to move both. */
 function useFreeWeek(props: WeekStartPickerProps) {
   const { viewer } = useRouteContext({ from: "/_app" });
-  const [now] = useState(() => Date.now());
+  const [openedAt] = useState(() => Date.now());
   const pickedDate = props.picked && dateOf(props.picked.start);
-  const [week, setWeek] = useState(() => firstFreeWeek(pickedDate ?? props.fromDate, now));
+  const [week, setWeek] = useState(() => firstFreeWeek(pickedDate ?? props.fromDate, openedAt));
   const [chosenDate, setChosenDate] = useState<string | null>(null);
   const query = freeWeekQueryOf({ ...props, week });
-  const { data } = useQuery({
+  const { data, dataUpdatedAt, isError } = useQuery({
     queryKey: ["freeTimes", viewer.organizationId, viewer.userId, query],
     queryFn: query ? () => getFreeTimes({ data: query }) : skipToken,
-    placeholderData: keepPreviousData,
   });
+  // As of the last read: a dialog left open reads again, and drops what went by.
+  const now = dataUpdatedAt || openedAt;
   const days = freeWeekOf(week, data?.ok ? data.freeStarts : [], now);
   return {
     week,
     days,
     day: shownFreeDay(days, [chosenDate, pickedDate]),
     loading: data === undefined,
-    refused: data?.ok === false,
+    problem: problemOf(data, isError),
     first: week === firstFreeWeek(shiftDate(week, -7), now),
     show: setChosenDate,
     move: (by: number) => {
@@ -88,11 +89,18 @@ function useFreeWeek(props: WeekStartPickerProps) {
 
 type FreeWeek = ReturnType<typeof useFreeWeek>;
 
+function problemOf(data: { ok: boolean } | undefined, failed: boolean): string | null {
+  if (data) {
+    return data.ok ? null : "No encontramos los horarios libres de ese profesional.";
+  }
+  return failed ? "No pudimos cargar los horarios libres. Probá de nuevo." : null;
+}
+
 export function WeekStartPicker(props: WeekStartPickerProps) {
   const free = useFreeWeek(props);
   const edges = useHiddenEdges<HTMLDivElement>("inline");
-  if (free.refused) {
-    return <ErrorAlert message="No encontramos los horarios libres de ese profesional." />;
+  if (free.problem) {
+    return <ErrorAlert message={free.problem} />;
   }
   return (
     <StartGroup>

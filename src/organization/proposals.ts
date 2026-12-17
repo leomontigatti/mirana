@@ -18,6 +18,7 @@ import type { Database } from "#/organization/database.ts";
 import { notifyBooking, notifyCancellation } from "#/organization/notifications.ts";
 import { registerPatient } from "#/organization/patients.ts";
 import {
+  asTaken,
   cutoffHoursOf,
   freeTimesFor,
   movePatientAppointment,
@@ -103,13 +104,9 @@ function book(database: Database, latest: Stored, patientId: string) {
     },
     { inConversation: true, appointmentId: latest.appointmentId ?? undefined },
   );
-  if (!booked.ok) {
-    return {
-      ok: false,
-      reason: booked.reason === "notFree" || booked.reason === "past" ? "timeTaken" : booked.reason,
-    } as const;
-  }
-  return { ok: true, appointmentId: booked.appointment.id, patientId } as const;
+  return booked.ok
+    ? ({ ok: true, appointmentId: booked.appointment.id, patientId } as const)
+    : asTaken(booked);
 }
 
 /**

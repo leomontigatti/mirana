@@ -39,7 +39,7 @@ import { OverbookingWhen, useWorkingTime } from "#/routes/_app/agenda/-overbooki
 export const stepTitles: Record<BookingStep, string> = {
   patient: "Paciente",
   practitioner: "Profesional",
-  service: "Prestación",
+  medicalService: "Prestación",
   when: "Día y horario",
   confirm: "Confirmar",
 };
@@ -62,8 +62,16 @@ function typedProblem(
   working: WorkingTime | undefined,
 ): FieldProblem | null {
   const problem = overbookingProblem(values, working, Date.now());
-  const messages = { ...refusalMessages, untyped: untypedMessage };
-  return problem && { field: problem.field, message: messages[problem.reason] };
+  return problem && { field: problem.field, message: typedMessage(problem, values) };
+}
+
+function typedMessage(
+  problem: NonNullable<ReturnType<typeof overbookingProblem>>,
+  values: BookingValues,
+): string {
+  return problem.reason === "untyped"
+    ? untypedMessage(problem.field, values[problem.field])
+    : refusalMessages[problem.reason];
 }
 
 function unansweredMessage(field: UnansweredField, values: BookingValues): string {
@@ -97,7 +105,7 @@ export function useBookingAnswers(booking: Booking) {
       .filter((one) => one.id === practitionerId)
       .map((one) => one.displayName)
       .join(),
-    service: [serviceName, `${values.durationMinutes} min`].filter(Boolean).join(" · "),
+    medicalService: [serviceName, `${values.durationMinutes} min`].filter(Boolean).join(" · "),
     when: whenAnswer(values, setup.overbooking, working),
     confirm: "",
   };
@@ -141,7 +149,7 @@ interface StepProps {
 const stepComponents = {
   patient: PatientStep,
   practitioner: PractitionerStep,
-  service: ServiceStep,
+  medicalService: ServiceStep,
   when: WhenStep,
   confirm: ConfirmStep,
 };
@@ -196,7 +204,7 @@ function PractitionerStep({ booking, onPicked }: StepProps) {
       {(field) => (
         <field.ComboboxField
           label="Profesional"
-          placeholder="Buscar profesional"
+          placeholder="Buscar por nombre"
           clearLabel="Borrar profesional"
           emptyText="Ningún profesional coincide con la búsqueda."
           options={setup.practitioners.map((one) => ({ value: one.id, label: one.displayName }))}
@@ -232,7 +240,7 @@ function ServiceStep({ booking, answers }: StepProps) {
           {(field) => (
             <field.ComboboxField
               label="Prestación"
-              placeholder="Buscar prestación"
+              placeholder="Buscar por nombre"
               clearLabel="Borrar prestación"
               emptyText={
                 answers.services?.length === 0

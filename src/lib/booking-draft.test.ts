@@ -11,6 +11,7 @@ import {
   firstFreeWeek,
   initialBookingValues,
   nextBookingStep,
+  refusedAt,
   overbookingProblem,
   overbookingRequestOf,
   overbookingRoomId,
@@ -194,7 +195,7 @@ describe("the week of free times a picker asks for", () => {
     }
   });
 
-  it("counts a rescheduled appointment's own time as free", () => {
+  it("names a rescheduled appointment, whose own time does not block it", () => {
     expect(freeWeekQueryOf({ ...asked, appointmentId: "appointment-1" })).toMatchObject({
       appointmentId: "appointment-1",
     });
@@ -279,12 +280,12 @@ describe("the booking's steps", () => {
     expect(bookingSteps(everything)).toEqual([
       "patient",
       "practitioner",
-      "service",
+      "medicalService",
       "when",
       "confirm",
     ]);
     expect(bookingSteps({ patient: false, practitioner: false, time: false })).toEqual([
-      "service",
+      "medicalService",
       "confirm",
     ]);
   });
@@ -293,15 +294,15 @@ describe("the booking's steps", () => {
     const empty = initialBookingValues(null, [], "2099-01-05");
     expect(unansweredField("patient", empty)).toBe("patient");
     expect(unansweredField("practitioner", empty)).toBe("practitionerId");
-    expect(unansweredField("service", empty)).toBe("medicalServiceId");
-    expect(unansweredField("service", { ...empty, medicalServiceId: consulta.id })).toBe(
+    expect(unansweredField("medicalService", empty)).toBe("medicalServiceId");
+    expect(unansweredField("medicalService", { ...empty, medicalServiceId: consulta.id })).toBe(
       "durationMinutes",
     );
-    expect(unansweredField("service", { ...ready, durationMinutes: "721" })).toBe(
+    expect(unansweredField("medicalService", { ...ready, durationMinutes: "721" })).toBe(
       "durationMinutes",
     );
     expect(unansweredField("when", empty)).toBe("start");
-    expect(unansweredField("service", ready)).toBeNull();
+    expect(unansweredField("medicalService", ready)).toBeNull();
     expect(unansweredField("confirm", empty)).toBeNull();
   });
 
@@ -324,21 +325,47 @@ describe("the booking's steps", () => {
 
   it("goes on to the next step without an answer, so an edited step does not ask the rest again", () => {
     const steps = bookingSteps(everything);
-    expect(nextBookingStep(steps, "patient", ready, false)).toBe("confirm");
-    expect(nextBookingStep(steps, "patient", { ...ready, start: null }, false)).toBe("when");
+    expect(nextBookingStep(steps, ready, false)).toBe("confirm");
+    expect(nextBookingStep(steps, { ...ready, start: null }, false)).toBe("when");
+  });
+
+  it("goes back to an answer cleared meanwhile before it confirms", () => {
+    const steps = bookingSteps(everything);
+    expect(nextBookingStep(steps, { ...ready, patient: null }, false)).toBe("patient");
+  });
+
+  it("asks again what the entry point knew once a refusal is about it", () => {
+    const known = { patient: false, practitioner: false, time: false };
+    const opened = { step: "confirm" as const, reopened: [] };
+    const full = refusedAt(opened, "start");
+    expect(full.step).toBe("when");
+    expect(bookingSteps(known, full.reopened)).toEqual(["medicalService", "when", "confirm"]);
+    const archived = refusedAt(full, "practitionerId");
+    expect(archived.step).toBe("practitioner");
+    expect(bookingSteps(known, archived.reopened)).toEqual([
+      "practitioner",
+      "medicalService",
+      "when",
+      "confirm",
+    ]);
+  });
+
+  it("stays where it is for a refusal about no field", () => {
+    const opened = { step: "confirm" as const, reopened: [] };
+    expect(refusedAt(opened, "")).toBe(opened);
   });
 
   it("asks an overbooking its typed time, whatever free start it opened from", () => {
     const steps = bookingSteps(everything);
     const untimed = { ...ready, time: "" };
-    expect(nextBookingStep(steps, "service", untimed, true)).toBe("when");
-    expect(nextBookingStep(steps, "service", ready, true)).toBe("confirm");
+    expect(nextBookingStep(steps, untimed, true)).toBe("when");
+    expect(nextBookingStep(steps, ready, true)).toBe("confirm");
   });
 
   it("sends a refused field back to the step that asks it", () => {
     expect(stepOfField("patient")).toBe("patient");
     expect(stepOfField("practitionerId")).toBe("practitioner");
-    expect(stepOfField("durationMinutes")).toBe("service");
+    expect(stepOfField("durationMinutes")).toBe("medicalService");
     for (const field of ["start", "date", "time", "roomId"]) {
       expect(stepOfField(field)).toBe("when");
     }

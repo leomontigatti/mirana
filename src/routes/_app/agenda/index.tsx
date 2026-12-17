@@ -231,11 +231,12 @@ function BookingOverWeek(props: {
   const { opening, fecha } = props;
   const refresh = useRefresh();
   const todayDate = today(practiceTimeZone);
-  if (!props.dialog.open) {
+  if (!props.dialog.mounted) {
     return null;
   }
   return (
     <NewBookingDialog
+      key={props.dialog.opening}
       dialog={props.dialog}
       from={opening.from}
       practitionerId={opening.practitionerId}
@@ -257,11 +258,18 @@ interface ChangedAppointment {
 function ChangeOverWeek(props: { dialog: FormDialogControl; changed: ChangedAppointment | null }) {
   const { dialog, changed } = props;
   const refresh = useRefresh();
-  if (!dialog.open || !changed) {
+  if (!dialog.mounted || !changed) {
     return null;
   }
   const ChangeDialog = changeDialogs[changed.change];
-  return <ChangeDialog appointmentId={changed.id} dialog={dialog} onDone={() => void refresh()} />;
+  return (
+    <ChangeDialog
+      key={dialog.opening}
+      appointmentId={changed.id}
+      dialog={dialog}
+      onDone={() => void refresh()}
+    />
+  );
 }
 
 /** The week before and after, and a date to jump to. */

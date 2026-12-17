@@ -43,7 +43,8 @@ export function instantOf(date: string, time: string, timeZone: string): Date {
  * at the desk is booked for now.
  */
 export function hasPassed(start: Date, now: number): boolean {
-  return +start + 60_000 <= now;
+  const minute = Math.floor(+start / 60_000) * 60_000;
+  return minute + 60_000 <= now;
 }
 
 function splitLocalDateTime(value: string) {

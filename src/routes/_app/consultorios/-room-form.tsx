@@ -36,23 +36,17 @@ const fieldMessages: Record<keyof z.input<typeof roomFieldsSchema>, string> = {
  */
 export function useRoomDialog(officeId: string, rooms: Room[]) {
   const dialog = useFormDialog();
-  // A new key on each opening, so the form starts from what it opens on.
-  const [opening, setOpening] = useState<{ room: Room | null; count: number }>({
-    room: null,
-    count: 0,
-  });
+  const [opened, setOpened] = useState<Room | null>(null);
   const open = (room: Room | null) => {
-    setOpening(({ count }) => ({ room, count: count + 1 }));
+    setOpened(room);
     dialog.show();
   };
   // As last loaded; as opened once the list drops it (archived, while it closes).
-  const room = opening.room
-    ? (rooms.find((one) => one.id === opening.room?.id) ?? opening.room)
-    : null;
+  const room = opened ? (rooms.find((one) => one.id === opened.id) ?? opened) : null;
   return {
     create: () => open(null),
     edit: open,
-    dialog: <RoomDialog key={opening.count} dialog={dialog} officeId={officeId} room={room} />,
+    dialog: <RoomDialog key={dialog.opening} dialog={dialog} officeId={officeId} room={room} />,
   };
 }
 

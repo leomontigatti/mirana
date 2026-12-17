@@ -63,17 +63,21 @@ const refusalFields: Partial<Record<RefusalReason, string>> = {
 
 /** What the form's check says of each field it refuses. */
 export const fieldMessages = {
-  patientId: "Elegí un paciente.",
-  practitionerId: "Elegí un profesional.",
-  medicalServiceId: "Elegí una prestación.",
+  patientId: requiredMessage,
+  practitionerId: requiredMessage,
+  medicalServiceId: requiredMessage,
   start: "Elegí un horario libre.",
   receptionNote: `La nota de recepción puede tener hasta ${receptionNoteMaxLength} caracteres.`,
   roomId: "Elegí un consultorio.",
 };
 
-/** An overbooking's start is typed, in its date and time. */
-export const untypedMessage = "Ingresá la fecha y la hora.";
-const overbookingMessages = { ...fieldMessages, start: untypedMessage };
+/** What an overbooking's date or time says until it is whole. */
+export function untypedMessage(field: "date" | "time", typed: string): string {
+  if (typed === "") {
+    return requiredMessage;
+  }
+  return field === "date" ? "Ingresá una fecha válida." : "Ingresá una hora válida.";
+}
 
 /**
  * Why the room has no space: who holds it at that time. None when the
@@ -153,7 +157,11 @@ function requestOf(values: BookingValues, office: OverbookingOffice | null) {
   const duration = { durationMinutes: durationMessage(values.durationMinutes) };
   if (office) {
     const parsed = overbookingRequestOf(values);
-    const messages = messageIn({ ...overbookingMessages, ...duration });
+    const messages = messageIn({
+      ...fieldMessages,
+      ...duration,
+      start: untypedMessage("time", values.time),
+    });
     return parsed.success
       ? { overbooking: true as const, data: parsed.data }
       : fieldProblems(parsed.error.issues, messages, overbookingFieldNames);
@@ -194,7 +202,7 @@ interface BookingHost {
   done: () => void;
 }
 
-export function initialValuesOf(setup: BookingSetup): BookingValues {
+function initialValuesOf(setup: BookingSetup): BookingValues {
   return initialBookingValues(
     setup.from,
     setup.practitioners.map((practitioner) => practitioner.id),
@@ -202,8 +210,9 @@ export function initialValuesOf(setup: BookingSetup): BookingValues {
   );
 }
 
-/** The booking's form, from `initial`, with its last answer and its submit. */
-export function useBooking(setup: BookingSetup, initial: BookingValues, host: BookingHost) {
+/** The booking's form, with its last answer and its submit. */
+export function useBooking(setup: BookingSetup, host: BookingHost) {
+  const [initial] = useState(() => initialValuesOf(setup));
   const router = useRouter();
   const queryClient = useQueryClient();
   const [answer, setAnswer] = useState<Answer>(noAnswer);
@@ -229,7 +238,7 @@ export function useBooking(setup: BookingSetup, initial: BookingValues, host: Bo
       host.done();
       return;
     }
-    if (result.reason === "notFree") {
+    if (result.reason === "notFree" || result.reason === "past") {
       // The picker drops the start and reads the free times again.
       form.setFieldValue("start", null);
       void queryClient.invalidateQueries({ queryKey: ["freeTimes"] });

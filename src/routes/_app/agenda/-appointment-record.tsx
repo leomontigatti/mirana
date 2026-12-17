@@ -28,7 +28,7 @@ const refusalMessages = {
 
 export type LoadedAppointment = Extract<AppointmentRecord, { ok: true }>;
 
-/** What an appointment's dialog takes, wherever it opens from. Mounted while `dialog` is open. */
+/** What an appointment's dialog takes, wherever it opens from. Rendered while `dialog` is `mounted`. */
 export interface AppointmentDialogProps {
   appointmentId: string;
   dialog: FormDialogControl;
@@ -43,24 +43,24 @@ export function WithAppointment(props: {
   children: (loaded: LoadedAppointment) => ReactNode;
 }) {
   const { viewer } = useRouteContext({ from: "/_app" });
-  const { data } = useQuery({
+  const { data, isError } = useQuery({
     queryKey: ["appointmentRecord", viewer.organizationId, viewer.userId, props.appointmentId],
     queryFn: () => getAppointmentRecord({ data: { appointmentId: props.appointmentId } }),
     // Read again on each opening: a form starts from what the appointment holds now.
     gcTime: 0,
   });
-  if (!data) {
-    return null;
-  }
-  if (data.ok) {
+  if (data?.ok) {
     return props.children(data);
+  }
+  if (!data && !isError) {
+    return null;
   }
   return (
     <RefusedDialog
       dialog={props.dialog}
       title={props.title}
       description="No se puede cambiar este turno."
-      message={refusalMessages[data.reason]}
+      message={data ? refusalMessages[data.reason] : "No pudimos cargar el turno. Probá de nuevo."}
     />
   );
 }
@@ -73,7 +73,11 @@ export function RefusedDialog(props: {
   message: string;
 }) {
   return (
-    <Dialog open onOpenChange={(open) => !open && props.dialog.hide()}>
+    <Dialog
+      open={props.dialog.open}
+      onOpenChange={(open) => !open && props.dialog.hide()}
+      onOpenChangeComplete={(open) => !open && props.dialog.unmount()}
+    >
       <DialogContent>
         <DialogHeader>
           <DialogTitle>{props.title}</DialogTitle>

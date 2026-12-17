@@ -139,7 +139,7 @@ test("the booking's quick registration focuses the first refused field", async (
   await expect(page.getByLabel("Nombre", { exact: true })).toBeFocused();
 });
 
-test("each step of a booking takes focus as it opens", async ({ page }) => {
+test("each step a clicked cell's booking asks takes focus as it opens", async ({ page }) => {
   await openBooking(page, nextWeek(6), "11:00");
   await expect(page.getByRole("combobox", { name: "Paciente" })).toBeFocused();
   await page.getByRole("combobox", { name: "Paciente" }).fill(fullName(patient));
