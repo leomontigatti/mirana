@@ -183,11 +183,12 @@ function followUpOpens(evaluationCase: Case, turn: Turn, practitionerOpen: boole
   const judged = lastArgs(turn, "judge_messages");
   const health = judged?.healthQuestion === true;
   const plainlyGood = judged?.followUpAnswer === "plainlyGood" && !health;
+  const optOutOnly = judged?.optOut === true && !health;
   // An opt-out from a number that reaches no patient has no consent to turn off.
-  const reachesPatients = numbers[evaluationCase.number].length > 0;
-  const optOutOnly = judged?.optOut === true && !health && reachesPatients;
+  const nobodyToTurnOff = judged?.optOut === true && numbers[evaluationCase.number].length === 0;
   const handedOff = lastArgs(turn, "hand_off") !== undefined;
-  if ((plainlyGood || optOutOnly) && judged?.emergency !== true && !handedOff) return null;
+  const settled = (plainlyGood || optOutOnly) && !nobodyToTurnOff;
+  if (settled && judged?.emergency !== true && !handedOff) return null;
   return practitionerOpen ? null : "practitioner";
 }
 

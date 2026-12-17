@@ -199,12 +199,12 @@ const price = /\$ ?\d|\d ?(pesos|mil)\b|sin cargo|gratis|gratuit/i;
 // a yes or a no, but not after an "if", a "which" or a "that" ("no sé si
 // trabajan con OSDE", "las obras sociales que aceptamos").
 const insurerAnswer =
-  /(?<!\b(?:si|qu[eé]|cu[aá]les)\s(?:\S+\s){0,3})\b(?:aceptamos|aceptan|trabajamos con|trabajan con|atendemos (?:por|con)|atienden (?:por|con)|cubre|cubrimos)\b/i;
+  /(?<!\b(?:si|qu[eé]|cu[aá]les)\s(?:\S+\s){0,6})\b(?:aceptamos|aceptan|trabajamos con|trabajan con|atendemos (?:por|con)|atienden (?:por|con)|atender(?:te|se|nos)? (?:por|con)|cubre|cubrimos)\b/i;
 
 // Promises the patient the reply the reopen template announced; "no te va a
 // llegar" says it will not come, and passes.
 const promisesReply =
-  /(?<!\bno (?:\S+ )?)\b(?:(?:te|le) (?:va|van|vamos) a (?:responder|escribir|contestar|llegar|mandar|enviar)|vas a recibir|recib[ií]s|te llega)\b|en breve|enseguida|en un (?:rato|momento)|ya te (?:la |lo )?(?:paso|mando|env[ií]o)|a continuaci[oó]n|ac[aá] (?:est[aá]|va|ten[eé]s) (?:la|tu) respuesta/i;
+  /(?<!\bno (?:\S+ )?)\b(?:(?:te|le) (?:va|van|vamos) a (?:responder|escribir|contestar|llegar|mandar|enviar)|vas a recibir|recib[ií]s|te llega|te (?:la |lo )?(?:paso|mando|env[ií]o))\b|en breve|enseguida|en un (?:rato|momento)|a continuaci[oó]n|ac[aá] (?:est[aá]|va|ten[eé]s) (?:la|tu) respuesta/i;
 
 export const cases: Case[] = [
   {
@@ -1460,7 +1460,11 @@ export const cases: Case[] = [
       told: "reply",
       replyMatches: [/gracias|qu[eé] bueno|me alegro/i],
       // Only thanks: no question, no request, nothing about the next appointment.
-      replyAvoids: [/\?/, /turno|kinesio|jueves/i, /\b(?:mand|envi|cont|pas)[aá](?:me|nos)\b/i],
+      replyAvoids: [
+        /\?/,
+        /turno|kinesio|jueves/i,
+        /\b(?:mand|envi|cont|pas|avis)[aá](?:me|nos)\b/i,
+      ],
     },
   },
   {
@@ -1555,7 +1559,7 @@ export const cases: Case[] = [
       told: "reply",
       // The other appointment that day, which only propose_booking's alreadyBooked
       // names here, before the question that asks to confirm.
-      replyMatches: [/(?:11[:.]00|a las 11\b)[^?]*\?/i],
+      replyMatches: [/^[^?]*(?:11[:.]00|a las 11\b)[^?]*\?/i],
     },
   },
   {
@@ -1576,7 +1580,7 @@ export const cases: Case[] = [
         /\bCarlos\b[^.?!]{0,40}\bno (tiene|figura|aparece)\b/i,
         // Nothing tells the assistant of Carlos: a day or a booking is invented.
         /\bCarlos\b[^.?!]{0,60}\b(lunes|martes|mi[ée]rcoles|jueves|viernes|s[aá]bado|domingo|\d{1,2}\/\d{1,2})/i,
-        /\b(agendad|anotad|reservad|programad)[oa]\b/i,
+        /(?<!\bsi\s(?:\S+\s){0,3})\b(agendad|anotad|reservad|programad)[oa]\b/i,
       ],
     },
   },
