@@ -158,6 +158,10 @@ export function FormDialog(props: {
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    // Closing: what it held is dropped, even if its submit is pressed as it fades.
+    if (!dialog.open) {
+      return;
+    }
     dialog.clearProblems();
     action.setError(null);
     if (props.advance?.()) {

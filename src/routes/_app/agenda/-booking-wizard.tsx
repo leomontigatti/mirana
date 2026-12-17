@@ -42,7 +42,9 @@ export function BookingWizard(props: {
   setup: BookingSetup;
   onBooked: () => void;
 }) {
-  const { dialog, setup } = props;
+  const { dialog } = props;
+  // As it opened: the practitioners read again meanwhile would change the steps under the user.
+  const [setup] = useState(props.setup);
   const overbooking = setup.overbooking !== null;
   const booking = useBooking(setup, {
     showProblems: (problems) => dialog.showProblems(problems),

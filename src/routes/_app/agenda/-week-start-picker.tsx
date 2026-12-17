@@ -9,6 +9,7 @@ import type { ReactNode } from "react";
 import { ErrorAlert } from "#/components/admin-form.tsx";
 import { FormGrid } from "#/components/app-form.tsx";
 import { FieldProblemText, useFieldProblem } from "#/components/field-problem.tsx";
+import { Alert, AlertAction, AlertDescription, AlertTitle } from "#/components/ui/alert.tsx";
 import { Button } from "#/components/ui/button.tsx";
 import { useHiddenEdges } from "#/hooks/use-hidden-edges.ts";
 import { firstFreeWeek, freeWeekOf, freeWeekQueryOf, shownFreeDay } from "#/lib/booking-draft.ts";
@@ -65,19 +66,21 @@ function useFreeWeek(props: WeekStartPickerProps) {
   const [week, setWeek] = useState(() => firstFreeWeek(pickedDate ?? props.fromDate, openedAt));
   const [chosenDate, setChosenDate] = useState<string | null>(null);
   const query = freeWeekQueryOf({ ...props, week });
-  const { data, dataUpdatedAt, isError } = useQuery({
+  const { data, dataUpdatedAt, isError, refetch } = useQuery({
     queryKey: ["freeTimes", viewer.organizationId, viewer.userId, query],
     queryFn: query ? () => getFreeTimes({ data: query }) : skipToken,
   });
   // As of the last read: a dialog left open reads again, and drops what went by.
-  const now = dataUpdatedAt || openedAt;
+  const now = Math.max(dataUpdatedAt, openedAt);
   const days = freeWeekOf(week, data?.ok ? data.freeStarts : [], now);
   return {
     week,
     days,
     day: shownFreeDay(days, [chosenDate, pickedDate]),
     loading: data === undefined,
-    problem: problemOf(data, isError),
+    unknown: data?.ok === false,
+    failed: data === undefined && isError,
+    retry: () => void refetch(),
     first: week === firstFreeWeek(shiftDate(week, -7), now),
     show: setChosenDate,
     move: (by: number) => {
@@ -89,22 +92,44 @@ function useFreeWeek(props: WeekStartPickerProps) {
 
 type FreeWeek = ReturnType<typeof useFreeWeek>;
 
-function problemOf(data: { ok: boolean } | undefined, failed: boolean): string | null {
-  if (data) {
-    return data.ok ? null : "No encontramos los horarios libres de ese profesional.";
-  }
-  return failed ? "No pudimos cargar los horarios libres. Probá de nuevo." : null;
-}
-
 export function WeekStartPicker(props: WeekStartPickerProps) {
   const free = useFreeWeek(props);
-  const edges = useHiddenEdges<HTMLDivElement>("inline");
-  if (free.problem) {
-    return <ErrorAlert message={free.problem} />;
+  if (free.unknown) {
+    return <ErrorAlert message="No encontramos los horarios libres de ese profesional." />;
   }
   return (
     <StartGroup>
       <WeekHeading free={free} />
+      {free.failed ? (
+        <FailedWeek onRetry={free.retry} />
+      ) : (
+        <WeekDays free={free} picked={props.picked} onPick={props.onPick} />
+      )}
+    </StartGroup>
+  );
+}
+
+/** In place of a week that did not load; the arrows still move to another. */
+function FailedWeek({ onRetry }: { onRetry: () => void }) {
+  return (
+    <Alert variant="destructive">
+      <AlertTitle>No pudimos cargar los horarios libres</AlertTitle>
+      <AlertDescription>Revisá la conexión y probá de nuevo.</AlertDescription>
+      <AlertAction>
+        <Button type="button" size="sm" variant="link" onClick={onRetry}>
+          Reintentar
+        </Button>
+      </AlertAction>
+    </Alert>
+  );
+}
+
+/** The week's days, and the free times of the one shown. */
+function WeekDays(props: Pick<WeekStartPickerProps, "picked" | "onPick"> & { free: FreeWeek }) {
+  const { free } = props;
+  const edges = useHiddenEdges<HTMLDivElement>("inline");
+  return (
+    <>
       {/* A narrow dialog scrolls the days rather than squeezing them, faded where more are hidden. */}
       <div data-slot="fading-row" className="no-scrollbar flex gap-1.5 overflow-x-auto" {...edges}>
         {free.days.map((day) => (
@@ -126,7 +151,7 @@ export function WeekStartPicker(props: WeekStartPickerProps) {
           </p>
         )
       )}
-    </StartGroup>
+    </>
   );
 }
 
