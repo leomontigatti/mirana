@@ -446,6 +446,8 @@ export function recordedModelUsage(organization: OrganizationStub) {
         sandbox: modelUsage.sandbox,
         inputTokens: modelUsage.inputTokens,
         outputTokens: modelUsage.outputTokens,
+        cacheReadTokens: modelUsage.cacheReadTokens,
+        cacheWriteTokens: modelUsage.cacheWriteTokens,
       })
       .from(modelUsage)
       .orderBy(sql`rowid`)

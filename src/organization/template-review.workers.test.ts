@@ -97,6 +97,8 @@ describe("reviewing a template's text", () => {
         sandbox: false,
         inputTokens: 900,
         outputTokens: 70,
+        cacheReadTokens: 0,
+        cacheWriteTokens: 0,
       },
     ]);
   });

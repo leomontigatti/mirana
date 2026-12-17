@@ -17,8 +17,9 @@ export type TurnResult = {
   calls: ToolCall[];
   knownTimes: Set<string>;
   latencyMs: number;
-  // `input` counts every prompt token, `cachedInput` the share served from cache.
-  usage: { input: number; cachedInput: number; output: number };
+  // `input` counts every prompt token, `cachedInput` the share served from cache
+  // and `cacheWrite` the share written to it.
+  usage: { input: number; cachedInput: number; cacheWrite: number; output: number };
   finishReason: string | null;
 };
 
@@ -73,7 +74,7 @@ async function attemptTurn(
   patientMessages: string[] = evaluationCase.patient,
 ): Promise<TurnResult> {
   const object = fakeObject(evaluationCase);
-  const usage = { input: 0, cachedInput: 0, output: 0 };
+  const usage = { input: 0, cachedInput: 0, cacheWrite: 0, output: 0 };
   let finishReason: string | null = null;
   // onFinish reports the last model call's usage only, so every call is summed.
   const meter: ChatMiddleware = {
@@ -81,6 +82,7 @@ async function attemptTurn(
     onUsage: (_context, used) => {
       usage.input += used.promptTokens ?? 0;
       usage.cachedInput += used.promptTokensDetails?.cachedTokens ?? 0;
+      usage.cacheWrite += used.promptTokensDetails?.cacheWriteTokens ?? 0;
       usage.output += used.completionTokens ?? 0;
     },
     onFinish: (_context, info) => {
@@ -98,6 +100,9 @@ async function attemptTurn(
     agentLoopStrategy: maxIterations(8),
     toolExecution: "sequential",
     middleware: [meter],
+    // As the app runs the turn (`src/organization/assistant-model.ts`). The cases
+    // share one clock, so they can share a cached system prompt (README).
+    ...(candidate.provider === "anthropic" && { promptCache: "short" as const }),
     modelOptions: modelOptions(candidate),
     ...(candidate.reasoning && { reasoning: { level: candidate.reasoning } }),
     stream: false,
@@ -115,7 +120,13 @@ async function attemptTurn(
 
 export function costOf(candidate: Candidate, usage: TurnResult["usage"]): number | undefined {
   if (!candidate.rates) return undefined;
-  const { input, cachedInput = input, output } = candidate.rates;
-  const uncached = usage.input - usage.cachedInput;
-  return (uncached * input + usage.cachedInput * cachedInput + usage.output * output) / 1_000_000;
+  const { input, cachedInput = input, cacheWrite = input, output } = candidate.rates;
+  const uncached = usage.input - usage.cachedInput - usage.cacheWrite;
+  return (
+    (uncached * input +
+      usage.cachedInput * cachedInput +
+      usage.cacheWrite * cacheWrite +
+      usage.output * output) /
+    1_000_000
+  );
 }

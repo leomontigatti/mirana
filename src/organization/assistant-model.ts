@@ -1,5 +1,5 @@
 import { chat, maxIterations, toolDefinition } from "@tanstack/ai";
-import type { AnyTool, ChatMiddleware } from "@tanstack/ai";
+import type { AnyTool, ChatMiddleware, TokenUsage } from "@tanstack/ai";
 import { createAnthropicChat } from "@tanstack/ai-anthropic";
 
 import {
@@ -43,7 +43,10 @@ export interface AssistantTool {
 /** What one call to the model used, and the model. */
 export interface ModelUsage {
   model: string;
+  /** Every input token, those read from or written to the prompt cache included. */
   inputTokens: number;
+  cacheReadTokens?: number;
+  cacheWriteTokens?: number;
   outputTokens: number;
 }
 
@@ -135,16 +138,22 @@ async function withinDeadline<T>(
   return result;
 }
 
+/** What one call used, from the usage TanStack AI reports, whose input already holds the cache's. */
+export function modelUsageOf(usage: TokenUsage): ModelUsage {
+  return {
+    model: assistantModelId,
+    inputTokens: usage.promptTokens,
+    cacheReadTokens: usage.promptTokensDetails?.cachedTokens ?? 0,
+    cacheWriteTokens: usage.promptTokensDetails?.cacheWriteTokens ?? 0,
+    outputTokens: usage.completionTokens,
+  };
+}
+
 /** Reports each call's tokens to `recordUsage`: TanStack AI's hook runs once per call. */
 function usageOf(recordUsage: RecordUsage): ChatMiddleware {
   return {
     name: "usage",
-    onUsage: (_context, usage) =>
-      recordUsage({
-        model: assistantModelId,
-        inputTokens: usage.promptTokens,
-        outputTokens: usage.completionTokens,
-      }),
+    onUsage: (_context, usage) => recordUsage(modelUsageOf(usage)),
   };
 }
 
@@ -172,6 +181,9 @@ export function assistantModelFor(env: { ANTHROPIC_API_KEY?: string }): Assistan
           ),
           agentLoopStrategy: maxIterations(maxModelCalls),
           toolExecution: "sequential",
+          // Each call of the turn resends the tools, the system prompt and the
+          // conversation: the cache serves that start to the calls after the first.
+          promptCache: "short",
           middleware: [usageOf(recordUsage)],
           abortController,
           stream: false,

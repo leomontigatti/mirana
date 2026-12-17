@@ -64,6 +64,7 @@ describe("costOf", () => {
     const cost = costOf(findCandidate("glm-5.3"), {
       input: 1_000_000,
       cachedInput: 600_000,
+      cacheWrite: 0,
       output: 100_000,
     });
 
@@ -74,9 +75,24 @@ describe("costOf", () => {
     const cost = costOf(findCandidate("gpt-oss-120b"), {
       input: 1_000_000,
       cachedInput: 600_000,
+      cacheWrite: 0,
       output: 0,
     });
 
     expect(cost).toBeCloseTo(0.35);
+  });
+
+  it("charges input written to the cache at the candidate's cache write rate", () => {
+    // claude-haiku-5-5: 0.1 per million input, 0.01 read from the cache, 0.125 written to it, 0.5 output.
+    const cost = costOf(findCandidate("claude-haiku-5-5"), {
+      input: 1_000_000,
+      cachedInput: 500_000,
+      cacheWrite: 300_000,
+      output: 100_000,
+    });
+
+    expect(cost).toBeCloseTo(
+      (200_000 * 0.1 + 500_000 * 0.01 + 300_000 * 0.125 + 100_000 * 0.5) / 1_000_000,
+    );
   });
 });

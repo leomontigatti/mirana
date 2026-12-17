@@ -83,7 +83,11 @@ In the order #157 ranks the criteria (`score.ts`):
 
 The `reply content` check holds what only the words show: a proposal that names what
 changes and, where the number or the appointments make it ambiguous, whose it is, yes when asked whether it is a bot, no advice on symptoms. Latency (p50, p95) and cost
-per turn come with each run; the providers' terms are in the report on #151.
+per turn come with each run; the providers' terms are in the report on #151. The
+Anthropic candidates run with the app's 5-minute prompt cache. Every case states the same
+clock, so a case's first call can read the system prompt an earlier case cached, which a
+production turn a minute later cannot: their cost and latency are measured with that reuse
+across cases, by however much a run happened to get of it, and not as production's.
 
 The availability check reads clock times only: an invented office, floor or price is
 caught only where a case's `replyAvoids` names it.

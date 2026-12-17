@@ -30,7 +30,7 @@ if (model.missingSetting()) throw new Error("Set ANTHROPIC_API_KEY to run the te
 const priced = findCandidate(assistantModelId);
 let failed = false;
 for (const text of texts) {
-  const usage = { input: 0, cachedInput: 0, output: 0 };
+  const usage = { input: 0, cachedInput: 0, cacheWrite: 0, output: 0 };
   const started = performance.now();
   const { notes } = await model.reviewTemplate({
     body: text.body,
@@ -38,6 +38,8 @@ for (const text of texts) {
     tone: "",
     recordUsage: (used) => {
       usage.input += used.inputTokens;
+      usage.cachedInput += used.cacheReadTokens ?? 0;
+      usage.cacheWrite += used.cacheWriteTokens ?? 0;
       usage.output += used.outputTokens;
     },
   });
