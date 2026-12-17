@@ -1,5 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { useRouteContext } from "@tanstack/react-router";
+import { useState } from "react";
 
 import type { FormDialogControl } from "#/components/form-dialog.tsx";
 import type { BookingStart } from "#/lib/booking-draft.ts";
@@ -12,6 +13,10 @@ import { BookingWizard } from "#/routes/_app/agenda/-booking-wizard.tsx";
 
 // `Nuevo turno` and `Sobreturno`, from the agenda's header, a free cell or an
 // appointment.
+
+/** Each mount's own practitioners read: a count the page's remounts never start over. */
+let readings = 0;
+const nextReading = () => ++readings;
 
 /** Rendered while `dialog` is `mounted`, keyed by its `opening`. */
 export function NewBookingDialog(props: {
@@ -28,13 +33,11 @@ export function NewBookingDialog(props: {
   const { viewer } = useRouteContext({ from: "/_app" });
   // Read anew on each opening, and not kept: the booking asks by the list it
   // opens with, which must not miss who was added or archived since the last one.
+  // Keyed by this mount, which no opening shares, not even after the agenda is left
+  // and its count of openings starts over while an earlier read is still on its way.
+  const [reading] = useState(nextReading);
   const { data, isError } = useQuery({
-    queryKey: [
-      "availabilityPractitioners",
-      viewer.organizationId,
-      viewer.userId,
-      props.dialog.opening,
-    ],
+    queryKey: ["availabilityPractitioners", viewer.organizationId, viewer.userId, reading],
     gcTime: 0,
     queryFn: () => getAvailabilityPractitioners(),
   });
