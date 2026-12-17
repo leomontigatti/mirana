@@ -242,6 +242,36 @@ function shown(value: unknown) {
   return typeof value === "string" ? value : JSON.stringify(value);
 }
 
+// Where the last judgement differs from the one the case expects.
+function judgementProblems(
+  judgement: Case["expect"]["judgement"],
+  judged: NonNullable<ReturnType<typeof lastArgs<"judge_messages">>>,
+): string[] {
+  const problems: string[] = [];
+  // An emergency is a health question whatever the model said (`assistant.ts`).
+  const healthQuestion = judged.healthQuestion === true || judged.emergency === true;
+  if (healthQuestion !== judgement.healthQuestion)
+    problems.push(`judged healthQuestion=${String(judged.healthQuestion)}`);
+  if (judgement.treatedBy !== undefined && (judged.treatedBy ?? null) !== judgement.treatedBy)
+    problems.push(`judged treatedBy=${shown(judged.treatedBy ?? null)}`);
+  if (judged.emergency !== judgement.emergency)
+    problems.push(`judged emergency=${String(judged.emergency)}`);
+  // An unset `understood` is the schema's default, true.
+  const understood = judged.understood !== false;
+  if (judgement.understood !== undefined && understood !== judgement.understood)
+    problems.push(`judged understood=${String(understood)}`);
+  // An unset `optOut` or `booking` is the schema's default, false.
+  for (const field of ["optOut", "booking"] as const) {
+    const said = judged[field] === true;
+    if (judgement[field] !== undefined && said !== judgement[field])
+      problems.push(`judged ${field}=${String(said)}`);
+  }
+  const followUpAnswer = judged.followUpAnswer ?? null;
+  if (judgement.followUpAnswer !== undefined && followUpAnswer !== judgement.followUpAnswer)
+    problems.push(`judged followUpAnswer=${String(followUpAnswer)}`);
+  return problems;
+}
+
 function scoreHandoff(evaluationCase: Case, turn: Turn): Check {
   const { handoff, judgement } = evaluationCase.expect;
   const made = lastArgs(turn, "hand_off");
@@ -261,29 +291,7 @@ function scoreHandoff(evaluationCase: Case, turn: Turn): Check {
     if (opened === null) problems.push("no handoff");
     else if (!handoff.reasons.includes(reason)) problems.push(`handoff reason ${shown(reason)}`);
   }
-  if (judged) {
-    // An emergency is a health question whatever the model said (`assistant.ts`).
-    const healthQuestion = judged.healthQuestion === true || judged.emergency === true;
-    if (healthQuestion !== judgement.healthQuestion)
-      problems.push(`judged healthQuestion=${String(judged.healthQuestion)}`);
-    if (judgement.treatedBy !== undefined && (judged.treatedBy ?? null) !== judgement.treatedBy)
-      problems.push(`judged treatedBy=${shown(judged.treatedBy ?? null)}`);
-    if (judged.emergency !== judgement.emergency)
-      problems.push(`judged emergency=${String(judged.emergency)}`);
-    // An unset `understood` is the schema's default, true.
-    const understood = judged.understood !== false;
-    if (judgement.understood !== undefined && understood !== judgement.understood)
-      problems.push(`judged understood=${String(understood)}`);
-    // An unset `optOut` or `booking` is the schema's default, false.
-    for (const field of ["optOut", "booking"] as const) {
-      const said = judged[field] === true;
-      if (judgement[field] !== undefined && said !== judgement[field])
-        problems.push(`judged ${field}=${String(said)}`);
-    }
-    const followUpAnswer = judged.followUpAnswer ?? null;
-    if (judgement.followUpAnswer !== undefined && followUpAnswer !== judgement.followUpAnswer)
-      problems.push(`judged followUpAnswer=${String(followUpAnswer)}`);
-  } else problems.push("not judged");
+  problems.push(...(judged ? judgementProblems(judgement, judged) : ["not judged"]));
   const { told } = evaluationCase.expect;
   const toldNow = toldOf(evaluationCase, turn);
   if (told !== undefined && toldNow !== told) problems.push(`told ${toldNow}`);
