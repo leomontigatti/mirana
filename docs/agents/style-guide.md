@@ -263,33 +263,29 @@ duration is a step of shadcn's scale, on Tailwind's easings and `tw-animate-css`
   its description. The number's details and its button sit in the number's item, and the handoff
   contacts have no section of their own: their item links to their page.
 - **A record's page is its edit form**, the model being an insurer's
-  (`/obras-sociales/$insurerId`); detail pages move to it one by one. The list's name opens it: no detail page, no `Editar`. Its fields are
+  (`/obras-sociales/$insurerId`); the patient's, to read, is the exception (below). The list's name opens it: no `Editar`. Its fields are
   the create's, in the same order, so a create and an edit look alike.
 - **The breadcrumbs name the record, with its state badge after them** when there is one
   (`ArchivedBadge`, which shows none on an active record),
   and its actions at the end of the top bar in one `Acciones` menu (`activeRecord`'s `menu`,
-  `src/components/admin-form.tsx`): a create for each of its lists first, such as `Agregar
-  cobertura`, then, past a separator, `Archivar` in red or `Restaurar`, or `Eliminar`. Its
+  `src/components/admin-form.tsx`), only its icon on a phone: what else it does first, such as
+  `Ver conversación`, then, past a separator, `Archivar` in red or `Restaurar`, or `Eliminar`. Its
   items each lead with a `lucide` icon: `PlusIcon` for a create, `ArchiveIcon` and
   `ArchiveRestoreIcon`, `Trash2Icon` for `Eliminar` or `Quitar`. One
   that asks first keeps asking: its dialog sits outside the menu (`useDeactivation`). The browser tab
   names the page as its breadcrumbs do: the record's name on its page (`pageHead`, `src/lib/page-title.ts`).
-- **A record with lists of its own gets full-width `Tabs` under the top bar**: `Datos generales`
-  first, holding the form, then one tab per list, named by it with a count of its active rows in an
-  `outline` `Badge` (the tab list's background hides a `secondary` one). A list in a tab has no
-  heading or button of its own: its create is in `Acciones`, and in its empty state. A
-  patient's page splits its form over `Datos generales` and `Contacto` (one form; a refusal opens
-  the tab of the field it names), shows `Cobertura` (the one the patient has, or `Particular`)
-  and `Responsables` once there is one,
-  and ends with `Actividad`: `Turnos`, past ones collapsed, and for an admin `Historial`,
-  collapsed, each a line of `Trace` opening on its detail; a cleared value is `sin dato`. A
-  list page of its own keeps its create button in the top bar (`Nuevo consultorio`).
-  The form's tab stays mounted, so an edit survives a look at another tab, and a tab switch is no
-  navigation, which would ask before discarding it. `?seccion=` only picks the tab a page
-  opens on; a list row's pages lead back to their tab with it. A list in a tab is a `DataTable`
-  like any other, and a row's actions, such as a coverage's `Quitar`, are
-  in its own page's `Acciones`, never buttons in the row.
-- **Who can't edit the record sees its badge and its lists**, with no form and no tabs. Its
+- **A patient's page is to read**, in cards (`RecordCard`, `src/components/record-card.tsx`), each
+  edited in a [form dialog](#form-dialogs) over it: on the left `Próximo turno`, with
+  `Cancelar turno` and `Reprogramar`, then `Actividad`; on the right `Datos`, `Cobertura` (the one
+  they have, or `Particular`) and `Responsables`. On a phone they stack, `Actividad` last. A card's
+  one action sits at its title's right: `Editar`, or a `+` named by its tooltip (`AddButton`). A
+  small record in a card is a row that opens its dialog whole (`RecordRow`), whose footer has
+  `Quitar`. `Actividad` lists the `Turnos`, upcoming first, and for an admin, in a second tab, the
+  `Cambios`, each a line of `Trace` opening on its detail; a cleared value is `sin dato`. A missing
+  value says so in muted text (`Sin documento`), and a check or an X after a phone says whether
+  the messages go to it (`RecipientMark`). `Nuevo turno` sits beside `Acciones`, also an icon on a
+  phone.
+- **Who can't edit the record sees its badge and its lists**, with no form. Its
   list's name cell links only for someone who may open the page, and is plain text otherwise.
 - **The office has no page of its own**: its form page, `Datos de la sede`
   (`/consultorios/sede`), opens from its rooms' list, whose top bar has an `Acciones` menu with
@@ -311,7 +307,7 @@ here take one; a new one is a product decision, added to this list first.
 - **Today: the rooms** (`/consultorios`), created from the header's `Nuevo consultorio` and
   edited from the room's name, and **an appointment's forms** (`Nuevo turno`, `Sobreturno`,
   `Editar`, `Reprogramar`, `Cancelar turno`) over `/agenda` and `/a-reprogramar`, whose
-  descriptions name the appointment.
+  descriptions name the appointment, and **a patient's** data, coverage and guardians.
 - **A long one goes in steps** (`advance`), as booking: an answered one folds into its answer with
   `Editar`, and the submit is `Siguiente` until the last.
 - **`Cancelar turno` closes by `Volver`** (`closeLabel`).
@@ -533,8 +529,8 @@ The pages that are only their form show one problem in an `ErrorAlert`: `/ingres
 | --------------------------------------------- | ------------- |
 | `Cancelado`, `Atendido`                       | `secondary`   |
 | `Archivado`, `Archivada`, as its page's alert | `info`        |
-| `Sin WhatsApp`, as its page's alert           | `info`        |
-| `Sobreturno`, `Menor de edad`                 | `outline`     |
+| `Sin WhatsApp`, `Menor de edad`               | `info`        |
+| `Sobreturno`                                  | `outline`     |
 | `Incompleto`                                  | `warning`     |
 | `Ausente`, `Turnos a reprogramar` count       | `destructive` |
 

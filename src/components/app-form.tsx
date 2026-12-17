@@ -322,24 +322,34 @@ function MarkedLabel({ option }: { option: MarkedOption | undefined }) {
   ) : null;
 }
 
-function CheckboxField(props: FieldPlace & { label: string }) {
+function CheckboxField(
+  props: FieldPlace & {
+    label: string;
+    /** Over the box, where its row's other fields have their labels. */
+    legend?: string;
+    hint?: string;
+  },
+) {
   const field = useFieldContext<boolean>();
   const submitting = useSubmitting(field.form);
   const { problem, errorId, invalid } = useFieldProblem(field.name);
   const id = useFieldId(field.name);
+  const hintId = props.hint ? `${id}-hint` : undefined;
   return (
     <Field {...placeAttributes(props, "quarter")} data-invalid={invalid}>
-      <Field orientation="horizontal" className="w-fit">
+      {props.legend && <span className="text-sm leading-none font-medium">{props.legend}</span>}
+      <Field orientation="horizontal" className={cn("w-fit", props.legend && "h-8")}>
         <Checkbox
           id={id}
           checked={field.state.value}
           disabled={submitting}
           aria-invalid={invalid}
-          aria-describedby={errorId}
+          aria-describedby={joinIds(hintId, errorId)}
           onCheckedChange={(checked) => field.handleChange(checked)}
         />
         <FieldLabel htmlFor={id}>{props.label}</FieldLabel>
       </Field>
+      <FieldHint id={hintId}>{props.hint}</FieldHint>
       <FieldProblemText id={errorId}>{problem}</FieldProblemText>
     </Field>
   );

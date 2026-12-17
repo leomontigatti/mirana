@@ -213,13 +213,11 @@ export function FormPage(props: {
   /** Above the fields, outside the form element: what is said about the form, such as a warning. */
   lead?: ReactNode;
   record?: RecordHeader;
-  /** What the form sits in, such as a tab beside the record's other parts. */
-  frame?: (content: ReactNode) => ReactNode;
   /** The page's alerts, in its `AlertStack` under the header: why a field is locked, for one. */
   alerts?: ReactNode;
   children: ReactNode;
 }) {
-  const { page, form, record = noRecord, refusals = noRefusals, frame = unframed } = props;
+  const { page, form, record = noRecord, refusals = noRefusals } = props;
   const problems = [...page.problems, ...refusals];
   const content = useRef<HTMLDivElement>(null);
   const alert = useRef<HTMLDivElement>(null);
@@ -243,26 +241,24 @@ export function FormPage(props: {
       <FormPageHeader record={record} alerts={props.alerts} pending={pending} />
       <FormProblemsContext.Provider value={problems}>
         {/* A discard remounts the form: what its fields keep of their own goes too. */}
-        {frame(
-          <div key={page.version} ref={content} className="flex flex-col gap-4">
-            <RefusalAlert focusRef={alert} problems={problems} />
-            {props.lead && <FormGrid disabled={pending}>{props.lead}</FormGrid>}
-            <form method="post" noValidate onSubmit={submit}>
-              <Card>
-                <CardContent>
-                  <FormGrid disabled={pending}>{props.children}</FormGrid>
-                </CardContent>
-                <FormPageActions
-                  page={page}
-                  pending={pending}
-                  submitLabel={props.submitLabel}
-                  submitNote={props.submitNote}
-                  discardable={!props.creates && dirty}
-                />
-              </Card>
-            </form>
-          </div>,
-        )}
+        <div key={page.version} ref={content} className="flex flex-col gap-4">
+          <RefusalAlert focusRef={alert} problems={problems} />
+          {props.lead && <FormGrid disabled={pending}>{props.lead}</FormGrid>}
+          <form method="post" noValidate onSubmit={submit}>
+            <Card>
+              <CardContent>
+                <FormGrid disabled={pending}>{props.children}</FormGrid>
+              </CardContent>
+              <FormPageActions
+                page={page}
+                pending={pending}
+                submitLabel={props.submitLabel}
+                submitNote={props.submitNote}
+                discardable={!props.creates && dirty}
+              />
+            </Card>
+          </form>
+        </div>
       </FormProblemsContext.Provider>
       <ConfirmDialog
         open={question.open}
@@ -310,8 +306,6 @@ function useLeaveQuestion(page: FormPageControl, dirty: boolean) {
     },
   };
 }
-
-const unframed = (content: ReactNode) => content;
 
 /** The record's status and actions, which wait while it saves or leaves, and the page's alerts. */
 function FormPageHeader(props: { record: RecordHeader; alerts?: ReactNode; pending: boolean }) {
@@ -415,7 +409,6 @@ export function ActionFormPage(props: {
   submitLabel: string;
   creates?: boolean;
   record?: RecordHeader;
-  frame?: (content: ReactNode) => ReactNode;
   alerts?: ReactNode;
   action: {
     pending: boolean;

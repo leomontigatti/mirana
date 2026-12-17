@@ -2,7 +2,7 @@ import { expect, test } from "@playwright/test";
 import type { Page, Request } from "@playwright/test";
 
 import { holdServerFunctions, visit } from "./steps.test-support.ts";
-import { fullName, seededPatients, storageStateOf } from "./world.test-support.ts";
+import { storageStateOf } from "./world.test-support.ts";
 
 // A save that ends while the user is already somewhere else moves nobody
 // (`useFormPage` in src/components/form-page.tsx). Both races need the save to
@@ -15,17 +15,19 @@ test.use({ storageState: storageStateOf("admin") });
 // loading when the save ends: the window both races open in.
 const held = 3_000;
 const saveHeld = 1_500;
-const [first, second] = seededPatients;
 
-async function openEdit(page: Page, patient: (typeof seededPatients)[number]) {
-  await page.getByRole("link", { name: fullName(patient) }).click();
-  // A patient's page is their edit form.
-  await expect(
-    page.getByLabel("Ubicación").getByText(fullName(patient), { exact: true }),
-  ).toBeVisible();
-  // The address is in the form's `Contacto` tab.
-  await page.getByRole("tab", { name: "Contacto" }).click();
-  await expect(page.getByLabel("Domicilio")).toBeEditable();
+/** Two insurers of this run's own: their page is their edit form. */
+async function addInsurer(page: Page, name: string) {
+  await visit(page, "/obras-sociales/nueva");
+  await page.getByLabel("Nombre", { exact: true }).fill(name);
+  await page.getByRole("button", { name: "Crear obra social" }).click();
+  await expect(page.getByRole("link", { name })).toBeVisible();
+}
+
+async function openEdit(page: Page, insurer: string) {
+  await page.getByRole("link", { name: insurer }).click();
+  await expect(page.getByLabel("Ubicación").getByText(insurer, { exact: true })).toBeVisible();
+  await expect(page.getByLabel("Nombre", { exact: true })).toBeEditable();
 }
 
 function sidebarLink(page: Page, name: string) {
@@ -54,8 +56,8 @@ const isSave = (request: Request) =>
  * returns once the held call does, too late to act inside the window. Wrapped,
  * since an async function returning a promise would wait for it.
  */
-async function startHeldSave(page: Page, address: string) {
-  await page.getByLabel("Domicilio").fill(`${address} ${Date.now()}`);
+async function startHeldSave(page: Page, field: string, value: string) {
+  await page.getByLabel(field, { exact: true }).fill(`${value} ${Date.now()}`);
   await holdServerFunctions(page, held, saveHeld);
   const sent = page.waitForRequest(isSave);
   const saved = page.waitForResponse((response) => isSave(response.request()));
@@ -83,16 +85,14 @@ async function settle(page: Page) {
 
 // #106: before the fix, a save ending while a sidebar link's page was still
 // loading sent the user back to the form, or to the list, stuck with a spinner.
-// On the office's form page, whose save leaves as soon as the server answers: a
-// patient's save first reloads the page's data, and by then the link's page has
-// loaded, which hides the race.
+// On the office's form page, whose save leaves as soon as the server answers.
 test("#106: a sidebar link clicked during a save opens its page, and stays", async ({ page }) => {
   await visit(page, "/consultorios/sede");
   await expect(
     page.getByLabel("Ubicación").getByText("Datos de la sede", { exact: true }),
   ).toBeVisible();
   await expect(page.getByLabel("Domicilio")).toBeEditable();
-  const save = await startHeldSave(page, "Calle Sidebar 106");
+  const save = await startHeldSave(page, "Domicilio", "Calle Sidebar 106");
   const shown = addressesFrom(page);
   await sidebarLink(page, "Agenda").click();
   await discardChanges(page);
@@ -111,16 +111,20 @@ test("#106: a sidebar link clicked during a save opens its page, and stays", asy
 test("#109: a history jump to another record's edit page during a save stays there", async ({
   page,
 }) => {
-  // Patient B's edit page, then patient A's reached from it by clicking, so the
+  const run = Date.now();
+  const first = `Primera ${run}`;
+  const second = `Segunda ${run}`;
+  await addInsurer(page, first);
+  await addInsurer(page, second);
+  // Insurer B's edit page, then insurer A's reached from it by clicking, so the
   // jump back is a client navigation; with both opened by URL it would be a
   // full page load, which passes without the fix.
-  await visit(page, "/pacientes");
   await openEdit(page, second);
   const secondEdit = page.url();
-  await sidebarLink(page, "Pacientes").click();
+  await sidebarLink(page, "Obras sociales").click();
   await openEdit(page, first);
 
-  const save = await startHeldSave(page, "Calle Historia 109");
+  const save = await startHeldSave(page, "Nombre", "Historia 109");
   const shown = addressesFrom(page);
   await page.evaluate(() => history.go(-2));
   await discardChanges(page);
@@ -129,6 +133,6 @@ test("#109: a history jump to another record's edit page during a save stays the
 
   expect(shown.filter((pathname) => pathname !== new URL(secondEdit).pathname)).toEqual([]);
   await expect(page).toHaveURL(secondEdit);
-  await expect(page.getByLabel("Nombre", { exact: true })).toHaveValue(second.firstName);
+  await expect(page.getByLabel("Nombre", { exact: true })).toHaveValue(second);
   await expect(page.getByRole("button", { name: "Guardar" })).toBeEnabled();
 });

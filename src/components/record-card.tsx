@@ -1,0 +1,59 @@
+import { ChevronRightIcon, PlusIcon } from "lucide-react";
+import type { ReactNode } from "react";
+
+import { Button } from "#/components/ui/button.tsx";
+import { Card, CardAction, CardContent, CardHeader, CardTitle } from "#/components/ui/card.tsx";
+import {
+  Item,
+  ItemActions,
+  ItemContent,
+  ItemDescription,
+  ItemTitle,
+} from "#/components/ui/item.tsx";
+import { Tooltip, TooltipContent, TooltipTrigger } from "#/components/ui/tooltip.tsx";
+
+// The cards of a record's read view, and the rows of the small records in them.
+
+/** A part of the record, named by its title, with its one action at the title's right. */
+export function RecordCard(props: { title: string; action?: ReactNode; children: ReactNode }) {
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>{props.title}</CardTitle>
+        {props.action && <CardAction>{props.action}</CardAction>}
+      </CardHeader>
+      <CardContent>{props.children}</CardContent>
+    </Card>
+  );
+}
+
+/** A card's `+`, named by its tooltip. */
+export function AddButton(props: { label: string; onClick: () => void }) {
+  return (
+    <Tooltip>
+      <TooltipTrigger
+        render={
+          <Button variant="ghost" size="icon-sm" aria-label={props.label} onClick={props.onClick} />
+        }
+      >
+        <PlusIcon aria-hidden />
+      </TooltipTrigger>
+      <TooltipContent>{props.label}</TooltipContent>
+    </Tooltip>
+  );
+}
+
+/** A small record of the card's, whose whole row opens its dialog. */
+export function RecordRow(props: { title: ReactNode; description: ReactNode; onOpen: () => void }) {
+  return (
+    <Item variant="outline" size="sm" render={<button type="button" />} onClick={props.onOpen}>
+      <ItemContent>
+        <ItemTitle>{props.title}</ItemTitle>
+        <ItemDescription>{props.description}</ItemDescription>
+      </ItemContent>
+      <ItemActions>
+        <ChevronRightIcon className="size-4" aria-hidden />
+      </ItemActions>
+    </Item>
+  );
+}

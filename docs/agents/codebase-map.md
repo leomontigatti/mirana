@@ -26,6 +26,7 @@ src/
 │   │                  `patient-duplicates.tsx` (the duplicate check's refusal and warning),
 │   │                  `patient-coverages.tsx` (the patient page's coverage),
 │   │                  `patient-guardians.tsx` (the patient page's guardians and message contact),
+│   │                  `record-card.tsx` (a read view's cards and rows),
 │   │                  `app-nav.ts` and `app-sidebar.tsx` (the shell's menu), `page-header.tsx`
 │   │                  (a page's status and actions in the top bar)
 │   └── ui/            shadcn/ui components (see shadcn.md); add with the CLI, edit by hand

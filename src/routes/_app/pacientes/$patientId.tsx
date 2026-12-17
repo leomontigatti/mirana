@@ -1,95 +1,61 @@
-import { PlusIcon } from "lucide-react";
 import { useQueryClient } from "@tanstack/react-query";
-import { Link, createFileRoute } from "@tanstack/react-router";
-import { useState } from "react";
-import type { ReactNode } from "react";
-import * as z from "zod";
+import { createFileRoute } from "@tanstack/react-router";
 
 import {
   ActionsMenu,
   activeRecord,
   ArchivedAlert,
+  ErrorAlert,
   RefusalMessage,
 } from "#/components/admin-form.tsx";
+import { AlertStack } from "#/components/alert-stack.tsx";
 import { PageCrumbs } from "#/components/app-breadcrumbs.tsx";
-import { fieldProblems } from "#/components/form-problems.ts";
-import type { FieldProblem } from "#/components/form-problems.ts";
-import { FormPage, useFormPage } from "#/components/form-page.tsx";
 import type { RecordHeader } from "#/components/form-page.tsx";
-import {
-  contactFields,
-  IncompleteAlert,
-  PatientFields,
-  useBirthDateMissing,
-  PatientSaveFeedback,
-  patientMessage,
-  patientRefusals,
-  usePatientForm,
-  usePatientSave,
-} from "#/components/patient-form.tsx";
-import type { PatientFieldTab } from "#/components/patient-form.tsx";
+import { PageHeader } from "#/components/page-header.tsx";
+import { CoverageCard } from "#/components/patient-coverages.tsx";
+import { IncompleteAlert } from "#/components/patient-form.tsx";
+import { GuardiansCard, MinorPrompt } from "#/components/patient-guardians.tsx";
 import { patientRefusalMessages } from "#/components/patient-save.ts";
-import { CoverageList } from "#/components/patient-coverages.tsx";
-import {
-  GuardianList,
-  MessageContactChoice,
-  MinorPrompt,
-} from "#/components/patient-guardians.tsx";
 import { patientSearchQueries } from "#/components/patient-search.ts";
 import { Badge } from "#/components/ui/badge.tsx";
-import {
-  DropdownMenuGroup,
-  DropdownMenuItem,
-  DropdownMenuSeparator,
-} from "#/components/ui/dropdown-menu.tsx";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "#/components/ui/tabs.tsx";
-import { useRevealProblem } from "#/hooks/use-reveal-problem.ts";
-import { patientBadges, patientName, patientUpdateSchema } from "#/lib/patients.ts";
-import type { DuplicateConfirmation, PatientUpdate } from "#/lib/patients.ts";
+import { patientBadges, patientName } from "#/lib/patients.ts";
 import { getPatientAppointments } from "#/server/appointments.functions.ts";
 import { getCoverages } from "#/server/coverages.functions.ts";
 import { getGuardians } from "#/server/guardians.functions.ts";
-import type { Coverage } from "#/organization/coverages.ts";
-import type { Guardian } from "#/organization/guardians.ts";
+import { getInsurers } from "#/server/insurers.functions.ts";
 import {
   changePatientActive,
-  editPatient,
   getPatientChanges,
   getPatientDetails,
   getPatientUpcomingCount,
 } from "#/server/patients.functions.ts";
 import type { Patient } from "#/organization/patients.ts";
 
-import { ActivityTab } from "#/routes/_app/pacientes/-patient-activity.tsx";
+import { ActivityCard } from "#/routes/_app/pacientes/-patient-activity.tsx";
+import { PatientData } from "#/routes/_app/pacientes/-patient-data.tsx";
 import {
-  ConversationButton,
+  NewAppointmentButton,
+  NextAppointment,
+} from "#/routes/_app/pacientes/-patient-next-appointment.tsx";
+import {
+  ConversationMenuItem,
   useWhatsappConsent,
   WhatsappAlert,
   WhatsappMenuItem,
 } from "#/routes/_app/pacientes/-patient-whatsapp.tsx";
 
-/**
- * The page's tabs: the patient's own data, in two, then what hangs off them:
- * `Cobertura`, the one they have or `Particular`, and `Responsables` only once
- * there is one (`Acciones` adds the first).
- */
-const sections = ["datos", "contacto", "coberturas", "responsables", "actividad"] as const;
-type Section = (typeof sections)[number];
-
 export const Route = createFileRoute("/_app/pacientes/$patientId")({
-  validateSearch: z.object({
-    seccion: z.enum(sections).optional().catch(undefined),
-  }),
   loader: async ({ params, context }) => {
     const data = { patientId: params.patientId };
-    const [details, coverages, guardians, history, appointments] = await Promise.all([
+    const [details, coverages, guardians, history, appointments, insurers] = await Promise.all([
       getPatientDetails({ data }),
       getCoverages({ data }),
       getGuardians({ data }),
       context.viewer.roles.includes("admin") ? getPatientChanges({ data }) : null,
       getPatientAppointments({ data }),
+      getInsurers({ data: { includeInactive: false } }),
     ]);
-    return { details, coverages, guardians, history, appointments };
+    return { details, coverages, guardians, history, appointments, insurers };
   },
   head: ({ loaderData }) => ({
     meta: [
@@ -110,250 +76,114 @@ function PatientScreen() {
     return <RefusalMessage message={patientRefusalMessages[details.reason]} />;
   }
   // Keyed by patient: a link to another patient stays on this route, and must
-  // not carry one patient's form or messages over.
-  return <PatientPage key={details.patient.id} patient={details.patient} />;
+  // not carry one patient's dialogs or messages over.
+  return <PatientPage key={details.patient.id} {...details} />;
 }
 
+type PatientDetails = Extract<Awaited<ReturnType<typeof getPatientDetails>>, { ok: true }>;
+
 /**
- * The patient's page, which is their edit form: titled by their name with
- * their states, `Acciones` beside it, and tabs for the form and what hangs off
- * the patient. Every member edits a patient; only an admin deactivates one.
+ * The patient's page, to read: titled by their name with their states,
+ * `Acciones` and `Nuevo turno` beside it, what to notice about them, and their
+ * cards, each edited in a dialog over it. Every member edits a patient; only an
+ * admin archives one.
  */
-function PatientPage({ patient }: { patient: Patient }) {
-  const { viewer } = Route.useRouteContext();
-  const loaded = Route.useLoaderData();
-  const page = useFormPage({ to: "/pacientes" });
-  const { save, form } = usePatientEdit(patient, page);
+function PatientPage({ patient, conversationId, optOutPendingSince }: PatientDetails) {
+  const { guardians } = usePatientLists();
   const consent = useWhatsappConsent(patient.id);
-  const lists = {
-    coverages: loaded.coverages.ok ? loaded.coverages.coverages : [],
-    guardians: loaded.guardians.ok ? loaded.guardians.guardians : [],
-  };
-  const record = usePatientRecord(
-    patient,
-    viewer.roles.includes("admin"),
-    consent,
-    lists.coverages.length > 0,
-  );
-  const tabs = usePatientTabs(lists);
-  const details = loaded.details.ok ? loaded.details : null;
-  useProblemTab(page, patientRefusals(save), tabs.setSection);
-
+  const record = usePatientRecord(patient, consent, conversationId);
   return (
-    <FormPage
-      page={page}
-      form={form}
-      submitLabel="Guardar"
-      pending={save.pending}
-      refusals={patientRefusals(save)}
-      onClear={save.dismiss}
-      record={record}
-      alerts={
-        <PatientAlerts
+    <div className="flex flex-col gap-6">
+      <PageHeader
+        status={record.status}
+        actions={
+          <>
+            {record.actions?.(false)}
+            {patient.active && <NewAppointmentButton patient={patient} />}
+          </>
+        }
+      />
+      <AlertStack>
+        {record.error && <ErrorAlert message={record.error} />}
+        {record.alert}
+        {patient.incompletePatient && <IncompleteAlert />}
+        <MinorPrompt patient={patient} guardians={guardians} />
+        <WhatsappAlert
           patient={patient}
-          form={form}
+          optOutPendingSince={optOutPendingSince}
           consent={consent}
-          guardians={loaded.guardians.ok ? loaded.guardians.guardians : null}
-          optOutPendingSince={details?.optOutPendingSince ?? null}
         />
-      }
-      frame={(content) => (
-        <PatientTabs patient={patient} tabs={tabs} lists={lists} activity={loaded}>
-          {content}
-        </PatientTabs>
-      )}
-    >
-      <PatientSaveFeedback
-        save={save}
-        confirmLabel="Guardar igual"
-        onUse={(other) =>
-          page.leave({ to: "/pacientes/$patientId", params: { patientId: other.id } })
-        }
-      />
-      <PatientFields
-        form={form}
-        full
-        tab={tabs.formTab}
-        phoneAction={
-          details?.conversationId && <ConversationButton conversationId={details.conversationId} />
-        }
-      />
-    </FormPage>
+      </AlertStack>
+      <PatientCards patient={patient} />
+    </div>
   );
 }
 
-/** The patient's form, and its save, which goes back to the list once done. */
-function usePatientEdit(patient: Patient, page: ReturnType<typeof useFormPage>) {
-  const save = usePatientSave(
-    (data: PatientUpdate & DuplicateConfirmation) => editPatient({ data }),
-    () => page.leave(),
-  );
-  const form = usePatientForm(patient, async (input) => {
-    const update = { ...input, patientId: patient.id };
-    const parsed = patientUpdateSchema.safeParse(update, { reportInput: true });
-    if (!parsed.success) {
-      page.showProblems(fieldProblems(parsed.error.issues, patientMessage));
-      return;
-    }
-    await save.submit(update);
-  });
-  return { save, form };
-}
+const noAppointments = { upcoming: [], past: [] };
 
-interface PatientLists {
-  coverages: Coverage[];
-  guardians: Guardian[];
-}
-
-/**
- * The open tab. The URL picks the one a page opens on (a coverage's or
- * guardian's pages come back to theirs); a click switches it here, since a
- * navigation would ask before discarding an unsaved edit. A tab gone, such as
- * `Responsables` after the last one is removed, opens `Datos generales`.
- */
-function usePatientTabs(lists: PatientLists) {
-  const { seccion = "datos" } = Route.useSearch();
-  const [chosen, setSection] = useState<Section>(seccion);
-  const gone = chosen === "responsables" && lists.guardians.length === 0;
-  const section = gone ? "datos" : chosen;
-  const formTab: PatientFieldTab = section === "contacto" ? "contacto" : "datos";
-  return { section, setSection, formTab };
-}
-
-/** The alerts above the form: missing data, a minor's guardian, the WhatsApp. */
-function PatientAlerts(props: {
-  patient: Patient;
-  form: ReturnType<typeof usePatientForm>;
-  consent: ReturnType<typeof useWhatsappConsent>;
-  guardians: Guardian[] | null;
-  optOutPendingSince: number | null;
-}) {
-  const { patient, consent } = props;
-  const birthDateMissing = useBirthDateMissing(props.form);
-  return (
-    <>
-      {birthDateMissing && <IncompleteAlert />}
-      {props.guardians && <MinorPrompt patient={patient} guardians={props.guardians} />}
-      <WhatsappAlert
-        patient={patient}
-        optOutPendingSince={props.optOutPendingSince}
-        consent={consent}
-      />
-    </>
-  );
-}
-
-/**
- * The tabs: the form, `children`, across `Datos generales` and `Contacto`;
- * `Cobertura`; `Responsables` once there is one; `Actividad`.
- */
-function PatientTabs(props: {
-  patient: Patient;
-  tabs: ReturnType<typeof usePatientTabs>;
-  lists: PatientLists;
-  activity: {
-    appointments: Awaited<ReturnType<typeof getPatientAppointments>>;
-    history: Awaited<ReturnType<typeof getPatientChanges>> | null;
+/** What the loader read of the patient, a refused read as none. */
+function usePatientLists() {
+  const { coverages, guardians, insurers, appointments, history } = Route.useLoaderData();
+  return {
+    coverages: coverages.ok ? coverages.coverages : [],
+    guardians: guardians.ok ? guardians.guardians : [],
+    insurers: insurers.ok ? insurers.insurers : [],
+    appointments: appointments.ok ? appointments : noAppointments,
+    history: history?.ok ? history : null,
   };
-  children: ReactNode;
-}) {
-  const { patient, tabs, lists } = props;
-  const { appointments, history } = props.activity;
-  return (
-    <Tabs value={tabs.section} onValueChange={(value: Section) => tabs.setSection(value)}>
-      <TabsList className="w-full">
-        <TabsTrigger value="datos">Datos generales</TabsTrigger>
-        <TabsTrigger value="contacto">Contacto</TabsTrigger>
-        <TabsTrigger value="coberturas">Cobertura</TabsTrigger>
-        <CountedTab value="responsables" label="Responsables" count={lists.guardians.length} />
-        <TabsTrigger value="actividad">Actividad</TabsTrigger>
-      </TabsList>
-      {/* One form across both tabs: its panel follows the tab it shows. */}
-      <TabsContent value={tabs.formTab} keepMounted>
-        {props.children}
-      </TabsContent>
-      <TabsContent value="coberturas">
-        <CoverageList patientId={patient.id} coverages={lists.coverages} />
-      </TabsContent>
-      <TabsContent value="responsables">
-        <GuardiansTab patient={patient} guardians={lists.guardians} />
-      </TabsContent>
-      <TabsContent value="actividad">
-        <ActivityTab
-          appointments={appointments.ok ? appointments : null}
-          history={history?.ok ? history : null}
-        />
-      </TabsContent>
-    </Tabs>
-  );
 }
-
-/** A tab with its count, shown only once there is one. */
-function CountedTab(props: { value: Section; label: string; count: number }) {
-  if (props.count === 0) {
-    return null;
-  }
-  return (
-    <TabsTrigger value={props.value}>
-      {props.label}
-      <Badge variant="outline">{props.count}</Badge>
-    </TabsTrigger>
-  );
-}
-
-const tabOfField = (field: string): Section => (contactFields.has(field) ? "contacto" : "datos");
 
 /**
- * A refusal for a field the open tab does not show opens the tab that does,
- * and focuses the field there.
+ * On a phone one column, the activity last; from `lg` two, each stacking its
+ * own cards, so neither leaves a gap for the other's height: the next
+ * appointment and the activity, and the patient's data, coverage and guardians.
  */
-function useProblemTab(
-  page: ReturnType<typeof useFormPage>,
-  refusals: FieldProblem[],
-  setSection: (section: Section) => void,
-) {
-  const field = [...page.problems, ...refusals].find((one) => one.field)?.field;
-  useRevealProblem(field, page.problemsShown, tabOfField, setSection);
+function PatientCards({ patient }: { patient: Patient }) {
+  const { coverages, guardians, insurers, appointments, history } = usePatientLists();
+  return (
+    <div className="flex flex-col gap-4 lg:grid lg:grid-cols-3 lg:items-start">
+      <div className="contents lg:col-span-2 lg:flex lg:flex-col lg:gap-4">
+        <NextAppointment appointment={appointments.upcoming[0] ?? null} />
+        <div className="order-last lg:order-none">
+          <ActivityCard appointments={appointments} history={history} />
+        </div>
+      </div>
+      <div className="flex flex-col gap-4">
+        <PatientData
+          patient={patient}
+          toGuardian={guardians.some((guardian) => guardian.messageContact)}
+        />
+        <CoverageCard patientId={patient.id} coverage={coverages[0] ?? null} insurers={insurers} />
+        <GuardiansCard patient={patient} guardians={guardians} />
+      </div>
+    </div>
+  );
 }
 
 /**
  * The patient's header: their state and what else to notice beside the name,
- * and `Acciones` with the creates for their coverage, while they have none, and
- * their guardians, then, for
- * an admin, the archive; and, while they are archived, the alert that says so,
- * with `Restaurar` for an admin only.
+ * and `Acciones` with their conversation, their WhatsApp and, for an admin, the
+ * archive; and, while they are archived, the alert that says so, with
+ * `Restaurar` for an admin only.
  */
 function usePatientRecord(
   patient: Patient,
-  isAdmin: boolean,
   consent: ReturnType<typeof useWhatsappConsent>,
-  covered: boolean,
+  conversationId: string | null,
 ): RecordHeader {
+  const { viewer } = Route.useRouteContext();
   const toggle = consent.action;
   const queryClient = useQueryClient();
-  const patientId = patient.id;
   const items = (
     <>
-      {!covered && (
-        <DropdownMenuItem
-          render={<Link to="/pacientes/$patientId/coberturas/nueva" params={{ patientId }} />}
-        >
-          <PlusIcon />
-          Agregar cobertura
-        </DropdownMenuItem>
-      )}
-      <DropdownMenuItem
-        render={<Link to="/pacientes/$patientId/responsables/nuevo" params={{ patientId }} />}
-      >
-        <PlusIcon />
-        Agregar responsable
-      </DropdownMenuItem>
+      {conversationId && <ConversationMenuItem conversationId={conversationId} />}
+      <WhatsappMenuItem patient={patient} consent={consent} />
     </>
   );
 
   async function changeActive(active: boolean) {
     const changed = await toggle.run(() =>
-      changePatientActive({ data: { id: patientId, active } }),
+      changePatientActive({ data: { id: patient.id, active } }),
     );
     if (changed) {
       // A search cached before the change would still list the patient as they were.
@@ -369,10 +199,9 @@ function usePatientRecord(
     onChange: (active) => void changeActive(active),
     deactivation: {
       question: `¿Archivar a ${patientName(patient)}?`,
-      countUpcoming: () => getPatientUpcomingCount({ data: { id: patientId } }),
+      countUpcoming: () => getPatientUpcomingCount({ data: { id: patient.id } }),
     },
     items,
-    states: <WhatsappMenuItem patient={patient} consent={consent} />,
   });
   const status = (
     <>
@@ -380,18 +209,12 @@ function usePatientRecord(
       <PatientBadges patient={patient} />
     </>
   );
-  if (isAdmin) {
+  if (viewer.roles.includes("admin")) {
     return { ...record, status };
   }
   return {
     status,
-    actions: (busy) => (
-      <ActionsMenu disabled={busy}>
-        <DropdownMenuGroup>{items}</DropdownMenuGroup>
-        <DropdownMenuSeparator />
-        <WhatsappMenuItem patient={patient} consent={consent} />
-      </ActionsMenu>
-    ),
+    actions: (busy) => <ActionsMenu disabled={busy}>{items}</ActionsMenu>,
     error: toggle.error,
     alert: patient.active ? undefined : <ArchivedAlert notice={archivedPatient} ending="o" />,
   };
@@ -409,15 +232,6 @@ function PatientBadges({ patient }: { patient: Patient }) {
       {badge.label}
     </Badge>
   ));
-}
-
-function GuardiansTab(props: { patient: Patient; guardians: Guardian[] }) {
-  return (
-    <div className="flex flex-col gap-6">
-      <GuardianList patientId={props.patient.id} guardians={props.guardians} />
-      <MessageContactChoice patient={props.patient} guardians={props.guardians} />
-    </div>
-  );
 }
 
 function Crumbs() {

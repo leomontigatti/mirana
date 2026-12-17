@@ -2,7 +2,6 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useStore } from "@tanstack/react-form";
 import { useRouter } from "@tanstack/react-router";
 import { useReducer, useState } from "react";
-import type { ReactNode } from "react";
 import type * as z from "zod";
 
 import { useAppForm } from "#/components/app-form.tsx";
@@ -195,39 +194,21 @@ export const documentTypeOptions: SelectOption[] = [
   ...documentTypes.map((type) => ({ value: type, label: documentTypeLabels[type] })),
 ];
 
-/** Where a patient's page holds a field: its `Datos generales` tab or its `Contacto` tab. */
-export type PatientFieldTab = "datos" | "contacto";
-
-/** The fields a patient's `Contacto` tab holds; every other one is in `Datos generales`. */
-export const contactFields = new Set(["address", "phone"]);
-
 /**
  * The registration inputs: the names and the phone always, the rest when
  * `full`, in rows: the names; the chosen name and the birth date; the
- * document; the address and the phone. A
- * patient's page shows one `tab` of them at a time (`contactFields`); the
- * form holds every value either way. They are rows of a `FormGrid`.
+ * document; the address and the phone. They are rows of a `FormGrid`.
  */
-export function PatientFields(props: {
-  form: PatientForm;
-  full: boolean;
-  tab?: PatientFieldTab;
-  /** After the phone's number: the patient's `Ver conversación`. */
-  phoneAction?: ReactNode;
-}) {
-  const { form, tab } = props;
-  if (!props.full) {
-    return (
-      <>
-        <NameFields form={form} size={undefined} />
-        <PhoneRow form={form} full={false} />
-      </>
-    );
-  }
-  return (
+export function PatientFields({ form, full }: { form: PatientForm; full: boolean }) {
+  return full ? (
     <>
-      {tab !== "contacto" && <GeneralFields form={form} />}
-      {tab !== "datos" && <ContactFields form={form} phoneAction={props.phoneAction} />}
+      <GeneralFields form={form} />
+      <ContactFields form={form} />
+    </>
+  ) : (
+    <>
+      <NameFields form={form} size={undefined} />
+      <PhoneRow form={form} size={undefined} />
     </>
   );
 }
@@ -248,7 +229,7 @@ function NameFields(props: { form: PatientForm; size: "half" | undefined }) {
   );
 }
 
-/** `Datos generales`: the names; the chosen name and the birth date; the document. */
+/** The names; the chosen name and the birth date; the document. */
 function GeneralFields({ form }: { form: PatientForm }) {
   const documentType = useStore(form.store, (state) => state.values.documentType);
   return (
@@ -285,9 +266,8 @@ function GeneralFields({ form }: { form: PatientForm }) {
   );
 }
 
-/** `Contacto`: the address and the phone. */
-function ContactFields(props: { form: PatientForm; phoneAction?: ReactNode }) {
-  const { form } = props;
+/** The address and the phone. */
+function ContactFields({ form }: { form: PatientForm }) {
   return (
     <>
       <form.AppField name="address">
@@ -301,33 +281,21 @@ function ContactFields(props: { form: PatientForm; phoneAction?: ReactNode }) {
           />
         )}
       </form.AppField>
-      <PhoneRow form={form} full action={props.phoneAction} />
+      <PhoneRow form={form} size="half" />
     </>
   );
 }
 
-function PhoneRow(props: { form: PatientForm; full: boolean; action?: ReactNode }) {
-  const { form, full } = props;
+function PhoneRow(props: { form: PatientForm; size: "half" | undefined }) {
+  const { form, size } = props;
   return (
     <form.AppField name="phone">
-      {(field) => (
-        <field.PhoneField
-          label="Teléfono"
-          required
-          size={full ? "half" : undefined}
-          action={props.action}
-        />
-      )}
+      {(field) => <field.PhoneField label="Teléfono" required size={size} />}
     </form.AppField>
   );
 }
 
-/** Whether the form has no birth date, which leaves the patient incomplete. */
-export function useBirthDateMissing(form: ReturnType<typeof usePatientForm>) {
-  return useStore(form.store, (state) => state.values.birthDate === "");
-}
-
-/** Above a patient's form while it has no birth date: what that means for the record. */
+/** On the page of a patient with no birth date: what that means for the record. */
 export function IncompleteAlert() {
   return (
     <Alert variant="warning">

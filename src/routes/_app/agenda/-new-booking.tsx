@@ -3,7 +3,7 @@ import { useRouteContext } from "@tanstack/react-router";
 import { useState } from "react";
 
 import type { FormDialogControl } from "#/components/form-dialog.tsx";
-import type { BookingStart } from "#/lib/booking-draft.ts";
+import type { BookingStart, PickedPatient } from "#/lib/booking-draft.ts";
 import { getAvailabilityPractitioners } from "#/server/availability.functions.ts";
 
 import { RefusedDialog } from "#/routes/_app/agenda/-appointment-record.tsx";
@@ -23,6 +23,8 @@ export function NewBookingDialog(props: {
   dialog: FormDialogControl;
   /** A clicked free cell, which fixes the time and the room, or the appointment an overbooking goes over. */
   from: BookingStart | null;
+  /** The patient, from their own page, or none to ask. */
+  patient?: PickedPatient;
   /** Whom it books for: the cell's practitioner, or none for everyone the viewer books for. */
   practitionerId: string | null;
   defaultDate: string;
@@ -60,6 +62,7 @@ export function NewBookingDialog(props: {
   }
   const setup = {
     from: props.from,
+    patient: props.patient ?? null,
     practitioners: data.practitioners.filter(
       (one) => props.practitionerId === null || one.id === props.practitionerId,
     ),

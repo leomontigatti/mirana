@@ -84,13 +84,7 @@ test("a variable's chip leaves focus in the template's text", async ({ page }) =
 });
 
 async function openEdit(page: Page) {
-  await visit(page, "/pacientes");
-  await page.getByRole("link", { name: fullName(patient) }).click();
-  // A patient's page is their edit form, the address in its `Contacto` tab.
-  await expect(
-    page.getByLabel("Ubicación").getByText(fullName(patient), { exact: true }),
-  ).toBeVisible();
-  await page.getByRole("tab", { name: "Contacto" }).click();
+  await visit(page, "/consultorios/sede");
   await expect(page.getByLabel("Domicilio")).toBeEditable();
 }
 
@@ -112,22 +106,40 @@ test.describe("a form page", () => {
     await address.fill(`${saved} 3`);
     await page
       .locator("[data-sidebar=menu-button]")
-      .and(page.getByRole("link", { name: "Pacientes" }))
+      .and(page.getByRole("link", { name: "Consultorios" }))
       .click();
     const question = page.getByRole("alertdialog");
     await question.getByRole("button", { name: "Seguir editando" }).click();
     await expect(address).toHaveValue(`${saved} 3`);
-    await expect(page).toHaveURL(/\/pacientes\/[^/]+$/);
+    await expect(page).toHaveURL(/\/consultorios\/sede$/);
   });
 
-  test("focuses the first refused field, opening the tab it is in", async ({ page }) => {
+  test("focuses the first refused field", async ({ page }) => {
     await openEdit(page);
-    await page.getByRole("tab", { name: "Datos generales" }).click();
     await page.getByLabel("Nombre", { exact: true }).fill("");
-    await page.getByRole("tab", { name: "Contacto" }).click();
+    await page.getByLabel("Domicilio").focus();
     await page.getByRole("button", { name: "Guardar" }).click();
     await expect(page.getByLabel("Nombre", { exact: true })).toBeFocused();
   });
+});
+
+test("a patient's edit keeps focus in its dialog, and gives it back to what opened it", async ({
+  page,
+}) => {
+  await visit(page, "/pacientes");
+  await page.getByRole("link", { name: fullName(patient) }).click();
+  const edit = page.getByRole("button", { name: "Editar" });
+  await edit.click();
+  const dialog = page.getByRole("dialog", { name: "Editar datos" });
+  await dialog.getByLabel("Nombre", { exact: true }).fill("");
+  await dialog.getByRole("button", { name: "Guardar" }).click();
+  await expect(dialog.getByLabel("Nombre", { exact: true })).toBeFocused();
+  await dialog.getByRole("button", { name: "Cancelar" }).click();
+  await expect(dialog).toHaveCount(0);
+  await expect(edit).toBeFocused();
+  // What was typed went with the dialog.
+  await edit.click();
+  await expect(dialog.getByLabel("Nombre", { exact: true })).toHaveValue(patient.firstName);
 });
 
 test("the booking's quick registration focuses the first refused field", async ({ page }) => {

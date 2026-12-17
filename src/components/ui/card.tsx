@@ -1,8 +1,7 @@
-// Local edits: no `overflow-hidden` on `Card`, which would keep a sticky footer
-// from sticking to the window (no card here holds an image to clip), and the
-// footer is the card's own solid background, not shadcn's see-through
-// `bg-muted/50`, so it reads as part of the card and a form scrolling under a
-// stuck footer stays hidden.
+// Local edits: no `overflow-hidden` on `Card`, which would keep a form page's
+// sticky footer from sticking to the window (no card here holds an image to clip),
+// and the footer is the card's own solid background, not shadcn's see-through
+// `bg-muted/50`, so a form scrolling under a stuck footer stays hidden.
 import * as React from "react";
 import { cn } from "cn";
 

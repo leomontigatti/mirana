@@ -1,6 +1,5 @@
 import { requiredMessage } from "#/components/form-problems.ts";
 import { useRef } from "react";
-import type { ReactNode } from "react";
 
 import { FieldHint, FormFieldLabel, joinIds, useFieldContext } from "#/components/form-fields.tsx";
 import { placeAttributes } from "#/components/field-size.ts";
@@ -43,8 +42,6 @@ export function PhoneField(
     hint?: string;
     /** Marks the label `Opcional`. */
     optional?: boolean;
-    /** A button after the number, such as a patient's `Ver conversación`. */
-    action?: ReactNode;
   },
 ) {
   const field = useFieldContext<PhoneEntry>();
@@ -95,7 +92,6 @@ export function PhoneField(
           aria-invalid={invalid}
           aria-describedby={joinIds(hintId, errorId)}
         />
-        {props.action}
       </ButtonGroup>
       <FieldHint id={hintId}>
         {[props.hint, argentine ? "Código de área sin 0 y número sin 15." : otherHint]

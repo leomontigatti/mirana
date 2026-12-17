@@ -57,10 +57,6 @@ import { Route as AppWhatsappPlantillasTemplateIdRouteImport } from './routes/_a
 import { Route as AppWhatsappPlantillasNuevaRouteImport } from './routes/_app/whatsapp/plantillas/nueva'
 import { Route as AppHorariosPractitionerIdScheduleIdCambiarRouteImport } from './routes/_app/horarios/$practitionerId_/$scheduleId/cambiar'
 import { Route as AppHorariosPractitionerIdScheduleIdTerminarRouteImport } from './routes/_app/horarios/$practitionerId_/$scheduleId/terminar'
-import { Route as AppPacientesPatientIdCoberturasCoverageIdRouteImport } from './routes/_app/pacientes/$patientId_/coberturas/$coverageId'
-import { Route as AppPacientesPatientIdCoberturasNuevaRouteImport } from './routes/_app/pacientes/$patientId_/coberturas/nueva'
-import { Route as AppPacientesPatientIdResponsablesGuardianIdRouteImport } from './routes/_app/pacientes/$patientId_/responsables/$guardianId'
-import { Route as AppPacientesPatientIdResponsablesNuevoRouteImport } from './routes/_app/pacientes/$patientId_/responsables/nuevo'
 import { Route as ApiConversacionesConversationIdMensajesMessageIdRouteImport } from './routes/api/conversaciones/$conversationId/mensajes/$messageId'
 
 const AppRoute = AppRouteImport.update({
@@ -319,30 +315,6 @@ const AppHorariosPractitionerIdScheduleIdTerminarRoute =
     path: '/horarios/$practitionerId/$scheduleId/terminar',
     getParentRoute: () => AppRoute,
   } as any)
-const AppPacientesPatientIdCoberturasCoverageIdRoute =
-  AppPacientesPatientIdCoberturasCoverageIdRouteImport.update({
-    id: '/pacientes/$patientId_/coberturas/$coverageId',
-    path: '/pacientes/$patientId/coberturas/$coverageId',
-    getParentRoute: () => AppRoute,
-  } as any)
-const AppPacientesPatientIdCoberturasNuevaRoute =
-  AppPacientesPatientIdCoberturasNuevaRouteImport.update({
-    id: '/pacientes/$patientId_/coberturas/nueva',
-    path: '/pacientes/$patientId/coberturas/nueva',
-    getParentRoute: () => AppRoute,
-  } as any)
-const AppPacientesPatientIdResponsablesGuardianIdRoute =
-  AppPacientesPatientIdResponsablesGuardianIdRouteImport.update({
-    id: '/pacientes/$patientId_/responsables/$guardianId',
-    path: '/pacientes/$patientId/responsables/$guardianId',
-    getParentRoute: () => AppRoute,
-  } as any)
-const AppPacientesPatientIdResponsablesNuevoRoute =
-  AppPacientesPatientIdResponsablesNuevoRouteImport.update({
-    id: '/pacientes/$patientId_/responsables/nuevo',
-    path: '/pacientes/$patientId/responsables/nuevo',
-    getParentRoute: () => AppRoute,
-  } as any)
 const ApiConversacionesConversationIdMensajesMessageIdRoute =
   ApiConversacionesConversationIdMensajesMessageIdRouteImport.update({
     id: '/api/conversaciones/$conversationId/mensajes/$messageId',
@@ -398,10 +370,6 @@ export interface FileRoutesByFullPath {
   '/whatsapp/plantillas/': typeof AppWhatsappPlantillasIndexRoute
   '/horarios/$practitionerId/$scheduleId/cambiar': typeof AppHorariosPractitionerIdScheduleIdCambiarRoute
   '/horarios/$practitionerId/$scheduleId/terminar': typeof AppHorariosPractitionerIdScheduleIdTerminarRoute
-  '/pacientes/$patientId/coberturas/$coverageId': typeof AppPacientesPatientIdCoberturasCoverageIdRoute
-  '/pacientes/$patientId/coberturas/nueva': typeof AppPacientesPatientIdCoberturasNuevaRoute
-  '/pacientes/$patientId/responsables/$guardianId': typeof AppPacientesPatientIdResponsablesGuardianIdRoute
-  '/pacientes/$patientId/responsables/nuevo': typeof AppPacientesPatientIdResponsablesNuevoRoute
   '/api/conversaciones/$conversationId/mensajes/$messageId': typeof ApiConversacionesConversationIdMensajesMessageIdRoute
 }
 export interface FileRoutesByTo {
@@ -452,10 +420,6 @@ export interface FileRoutesByTo {
   '/whatsapp/plantillas': typeof AppWhatsappPlantillasIndexRoute
   '/horarios/$practitionerId/$scheduleId/cambiar': typeof AppHorariosPractitionerIdScheduleIdCambiarRoute
   '/horarios/$practitionerId/$scheduleId/terminar': typeof AppHorariosPractitionerIdScheduleIdTerminarRoute
-  '/pacientes/$patientId/coberturas/$coverageId': typeof AppPacientesPatientIdCoberturasCoverageIdRoute
-  '/pacientes/$patientId/coberturas/nueva': typeof AppPacientesPatientIdCoberturasNuevaRoute
-  '/pacientes/$patientId/responsables/$guardianId': typeof AppPacientesPatientIdResponsablesGuardianIdRoute
-  '/pacientes/$patientId/responsables/nuevo': typeof AppPacientesPatientIdResponsablesNuevoRoute
   '/api/conversaciones/$conversationId/mensajes/$messageId': typeof ApiConversacionesConversationIdMensajesMessageIdRoute
 }
 export interface FileRoutesById {
@@ -508,10 +472,6 @@ export interface FileRoutesById {
   '/_app/whatsapp/plantillas/': typeof AppWhatsappPlantillasIndexRoute
   '/_app/horarios/$practitionerId_/$scheduleId/cambiar': typeof AppHorariosPractitionerIdScheduleIdCambiarRoute
   '/_app/horarios/$practitionerId_/$scheduleId/terminar': typeof AppHorariosPractitionerIdScheduleIdTerminarRoute
-  '/_app/pacientes/$patientId_/coberturas/$coverageId': typeof AppPacientesPatientIdCoberturasCoverageIdRoute
-  '/_app/pacientes/$patientId_/coberturas/nueva': typeof AppPacientesPatientIdCoberturasNuevaRoute
-  '/_app/pacientes/$patientId_/responsables/$guardianId': typeof AppPacientesPatientIdResponsablesGuardianIdRoute
-  '/_app/pacientes/$patientId_/responsables/nuevo': typeof AppPacientesPatientIdResponsablesNuevoRoute
   '/api/conversaciones/$conversationId/mensajes/$messageId': typeof ApiConversacionesConversationIdMensajesMessageIdRoute
 }
 export interface FileRouteTypes {
@@ -564,10 +524,6 @@ export interface FileRouteTypes {
     | '/whatsapp/plantillas/'
     | '/horarios/$practitionerId/$scheduleId/cambiar'
     | '/horarios/$practitionerId/$scheduleId/terminar'
-    | '/pacientes/$patientId/coberturas/$coverageId'
-    | '/pacientes/$patientId/coberturas/nueva'
-    | '/pacientes/$patientId/responsables/$guardianId'
-    | '/pacientes/$patientId/responsables/nuevo'
     | '/api/conversaciones/$conversationId/mensajes/$messageId'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -618,10 +574,6 @@ export interface FileRouteTypes {
     | '/whatsapp/plantillas'
     | '/horarios/$practitionerId/$scheduleId/cambiar'
     | '/horarios/$practitionerId/$scheduleId/terminar'
-    | '/pacientes/$patientId/coberturas/$coverageId'
-    | '/pacientes/$patientId/coberturas/nueva'
-    | '/pacientes/$patientId/responsables/$guardianId'
-    | '/pacientes/$patientId/responsables/nuevo'
     | '/api/conversaciones/$conversationId/mensajes/$messageId'
   id:
     | '__root__'
@@ -673,10 +625,6 @@ export interface FileRouteTypes {
     | '/_app/whatsapp/plantillas/'
     | '/_app/horarios/$practitionerId_/$scheduleId/cambiar'
     | '/_app/horarios/$practitionerId_/$scheduleId/terminar'
-    | '/_app/pacientes/$patientId_/coberturas/$coverageId'
-    | '/_app/pacientes/$patientId_/coberturas/nueva'
-    | '/_app/pacientes/$patientId_/responsables/$guardianId'
-    | '/_app/pacientes/$patientId_/responsables/nuevo'
     | '/api/conversaciones/$conversationId/mensajes/$messageId'
   fileRoutesById: FileRoutesById
 }
@@ -1028,34 +976,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppHorariosPractitionerIdScheduleIdTerminarRouteImport
       parentRoute: typeof AppRoute
     }
-    '/_app/pacientes/$patientId_/coberturas/$coverageId': {
-      id: '/_app/pacientes/$patientId_/coberturas/$coverageId'
-      path: '/pacientes/$patientId/coberturas/$coverageId'
-      fullPath: '/pacientes/$patientId/coberturas/$coverageId'
-      preLoaderRoute: typeof AppPacientesPatientIdCoberturasCoverageIdRouteImport
-      parentRoute: typeof AppRoute
-    }
-    '/_app/pacientes/$patientId_/coberturas/nueva': {
-      id: '/_app/pacientes/$patientId_/coberturas/nueva'
-      path: '/pacientes/$patientId/coberturas/nueva'
-      fullPath: '/pacientes/$patientId/coberturas/nueva'
-      preLoaderRoute: typeof AppPacientesPatientIdCoberturasNuevaRouteImport
-      parentRoute: typeof AppRoute
-    }
-    '/_app/pacientes/$patientId_/responsables/$guardianId': {
-      id: '/_app/pacientes/$patientId_/responsables/$guardianId'
-      path: '/pacientes/$patientId/responsables/$guardianId'
-      fullPath: '/pacientes/$patientId/responsables/$guardianId'
-      preLoaderRoute: typeof AppPacientesPatientIdResponsablesGuardianIdRouteImport
-      parentRoute: typeof AppRoute
-    }
-    '/_app/pacientes/$patientId_/responsables/nuevo': {
-      id: '/_app/pacientes/$patientId_/responsables/nuevo'
-      path: '/pacientes/$patientId/responsables/nuevo'
-      fullPath: '/pacientes/$patientId/responsables/nuevo'
-      preLoaderRoute: typeof AppPacientesPatientIdResponsablesNuevoRouteImport
-      parentRoute: typeof AppRoute
-    }
     '/api/conversaciones/$conversationId/mensajes/$messageId': {
       id: '/api/conversaciones/$conversationId/mensajes/$messageId'
       path: '/api/conversaciones/$conversationId/mensajes/$messageId'
@@ -1109,10 +1029,6 @@ interface AppRouteChildren {
   AppWhatsappPlantillasIndexRoute: typeof AppWhatsappPlantillasIndexRoute
   AppHorariosPractitionerIdScheduleIdCambiarRoute: typeof AppHorariosPractitionerIdScheduleIdCambiarRoute
   AppHorariosPractitionerIdScheduleIdTerminarRoute: typeof AppHorariosPractitionerIdScheduleIdTerminarRoute
-  AppPacientesPatientIdCoberturasCoverageIdRoute: typeof AppPacientesPatientIdCoberturasCoverageIdRoute
-  AppPacientesPatientIdCoberturasNuevaRoute: typeof AppPacientesPatientIdCoberturasNuevaRoute
-  AppPacientesPatientIdResponsablesGuardianIdRoute: typeof AppPacientesPatientIdResponsablesGuardianIdRoute
-  AppPacientesPatientIdResponsablesNuevoRoute: typeof AppPacientesPatientIdResponsablesNuevoRoute
 }
 
 const AppRouteChildren: AppRouteChildren = {
@@ -1164,14 +1080,6 @@ const AppRouteChildren: AppRouteChildren = {
     AppHorariosPractitionerIdScheduleIdCambiarRoute,
   AppHorariosPractitionerIdScheduleIdTerminarRoute:
     AppHorariosPractitionerIdScheduleIdTerminarRoute,
-  AppPacientesPatientIdCoberturasCoverageIdRoute:
-    AppPacientesPatientIdCoberturasCoverageIdRoute,
-  AppPacientesPatientIdCoberturasNuevaRoute:
-    AppPacientesPatientIdCoberturasNuevaRoute,
-  AppPacientesPatientIdResponsablesGuardianIdRoute:
-    AppPacientesPatientIdResponsablesGuardianIdRoute,
-  AppPacientesPatientIdResponsablesNuevoRoute:
-    AppPacientesPatientIdResponsablesNuevoRoute,
 }
 
 const AppRouteWithChildren = AppRoute._addFileChildren(AppRouteChildren)

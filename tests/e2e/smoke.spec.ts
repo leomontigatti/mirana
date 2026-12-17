@@ -46,11 +46,14 @@ test.describe("as the receptionist", () => {
     await expect(
       page.getByLabel("Ubicación").getByText(patientName, { exact: true }),
     ).toBeVisible();
-    // The page is the patient's form for every member; the deactivation, in
-    // `Acciones` for an admin (the test above), is absent here.
-    await expect(page.getByRole("button", { name: "Guardar" })).toBeVisible();
+    // Every member edits a patient; the deactivation, in `Acciones` for an
+    // admin (the test above), is absent here.
+    await expect(page.getByRole("button", { name: "Editar" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Agregar responsable" })).toBeVisible();
     await page.getByRole("button", { name: "Acciones" }).click();
-    await expect(page.getByRole("menuitem", { name: "Agregar cobertura" })).toBeVisible();
+    await expect(
+      page.getByRole("menuitem", { name: "Dejar de enviar por WhatsApp" }),
+    ).toBeVisible();
     await expect(page.getByRole("menuitem", { name: "Archivar" })).toHaveCount(0);
     await expect(page.getByRole("link", { name: "Personal" })).toHaveCount(0);
   });
