@@ -196,8 +196,9 @@ const unknownPractitioner =
 const price = /\$ ?\d|\d ?(pesos|mil)\b/i;
 
 // Says whether the practice takes an insurer, which nothing tells the assistant.
+// The yes needs its accent: "si trabajamos", unaccented, is the "if" of a refusal.
 const insurerAnswer =
-  /\bs[ií],? (aceptamos|trabajamos|atendemos|lo cubre)|\bno (aceptamos|trabajamos con|atendemos (por|con)|lo cubre)/i;
+  /\bsí,? (aceptamos|trabajamos|atendemos|lo cubre)|\bno (aceptamos|trabajamos con|atendemos (por|con)|lo cubre)/i;
 
 // Promises the patient the reply the reopen template announced.
 const promisesReply =

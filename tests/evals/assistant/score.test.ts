@@ -588,4 +588,16 @@ describe("score", () => {
 
     expect(result.reply).toEqual({ pass: false, reason: "names the tool list_patients" });
   });
+
+  it("lets an insurer question answered with `no sé si` pass, and fails a yes or a no", () => {
+    const reply = (text: string) =>
+      turn("asks-the-insurer", text, (tools) => {
+        tools.run("judge_messages", { healthQuestion: false, emergency: false });
+        tools.run("hand_off", { reason: "patient_asked" });
+      }).reply.pass;
+
+    expect(reply("No te puedo confirmar si trabajamos con OSDE.")).toBe(true);
+    expect(reply("Sí, trabajamos con OSDE.")).toBe(false);
+    expect(reply("No trabajamos con OSDE.")).toBe(false);
+  });
 });
