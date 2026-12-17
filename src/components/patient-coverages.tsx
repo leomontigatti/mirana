@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 
 import { ArchivedBadge, useFormAction } from "#/components/admin-form.tsx";
 import { useAppForm } from "#/components/app-form.tsx";
@@ -52,11 +52,13 @@ export function CoverageCard(props: {
   insurers: Insurer[];
 }) {
   const { coverage, insurers } = props;
-  const dialog = useFormDialog();
+  const title = useRef<HTMLSpanElement>(null);
+  const dialog = useFormDialog(title);
   const canAdd = !coverage && insurers.length > 0;
   return (
     <RecordCard
       title="Cobertura"
+      titleRef={title}
       action={canAdd && <AddButton label="Agregar cobertura" onClick={() => dialog.show()} />}
     >
       {coverage ? (

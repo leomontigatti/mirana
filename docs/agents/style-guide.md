@@ -323,7 +323,8 @@ here take one; a new one is a product decision, added to this list first.
   (`FormDialog`'s `question`): `Cancelar` goes back to the form as it was left.
 - **Closing drops what it holds**, by `Cancelar`, Escape or the close button, with no question
   first: it holds a few fields, and nothing else is lost. A click outside does not close it.
-- **A save or a state change closes it**, and the list reloads behind it. A refusal shows above
+- **A save or a state change closes it**, and the list reloads behind it. Focus goes back to what
+  opened it, or to its card's title when that is gone (`useFormDialog`). A refusal shows above
   the fields, or under the field it names, with focus on the first problem, as on a page.
 
 ## Forms

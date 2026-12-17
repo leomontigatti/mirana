@@ -123,7 +123,7 @@ test.describe("a form page", () => {
   });
 });
 
-test("a patient's edit keeps focus in its dialog, and gives it back to what opened it", async ({
+test("a patient's edit focuses the refused field, and closing it drops what was typed and gives focus back", async ({
   page,
 }) => {
   await visit(page, "/pacientes");
@@ -140,6 +140,45 @@ test("a patient's edit keeps focus in its dialog, and gives it back to what open
   // What was typed went with the dialog.
   await edit.click();
   await expect(dialog.getByLabel("Nombre", { exact: true })).toHaveValue(patient.firstName);
+});
+
+test("a small record's dialog gives focus back to what opened it, or to its card once that is gone", async ({
+  page,
+}) => {
+  await visit(page, "/pacientes/nuevo");
+  await page.getByLabel("Nombre", { exact: true }).fill("Foco");
+  await page.getByLabel("Apellido").fill("Devuelto");
+  await page.getByLabel("Teléfono").fill("3514000177");
+  await page.getByRole("button", { name: "Registrar paciente" }).click();
+
+  const add = page.getByRole("button", { name: "Agregar responsable" });
+  await add.click();
+  const adding = page.getByRole("dialog", { name: "Agregar responsable" });
+  await adding.getByLabel("Nombre", { exact: true }).fill("Responsable Foco");
+  await adding.getByLabel("Teléfono").fill("3514000178");
+  await adding.getByRole("checkbox", { name: "Recibe los mensajes" }).click();
+  await adding.getByRole("button", { name: "Agregar responsable" }).click();
+  await expect(adding).toHaveCount(0);
+  await expect(add).toBeFocused();
+
+  const row = page.getByRole("button", { name: /Responsable Foco/ });
+  await row.click();
+  const editing = page.getByRole("dialog");
+  const messages = editing.getByRole("checkbox", { name: "Recibe los mensajes" });
+  await expect(messages).toBeChecked();
+  await messages.click();
+  await editing.getByRole("button", { name: "Guardar" }).click();
+  await expect(editing).toHaveCount(0);
+  await expect(row).toBeFocused();
+
+  // Removed, its row cannot take the focus back.
+  await row.click();
+  await expect(messages).not.toBeChecked();
+  await editing.getByRole("button", { name: "Quitar" }).click();
+  await editing.getByRole("button", { name: "Quitar" }).click();
+  await expect(editing).toHaveCount(0);
+  await expect(row).toHaveCount(0);
+  await expect(page.getByText("Responsables", { exact: true })).toBeFocused();
 });
 
 test("the booking's quick registration focuses the first refused field", async ({ page }) => {

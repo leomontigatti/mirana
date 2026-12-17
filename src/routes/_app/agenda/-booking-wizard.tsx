@@ -91,7 +91,7 @@ export function BookingWizard(props: {
         form={booking.form}
         action={refusalAction(booking.pending, refusal, booking.clearAnswer)}
         title={bookingTitle(setup.overbooking)}
-        description={describe(setup, steps)}
+        description={describe(setup, steps, answers.values)}
         submitLabel={submitLabelOf(step, overbooking)}
         advance={advance}
         wide
@@ -161,9 +161,14 @@ function submitLabelOf(step: BookingStep, overbooking: boolean): string {
 }
 
 /** What no step asks: the patient, or the time a clicked cell fixed; otherwise where the booking's room comes from. */
-function describe(setup: BookingSetup, steps: readonly BookingStep[]): string {
-  const { from, patient, overbooking } = setup;
-  if (patient) {
+function describe(
+  setup: BookingSetup,
+  steps: readonly BookingStep[],
+  { patient }: BookingValues,
+): string {
+  const { from, overbooking } = setup;
+  // Asked again after a refusal, the step says who it is for.
+  if (patient && !steps.includes("patient")) {
     return `Para ${patient.name}. El consultorio sale del horario del profesional.`;
   }
   if (from && !steps.includes("when")) {

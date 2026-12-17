@@ -1,5 +1,5 @@
 import { useStore } from "@tanstack/react-form";
-import { useState } from "react";
+import { useRef, useState } from "react";
 
 import { useFormAction } from "#/components/admin-form.tsx";
 import { useAppForm } from "#/components/app-form.tsx";
@@ -30,6 +30,7 @@ import {
   changeMessageContact,
   deleteGuardian,
   editGuardian,
+  getGuardians,
 } from "#/server/guardians.functions.ts";
 import type { Guardian } from "#/organization/guardians.ts";
 import type { Patient } from "#/organization/patients.ts";
@@ -73,7 +74,8 @@ const relationshipOptions = guardianRelationships.map((relationship) => ({
 /** `Responsables`: one row each, opening the guardian's dialog; `+` adds one in the same dialog. */
 export function GuardiansCard(props: { patient: Patient; guardians: Guardian[] }) {
   const { patient, guardians } = props;
-  const dialog = useFormDialog();
+  const title = useRef<HTMLSpanElement>(null);
+  const dialog = useFormDialog(title);
   const [opened, setOpened] = useState<Guardian | null>(null);
   const open = (guardian: Guardian | null) => {
     setOpened(guardian);
@@ -82,6 +84,7 @@ export function GuardiansCard(props: { patient: Patient; guardians: Guardian[] }
   return (
     <RecordCard
       title="Responsables"
+      titleRef={title}
       action={<AddButton label="Agregar responsable" onClick={() => open(null)} />}
     >
       {guardians.length === 0 ? (
@@ -141,9 +144,13 @@ function guardianValues(guardian: Guardian | null) {
 }
 
 /**
- * A guardian's form and its save: their own fields, then, when
- * `Recibe los mensajes` changed, who the messages go to. One added whose second
- * step failed is edited by the next try, never added twice.
+ * A guardian's form and its save: their own fields and, when
+ * `Recibe los mensajes` changed, who the messages go to. Each is a request of
+ * its own, so the order matters: the messages leave a guardian before their
+ * phone changes, and reach one only once their phone is saved, so no reminder
+ * due in between goes to a number nobody meant. After one failed halfway, the
+ * next try edits the guardian it added, never adds them twice, and settles who
+ * the messages go to even when the box is back as it opened.
  */
 function useGuardianForm(props: {
   patientId: string;
@@ -154,6 +161,7 @@ function useGuardianForm(props: {
   const { patientId, guardian, action, dialog } = props;
   const refresh = useRefresh();
   const [addedId, setAddedId] = useState<string | null>(null);
+  const [contactTried, setContactTried] = useState(false);
   const savedId = guardian?.id ?? addedId;
 
   async function saveFields(fields: GuardianInputFields) {
@@ -169,19 +177,40 @@ function useGuardianForm(props: {
     return { ok: true as const, id: added.guardian.id };
   }
 
-  async function save(fields: GuardianInputFields, messageContact: boolean) {
-    const saved = await saveFields(fields);
-    if (!saved.ok || messageContact === (guardian?.messageContact ?? false)) {
-      return saved;
+  async function moveMessages(guardianId: string, toGuardian: boolean) {
+    setContactTried(true);
+    // Asked now, not taken from the page: someone else may have chosen another
+    // guardian since, whom unticking this one must not clear.
+    const current = await getGuardians({ data: { patientId } });
+    if (!current.ok) {
+      return current;
     }
-    const moved = await changeMessageContact({
-      data: { patientId, guardianId: messageContact ? saved.id : null },
+    const contact = current.guardians.find((one) => one.messageContact);
+    if (toGuardian === (contact?.id === guardianId)) {
+      return { ok: true as const };
+    }
+    return changeMessageContact({
+      data: { patientId, guardianId: toGuardian ? guardianId : null },
     });
-    if (!moved.ok) {
-      // The guardian is saved all the same: the page shows them behind the refusal.
+  }
+
+  async function save(fields: GuardianInputFields, messageContact: boolean) {
+    const changed = messageContact !== (guardian?.messageContact ?? false);
+    const moves = changed || contactTried;
+    if (moves && !messageContact && savedId) {
+      const moved = await moveMessages(savedId, false);
+      if (!moved.ok) {
+        return moved;
+      }
       void refresh();
     }
-    return moved;
+    const saved = await saveFields(fields);
+    if (!saved.ok || !moves || !messageContact) {
+      return saved;
+    }
+    // Saved whatever comes next: the page shows them behind it.
+    void refresh();
+    return moveMessages(saved.id, true);
   }
 
   return useAppForm({

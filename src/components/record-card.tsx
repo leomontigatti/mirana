@@ -1,5 +1,5 @@
 import { ChevronRightIcon, PlusIcon } from "lucide-react";
-import type { ReactNode } from "react";
+import type { ReactNode, RefObject } from "react";
 
 import { Button } from "#/components/ui/button.tsx";
 import { Card, CardAction, CardContent, CardHeader, CardTitle } from "#/components/ui/card.tsx";
@@ -15,11 +15,21 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "#/components/ui/tooltip
 // The cards of a record's read view, and the rows of the small records in them.
 
 /** A part of the record, named by its title, with its one action at the title's right. */
-export function RecordCard(props: { title: string; action?: ReactNode; children: ReactNode }) {
+export function RecordCard(props: {
+  title: string;
+  /** Takes the focus when a dialog's save takes away what opened it. */
+  titleRef?: RefObject<HTMLSpanElement | null>;
+  action?: ReactNode;
+  children: ReactNode;
+}) {
   return (
     <Card>
       <CardHeader>
-        <CardTitle>{props.title}</CardTitle>
+        <CardTitle>
+          <span ref={props.titleRef} tabIndex={-1} className="outline-none">
+            {props.title}
+          </span>
+        </CardTitle>
         {props.action && <CardAction>{props.action}</CardAction>}
       </CardHeader>
       <CardContent>{props.children}</CardContent>

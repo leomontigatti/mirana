@@ -4,6 +4,7 @@ import {
   cancellationText,
   decideStatusChange,
   decideUndo,
+  nextAppointment,
   statusActionsFor,
 } from "#/lib/appointment-statuses.ts";
 import type { StatusActor } from "#/lib/appointment-statuses.ts";
@@ -170,5 +171,22 @@ describe("cancellation text", () => {
     expect(cancellationText({ cancelledBy: "patient", cancellationReason: "Viaja" })).toBe(
       "Canceló: El paciente (Viaja)",
     );
+  });
+});
+
+describe("the next appointment", () => {
+  const upcoming = (...statuses: AppointmentStatus[]) =>
+    statuses.map((status, index) => ({ id: index, status }));
+
+  it("skips one already attended or missed, whose time has not ended yet", () => {
+    expect(nextAppointment(upcoming("noShow", "attended", "booked", "confirmed"))?.id).toBe(2);
+  });
+
+  it("keeps the one whose patient is in the waiting room", () => {
+    expect(nextAppointment(upcoming("checkedIn", "booked"))?.id).toBe(0);
+  });
+
+  it("is none when every one left is over", () => {
+    expect(nextAppointment(upcoming("attended"))).toBeNull();
   });
 });

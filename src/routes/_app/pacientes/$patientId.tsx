@@ -18,6 +18,7 @@ import { GuardiansCard, MinorPrompt } from "#/components/patient-guardians.tsx";
 import { patientRefusalMessages } from "#/components/patient-save.ts";
 import { patientSearchQueries } from "#/components/patient-search.ts";
 import { Badge } from "#/components/ui/badge.tsx";
+import { nextAppointment } from "#/lib/appointment-statuses.ts";
 import { patientBadges, patientName } from "#/lib/patients.ts";
 import { getPatientAppointments } from "#/server/appointments.functions.ts";
 import { getCoverages } from "#/server/coverages.functions.ts";
@@ -55,7 +56,9 @@ export const Route = createFileRoute("/_app/pacientes/$patientId")({
       getPatientAppointments({ data }),
       getInsurers({ data: { includeInactive: false } }),
     ]);
-    return { details, coverages, guardians, history, appointments, insurers };
+    // When it was read, which says how far the next appointment is.
+    const readAt = new Date();
+    return { details, coverages, guardians, history, appointments, insurers, readAt };
   },
   head: ({ loaderData }) => ({
     meta: [
@@ -123,8 +126,9 @@ const noAppointments = { upcoming: [], past: [] };
 
 /** What the loader read of the patient, a refused read as none. */
 function usePatientLists() {
-  const { coverages, guardians, insurers, appointments, history } = Route.useLoaderData();
+  const { coverages, guardians, insurers, appointments, history, readAt } = Route.useLoaderData();
   return {
+    readAt,
     coverages: coverages.ok ? coverages.coverages : [],
     guardians: guardians.ok ? guardians.guardians : [],
     insurers: insurers.ok ? insurers.insurers : [],
@@ -134,27 +138,28 @@ function usePatientLists() {
 }
 
 /**
- * On a phone one column, the activity last; from `lg` two, each stacking its
- * own cards, so neither leaves a gap for the other's height: the next
- * appointment and the activity, and the patient's data, coverage and guardians.
+ * On a phone one column, in the order it is read: the next appointment, the
+ * patient's data, coverage and guardians, and the activity. From `lg` two, the
+ * data beside the other two, whose second row takes what height is left, so
+ * neither column leaves a gap for the other's.
  */
 function PatientCards({ patient }: { patient: Patient }) {
-  const { coverages, guardians, insurers, appointments, history } = usePatientLists();
+  const { coverages, guardians, insurers, appointments, history, readAt } = usePatientLists();
   return (
-    <div className="flex flex-col gap-4 lg:grid lg:grid-cols-3 lg:items-start">
-      <div className="contents lg:col-span-2 lg:flex lg:flex-col lg:gap-4">
-        <NextAppointment appointment={appointments.upcoming[0] ?? null} />
-        <div className="order-last lg:order-none">
-          <ActivityCard appointments={appointments} history={history} />
-        </div>
+    <div className="flex flex-col gap-4 lg:grid lg:grid-cols-3 lg:grid-rows-rest lg:items-start">
+      <div className="lg:col-span-2">
+        <NextAppointment appointment={nextAppointment(appointments.upcoming)} now={readAt} />
       </div>
-      <div className="flex flex-col gap-4">
+      <div className="flex flex-col gap-4 lg:col-start-3 lg:row-span-2 lg:row-start-1">
         <PatientData
           patient={patient}
           toGuardian={guardians.some((guardian) => guardian.messageContact)}
         />
         <CoverageCard patientId={patient.id} coverage={coverages[0] ?? null} insurers={insurers} />
         <GuardiansCard patient={patient} guardians={guardians} />
+      </div>
+      <div className="lg:col-span-2">
+        <ActivityCard appointments={appointments} history={history} />
       </div>
     </div>
   );

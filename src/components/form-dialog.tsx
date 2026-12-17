@@ -1,5 +1,5 @@
 import { useId, useRef, useState } from "react";
-import type { FormEvent, ReactNode } from "react";
+import type { FormEvent, ReactNode, RefObject } from "react";
 
 import { ErrorAlert } from "#/components/admin-form.tsx";
 import { FormGrid } from "#/components/app-form.tsx";
@@ -66,11 +66,14 @@ export function refusalAction(
 /**
  * Whether the dialog is open and what its last submit refused before calling
  * the server; `showProblems` is the form's `onSubmit`'s, like a form page's.
+ * Closed, the focus goes back to what opened it, or to `fallback` when the save
+ * took that away, such as the row of a record it removed.
  */
-export function useFormDialog() {
+export function useFormDialog(fallback?: RefObject<HTMLElement | null>) {
   // `mounted` outlasts `open` by the closing animation, so the focus goes back
   // to what opened it; `opening` keys a form that starts over on each one.
   const [shown, setShown] = useState({ open: false, mounted: false, opening: 0 });
+  const opener = useRef<Element | null>(null);
   const [problems, setProblems] = useState<FieldProblem[]>([]);
   const [problemsShown, setProblemsShown] = useState(0);
   return {
@@ -79,6 +82,7 @@ export function useFormDialog() {
     problemsShown,
     // Each opening starts without the last one's refusals, however that one closed.
     show() {
+      opener.current = document.activeElement;
       setProblems([]);
       setShown(({ opening }) => ({ open: true, mounted: true, opening: opening + 1 }));
     },
@@ -93,6 +97,8 @@ export function useFormDialog() {
       setProblemsShown((shown) => shown + 1);
     },
     clearProblems: () => setProblems([]),
+    /** The dialog's `finalFocus`: `true` is what opened it. */
+    finalFocus: () => opener.current?.isConnected || (fallback?.current ?? true),
   };
 }
 
@@ -177,7 +183,10 @@ export function FormDialog(props: {
       onOpenChangeComplete={(open) => !open && !dialog.open && closed()}
       disablePointerDismissal
     >
-      <DialogContent className={cn(props.wide && "max-h-dvh overflow-y-auto sm:max-w-2xl")}>
+      <DialogContent
+        finalFocus={dialog.finalFocus}
+        className={cn(props.wide && "max-h-dvh overflow-y-auto sm:max-w-2xl")}
+      >
         {/* Closing, it drops what it held: nothing in it can be pressed as it fades. */}
         <div className="contents" inert={!dialog.open}>
           {question && <QuestionContent question={question} pending={action.pending} />}

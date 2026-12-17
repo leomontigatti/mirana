@@ -18,7 +18,13 @@ import {
 import { appointmentStatusLabels, cancellationText } from "#/lib/appointment-statuses.ts";
 import type { AppointmentStatus } from "#/lib/appointments.ts";
 import { assistantUserId } from "#/lib/audit-fields.ts";
-import { formatDateTime, formatShortDay, formatTime, practiceTimeZone } from "#/lib/dates.ts";
+import {
+  formatDate,
+  formatDateTime,
+  formatTime,
+  formatWeekday,
+  practiceTimeZone,
+} from "#/lib/dates.ts";
 import { historyChanges, historyTitle } from "#/lib/patients.ts";
 import type { PatientAppointment } from "#/organization/appointments.ts";
 import type { HistoryEntry } from "#/organization/patient-history.ts";
@@ -99,25 +105,29 @@ function AppointmentTimeline({ upcoming, past }: Appointments) {
  */
 const statusVariants: Record<
   AppointmentStatus,
-  "info" | "success" | "warning" | "destructive" | "secondary" | "outline"
+  "info" | "success" | "warning" | "destructive" | "secondary"
 > = {
   booked: "info",
   confirmed: "success",
   checkedIn: "warning",
   attended: "secondary",
   noShow: "destructive",
-  cancelled: "outline",
+  cancelled: "secondary",
 };
 
-/** `Mar 16/12 · 09:30`. */
+/** `Martes 16/12/2026 · 09:30`: the year too, as the list goes back through them. */
 function shortWhen(instant: Date) {
-  const day = formatShortDay(instant, practiceTimeZone);
-  return `${day.charAt(0).toUpperCase()}${day.slice(1)} · ${formatTime(instant, practiceTimeZone)}`;
+  const day = `${formatWeekday(instant, practiceTimeZone)} ${formatDate(instant, practiceTimeZone)}`;
+  return `${day} · ${formatTime(instant, practiceTimeZone)}`;
 }
 
 /** An appointment: what and with whom; when, where and why it was cancelled; its status. */
 function AppointmentRow({ appointment }: { appointment: PatientAppointment }) {
-  const where = [shortWhen(appointment.start), appointment.roomName, cancellationText(appointment)];
+  const details = [
+    shortWhen(appointment.start),
+    appointment.roomName,
+    cancellationText(appointment),
+  ];
   return (
     <li className="group/row relative flex gap-3 pb-4 last:pb-0">
       <span
@@ -144,7 +154,7 @@ function AppointmentRow({ appointment }: { appointment: PatientAppointment }) {
             </Badge>
           </div>
         </div>
-        <p className="text-muted-foreground">{where.filter(Boolean).join(" · ")}</p>
+        <p className="text-muted-foreground">{details.filter(Boolean).join(" · ")}</p>
       </div>
     </li>
   );

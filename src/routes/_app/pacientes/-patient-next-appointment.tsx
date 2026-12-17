@@ -1,7 +1,8 @@
 import { tz } from "@date-fns/tz";
 import { CalendarClockIcon, CalendarPlusIcon } from "lucide-react";
 import { differenceInCalendarDays } from "date-fns";
-import { useState } from "react";
+import { useRef, useState } from "react";
+import type { RefObject } from "react";
 
 import { useFormDialog } from "#/components/form-dialog.tsx";
 import { Badge } from "#/components/ui/badge.tsx";
@@ -37,23 +38,28 @@ function howFar(start: Date, now: Date): string {
 }
 
 /** The next appointment, large, with its two most used changes, each in a dialog. */
-export function NextAppointment({ appointment }: { appointment: PatientAppointment | null }) {
-  // Read once: how far the appointment is does not need to tick.
-  const [now] = useState(() => new Date());
+export function NextAppointment(props: { appointment: PatientAppointment | null; now: Date }) {
+  const { appointment, now } = props;
+  const heading = useRef<HTMLHeadingElement>(null);
   return (
     <Card>
       <CardContent className="flex flex-col gap-3">
         <div className="flex flex-wrap items-start justify-between gap-2">
-          <h2 className="text-muted-foreground text-xs font-medium uppercase">
+          <h2
+            ref={heading}
+            tabIndex={-1}
+            className="text-muted-foreground text-xs font-medium uppercase outline-none"
+          >
             Próximo turno{appointment && ` · ${howFar(appointment.start, now)}`}
           </h2>
           {appointment && <AppointmentBadges appointment={appointment} />}
         </div>
         {appointment ? (
-          <AppointmentSummary key={appointment.id} appointment={appointment} />
+          <AppointmentSummary appointment={appointment} />
         ) : (
           <p className="text-muted-foreground text-sm">No tiene turnos próximos.</p>
         )}
+        <AppointmentChanges appointment={appointment} heading={heading} />
       </CardContent>
     </Card>
   );
@@ -82,9 +88,6 @@ function AppointmentSummary({ appointment }: { appointment: PatientAppointment }
           {appointment.roomName}
         </p>
       </div>
-      {changeableStatuses.includes(appointment.status) && (
-        <AppointmentChanges appointmentId={appointment.id} />
-      )}
     </>
   );
 }
@@ -92,25 +95,63 @@ function AppointmentSummary({ appointment }: { appointment: PatientAppointment }
 /** What still can be moved or cancelled: past these, the patient is already in. */
 const changeableStatuses: PatientAppointment["status"][] = ["booked", "confirmed"];
 
-function AppointmentChanges({ appointmentId }: { appointmentId: string }) {
-  const reschedule = useFormDialog();
-  const cancel = useFormDialog();
+/**
+ * `Cancelar turno` and `Reprogramar`, and their dialogs, which outlive the
+ * buttons: a change can leave another appointment as the next, or none, while
+ * its dialog still closes. The focus then goes to the card's heading.
+ */
+function AppointmentChanges(props: {
+  appointment: PatientAppointment | null;
+  heading: RefObject<HTMLHeadingElement | null>;
+}) {
+  const { appointment, heading } = props;
+  const reschedule = useFormDialog(heading);
+  const cancel = useFormDialog(heading);
   const refresh = useRefresh();
-  const common = { appointmentId, onDone: () => void refresh() };
+  // The one a dialog opened on, not the one that is next by the time it closes.
+  const [openedId, setOpenedId] = useState("");
+  const changeable = appointment !== null && changeableStatuses.includes(appointment.status);
+
+  // The dialog can close, and give the focus to its button, before the page
+  // reads the change that takes the button away.
+  const handOver = (buttons: HTMLDivElement | null) => () => {
+    if (buttons?.contains(document.activeElement)) {
+      queueMicrotask(() => {
+        if (!buttons.isConnected) {
+          heading.current?.focus();
+        }
+      });
+    }
+  };
+
+  const open = (dialog: typeof cancel) => {
+    if (appointment) {
+      setOpenedId(appointment.id);
+      dialog.show();
+    }
+  };
+  const common = {
+    appointmentId: openedId,
+    onDone: () => void refresh(),
+  };
   return (
-    <div className="flex flex-wrap justify-end gap-2">
-      <Button variant="destructive" onClick={() => cancel.show()}>
-        Cancelar turno
-      </Button>
-      <Button variant="outline" onClick={() => reschedule.show()}>
-        <CalendarClockIcon data-icon="inline-start" aria-hidden />
-        Reprogramar
-      </Button>
+    <>
+      {changeable && (
+        <div ref={handOver} className="flex flex-wrap justify-end gap-2">
+          <Button variant="destructive" onClick={() => open(cancel)}>
+            Cancelar turno
+          </Button>
+          <Button variant="outline" onClick={() => open(reschedule)}>
+            <CalendarClockIcon data-icon="inline-start" aria-hidden />
+            Reprogramar
+          </Button>
+        </div>
+      )}
       {reschedule.mounted && (
         <RescheduleDialog key={reschedule.opening} {...common} dialog={reschedule} />
       )}
       {cancel.mounted && <CancelDialog key={cancel.opening} {...common} dialog={cancel} />}
-    </div>
+    </>
   );
 }
 
