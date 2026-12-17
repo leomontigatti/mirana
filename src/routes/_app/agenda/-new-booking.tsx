@@ -26,8 +26,16 @@ export function NewBookingDialog(props: {
   onBooked: () => void;
 }) {
   const { viewer } = useRouteContext({ from: "/_app" });
+  // Read anew on each opening, and not kept: the booking asks by the list it
+  // opens with, which must not miss who was added or archived since the last one.
   const { data, isError } = useQuery({
-    queryKey: ["availabilityPractitioners", viewer.organizationId, viewer.userId],
+    queryKey: [
+      "availabilityPractitioners",
+      viewer.organizationId,
+      viewer.userId,
+      props.dialog.opening,
+    ],
+    gcTime: 0,
     queryFn: () => getAvailabilityPractitioners(),
   });
   if (!data && !isError) {

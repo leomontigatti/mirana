@@ -158,10 +158,6 @@ export function FormDialog(props: {
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    // Closing: what it held is dropped, even if its submit is pressed as it fades.
-    if (!dialog.open) {
-      return;
-    }
     dialog.clearProblems();
     action.setError(null);
     if (props.advance?.()) {
@@ -178,41 +174,44 @@ export function FormDialog(props: {
       disablePointerDismissal
     >
       <DialogContent className={cn(props.wide && "max-h-dvh overflow-y-auto sm:max-w-2xl")}>
-        {question && <QuestionContent question={question} pending={action.pending} />}
-        {/* Hidden, not unmounted, while a question is asked: what was typed stays. */}
-        <form
-          ref={content}
-          method="post"
-          noValidate
-          onSubmit={submit}
-          className={question ? "hidden" : "contents"}
-        >
-          <DialogHeader>
-            <DialogTitle>
-              <span className="flex flex-wrap items-center gap-2">{props.title}</span>
-            </DialogTitle>
-            <DialogDescription>{props.description}</DialogDescription>
-          </DialogHeader>
-          {general && (
-            <div ref={alert} tabIndex={-1} className="outline-none">
-              <ErrorAlert message={general.message} />
-            </div>
-          )}
-          <FieldIdPrefixContext.Provider value={`${idPrefix}-`}>
-            <FormProblemsContext.Provider value={problems}>
-              <FormGrid disabled={action.pending} pairs={props.wide}>
-                {props.children}
-              </FormGrid>
-            </FormProblemsContext.Provider>
-          </FieldIdPrefixContext.Provider>
-          <FormFooter
-            aside={props.aside}
-            pending={action.pending}
-            submitLabel={props.submitLabel}
-            closeLabel={props.closeLabel}
-            onCancel={close}
-          />
-        </form>
+        {/* Closing, it drops what it held: nothing in it can be pressed as it fades. */}
+        <div className="contents" inert={!dialog.open}>
+          {question && <QuestionContent question={question} pending={action.pending} />}
+          {/* Hidden, not unmounted, while a question is asked: what was typed stays. */}
+          <form
+            ref={content}
+            method="post"
+            noValidate
+            onSubmit={submit}
+            className={question ? "hidden" : "contents"}
+          >
+            <DialogHeader>
+              <DialogTitle>
+                <span className="flex flex-wrap items-center gap-2">{props.title}</span>
+              </DialogTitle>
+              <DialogDescription>{props.description}</DialogDescription>
+            </DialogHeader>
+            {general && (
+              <div ref={alert} tabIndex={-1} className="outline-none">
+                <ErrorAlert message={general.message} />
+              </div>
+            )}
+            <FieldIdPrefixContext.Provider value={`${idPrefix}-`}>
+              <FormProblemsContext.Provider value={problems}>
+                <FormGrid disabled={action.pending} pairs={props.wide}>
+                  {props.children}
+                </FormGrid>
+              </FormProblemsContext.Provider>
+            </FieldIdPrefixContext.Provider>
+            <FormFooter
+              aside={props.aside}
+              pending={action.pending}
+              submitLabel={props.submitLabel}
+              closeLabel={props.closeLabel}
+              onCancel={close}
+            />
+          </form>
+        </div>
       </DialogContent>
     </Dialog>
   );

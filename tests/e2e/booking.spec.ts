@@ -145,3 +145,46 @@ test("moves an appointment a time off left outside working time", async ({ page,
   await expect(appointmentCard(page, "10:00", patient)).toBeVisible();
   await expect(freeCell(page, moveTo, "10:00")).toHaveCount(0);
 });
+
+test("drops a warning's confirmation pressed while the booking closes", async ({ page }) => {
+  const date = nextWeek(1);
+  const patient = "Fabio Cerrado";
+  await openBooking(page, date, "14:00");
+  await registerFromPicker(page, "Fabio", "Cerrado", "3514000501");
+  await selectMedicalService(page);
+  await page.getByRole("button", { name: "Dar turno" }).click();
+  await expect(appointmentCard(page, "14:00", patient)).toBeVisible();
+
+  await openBooking(page, date, "15:00");
+  await fillBooking(page, patient);
+  await page.getByRole("button", { name: "Dar turno" }).click();
+  const confirm = page.getByRole("button", { name: "Dar turno igual" });
+  await expect(confirm).toBeVisible();
+  const box = (await confirm.boundingBox())!;
+  // The closing animation, long enough to press the button in it.
+  await page.addStyleTag({
+    content: "[data-slot=dialog-content][data-closed] { animation-duration: 2s !important; }",
+  });
+  await page.keyboard.press("Escape");
+  await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+
+  await visit(page, `/agenda?fecha=${date}`);
+  await expect(appointmentCard(page, "14:00", patient)).toBeVisible();
+  await expect(freeCell(page, date, "15:00")).toBeVisible();
+});
+
+test("reads the practitioners again on each opening, never the last one's", async ({ page }) => {
+  const date = nextWeek(1);
+  await openBooking(page, date, "11:00");
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+
+  await page.route("**/_serverFn/**", (route) => route.abort());
+  await freeCell(page, date, "11:00").click();
+  // The read is tried a few times before it gives up.
+  await expect(page.getByText("No pudimos cargar los profesionales.")).toBeVisible({
+    timeout: 20_000,
+  });
+  await expect(page.getByRole("combobox", { name: "Paciente" })).toHaveCount(0);
+});
