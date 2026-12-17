@@ -100,8 +100,8 @@ async function attemptTurn(
     agentLoopStrategy: maxIterations(8),
     toolExecution: "sequential",
     middleware: [meter],
-    // As the app runs the turn (`src/organization/assistant-model.ts`). Warmer
-    // than production's: the cases share one clock, so one system prompt (README).
+    // As the app runs the turn (`src/organization/assistant-model.ts`). The cases
+    // share one clock, so they can share a cached system prompt (README).
     ...(candidate.provider === "anthropic" && { promptCache: "short" as const }),
     modelOptions: modelOptions(candidate),
     ...(candidate.reasoning && { reasoning: { level: candidate.reasoning } }),
