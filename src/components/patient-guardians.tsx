@@ -143,6 +143,9 @@ function guardianValues(guardian: Guardian | null) {
   };
 }
 
+const receives = (guardians: Guardian[], guardianId: string) =>
+  guardians.some((one) => one.id === guardianId && one.messageContact);
+
 /**
  * A guardian's form and its save: their own fields and, when
  * `Recibe los mensajes` changed, who the messages go to. Each is a request of
@@ -182,15 +185,17 @@ function useGuardianForm(props: {
     // Asked now, not taken from the page: someone else may have chosen another
     // guardian since, whom unticking this one must not clear.
     const current = await getGuardians({ data: { patientId } });
-    if (!current.ok) {
+    if (!current.ok || receives(current.guardians, guardianId) === toGuardian) {
       return current;
     }
-    const contact = current.guardians.find((one) => one.messageContact);
-    if (toGuardian === (contact?.id === guardianId)) {
-      return { ok: true as const };
-    }
-    return changeMessageContact({
-      data: { patientId, guardianId: toGuardian ? guardianId : null },
+    const change = { patientId, guardianId: toGuardian ? guardianId : null };
+    return changeMessageContact({ data: change }).catch(async (error: unknown) => {
+      // Its answer may be all that was lost: then it is saved, and the page reads it again.
+      const now = await getGuardians({ data: { patientId } });
+      if (now.ok && receives(now.guardians, guardianId) === toGuardian) {
+        return now;
+      }
+      throw error;
     });
   }
 

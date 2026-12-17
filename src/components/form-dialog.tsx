@@ -97,9 +97,17 @@ export function useFormDialog(fallback?: RefObject<HTMLElement | null>) {
       setProblemsShown((shown) => shown + 1);
     },
     clearProblems: () => setProblems([]),
-    /** The dialog's `finalFocus`: `true` is what opened it. */
-    finalFocus: () => opener.current?.isConnected || (fallback?.current ?? true),
+    /**
+     * The dialog's `finalFocus`, only with a `fallback`: Base UI lets a function
+     * take the focus even from a dialog opened over this one meanwhile.
+     */
+    finalFocus: fallback && (() => (stillThere(opener.current) ? true : fallback.current)),
   };
+}
+
+/** Whether what opened a dialog can take the focus back; Safari leaves a clicked button's on the page. */
+function stillThere(opener: Element | null): boolean {
+  return opener !== null && opener.isConnected && opener !== document.body;
 }
 
 export type FormDialogControl = ReturnType<typeof useFormDialog>;

@@ -137,7 +137,9 @@ function AppointmentChanges(props: {
   return (
     <>
       {changeable && (
-        <div ref={handOver} className="flex flex-wrap justify-end gap-2">
+        // Keyed: another appointment's buttons are new ones, so a button pressed
+        // for one never keeps the focus while it comes to mean the next.
+        <div key={appointment.id} ref={handOver} className="flex flex-wrap justify-end gap-2">
           <Button variant="destructive" onClick={() => open(cancel)}>
             Cancelar turno
           </Button>

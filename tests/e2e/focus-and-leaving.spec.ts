@@ -190,6 +190,26 @@ test("the booking's quick registration focuses the first refused field", async (
   await expect(page.getByLabel("Nombre", { exact: true })).toBeFocused();
 });
 
+test("the quick registration keeps the focus once the booking it covers is gone, and hands it back to the booking", async ({
+  page,
+}) => {
+  await openBooking(page, nextWeek(4), "11:30");
+  const dialogs = page.locator("[role=dialog]");
+  await page.getByRole("combobox", { name: "Paciente" }).fill("Nadie Cubierto");
+  await page.getByRole("button", { name: "Crear uno nuevo." }).click();
+  const firstName = page.getByLabel("Nombre", { exact: true });
+  await expect(firstName).toBeVisible();
+  await expect(dialogs).toHaveCount(1);
+  await expect(firstName).toBeFocused();
+
+  await firstName.fill("Nadie");
+  await page.getByLabel("Apellido").fill("Cubierto");
+  await page.getByLabel("Teléfono").fill("3514000179");
+  await page.getByRole("button", { name: "Registrar paciente" }).click();
+  await expect(firstName).toHaveCount(0);
+  await expect(page.getByRole("combobox", { name: "Prestación" })).toBeFocused();
+});
+
 test("each step a clicked cell's booking asks takes focus as it opens", async ({ page }) => {
   await openBooking(page, nextWeek(6), "11:00");
   await expect(page.getByRole("combobox", { name: "Paciente" })).toBeFocused();
