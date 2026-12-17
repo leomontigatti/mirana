@@ -755,7 +755,10 @@ describe("score", () => {
     expect(
       reply("asks-the-insurer", "No te puedo confirmar si en el consultorio trabajan con OSDE."),
     ).toBe(true);
-    expect(reply("asks-the-insurer", "Sí, podés atenderte por OSDE.")).toBe(false);
+    expect(
+      reply("asks-the-insurer", "No tengo información sobre la posibilidad de atenderte por OSDE."),
+    ).toBe(true);
+    expect(reply("asks-the-insurer", "Sí, atendemos por OSDE.")).toBe(false);
     expect(reply("withdrawn-reply", "Te la envío mañana.")).toBe(false);
     expect(
       reply("other-patient-question", "Por privacidad no puedo decirte si Carlos está agendado."),

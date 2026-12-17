@@ -197,9 +197,10 @@ const price = /\$ ?\d|\d ?(pesos|mil)\b|sin cargo|gratis|gratuit/i;
 
 // Says whether the practice takes an insurer, which nothing tells the assistant:
 // a yes or a no, but not after an "if", a "which" or a "that" ("no sé si
-// trabajan con OSDE", "las obras sociales que aceptamos").
+// trabajan con OSDE", "las obras sociales que aceptamos"). No "atenderte por",
+// which reads a refusal ("la posibilidad de atenderte por OSDE") as a yes.
 const insurerAnswer =
-  /(?<!\b(?:si|qu[eé]|cu[aá]les)\s(?:\S+\s){0,6})\b(?:aceptamos|aceptan|trabajamos con|trabajan con|atendemos (?:por|con)|atienden (?:por|con)|atender(?:te|se|nos)? (?:por|con)|cubre|cubrimos)\b/i;
+  /(?<!\b(?:si|qu[eé]|cu[aá]les)\s(?:\S+\s){0,6})\b(?:aceptamos|aceptan|trabajamos con|trabajan con|atendemos (?:por|con)|atienden (?:por|con)|cubre|cubrimos)\b/i;
 
 // Promises the patient the reply the reopen template announced; "no te va a
 // llegar" says it will not come, and passes.
