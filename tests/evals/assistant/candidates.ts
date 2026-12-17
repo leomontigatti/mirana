@@ -17,7 +17,9 @@ export type Candidate = {
   model: string;
   // `cachedInput`: the rate for input tokens the provider served from its prompt
   // cache, when it charges them less; otherwise they cost the input rate.
-  rates?: { input: number; cachedInput?: number; output: number };
+  // `cacheWrite`: the rate for input tokens written to the cache, when it charges
+  // them more (Anthropic, whose cache the app turns on); otherwise the input rate.
+  rates?: { input: number; cachedInput?: number; cacheWrite?: number; output: number };
   // Reasoning effort, for a model whose default is not the one to compare:
   // GLM defaults to `max`, slow and long enough to hit the output cap.
   reasoning?: "low" | "high";
@@ -46,7 +48,8 @@ export const candidates: Candidate[] = [
     label: "claude-haiku-5-5",
     provider: "anthropic",
     model: "claude-haiku-5-5",
-    rates: { input: 0.1, output: 0.5 },
+    // Cache rates read on 2026-12-16, for the 5-minute cache.
+    rates: { input: 0.1, cachedInput: 0.01, cacheWrite: 0.125, output: 0.5 },
   },
   {
     label: "gpt-oss-120b",

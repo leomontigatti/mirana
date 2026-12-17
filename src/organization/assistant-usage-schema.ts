@@ -23,7 +23,12 @@ export const modelUsage = sqliteTable(
     model: text("model").notNull(),
     purpose: text("purpose", { enum: modelRunPurposes }).notNull(),
     sandbox: flag("sandbox").notNull(),
+    /** Every input token, the cached ones below included. */
     inputTokens: integer("input_tokens").notNull(),
+    /** The part of the input read from the prompt cache, which the provider prices apart. */
+    cacheReadTokens: integer("cache_read_tokens").notNull().default(0),
+    /** The part of the input written to the prompt cache, which the provider prices apart. */
+    cacheWriteTokens: integer("cache_write_tokens").notNull().default(0),
     outputTokens: integer("output_tokens").notNull(),
     createdAt: timestamps.createdAt,
   },

@@ -34,6 +34,7 @@ export class AssistantProvider implements ApiProvider {
           score: score(evaluationCase, turn),
           finishReason: turn.finishReason,
           cachedInput: turn.usage.cachedInput,
+          cacheWrite: turn.usage.cacheWrite,
         }),
         latencyMs: turn.latencyMs,
         tokenUsage: {

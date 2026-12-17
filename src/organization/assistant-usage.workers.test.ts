@@ -12,6 +12,7 @@ import {
   scriptedModel,
   setUpBookingWorld,
 } from "#/organization/organization.test-support.ts";
+import type { ScriptedTurn } from "#/organization/organization.test-support.ts";
 
 // What the assistant uses, per organization (docs/domain/assistant.md § Costs):
 // each model run of a turn, the clinical check's included, records its tokens
@@ -38,12 +39,17 @@ const notClinical = { healthQuestion: false, emergency: false };
 
 let world: Awaited<ReturnType<typeof setUpBookingWorld>>;
 
+type Tokens = Parameters<ScriptedTurn["uses"]>[0];
+
 /** A turn of two model calls, a tool lookup and the reply, with the tokens each used. */
-function twoCallTurn() {
+function twoCallTurn(
+  first: Tokens = { inputTokens: 1_200, outputTokens: 40 },
+  second: Tokens = { inputTokens: 1_300, outputTokens: 60 },
+) {
   scriptedModel.script((turn) => {
-    turn.uses({ inputTokens: 1_200, outputTokens: 40 });
+    turn.uses(first);
     turn.call("judge_messages", notClinical);
-    turn.uses({ inputTokens: 1_300, outputTokens: 60 });
+    turn.uses(second);
     return "Hola Martina, tu turno es el lunes a las 09:00.";
   });
 }
@@ -80,6 +86,8 @@ function turnRun(day: string, inputTokens: number, outputTokens: number) {
     sandbox: false,
     inputTokens,
     outputTokens,
+    cacheReadTokens: 0,
+    cacheWriteTokens: 0,
   };
 }
 
@@ -113,6 +121,20 @@ describe("the assistant's usage", () => {
     expect(fakeMeta.textsSent()).toEqual([]);
     expect(await recordedModelUsage(world.organization)).toEqual([
       turnRun("2098-12-10", 1_200, 40),
+    ]);
+  });
+
+  it("records the input a call read from the prompt cache, and wrote to it, apart from the rest", async () => {
+    twoCallTurn(
+      { inputTokens: 1_200, outputTokens: 40, cacheWriteTokens: 1_100 },
+      { inputTokens: 1_300, outputTokens: 60, cacheReadTokens: 1_100 },
+    );
+    await patientWrites(world.organization, "cuándo es mi turno?", martinaPhone);
+    await afterTheWait(world.organization);
+
+    expect(await recordedModelUsage(world.organization)).toEqual([
+      { ...turnRun("2098-12-10", 1_200, 40), cacheWriteTokens: 1_100 },
+      { ...turnRun("2098-12-10", 1_300, 60), cacheReadTokens: 1_100 },
     ]);
   });
 
