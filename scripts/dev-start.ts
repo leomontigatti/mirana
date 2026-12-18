@@ -135,13 +135,13 @@ async function main() {
     // when a stalled startup also stalls its shutdown.
     const group = -child.pid;
     signalGroup(group, "SIGTERM");
-    await waitForServer({
+    const stopped = await waitForServer({
       answers: async () => !signalGroup(group, 0),
       exited: () => false,
       timeoutMs: KILL_GRACE_MS,
       intervalMs: 100,
     });
-    signalGroup(group, "SIGKILL");
+    if (stopped === "timeout") signalGroup(group, "SIGKILL");
   }
   console.error(
     outcome === "exited"
