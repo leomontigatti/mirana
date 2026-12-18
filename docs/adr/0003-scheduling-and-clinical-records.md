@@ -35,6 +35,10 @@ time, so where the rules below check room capacity when a schedule is saved, the
 checks that no other practitioner holds the room then, by a schedule or a future
 appointment there.
 
+Amended 2026-12-18 ([ADR-0022](./0022-a-patient-is-seen-by-their-editors.md)): a
+record is no longer readable by every practitioner who keeps records, as the
+clinical-records section below says.
+
 Names follow FHIR where one fits (Location, Practitioner, PractitionerRole,
 Schedule, Slot, Appointment, Encounter, Patient) without running a FHIR server.
 
@@ -68,9 +72,9 @@ which superseded this section's append-only notes and application-level encrypti
 on 2026-10-28.
 
 - Whether a practitioner keeps clinical records is a setting on the practitioner.
-  Every practitioner who keeps them can read every patient's record in the
-  organization. Ley 26.529 makes the institution the custodian, and access is
-  audited rather than narrowed per treating practitioner.
+  Who reads a patient's record is the patient's editors and the admins
+  ([ADR-0022](./0022-a-patient-is-seen-by-their-editors.md)); Ley 26.529 makes the
+  institution the custodian, and every read is audited.
 - Every read and write of clinical data is written to an append-only audit log
   in the same transaction. The app role cannot `UPDATE` or `DELETE` it.
 - Receptionists cannot read clinical notes, and RLS enforces that too.

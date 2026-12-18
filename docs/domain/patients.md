@@ -2,11 +2,37 @@
 
 ## One registry
 
-The organization keeps one patient registry, shared by every practitioner and
-receptionist. Reception, admins and practitioners all edit a patient's details;
-only an admin deactivates a patient. Every change to a patient's details goes to
-the audit log with who, when, and the values before and after, so a patient can
-learn who changed their data (Ley 25.326).
+The organization keeps one patient registry. A patient belongs to the
+organization, not to a practitioner, and is seen in full by their editors and the
+admins ([access.md](./access.md)); only an admin deactivates a patient. Every change
+to a patient's details goes to the audit log with who, when, and the values before
+and after, so a patient can learn who changed their data (Ley 25.326).
+
+## Editors
+
+A patient's editors are the practitioners who see and change the patient's
+details and, keeping clinical records, read and write their record
+([ADR-0022](../adr/0022-a-patient-is-seen-by-their-editors.md),
+[clinical-records.md](./clinical-records.md#who-writes)). Admins are on no
+list: they see every patient.
+
+- **The practitioner who registers a patient is their first editor.** An admin who
+  registers one names the first editor.
+- **Any editor adds another practitioner**, which is how a patient is shared. There
+  is no read-only share, since two practitioners who treat the same patient both
+  write in the record.
+- **Only an admin removes an editor**, as a correction: a share made by mistake, or a
+  practitioner who left. A removed practitioner loses the patient, their own notes
+  included, which stay in the record under their name.
+- **A deactivated practitioner, or one who loses the role, stops counting as an
+  editor**, and counts again once reactivated. An admin finds the patients left with
+  no active editor, and adds one.
+- **Booking makes no one an editor.** A practitioner who books a patient they do not
+  edit asks an editor to add them before the visit; asking in the app comes in the
+  second version. Every change to a list goes to the audit log.
+
+A practitioner who opens a patient they do not edit sees their name, their
+document and their own appointments with them, and nothing else.
 
 ## Registering
 
@@ -87,12 +113,19 @@ number are given together or not at all. The number is saved without dots, space
 or hyphens and in capitals, so `30.123.456` and `30123456` are the same document;
 a DNI is 6 to 9 digits only.
 
-Reception finds a patient from one search box: by name, ignoring accents, case
+Staff find a patient from one search box: by name, ignoring accents, case
 and word order (`perez juan` finds `Juan Pérez`), by document number, or by phone
-digits. Deactivated patients appear only on request.
+digits. A practitioner finds every patient by name or document, and by phone only
+the patients they edit, since a phone match would give away whose number it is.
+Deactivated patients appear only on request.
 
 Registering warns about likely duplicates (the same phone, or the same name and
-birth date) and offers the existing patient; only the same document blocks.
+birth date) and offers the existing patient; only the same document blocks. For a
+practitioner, a patient they do not edit matches by name, whatever the birth date, or
+by document, never by phone, and shows only their name and document: they ask one of
+the patient's editors to add them. The name alone counts here because a first
+booking often has nothing but a name and a phone, and every practitioner sees every
+name anyway.
 Siblings share phones, so a phone match cannot block. Merging two patients is a
 later admin tool, and it moves records, never deletes them.
 

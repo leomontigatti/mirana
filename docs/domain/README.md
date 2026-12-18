@@ -11,7 +11,7 @@ them are in [ADR-0003](../adr/0003-scheduling-and-clinical-records.md).
 - [Messages](./messages.md): templates, reminders, staff notifications.
 - [Assistant](./assistant.md): what it does for patients, proposals,
   the inbox, handoff, communication rules, trying it.
-- [Clinical records](./clinical-records.md), after the first version: notes and their versions, alerts, attachments, copies.
+- [Clinical records](./clinical-records.md): notes and their versions in the first version; alerts, attachments and copies after it.
 
 ## Scope
 
@@ -20,13 +20,26 @@ office and its first admin are created by a script; there is no public sign-up, 
 nothing adds a second office or archives the first. The data model stays
 multi-organization.
 
-Staff book in the app. Patients book, cancel and reschedule by WhatsApp, through
-the assistant ([assistant.md](./assistant.md#for-patients)). mirana bills nothing.
+The first version serves practitioners who share a room: one calendar every
+practitioner sees, each booking and changing their own appointments, and patients
+seen in full by their editors ([access.md](./access.md)). Practitioners register
+their patients and book in the app; there is no receptionist, and the clinic's admin
+is an account of its own, not one of the practitioners. A patient's clinical
+record holds notes, written on their own or from an appointment
+([clinical-records.md](./clinical-records.md)). mirana bills nothing.
 
 Not in the first version, in rough order of arrival:
 
-- Clinical records ([clinical-records.md](./clinical-records.md)): the practice keeps
-  its own until they arrive. The odontogram is their first structured feature.
+- WhatsApp: reminders, the inbox, and the assistant that lets patients book, cancel
+  and reschedule ([assistant.md](./assistant.md#for-patients), [messages.md](./messages.md)).
+  The first version ships with one setting that switches it off for the whole
+  deployment. Where the other docs describe it, they describe its return.
+- The receptionist role ([access.md](./access.md)).
+- Asking in the app to become a patient's editor, in the second version
+  ([patients.md](./patients.md#editors)).
+- Clinical records beyond notes ([clinical-records.md](./clinical-records.md)): files,
+  medical alerts, voiding and the patient's copy. The odontogram is their first
+  structured feature.
 - A medical service's price, and the patient's part per insurer.
 - Booking requests that wait for the practitioner's approval
   ([appointments.md](./appointments.md#booking-by-whatsapp)).

@@ -20,8 +20,10 @@ of it was built, is gone the same way.
 - Stack and tooling: `0001-stack.md`
 - Building and deploying the Worker (`cloudflare.config.ts`, `cf`): `0021-the-worker-builds-with-the-vite-plugin-2-and-deploys-with-cf.md`
 - Scheduling: `0003-scheduling-and-clinical-records.md`
-- Clinical records: `0005-versioned-clinical-notes.md`, with the access and audit
-  rules in `0003-scheduling-and-clinical-records.md`
+- Clinical records: `0005-versioned-clinical-notes.md`, with the audit rules in
+  `0003-scheduling-and-clinical-records.md`
+- Who sees a patient, their record and the calendar (editors, admins):
+  `0022-a-patient-is-seen-by-their-editors.md`
 - Hosting on Cloudflare Workers, the organization's Durable Object, jobs, encryption:
   `0008-cloudflare-workers-one-object-per-organization.md`
 - Staff sign-in: `0017-staff-sign-in-with-better-auth-on-d1.md`
@@ -48,17 +50,23 @@ of it was built, is gone the same way.
   `wrangler.jsonc` go. Not built yet (#589).
 - [ADR-0003: Scheduling integrity and clinical records](./0003-scheduling-and-clinical-records.md) -
   exclusion constraints and schedules against double booking; audited clinical
-  records readable by every practitioner who keeps them.
+  records. Amended by ADR-0022: a record is read by the patient's editors and the admins.
 - [ADR-0005: Clinical notes are versioned, files live on the server's disk](./0005-versioned-clinical-notes.md) -
   notes edited with every version kept instead of signed and amended. Its encryption and
   files sections are reversed by ADR-0008: clinical text and files are encrypted by the app,
   and files live in R2.
+- [ADR-0022: A patient's details and record are seen by their editors; every practitioner sees the calendar](./0022-a-patient-is-seen-by-their-editors.md) -
+  a patient belongs to the organization and keeps a list of the practitioners who see and
+  change them, the one who registered them first; editors add, only admins remove; every
+  practitioner sees each patient's name and document and the whole calendar, changing only
+  their own appointments; admins see everything. Amends ADR-0003 and ADR-0013. Not built yet.
 - [ADR-0006: Patients talk to an assistant on the organization's WhatsApp number](./0006-patient-assistant-on-whatsapp.md) -
   the model interprets and Rubens decides through proposals; TanStack AI. Its channel
   (WAHA on the organization's own number) and pg-boss worker are superseded by ADR-0010.
 - [ADR-0013: Reception reads every conversation; the clinical record stays with the practitioners](./0013-reception-reads-every-conversation.md) -
   reception and admins read every WhatsApp message, and the assistant hands to the
-  practitioner only what needs one; amends #169's burst ruling.
+  practitioner only what needs one; amends #169's burst ruling. Amended by ADR-0022: the
+  record stays with the patient's editors and the admins.
 - [ADR-0008: Rubens runs on Cloudflare Workers, one Durable Object per organization](./0008-cloudflare-workers-one-object-per-organization.md) -
   each organization's data in its own SQLite object as the tenant boundary, booking
   rules and jobs in the object, app-level encryption of clinical data; supersedes

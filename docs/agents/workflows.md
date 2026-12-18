@@ -31,6 +31,16 @@ Done means: the acceptance criteria pass, a regression test names the bug, and t
 PR is ready to merge. Stop only if the seams are unclear.
 ```
 
+## The reference product
+
+[cal.diy](https://github.com/calcom/cal.diy), the MIT community edition of Cal.com, is
+the product to compare with. Before building a feature, fixing a bug or improving one,
+look at how cal.diy does the same thing: its screens and flows, its data model, its edge
+cases. Say in the plan what was taken from it and what was left out. A local clone lives
+at `~/.t3/projects/cal.diy`. cal.diy drops Cal.com's teams and organizations, so for
+shared calendars and permissions between members read Cal.com's public docs as well. Its
+stack (Next.js, Prisma, Postgres) is not ours: borrow behaviour, not code.
+
 ## Investigate before recommending
 
 - **A recommendation that discards an option is a claim about that option.**
