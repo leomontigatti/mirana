@@ -123,7 +123,8 @@ async function main() {
     try {
       process.kill(-child.pid, "SIGTERM");
     } catch (error) {
-      if ((error as { code?: string }).code !== "ESRCH") throw error;
+      // ESRCH: the session already ended on its own.
+      if (!(error instanceof Error && "code" in error && error.code === "ESRCH")) throw error;
     }
   }
   console.error(
