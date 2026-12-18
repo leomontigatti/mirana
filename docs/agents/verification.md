@@ -8,12 +8,16 @@ validation command, and CI does not run it.
 
 ## Launch
 
-1. `pnpm dev`. On its first run in a worktree it picks the worktree's own port and writes it to
-   the gitignored `.env.local` ([local-development.md](../operations/local-development.md#one-port-per-worktree)).
+1. `pnpm dev:start`, in the foreground. It starts `pnpm dev` detached from your shell, so the
+   server outlives the harness's time limit on background commands, which killed a `pnpm dev`
+   started there; it logs to `.wrangler/dev.log` and returns once the server answers, printing
+   the URL, or the log's tail when it fails. On its first run in a worktree it picks the
+   worktree's own port and writes it to the gitignored `.env.local`
+   ([local-development.md](../operations/local-development.md#one-port-per-worktree)).
    Miniflare runs the Worker and the organization objects; each object applies the branch's
    migrations when it starts.
-2. `pnpm dev:url` prints the URL. Never open `.env.local` for the port: agents are denied it.
-   The port is strict: a port another server holds fails loudly instead of moving.
+2. `pnpm dev:url` prints the URL again. Never open `.env.local` for the port: agents are denied
+   it. The port is strict: a port another server holds fails loudly instead of moving.
 3. Sign in at `/ingresar` through the dev sign-in: it lists the seeded members of the dev
    organization (`src/dev/world.ts`), one per role; pick the role the screen is for.
 

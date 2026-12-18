@@ -13,6 +13,10 @@ Scripts that call `scripts/*.ts` run under `tsx`.
   (default 3000): the Worker and the organization objects in Miniflare, with the dev
   sign-in when no `BETTER_AUTH_SECRET` is set. Strict port: if the port is taken, it fails rather
   than moving.
+- `dev:start`: starts `pnpm dev` detached from the calling shell (its own session), logging to
+  `.wrangler/dev.log`, and returns once the URL answers; exits 0 when this worktree's server
+  already runs, 1 when another worktree holds the port or the server fails to answer within
+  2 minutes. What agents launch with ([verification.md](../agents/verification.md#launch)).
 - `dev:url`: prints this checkout's dev URL, `http://localhost:<PORT>`, the port `pnpm dev`
   serves on (`scripts/worktree-port.ts --print`, writing it to `.env.local` first when
   none is written yet).
