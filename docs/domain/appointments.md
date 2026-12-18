@@ -86,11 +86,11 @@ booked ──► confirmed ──► checkedIn ──► attended
   marking it checks the patient in and attends them in one action.
 - **No-show** is marked by reception by hand, and only after the start time.
 
-Where reception marks a status, the appointment's own practitioner and the admins
-may too; in the first version, which has no receptionist, they are who does.
-
 - **Cancelled** records who cancelled, the patient or the business, and an
   optional reason. Anyone who can book can cancel, and the time is free at once.
+
+Where reception marks a status, the appointment's own practitioner and the admins
+may too; in the first version, which has no receptionist, they are who does.
 
 A status set by mistake can be undone the same day. The audit log keeps both
 changes; a busy front desk will make mistakes, and forbidding the undo only
@@ -191,7 +191,7 @@ only their own. Every other practitioner's booked, confirmed, checked-in or atte
 appointment is shown too, since practitioners who share a room share its time, but
 read-only: its card, and the appointment opened from it, hold the time, the
 practitioner's colour and the patient, never the medical service, the note, the
-status or the overbooking mark, and the server sends no more
+status or the overbooking mark, and the calendar's server sends no more
 ([ADR-0022](../adr/0022-a-patient-is-seen-by-their-editors.md)). Another practitioner's
 cancelled and no-show appointments are never drawn for them, and an undo reaches only
 their own. A practitioner may book their own appointment with a patient they do not
@@ -205,8 +205,9 @@ needs to know when booking. A cancelled appointment is listed as past even
 before its date, with its badge and who cancelled, the patient or the business,
 whether staff or the assistant recorded it: it no longer holds a time for the
 patient. The patient's editors see every appointment there, other practitioners'
-included; a practitioner who does not edit the patient sees only the appointments with
-themselves.
+included with their medical service and status but never their note, since editors
+already share the patient's record; a practitioner who does not edit the patient sees
+only the appointments with themselves.
 
 Each appointment also says whether its reminder went out: sent once one did,
 programmed while one still waits, not sent when none could go or WhatsApp did

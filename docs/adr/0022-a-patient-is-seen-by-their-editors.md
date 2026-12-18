@@ -17,8 +17,8 @@ keeps a list of **editors**: the practitioners who see and change the patient's 
 keeping clinical records, read and write their record. The practitioner who registers a patient is the first; any
 editor adds another, which is how a patient is shared; only an admin removes one. Every
 practitioner sees every patient's name and document, and the whole calendar, but changes
-only their own appointments and sees no more of another's than its time, practitioner and
-patient. An admin sees and does everything, and is on no list. The rules are in
+only their own appointments, and on the calendar sees no more of another's than its time,
+practitioner and patient. An admin sees and does everything, and is on no list. The rules are in
 [access.md](../domain/access.md) and [patients.md](../domain/patients.md#editors).
 
 ## Considered

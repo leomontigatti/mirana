@@ -63,7 +63,7 @@ version history keeps that it was there.
 A note or a file that should not be in the record at all, such as one written on
 the wrong patient, is voided (`Anulado`) with a reason. Editing cannot do it, since
 every version is kept. The author voids their own. When the author is no longer
-active, or no longer one of the patient's editors, one of the patient's editors who keeps records identifies the note or file and
+active, or may no longer write in the record, one of the patient's editors who keeps records identifies the note or file and
 an admin voids it on their request; the audit entry names both. A voided note or
 file leaves the record and the patient's copy, and voiding a note voids its files; the record keeps a placeholder with
 who voided it, when and why.
