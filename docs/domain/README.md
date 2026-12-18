@@ -23,7 +23,8 @@ multi-organization.
 The first version serves practitioners who share a room: one calendar every
 practitioner sees, each booking and changing their own appointments, and patients
 seen in full by their editors ([access.md](./access.md)). Practitioners register
-their patients and book in the app; there is no receptionist. A patient's clinical
+their patients and book in the app; there is no receptionist, and the clinic's admin
+is an account of its own, not one of the practitioners. A patient's clinical
 record holds notes, written on their own or from an appointment
 ([clinical-records.md](./clinical-records.md)). mirana bills nothing.
 

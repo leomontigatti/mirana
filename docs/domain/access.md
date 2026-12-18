@@ -28,13 +28,15 @@ wait for its return. Who sees a patient is decided per patient, by their editors
   choice: a practitioner who is also an admin sees every other practitioner's patients.
   Every read of a record is audited, an admin's too.
 - **A patient's editors** are the practitioners who see and change the patient's
-  details, contact, coverage and guardians included, and read and write their
-  clinical record ([patients.md](./patients.md#editors)). The patient belongs to the
+  details, contact, coverage and guardians included, and, keeping clinical records,
+  read and write their record ([clinical-records.md](./clinical-records.md#who-writes)). The patient belongs to the
   organization, which Ley 26.529 makes the record's custodian; the editors are who,
   inside it, may see them.
 - **Every practitioner sees every patient's name and document**, in the search and
   in the duplicate check, so the same person is not registered twice. Nothing else
-  about a patient they do not edit reaches them, a phone match included.
+  about a patient they do not edit reaches them there, a phone match included; their
+  page shows only that and the practitioner's own appointments with them
+  ([patients.md](./patients.md#editors)).
 - **Receptionists never see clinical records.** They see every appointment and every
   patient's details, and read every WhatsApp conversation, a patient's health words
   included: patients write to the organization, and reception acts on what it reads,

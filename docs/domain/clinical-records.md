@@ -1,21 +1,24 @@
 # Clinical records
 
-A patient has one clinical record in the organization, read and written by the
-patient's editors who keep clinical records, and read by every admin
-([patients.md](./patients.md#editors)). A note is written only by a practitioner
-who keeps records: an admin who is one writes in any patient's record, and an admin
-who is not one only reads. Today every practitioner keeps clinical
-records; whether one does is a setting on the practitioner, so a future specialty
-that keeps none just has it off. How notes are kept is in
+A patient has one clinical record in the organization. Today every practitioner
+keeps clinical records; whether one does is a setting on the practitioner, so a
+future specialty that keeps none just has it off.
+
+## Who writes
+
+The record is read and written by the patient's editors who keep clinical records
+([patients.md](./patients.md#editors)), and read by every admin. An admin who also
+keeps records writes in any patient's record, as they are on no list; an admin who
+does not only reads. This is "may write in the record" wherever this page says so. How notes are kept is in
 [ADR-0005](../adr/0005-versioned-clinical-notes.md).
 
 ## Where it lives
 
-The record is a `Historia clínica` tab on the patient's page, shown only to the
-patient's editors who keep clinical records, and to the admins. It lists notes newest first, with the
-active medical alerts pinned at the top. An appointment offers its practitioner
-`Escribir evolución`, which opens a new note tied to it, once they are one of the
-patient's editors: booking a patient makes no one an editor.
+The record is a `Historia clínica` tab on the patient's page, shown only to those
+who read it ([Who writes](#who-writes)). It lists notes newest first, with the
+active medical alerts pinned at the top once alerts arrive. An appointment offers its
+practitioner `Escribir evolución`, which opens a new note tied to it, once they may
+write in the record: booking a patient makes no one an editor.
 
 ## Notes
 
@@ -23,9 +26,9 @@ A note belongs to the patient's record, written by one practitioner, and
 optionally tied to an appointment. It is free text, and part of the record once
 saved: there are no drafts and no signing step.
 
-The author, and only the author, can edit their note at any time while they can
-still reach the record: an admin who removes them from the patient's editors
-leaves the note as it is. Every version is
+The author, and only the author, can edit their note at any time while they may
+write in the record: an admin who removes them from the patient's editors leaves the
+note as it is. Every version is
 kept: the note shows `Editado` and its earlier versions with their dates. A late
 finding, such as an X-ray that arrives after the visit, is a new note.
 
@@ -60,7 +63,7 @@ version history keeps that it was there.
 A note or a file that should not be in the record at all, such as one written on
 the wrong patient, is voided (`Anulado`) with a reason. Editing cannot do it, since
 every version is kept. The author voids their own. When the author is no longer
-active, one of the patient's editors who keeps records identifies the note or file and
+active, or no longer one of the patient's editors, one of the patient's editors who keeps records identifies the note or file and
 an admin voids it on their request; the audit entry names both. A voided note or
 file leaves the record and the patient's copy, and voiding a note voids its files; the record keeps a placeholder with
 who voided it, when and why.

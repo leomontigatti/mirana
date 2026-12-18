@@ -11,8 +11,9 @@ and after, so a patient can learn who changed their data (Ley 25.326).
 ## Editors
 
 A patient's editors are the practitioners who see and change the patient's
-details and read and write their clinical record
-([ADR-0022](../adr/0022-a-patient-is-seen-by-their-editors.md)). Admins are on no
+details and, keeping clinical records, read and write their record
+([ADR-0022](../adr/0022-a-patient-is-seen-by-their-editors.md),
+[clinical-records.md](./clinical-records.md#who-writes)). Admins are on no
 list: they see every patient.
 
 - **The practitioner who registers a patient is their first editor.** An admin who
@@ -120,9 +121,11 @@ Deactivated patients appear only on request.
 
 Registering warns about likely duplicates (the same phone, or the same name and
 birth date) and offers the existing patient; only the same document blocks. For a
-practitioner, a patient they do not edit matches by name and birth date or by
-document only, never by phone, and shows only their name and document: they ask one
-of the patient's editors to add them.
+practitioner, a patient they do not edit matches by name, whatever the birth date, or
+by document, never by phone, and shows only their name and document: they ask one of
+the patient's editors to add them. The name alone counts here because a first
+booking often has nothing but a name and a phone, and every practitioner sees every
+name anyway.
 Siblings share phones, so a phone match cannot block. Merging two patients is a
 later admin tool, and it moves records, never deletes them.
 

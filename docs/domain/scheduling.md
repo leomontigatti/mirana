@@ -24,8 +24,9 @@ A change to a schedule takes effect from a date the user picks: the old schedule
 ends the day before and a new one starts, so past weeks are never rewritten. A
 schedule that has not started yet is edited in place.
 
-An appointment takes the room of the schedule it falls in. Reception can move it
-to another room that is free at that time.
+An appointment takes the room of the schedule it falls in. Whoever can change it can
+move it to another room that is free at that time
+([appointments.md](./appointments.md#booking)).
 
 ## Time off and closures
 
@@ -36,7 +37,8 @@ entered by an admin or by the practitioner it belongs to.
 
 When time off, a closure, or a schedule change leaves booked or confirmed
 appointments outside
-working time, those appointments go on reception's "to reschedule" list. Nothing
+working time, those appointments go on the "to reschedule" list
+([appointments.md](./appointments.md#rescheduling)). Nothing
 is cancelled on its own. Each affected patient is told, by a message inviting a
 reply, unless whoever enters the time off or the closure chooses not to
 ([messages.md](./messages.md#to-patients)); an appointment nobody moves stays on

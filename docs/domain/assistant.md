@@ -277,7 +277,8 @@ practitioner's reply
 ([ADR-0013](../adr/0013-reception-reads-every-conversation.md)). A practitioner
 reads only the conversations handed to them, not every conversation of their
 patients; the number's link to its patients still routes a handoff. What stays
-with the practitioners is the clinical record ([access.md](./access.md)). The
+with the patient's editors and the admins is the clinical record
+([access.md](./access.md)). The
 assistant judges every message a patient sends, also while a person holds the
 conversation.
 

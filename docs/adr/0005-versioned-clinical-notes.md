@@ -21,7 +21,9 @@ lost rather than nothing changed. That reading, and dropping the signing step, a
 for counsel to confirm before go-live, beside the AAIP registration.
 
 - A note is part of the record once saved. Its author, and only its author, edits
-  it at any time; each save adds a version, and the database rejects any `UPDATE` or
+  it at any time while they may still write in the record (amended 2026-12-18 by
+  [ADR-0022](./0022-a-patient-is-seen-by-their-editors.md): an author removed from the
+  patient's editors keeps the note and loses its edit); each save adds a version, and the database rejects any `UPDATE` or
   `DELETE` of a version, except clearing the text of a voided note (below). The note's text is its latest version.
 - The history is shown in the record and the patient's copy marks an edited note,
   not only in the audit log: a reader of the record must see that a note changed.

@@ -1,7 +1,8 @@
 # ADR-0022: A patient's details and record are seen by their editors; every practitioner sees the calendar
 
 Date: 2026-12-18. Decided by the business owner. Not built yet. Amends
-[ADR-0003](./0003-scheduling-and-clinical-records.md)'s clinical access and
+[ADR-0003](./0003-scheduling-and-clinical-records.md)'s clinical access,
+[ADR-0005](./0005-versioned-clinical-notes.md)'s author edit and
 [ADR-0013](./0013-reception-reads-every-conversation.md)'s practitioner-only record.
 
 The first version serves practitioners who work in the same room, as one organization on
@@ -12,8 +13,8 @@ separate practices: neither expects the other to read their patients' contact de
 records, yet they share the room's time and must not register the same person twice.
 
 We decided that a patient still belongs to the organization, the record's custodian, and
-keeps a list of **editors**: the practitioners who see and change the patient's details and
-read and write their record. The practitioner who registers a patient is the first; any
+keeps a list of **editors**: the practitioners who see and change the patient's details and,
+keeping clinical records, read and write their record. The practitioner who registers a patient is the first; any
 editor adds another, which is how a patient is shared; only an admin removes one. Every
 practitioner sees every patient's name and document, and the whole calendar, but changes
 only their own appointments and sees no more of another's than its time, practitioner and

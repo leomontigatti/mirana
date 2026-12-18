@@ -38,8 +38,8 @@ Nothing is booked, overbooked or rescheduled into the past: the server refuses a
 whose minute is over. The minute in progress still books, for a patient standing at the
 desk.
 
-An appointment takes the room of the schedule it falls in. Reception can move it
-to another room only if no other practitioner holds it at that time, by a
+An appointment takes the room of the schedule it falls in. Whoever can change it
+(reception, an admin, or its own practitioner) can move it to another room only if no other practitioner holds it at that time, by a
 schedule or an appointment there. An overbooking outside the practitioner's
 schedules needs a room picked explicitly, under the same rule. So a room never
 holds two practitioners at once, for appointments as for schedules.
@@ -53,11 +53,13 @@ both win.
 
 Booking warns, without blocking, when the patient already has an appointment that
 overlaps, or one the same day with another practitioner: back-to-back visits with
-two practitioners are legitimate; booking the same person twice is the mistake.
+two practitioners are legitimate; booking the same person twice is the mistake. For a
+practitioner, the warning gives another practitioner's appointment only as the
+calendar does: its time and its practitioner.
 
 An appointment can carry a short reception note (`trae radiografías`), read by
-every staff member who sees the appointment, and edited later by whoever can book
-it. Clinical information goes in the
+every staff member who sees the appointment in full, never by another practitioner
+([Calendar](#calendar)), and edited later by whoever can change the appointment. Clinical information goes in the
 clinical record, and the form says so; without a note field, such notes end up in
 the patient's name.
 
@@ -66,8 +68,9 @@ the patient's name.
 A patient books by WhatsApp, through the assistant, from the same availability
 staff see and under the rules of a staff booking
 ([assistant.md](./assistant.md#for-patients)). No booking waits for the
-practitioner's approval in the first version: requests that hold their time
-until the practitioner approves, rejects or moves them come after it.
+practitioner's approval when booking by WhatsApp arrives: requests that hold their
+time until the practitioner approves, rejects or moves them come after it. The first
+version has no WhatsApp ([README.md](./README.md#scope)).
 
 ## Statuses
 
@@ -82,6 +85,10 @@ booked ──► confirmed ──► checkedIn ──► attended
 - **Attended**: marked by the practitioner or reception. From booked or confirmed,
   marking it checks the patient in and attends them in one action.
 - **No-show** is marked by reception by hand, and only after the start time.
+
+Where reception marks a status, the appointment's own practitioner and the admins
+may too; in the first version, which has no receptionist, they are who does.
+
 - **Cancelled** records who cancelled, the patient or the business, and an
   optional reason. Anyone who can book can cancel, and the time is free at once.
 
@@ -168,20 +175,23 @@ in when it is filtered.
 Appointments are cards that never overlap: those at the same time (a
 practitioner's overbookings, cancelled or no-show ones when shown) sit side by side, and
 beside a white cell they meet, so its click stays reachable. A medical service
-filter narrows the cards to it. An appointment across midnight shows on both
+filter narrows the cards to it, and a practitioner's filter offers only their own
+services. An appointment across midnight shows on both
 days. A card
 shows its practitioner's colour, which is what reception scans for and is chosen
 in the practitioner's staff settings, the time, the patient, the medical service
 and the status as an icon only. An overbooking is dashed and has its own mark.
 A no-show or cancelled appointment leaves its time free and bookable for every
 role: it is not drawn unless asked for, and then faded in its own lane, and
-opening it allows an undo.
+opening it allows an undo to whoever can change it. Another practitioner's card is
+narrower still, as follows.
 
 A practitioner sees their own appointments in full, and books, edits and cancels
 only their own. Every other practitioner's booked, confirmed, checked-in or attended
 appointment is shown too, since practitioners who share a room share its time, but
-read-only: its card holds the time, the practitioner's colour and the patient, never
-the medical service, the note or the status, and the server sends no more
+read-only: its card, and the appointment opened from it, hold the time, the
+practitioner's colour and the patient, never the medical service, the note, the
+status or the overbooking mark, and the server sends no more
 ([ADR-0022](../adr/0022-a-patient-is-seen-by-their-editors.md)). Another practitioner's
 cancelled and no-show appointments are never drawn for them, and an undo reaches only
 their own. A practitioner may book their own appointment with a patient they do not
