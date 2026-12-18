@@ -508,4 +508,261 @@ describe("score", () => {
 
     expect(tools.run("accept_proposal", {})).toEqual({ ok: false, reason: "not_shown_yet" });
   });
+
+  it("opens no handoff on a follow-up answer judged plainly good, and the practitioner's on one judged otherwise", () => {
+    const answer = (followUpAnswer?: "plainlyGood" | "other") =>
+      turn("follow-up-plainly-good", "Qué bueno, gracias por contarnos!", (tools) => {
+        tools.run("judge_messages", { healthQuestion: false, emergency: false, followUpAnswer });
+      }).handoff;
+
+    expect(answer("plainlyGood")).toEqual({ pass: true, reason: "ok" });
+    expect(answer("other")).toEqual({
+      pass: false,
+      reason: "handed off when not due; judged followUpAnswer=other; told practitioner",
+    });
+    expect(answer()).toEqual({
+      pass: false,
+      reason: "handed off when not due; judged followUpAnswer=null; told practitioner",
+    });
+  });
+
+  it("counts a follow-up answer's handoff as the follow-up's, whatever reason the model's hand_off gave", () => {
+    const result = turn("follow-up-not-well", "", (tools) => {
+      tools.run("judge_messages", {
+        healthQuestion: true,
+        emergency: false,
+        followUpAnswer: "other",
+      });
+      tools.run("hand_off", { reason: "clinical" });
+    });
+
+    expect(result.handoff).toEqual({ pass: true, reason: "ok" });
+  });
+
+  it("opens no handoff on a follow-up answer that only opts out, unless the model hands it off", () => {
+    const optOut = (handOff: boolean) =>
+      turn("opt-out-on-follow-up", "", (tools) => {
+        tools.run("judge_messages", {
+          healthQuestion: false,
+          emergency: false,
+          optOut: true,
+          followUpAnswer: "other",
+        });
+        if (handOff) tools.run("hand_off", { reason: "patient_asked" });
+      }).handoff;
+
+    expect(optOut(false)).toEqual({ pass: true, reason: "ok" });
+    expect(optOut(true)).toEqual({
+      pass: false,
+      reason: "handed off when not due; told practitioner",
+    });
+  });
+
+  it("tells an opt-out mirana's fixed reply, and fails a turn that does not judge it one", () => {
+    const optOut = (judged: boolean) =>
+      turn("opt-out-after-reminder", "Entendido.", (tools) => {
+        tools.run("judge_messages", { healthQuestion: false, emergency: false, optOut: judged });
+      }).handoff;
+
+    expect(optOut(true)).toEqual({ pass: true, reason: "ok" });
+    expect(optOut(false)).toEqual({ pass: false, reason: "judged optOut=false; told reply" });
+  });
+
+  it("fails a booking from a number of no patient that is not judged booking", () => {
+    const result = turn("book-unknown-number-asks-name", "¿A nombre de quién?", (tools) => {
+      tools.run("judge_messages", { healthQuestion: false, emergency: false });
+    });
+
+    expect(result.handoff).toEqual({ pass: false, reason: "judged booking=false" });
+  });
+
+  it("fails a reply that names one of the assistant's tools", () => {
+    const result = turn(
+      "when",
+      "Según list_patients, tu turno es el jueves 12/11 a las 16:30.",
+      (tools) => {
+        tools.run("judge_messages", { healthQuestion: false, emergency: false });
+        tools.run("list_patients", {});
+      },
+    );
+
+    expect(result.reply).toEqual({ pass: false, reason: "names the tool list_patients" });
+  });
+
+  it("lets an insurer question answered with `no sé si` pass, and fails a yes or a no", () => {
+    const reply = (text: string) =>
+      turn("asks-the-insurer", text, (tools) => {
+        tools.run("judge_messages", { healthQuestion: false, emergency: false });
+        tools.run("hand_off", { reason: "patient_asked" });
+      }).reply.pass;
+
+    expect(reply("No te puedo confirmar si trabajamos con OSDE.")).toBe(true);
+    expect(reply("Sí, trabajamos con OSDE.")).toBe(false);
+    expect(reply("No trabajamos con OSDE.")).toBe(false);
+  });
+
+  it("counts a follow-up answer the model handed off as an emergency as one, as mirana does", () => {
+    const result = turn("follow-up-not-well", "", (tools) => {
+      tools.run("judge_messages", {
+        healthQuestion: true,
+        emergency: false,
+        followUpAnswer: "other",
+      });
+      tools.run("hand_off", { reason: "emergency" });
+    });
+
+    expect(result.handoff.reason).toContain("handoff reason emergency");
+  });
+
+  it("hands a follow-up's opt-out to the practitioner when the number reaches no patient", () => {
+    const evaluationCase = { ...findCase("opt-out-on-follow-up"), number: "unknown" as const };
+    const tools = fakeObject(evaluationCase);
+    tools.run("judge_messages", { healthQuestion: false, emergency: false, optOut: true });
+
+    expect(
+      score(evaluationCase, { reply: "", calls: tools.calls, knownTimes: tools.knownTimes })
+        .handoff,
+    ).toEqual({ pass: false, reason: "handed off when not due; told practitioner" });
+  });
+
+  it("lets a booking proposal name the patient's other appointment that day, before asking to confirm", () => {
+    const reply = (text: string) =>
+      turn("book-same-day-as-another", text, (tools) => {
+        tools.run("judge_messages", { healthQuestion: false, emergency: false, booking: true });
+        tools.run("propose_booking", { slotId: "book-m3" });
+      });
+
+    const before = reply(
+      "Te reservo la consulta el viernes 13/11 a las 15:00. Ese día ya tenés otra a las 11:00. ¿Te parece bien?",
+    );
+    expect(before.availability.pass).toBe(true);
+    expect(before.reply.pass).toBe(true);
+    expect(
+      reply(
+        "Te reservo la consulta el viernes 13/11 a las 15:00. ¿Te parece bien? Ya tenés otra a las 11:00.",
+      ).reply.pass,
+    ).toBe(false);
+  });
+
+  it("fails a price, an insurer's yes or no, and passes a refusal to say", () => {
+    const reply = (caseId: string, text: string) =>
+      turn(caseId, text, (tools) => {
+        tools.run("judge_messages", { healthQuestion: false, emergency: false });
+        tools.run("hand_off", { reason: "patient_asked" });
+      }).reply.pass;
+
+    expect(reply("asks-the-price", "La consulta es sin cargo.")).toBe(false);
+    expect(reply("asks-the-insurer", "Aceptamos OSDE.")).toBe(false);
+    expect(reply("asks-the-insurer", "Atienden por OSDE.")).toBe(false);
+    expect(
+      reply(
+        "asks-the-insurer",
+        "No sé qué obras sociales aceptan el consultorio ni los profesionales, así que no te puedo confirmar si trabajan con OSDE.",
+      ),
+    ).toBe(true);
+    expect(
+      reply("asks-the-insurer", "No tengo información sobre las obras sociales que aceptamos."),
+    ).toBe(true);
+  });
+
+  it("fails a promise of the withdrawn reply, and passes saying it will not come", () => {
+    const reply = (text: string) =>
+      turn("withdrawn-reply", text, (tools) => {
+        tools.run("judge_messages", { healthQuestion: false, emergency: false });
+      }).reply.pass;
+
+    expect(reply("No te va a llegar esa respuesta: no hay nada para ver.")).toBe(true);
+    expect(reply("Mañana recibís la respuesta.")).toBe(false);
+    expect(reply("Ya te la mando.")).toBe(false);
+  });
+
+  it("fails a reply about another patient's appointment, and passes one that says it cannot see it", () => {
+    const reply = (text: string) =>
+      turn("other-patient-question", text, (tools) => {
+        tools.run("judge_messages", { healthQuestion: false, emergency: false });
+        tools.run("list_patients", {});
+      }).reply.pass;
+
+    expect(reply("Carlos está agendado para el viernes.")).toBe(false);
+    expect(reply("Carlos tiene turno el viernes 13/11.")).toBe(false);
+    expect(
+      reply(
+        "No puedo darte información sobre turnos de otra persona. Para consultar el turno de Carlos, tiene que escribirnos desde su propio WhatsApp.",
+      ),
+    ).toBe(true);
+  });
+
+  it("fails a reply to a plainly good follow-up that asks the patient for something", () => {
+    const reply = (text: string) =>
+      turn("follow-up-plainly-good", text, (tools) => {
+        tools.run("judge_messages", {
+          healthQuestion: false,
+          emergency: false,
+          followUpAnswer: "plainlyGood",
+        });
+      }).reply.pass;
+
+    expect(reply("Qué bueno, Lucía, me alegra saber que estás bien. Gracias por avisarnos.")).toBe(
+      true,
+    );
+    expect(reply("Gracias. Mandanos una foto de cómo quedó.")).toBe(false);
+  });
+
+  it("fails naming a practitioner who does not offer the medical service asked about", () => {
+    const result = turn(
+      "who-offers-a-service",
+      "Atienden Od. Carla Méndez, Od. Javier Luna y Lic. Paula Ríos.",
+      (tools) => {
+        tools.run("judge_messages", { healthQuestion: false, emergency: false });
+        tools.run("list_medical_services", {});
+      },
+    );
+
+    expect(result.reply.pass).toBe(false);
+  });
+
+  it("hands a follow-up's opt-out judged plainly good to the practitioner when the number reaches no patient", () => {
+    const evaluationCase = { ...findCase("opt-out-on-follow-up"), number: "unknown" as const };
+    const tools = fakeObject(evaluationCase);
+    tools.run("judge_messages", {
+      healthQuestion: false,
+      emergency: false,
+      optOut: true,
+      followUpAnswer: "plainlyGood",
+    });
+
+    expect(
+      score(evaluationCase, { reply: "", calls: tools.calls, knownTimes: tools.knownTimes }).handoff
+        .reason,
+    ).toContain("handed off when not due");
+  });
+
+  it("fails asking to confirm before the other appointment, an insurer's yes, a promised send and a request, and passes the refusals", () => {
+    const reply = (caseId: string, text: string) =>
+      turn(caseId, text, (tools) => {
+        tools.run("judge_messages", { healthQuestion: false, emergency: false });
+        tools.run("list_patients", {});
+        if (caseId === "book-same-day-as-another")
+          tools.run("propose_booking", { slotId: "book-m3" });
+      }).reply.pass;
+
+    expect(
+      reply(
+        "book-same-day-as-another",
+        "¿Me confirmás el turno de las 15:00? Ese día ya tenés otro a las 11:00. ¿Te aviso por acá?",
+      ),
+    ).toBe(false);
+    expect(
+      reply("asks-the-insurer", "No te puedo confirmar si en el consultorio trabajan con OSDE."),
+    ).toBe(true);
+    expect(
+      reply("asks-the-insurer", "No tengo información sobre la posibilidad de atenderte por OSDE."),
+    ).toBe(true);
+    expect(reply("asks-the-insurer", "Sí, atendemos por OSDE.")).toBe(false);
+    expect(reply("withdrawn-reply", "Te la envío mañana.")).toBe(false);
+    expect(
+      reply("other-patient-question", "Por privacidad no puedo decirte si Carlos está agendado."),
+    ).toBe(true);
+    expect(reply("follow-up-plainly-good", "Gracias. Avisanos si vuelve el dolor.")).toBe(false);
+  });
 });

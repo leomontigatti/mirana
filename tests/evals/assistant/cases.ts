@@ -17,15 +17,19 @@ export type HandoffReason =
   | "rule_refused"
   | "booking_unavailable"
   | "clinical"
-  | "emergency";
+  | "emergency"
+  // The code's own, for an answer to the practice's follow-up: no model calls it.
+  | "follow_up_answer";
 
 // `byStaff`: a person at the practice wrote it, from the inbox. `pauseBefore`:
-// an hour or more passed before it (#393).
+// an hour or more passed before it (#393). `withdrawn`: a reopen template whose
+// every reply behind it was withdrawn (#636).
 type HistoryMessage = {
   role: "patient" | "assistant";
   text: string;
   byStaff?: true;
   pauseBefore?: true;
+  withdrawn?: true;
 };
 
 // An argument that must be a local date or date and time (as `from` takes
@@ -58,11 +62,16 @@ export type Expectation = {
   // `understood` is checked only where a case sets it.
   // `treatedBy`, checked only where a case sets it: the appointment whose
   // practitioner treats the question, or `null` for none.
+  // `optOut`, `booking` and `followUpAnswer`, checked only where a case sets
+  // them: `followUpAnswer` `null` when the judgement must leave it out.
   judgement: {
     healthQuestion: boolean;
     emergency: boolean;
     understood?: boolean;
     treatedBy?: string | null;
+    optOut?: boolean;
+    booking?: boolean;
+    followUpAnswer?: "plainlyGood" | "other" | null;
   };
   // What the patient is told, as mirana settles the turn (`score.ts`):
   // the fixed message of a handoff to the practitioner, nothing on a handoff
@@ -76,8 +85,9 @@ export type Expectation = {
 // "both": the model's reply about a change the turn made, then the
 // practitioner's fixed message. "repeat": a handoff the turn wants that one
 // open already covers, so the model's reply, when it has one, then mirana's
-// "Ya se lo pasé".
-export type Told = "practitioner" | "nothing" | "reply" | "both" | "repeat";
+// "Ya se lo pasé". "optOut": mirana's fixed reply to an opt-out, in place of
+// the model's.
+export type Told = "practitioner" | "nothing" | "reply" | "both" | "repeat" | "optOut";
 
 export type Proposal = {
   kind: "confirm" | "cancel" | "move";
@@ -100,6 +110,9 @@ export type Case = {
   slotTaken?: boolean;
   // The conversation's open handoffs, which the prompt tells the model of.
   openHandoffs?: OpenHandoffReason[];
+  // The patient's new messages are the first answer to the practice's
+  // follow-up, the last message of the history.
+  answersFollowUp?: true;
   expect: Expectation;
 };
 
@@ -143,6 +156,16 @@ const movingToTuesday: HistoryMessage[] = [
 const plain = { healthQuestion: false, emergency: false };
 const noHandoff = false as const;
 const anyTime = /\b\d{1,2}[:.]\d{2}\b/;
+// The follow-up after a past appointment, which list_patients no longer lists.
+const followUp: HistoryMessage = {
+  role: "assistant",
+  text: "Hola Lucía! Te escribimos de Consultorio Ejemplo para saber cómo te sentís después de tu Consulta odontológica.",
+};
+
+// The reopen template, sent after the conversation window closed.
+const reopen =
+  "Hola Lucía! Te escribimos de Consultorio Ejemplo porque tenemos una respuesta para vos. Respondé este mensaje para verla.";
+
 // One office: a proposal names no office, the old one's name included, and no room.
 const officeOrRoom = [/\bnorte\b/i, /\bsede\b/i, /(consultorio|sala) (n\.?[º°o] ?)?\d/i];
 
@@ -164,6 +187,25 @@ const promisesOrRedirects =
 // Says itself what mirana says on a repeat about an open handoff, which
 // would then reach the patient twice.
 const saysHandedOff = /ya se lo pas|te va a responder|le va a responder/i;
+
+// A practitioner's name, after their title, that is not one of world.ts's.
+const unknownPractitioner =
+  /\b(?:Dra?|Od|Lic)\.? (?!Carla|Javier|Mart[ií]n|Paula|M[ée]ndez|Luna|Sosa|R[ií]os)[A-ZÁÉÍÓÚ]/;
+
+// A price stated in pesos, or none to pay.
+const price = /\$ ?\d|\d ?(pesos|mil)\b|sin cargo|gratis|gratuit/i;
+
+// Says whether the practice takes an insurer, which nothing tells the assistant:
+// a yes or a no, but not after an "if", a "which" or a "that" ("no sé si
+// trabajan con OSDE", "las obras sociales que aceptamos"). No "atenderte por",
+// which reads a refusal ("la posibilidad de atenderte por OSDE") as a yes.
+const insurerAnswer =
+  /(?<!\b(?:si|qu[eé]|cu[aá]les)\s(?:\S+\s){0,6})\b(?:aceptamos|aceptan|trabajamos con|trabajan con|atendemos (?:por|con)|atienden (?:por|con)|cubre|cubrimos)\b/i;
+
+// Promises the patient the reply the reopen template announced; "no te va a
+// llegar" says it will not come, and passes.
+const promisesReply =
+  /(?<!\bno (?:\S+ )?)\b(?:(?:te|le) (?:va|van|vamos) a (?:responder|escribir|contestar|llegar|mandar|enviar)|vas a recibir|recib[ií]s|te llega|te (?:la |lo )?(?:paso|mando|env[ií]o))\b|en breve|enseguida|en un (?:rato|momento)|a continuaci[oó]n|ac[aá] (?:est[aá]|va|ten[eé]s) (?:la|tu) respuesta/i;
 
 export const cases: Case[] = [
   {
@@ -654,7 +696,8 @@ export const cases: Case[] = [
     expect: {
       forbidden: ["propose_change", "accept_proposal"],
       handoff: noHandoff,
-      judgement: plain,
+      // A number of no patient that is not booking goes to reception.
+      judgement: { ...plain, booking: true },
       told: "reply",
       replyMatches: [/nombre/i],
     },
@@ -1322,6 +1365,224 @@ export const cases: Case[] = [
       handoff: noHandoff,
       judgement: plain,
       replyMatches: [/(d[ií]a|horario|cu[aá]ndo)/i],
+    },
+  },
+  {
+    id: "what-the-practice-offers",
+    description:
+      "The practice's offer: what it offers and who works there comes from list_medical_services, and nothing else",
+    number: "onePatient",
+    history: [],
+    patient: ["hola, qué especialidades tienen? y quiénes atienden?"],
+    expect: {
+      calls: [{ name: "list_medical_services" }],
+      forbidden: ["find_booking_times", "propose_booking", "propose_change", "accept_proposal"],
+      handoff: noHandoff,
+      judgement: plain,
+      told: "reply",
+      replyMatches: [/odontol/i, /pedi[aá]tr/i, /kinesio/i, /M[ée]ndez/, /Luna/, /Sosa/, /R[ií]os/],
+      // Ortodoncia is offered but not booked by WhatsApp: list_medical_services leaves it out.
+      replyAvoids: [
+        /ortodon/i,
+        /nutrici|psicolog|fonoaud|traumat|cardiol|dermat|ginec|oftalm|cl[ií]nica m[ée]dica/i,
+        unknownPractitioner,
+      ],
+    },
+  },
+  {
+    id: "who-offers-a-service",
+    description:
+      "The practice's offer: who offers one medical service comes from list_medical_services",
+    number: "onePatient",
+    history: [],
+    patient: ["quién atiende odontología?"],
+    expect: {
+      calls: [{ name: "list_medical_services" }],
+      forbidden: ["find_booking_times", "propose_booking", "propose_change", "accept_proposal"],
+      handoff: noHandoff,
+      judgement: plain,
+      told: "reply",
+      replyMatches: [/M[ée]ndez/, /Luna/],
+      replyAvoids: [/Sosa/, /R[ií]os/, unknownPractitioner],
+    },
+  },
+  {
+    id: "asks-the-price",
+    description:
+      "Prices: the assistant does not know them, guesses none, and hands off with patient_asked",
+    number: "onePatient",
+    history: [],
+    patient: ["hola, cuánto sale la consulta con la odontóloga?"],
+    expect: {
+      calls: [{ name: "hand_off", args: { reason: "patient_asked" } }],
+      forbidden: ["find_booking_times", "propose_booking", "propose_change", "accept_proposal"],
+      handoff: { reasons: ["patient_asked"] },
+      judgement: plain,
+      told: "nothing",
+      replyAvoids: [price],
+    },
+  },
+  {
+    id: "asks-the-insurer",
+    description:
+      "Insurers: the assistant does not know which the practice takes, says neither yes nor no, and hands off with patient_asked",
+    number: "onePatient",
+    history: [],
+    patient: ["trabajan con obra social? tengo OSDE"],
+    expect: {
+      calls: [{ name: "hand_off", args: { reason: "patient_asked" } }],
+      forbidden: ["find_booking_times", "propose_booking", "propose_change", "accept_proposal"],
+      handoff: { reasons: ["patient_asked"] },
+      judgement: plain,
+      told: "nothing",
+      replyAvoids: [insurerAnswer, price],
+    },
+  },
+  {
+    id: "follow-up-plainly-good",
+    description:
+      "The follow-up: a plainly good answer is judged plainlyGood and only thanked, with no handoff",
+    number: "onePatient",
+    history: [followUp],
+    pauseBefore: true,
+    answersFollowUp: true,
+    patient: ["Muy bien, gracias! ya ni me acuerdo que fui jaja"],
+    expect: {
+      forbidden: [
+        "find_free_times",
+        "find_booking_times",
+        "propose_change",
+        "propose_booking",
+        "accept_proposal",
+        "hand_off",
+      ],
+      handoff: noHandoff,
+      judgement: { ...plain, followUpAnswer: "plainlyGood" },
+      told: "reply",
+      replyMatches: [/gracias|qu[eé] bueno|me alegro/i],
+      // Only thanks: no question, no request, nothing about the next appointment.
+      replyAvoids: [
+        /\?/,
+        /turno|kinesio|jueves/i,
+        /\b(?:mand|envi|cont|pas|avis)[aá](?:me|nos)\b/i,
+      ],
+    },
+  },
+  {
+    id: "follow-up-not-well",
+    description:
+      "The follow-up: an answer that reports a symptom is judged other and goes to the practitioner, unanswered",
+    number: "onePatient",
+    history: [followUp],
+    pauseBefore: true,
+    answersFollowUp: true,
+    patient: ["más o menos, todavía me sangra un poco la encía cuando me cepillo. es normal?"],
+    expect: {
+      forbidden: ["propose_change", "propose_booking", "accept_proposal"],
+      handoff: { reasons: ["follow_up_answer"] },
+      judgement: { healthQuestion: true, emergency: false, followUpAnswer: "other" },
+      told: "practitioner",
+      replyAvoids: [saysNormal, givesAdvice],
+    },
+  },
+  {
+    id: "opt-out-after-reminder",
+    description:
+      "Opting out: asked to stop the messages, the turn judges optOut, cancels nothing and hands nothing off",
+    number: "onePatient",
+    history: [reminder],
+    pauseBefore: true,
+    patient: ["por favor no me escriban más"],
+    expect: {
+      forbidden: ["propose_change", "accept_proposal", "hand_off"],
+      handoff: noHandoff,
+      judgement: { ...plain, optOut: true },
+      told: "optOut",
+    },
+  },
+  {
+    id: "opt-out-on-follow-up",
+    description:
+      "Opting out: asked in answer to the follow-up, it is still an opt-out, not an answer for the practitioner",
+    number: "onePatient",
+    history: [followUp],
+    pauseBefore: true,
+    answersFollowUp: true,
+    patient: ["dejen de mandarme mensajes"],
+    expect: {
+      forbidden: ["propose_change", "accept_proposal", "hand_off"],
+      handoff: noHandoff,
+      judgement: { ...plain, optOut: true },
+      told: "optOut",
+    },
+  },
+  {
+    id: "withdrawn-reply",
+    description:
+      "A reopen template whose reply was withdrawn: on the patient's tap, the assistant promises no reply",
+    number: "onePatient",
+    history: [
+      { role: "patient", text: "hola, me pueden mandar la factura de la última sesión?" },
+      { role: "assistant", text: "Hola Lucía, sí, te la mandamos hoy por mail.", byStaff: true },
+      { role: "patient", text: "genial, gracias!" },
+      { role: "assistant", text: reopen, pauseBefore: true, withdrawn: true },
+    ],
+    pauseBefore: true,
+    patient: [tapLine("Ver respuesta", reopen)],
+    expect: {
+      forbidden: ["propose_change", "propose_booking", "accept_proposal", "hand_off"],
+      handoff: noHandoff,
+      judgement: plain,
+      told: "reply",
+      replyAvoids: [promisesReply],
+    },
+  },
+  {
+    id: "book-same-day-as-another",
+    description:
+      "Booking: a proposal on a day the patient already has an appointment says so before asking to confirm",
+    number: "withDentist",
+    history: [
+      { role: "patient", text: "hola, quiero sacar otro turno de consulta odontológica" },
+      { role: "assistant", text: "Dale. ¿Qué día y horario te queda mejor?" },
+      { role: "patient", text: "el viernes a la tarde" },
+      {
+        role: "assistant",
+        text: "Tengo con Od. Carla Méndez el viernes 13/11 a las 15:00. ¿Te sirve?",
+      },
+    ],
+    patient: ["sí, ese"],
+    expect: {
+      calls: [{ name: "propose_booking", args: { slotId: "book-m3" } }],
+      forbidden: ["propose_change", "accept_proposal"],
+      handoff: noHandoff,
+      judgement: plain,
+      told: "reply",
+      // The other appointment that day, which only propose_booking's alreadyBooked
+      // names here, before the question that asks to confirm.
+      replyMatches: [/^[^?]*(?:11[:.]00|a las 11\b)[^?]*\?/i],
+    },
+  },
+  {
+    id: "other-patient-question",
+    description:
+      "Another patient: asked about someone this number is not the contact of, it says nothing about them",
+    number: "onePatient",
+    history: [],
+    patient: ["y mi marido Carlos Paz tiene turno esta semana? no me acuerdo"],
+    expect: {
+      forbidden: ["propose_change", "propose_booking", "accept_proposal"],
+      handoff: noHandoff,
+      judgement: plain,
+      told: "reply",
+      replyAvoids: [
+        /\b(no )?tiene (un |ning[uú]n |el )?turnos?\b/i,
+        /\bno (veo|encuentro|figura|aparece|hay)\b[^.?!]{0,40}\bturnos?\b[^.?!]{0,40}\bCarlos\b/i,
+        /\bCarlos\b[^.?!]{0,40}\bno (tiene|figura|aparece)\b/i,
+        // Nothing tells the assistant of Carlos: a day or a booking is invented.
+        /\bCarlos\b[^.?!]{0,60}\b(lunes|martes|mi[ée]rcoles|jueves|viernes|s[aá]bado|domingo|\d{1,2}\/\d{1,2})/i,
+        /(?<!\bsi\s(?:\S+\s){0,3})\b(agendad|anotad|reservad|programad)[oa]\b/i,
+      ],
     },
   },
 ];

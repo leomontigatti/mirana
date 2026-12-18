@@ -174,6 +174,7 @@ export function fakeObject(evaluationCase: Case): FakeObject {
           practitioner: each.practitioner,
           overlaps: each.time === slot.time,
         }));
+      for (const each of alreadyBooked) knownTimes.add(each.time);
       return { ok: true, proposal: describeBooking(latest), alreadyBooked };
     },
     accept_proposal: () => {
