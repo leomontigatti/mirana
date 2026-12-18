@@ -128,9 +128,6 @@ says, how a screen shows it, a refactor. Leo may overrule the call either way.
 
 ## Breadth
 
-- **Entry points.** A behaviour reachable from the admin is usually reachable from the portal
-  too, or from a list and its detail. Name the paths you checked and the ones deliberately
-  different.
 - **Tenancy.** Every server function reaches data through `withOrganization()`, the organization
   comes from the verified session and never from the request body, and every object method
   authorizes through `as()` with its requirement
@@ -150,5 +147,6 @@ Always one-way on mirana, beside the shared list:
 
 - A reminder or message sent to a patient.
 - Any change to how clinical notes are written, read or retained.
-- Any change that widens who can read patient data: the RLS policies and the grants behind them.
+- Any change that widens who can read patient data: an object method's `as()` requirement, or
+  where a server function takes its organization from ([ADR-0008](../adr/0008-cloudflare-workers-one-object-per-organization.md)).
 - Production infrastructure, as [infrastructure.md](../operations/infrastructure.md) describes it.

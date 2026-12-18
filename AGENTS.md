@@ -52,7 +52,6 @@ and follow it in full, whatever the harness: `~/.agents/skills/X/` for a shared 
 ## When routed
 
 - **Commands**: [scripts.md](docs/operations/scripts.md) indexes every `pnpm` script.
-- **Code placement**, **routes**, **tests layout**: [codebase-map.md](docs/agents/codebase-map.md).
 - **Documentation** (the docs layout, when a doc changes): [workflows.md](docs/agents/workflows.md#documentation).
 - **UI verification**: [verification.md](docs/agents/verification.md).
 - **Review** (tiers, always-ask areas, hotspots, one-way doors): [review.md](docs/agents/review.md).
