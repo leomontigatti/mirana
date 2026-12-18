@@ -174,10 +174,15 @@ A no-show or cancelled appointment leaves its time free and bookable for every
 role: it is not drawn unless asked for, and then faded in its own lane, and
 opening it allows an undo.
 
-A practitioner sees their own appointments in full and books only for
-themself. Other practitioners' appointments are not shown, and the server sends
-none: a room holds one practitioner at a time, so none falls within the
-practitioner's own hours in the room.
+A practitioner sees their own appointments in full, and books, edits and cancels
+only their own. Every other practitioner's appointment is shown too, since
+practitioners who share a room share its time, but read-only, and its card holds the
+time, the practitioner's colour and the patient, never the medical service, the note
+or the status: the server sends no more
+([ADR-0022](../adr/0022-a-patient-is-seen-by-their-editors.md)). A practitioner may
+book their own appointment with a patient they do not edit; they then see that
+patient's name and document, never the contact
+([patients.md](./patients.md#editors)).
 
 ## Patient history
 
@@ -186,7 +191,8 @@ cancellations and no-shows included: "missed the last three" is what reception
 needs to know when booking. A cancelled appointment is listed as past even
 before its date, with its badge and who cancelled, the patient or the business,
 whether staff or the assistant recorded it: it no longer holds a time for the
-patient. A practitioner sees only the appointments with themselves.
+patient. A practitioner who is not one of the patient's editors sees only the
+appointments with themselves there.
 
 Each appointment also says whether its reminder went out: sent once one did,
 programmed while one still waits, not sent when none could go or WhatsApp did

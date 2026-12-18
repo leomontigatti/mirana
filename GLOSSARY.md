@@ -24,7 +24,8 @@ _Avoid_: tenant, account, clinic
 
 **`admin`** — ui: "Administrador"
 A member who configures the `organization`: its `office`s, `room`s, staff and
-`medicalService`s. The first admin is the owner; there is no separate owner role.
+`medicalService`s. An admin sees and changes everything, every `patient`'s clinical
+record included. The first admin is the owner; there is no separate owner role.
 _Avoid_: owner, manager, superuser
 
 **`receptionist`** — ui: "Recepcionista"
@@ -35,8 +36,9 @@ _Avoid_: secretary, front desk, staff
 
 **`practitioner`** — ui: "Profesional"
 A health professional who works in exactly one `organization`. A practitioner who
-keeps clinical records writes in each patient's clinical record; today every
-practitioner does. Their `appointment`s are drawn in their own colour on the calendar.
+keeps clinical records writes in the clinical record of each patient they are an
+editor of; today every practitioner keeps them. Every practitioner sees the whole
+calendar and changes only their own `appointment`s. Their `appointment`s are drawn in their own colour on the calendar.
 _Avoid_: doctor, dentist, provider, staff, medic
 
 A member can hold several of these roles at once, such as a practitioner who is

@@ -1,14 +1,16 @@
 # Clinical records
 
-A patient has one clinical record in the organization. Today every practitioner
-keeps clinical records; whether one does is a setting on the practitioner, so a
-future specialty that keeps none just has it off. How notes are kept is in
+A patient has one clinical record in the organization, read and written by the
+patient's editors who keep clinical records, and read by the admins
+([patients.md](./patients.md#editors)). Today every practitioner keeps clinical
+records; whether one does is a setting on the practitioner, so a future specialty
+that keeps none just has it off. How notes are kept is in
 [ADR-0005](../adr/0005-versioned-clinical-notes.md).
 
 ## Where it lives
 
-The record is a `Historia clínica` tab on the patient's page, shown only to
-practitioners who keep clinical records. It lists notes newest first, with the
+The record is a `Historia clínica` tab on the patient's page, shown only to the
+patient's editors who keep clinical records, and to the admins. It lists notes newest first, with the
 active medical alerts pinned at the top. An appointment in the day view offers
 `Escribir evolución`, which opens a new note tied to it.
 
@@ -35,7 +37,7 @@ Allergies, conditions and medications a practitioner must know before treating
 record, not part of a note, and never shown to reception or on appointments. An
 alert has a type
 (`Alergia`, `Condición` or `Medicación`), a short text and an optional detail. Any
-practitioner who keeps records adds one or resolves it with a reason; a resolved
+of the patient's editors who keeps records adds one or resolves it with a reason; a resolved
 alert leaves the active list and keeps its history.
 
 ## Attachments
@@ -53,9 +55,8 @@ version history keeps that it was there.
 A note or a file that should not be in the record at all, such as one written on
 the wrong patient, is voided (`Anulado`) with a reason. Editing cannot do it, since
 every version is kept. The author voids their own. When the author is no longer
-active, a practitioner who keeps records identifies the note or file and an admin
-voids it on their request, seeing only its date, author and file names; the audit
-entry names both. A voided note or
+active, one of the patient's editors who keeps records identifies the note or file and
+an admin voids it on their request; the audit entry names both. A voided note or
 file leaves the record and the patient's copy, and voiding a note voids its files; the record keeps a placeholder with
 who voided it, when and why.
 
@@ -77,7 +78,7 @@ counsel.
 ## Copies for the patient
 
 A patient may ask for a copy of their record, and Ley 26.529 gives the practice
-48 hours to hand it over. A practitioner or an admin produces it as one ZIP
+48 hours to hand it over. One of the patient's editors or an admin produces it as one ZIP
 download, built when asked and not stored: a PDF of the record and every file
 attached to it. The PDF holds:
 
