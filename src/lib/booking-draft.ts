@@ -72,12 +72,13 @@ export function initialBookingValues(
   from: BookingStart | null,
   practitionerIds: readonly string[],
   defaultDate: string,
+  patient: PickedPatient | null = null,
 ): BookingValues {
   const medicalService = from?.medicalService ?? null;
   const date = from ? format(from.start, "yyyy-MM-dd", { in: tz(practiceTimeZone) }) : defaultDate;
   const time = from ? formatTime(from.start, practiceTimeZone) : "";
   return {
-    patient: null,
+    patient,
     practitionerId: practitionerIds.length === 1 ? (practitionerIds[0] ?? "") : "",
     medicalServiceId: medicalService?.id ?? "",
     durationMinutes: medicalService ? String(medicalService.durationMinutes) : "",

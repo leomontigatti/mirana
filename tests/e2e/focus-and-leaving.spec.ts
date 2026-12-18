@@ -84,13 +84,7 @@ test("a variable's chip leaves focus in the template's text", async ({ page }) =
 });
 
 async function openEdit(page: Page) {
-  await visit(page, "/pacientes");
-  await page.getByRole("link", { name: fullName(patient) }).click();
-  // A patient's page is their edit form, the address in its `Contacto` tab.
-  await expect(
-    page.getByLabel("Ubicación").getByText(fullName(patient), { exact: true }),
-  ).toBeVisible();
-  await page.getByRole("tab", { name: "Contacto" }).click();
+  await visit(page, "/consultorios/sede");
   await expect(page.getByLabel("Domicilio")).toBeEditable();
 }
 
@@ -112,22 +106,79 @@ test.describe("a form page", () => {
     await address.fill(`${saved} 3`);
     await page
       .locator("[data-sidebar=menu-button]")
-      .and(page.getByRole("link", { name: "Pacientes" }))
+      .and(page.getByRole("link", { name: "Consultorios" }))
       .click();
     const question = page.getByRole("alertdialog");
     await question.getByRole("button", { name: "Seguir editando" }).click();
     await expect(address).toHaveValue(`${saved} 3`);
-    await expect(page).toHaveURL(/\/pacientes\/[^/]+$/);
+    await expect(page).toHaveURL(/\/consultorios\/sede$/);
   });
 
-  test("focuses the first refused field, opening the tab it is in", async ({ page }) => {
+  test("focuses the first refused field", async ({ page }) => {
     await openEdit(page);
-    await page.getByRole("tab", { name: "Datos generales" }).click();
     await page.getByLabel("Nombre", { exact: true }).fill("");
-    await page.getByRole("tab", { name: "Contacto" }).click();
+    await page.getByLabel("Domicilio").focus();
     await page.getByRole("button", { name: "Guardar" }).click();
     await expect(page.getByLabel("Nombre", { exact: true })).toBeFocused();
   });
+});
+
+test("a patient's edit focuses the refused field, and closing it drops what was typed and gives focus back", async ({
+  page,
+}) => {
+  await visit(page, "/pacientes");
+  await page.getByRole("link", { name: fullName(patient) }).click();
+  const edit = page.getByRole("button", { name: "Editar" });
+  await edit.click();
+  const dialog = page.getByRole("dialog", { name: "Editar datos" });
+  await dialog.getByLabel("Nombre", { exact: true }).fill("");
+  await dialog.getByRole("button", { name: "Guardar" }).click();
+  await expect(dialog.getByLabel("Nombre", { exact: true })).toBeFocused();
+  await dialog.getByRole("button", { name: "Cancelar" }).click();
+  await expect(dialog).toHaveCount(0);
+  await expect(edit).toBeFocused();
+  // What was typed went with the dialog.
+  await edit.click();
+  await expect(dialog.getByLabel("Nombre", { exact: true })).toHaveValue(patient.firstName);
+});
+
+test("a small record's dialog gives focus back to what opened it, or to its card once that is gone", async ({
+  page,
+}) => {
+  await visit(page, "/pacientes/nuevo");
+  await page.getByLabel("Nombre", { exact: true }).fill("Foco");
+  await page.getByLabel("Apellido").fill("Devuelto");
+  await page.getByLabel("Teléfono").fill("3514000177");
+  await page.getByRole("button", { name: "Registrar paciente" }).click();
+
+  const add = page.getByRole("button", { name: "Agregar responsable" });
+  await add.click();
+  const adding = page.getByRole("dialog", { name: "Agregar responsable" });
+  await adding.getByLabel("Nombre", { exact: true }).fill("Responsable Foco");
+  await adding.getByLabel("Teléfono").fill("3514000178");
+  await adding.getByRole("checkbox", { name: "Recibe los mensajes" }).click();
+  await adding.getByRole("button", { name: "Agregar responsable" }).click();
+  await expect(adding).toHaveCount(0);
+  await expect(add).toBeFocused();
+
+  const row = page.getByRole("button", { name: /Responsable Foco/ });
+  await row.click();
+  const editing = page.getByRole("dialog");
+  const messages = editing.getByRole("checkbox", { name: "Recibe los mensajes" });
+  await expect(messages).toBeChecked();
+  await messages.click();
+  await editing.getByRole("button", { name: "Guardar" }).click();
+  await expect(editing).toHaveCount(0);
+  await expect(row).toBeFocused();
+
+  // Removed, its row cannot take the focus back.
+  await row.click();
+  await expect(messages).not.toBeChecked();
+  await editing.getByRole("button", { name: "Quitar" }).click();
+  await editing.getByRole("button", { name: "Quitar" }).click();
+  await expect(editing).toHaveCount(0);
+  await expect(row).toHaveCount(0);
+  await expect(page.getByText("Responsables", { exact: true })).toBeFocused();
 });
 
 test("the booking's quick registration focuses the first refused field", async ({ page }) => {
@@ -137,6 +188,26 @@ test("the booking's quick registration focuses the first refused field", async (
   await page.getByRole("button", { name: "Crear uno nuevo." }).click();
   await page.getByRole("button", { name: "Registrar paciente" }).click();
   await expect(page.getByLabel("Nombre", { exact: true })).toBeFocused();
+});
+
+test("the quick registration keeps the focus once the booking it covers is gone, and hands it back to the booking", async ({
+  page,
+}) => {
+  await openBooking(page, nextWeek(4), "11:30");
+  const dialogs = page.locator("[role=dialog]");
+  await page.getByRole("combobox", { name: "Paciente" }).fill("Nadie Cubierto");
+  await page.getByRole("button", { name: "Crear uno nuevo." }).click();
+  const firstName = page.getByLabel("Nombre", { exact: true });
+  await expect(firstName).toBeVisible();
+  await expect(dialogs).toHaveCount(1);
+  await expect(firstName).toBeFocused();
+
+  await firstName.fill("Nadie");
+  await page.getByLabel("Apellido").fill("Cubierto");
+  await page.getByLabel("Teléfono").fill("3514000179");
+  await page.getByRole("button", { name: "Registrar paciente" }).click();
+  await expect(firstName).toHaveCount(0);
+  await expect(page.getByRole("combobox", { name: "Prestación" })).toBeFocused();
 });
 
 test("each step a clicked cell's booking asks takes focus as it opens", async ({ page }) => {

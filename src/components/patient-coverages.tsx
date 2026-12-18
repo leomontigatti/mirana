@@ -1,31 +1,21 @@
-import { ShieldIcon, Trash2Icon } from "lucide-react";
-import { Link, useNavigate } from "@tanstack/react-router";
-import { useState } from "react";
+import { useRef, useState } from "react";
 
-import { ActionsMenu, ArchivedBadge, useFormAction } from "#/components/admin-form.tsx";
+import { ArchivedBadge, useFormAction } from "#/components/admin-form.tsx";
 import { useAppForm } from "#/components/app-form.tsx";
-import { ConfirmDialog } from "#/components/confirm-dialog.tsx";
-import { DataTable, RowName, useClientDataTable } from "#/components/data-table.tsx";
-import type { DataTableColumn } from "#/components/data-table.tsx";
-import { EmptyState } from "#/components/empty-state.tsx";
+import { FormDialog, useFormDialog } from "#/components/form-dialog.tsx";
+import type { FormDialogControl } from "#/components/form-dialog.tsx";
 import { fieldProblems, messageIn } from "#/components/form-problems.ts";
-import { ActionFormPage, CreateButton, useFormPage } from "#/components/form-page.tsx";
-import type { RecordHeader } from "#/components/form-page.tsx";
-import { DropdownMenuItem } from "#/components/ui/dropdown-menu.tsx";
-import {
-  coverageInputSchema,
-  coverageLabel,
-  insurerKindLabels,
-  privateCoverageLabel,
-} from "#/lib/coverages.ts";
+import { AddButton, RecordCard, RecordRow } from "#/components/record-card.tsx";
+import { useRemoval } from "#/components/removal.tsx";
+import { coverageInputSchema, coverageLabel, privateCoverageLabel } from "#/lib/coverages.ts";
 import type { CoverageInput } from "#/lib/coverages.ts";
-import { deleteCoverage } from "#/server/coverages.functions.ts";
+import { addPatientCoverage, deleteCoverage, editCoverage } from "#/server/coverages.functions.ts";
 import type { Coverage } from "#/organization/coverages.ts";
 import type { Insurer } from "#/organization/insurers.ts";
 
-// The coverage section of the patient page: the patient's one coverage, or
-// "Particular" when they have none, and the add and edit page's form, which
-// offers active insurers only.
+// The patient page's `Cobertura`: the patient's one coverage, or `Particular`
+// when they have none, and the dialog that adds, edits or removes it, which
+// offers active insurers, and the coverage's own when that one is archived.
 
 const refusalMessages = {
   unauthenticated: "Tu sesión terminó. Ingresá de nuevo.",
@@ -36,8 +26,6 @@ const refusalMessages = {
   insurerInactive: "Esa obra social o prepaga está archivada. Elegí otra.",
   hasCoverage: "El paciente ya tiene una cobertura. Editala o quitala.",
 };
-
-type ActionResult = { ok: true } | { ok: false; reason: keyof typeof refusalMessages };
 
 type CoverageFields = Pick<CoverageInput, "insurerId" | "plan" | "memberNumber">;
 
@@ -53,112 +41,51 @@ const coverageFieldsSchema = coverageInputSchema.pick({
   memberNumber: true,
 });
 
-function useAction() {
-  return useFormAction(refusalMessages);
-}
+const noInsurers =
+  "No hay obras sociales ni prepagas activas. Un administrador las agrega en Obras sociales.";
 
-/** A coverage in the patient's list, with the patient its page hangs off. */
-type ListedCoverage = Coverage & { patientId: string };
-
-const coverageColumns: DataTableColumn<ListedCoverage>[] = [
-  {
-    id: "name",
-    header: "Obra social o prepaga",
-    cell: (coverage) => (
-      <RowName
-        name={coverageLabel(coverage)}
-        link={{
-          to: "/pacientes/$patientId/coberturas/$coverageId",
-          params: { patientId: coverage.patientId, coverageId: coverage.id },
-        }}
-        status={<ArchivedBadge active={coverage.insurerActive} ending="a" />}
-      />
-    ),
-  },
-  {
-    id: "kind",
-    header: "Tipo",
-    cell: (coverage) => insurerKindLabels[coverage.insurerKind],
-  },
-  { id: "plan", header: "Plan", cell: (coverage) => coverage.plan },
-  { id: "member", header: "N.º de afiliado", cell: (coverage) => coverage.memberNumber },
-];
-
-/**
- * The patient's coverage, in the patient page's `Cobertura` tab: its name opens
- * its page; with none, `Particular` and `Agregar cobertura`.
- */
-export function CoverageList(props: { patientId: string; coverages: Coverage[] }) {
-  const { table } = useClientDataTable({
-    rows: props.coverages.map((coverage) => ({ ...coverage, patientId: props.patientId })),
-    columns: coverageColumns,
-    getRowId: (coverage) => coverage.id,
-  });
+/** `Cobertura`: the coverage as a row that opens its dialog, or `Particular` and `+` to add one. */
+export function CoverageCard(props: {
+  patientId: string;
+  coverage: Coverage | null;
+  /** The active ones. */
+  insurers: Insurer[];
+}) {
+  const { coverage, insurers } = props;
+  const title = useRef<HTMLSpanElement>(null);
+  const dialog = useFormDialog(title);
+  const canAdd = !coverage && insurers.length > 0;
   return (
-    <DataTable
-      table={table}
-      noRecords={props.coverages.length === 0}
-      empty={
-        <EmptyState
-          icon={ShieldIcon}
-          title="Sin cobertura"
-          description={`${privateCoverageLabel}: no tiene obra social ni prepaga cargada.`}
-        >
-          <CreateButton
-            link={
-              <Link
-                to="/pacientes/$patientId/coberturas/nueva"
-                params={{ patientId: props.patientId }}
-              />
-            }
-          >
-            Agregar cobertura
-          </CreateButton>
-        </EmptyState>
-      }
-    />
+    <RecordCard
+      title="Cobertura"
+      titleRef={title}
+      action={canAdd && <AddButton label="Agregar cobertura" onClick={() => dialog.show()} />}
+    >
+      {coverage ? (
+        <RecordRow
+          title={
+            <>
+              {coverageLabel(coverage)}
+              <ArchivedBadge active={coverage.insurerActive} ending="a" />
+            </>
+          }
+          description={`Afiliado ${coverage.memberNumber}`}
+          onOpen={() => dialog.show()}
+        />
+      ) : (
+        <div className="text-muted-foreground flex flex-col gap-1 text-sm">
+          <p>{privateCoverageLabel}</p>
+          {insurers.length === 0 && <p>{noInsurers}</p>}
+        </div>
+      )}
+      {dialog.mounted && <CoverageDialog key={dialog.opening} {...props} dialog={dialog} />}
+    </RecordCard>
   );
 }
 
-/** A coverage's page's `Acciones`: `Quitar`, which asks first and goes back to the patient's coverage. */
-export function useCoverageRecord(patientId: string, coverage: Coverage): RecordHeader {
-  const action = useAction();
-  const navigate = useNavigate();
-  const [confirming, setConfirming] = useState(false);
-  const data = { coverageId: coverage.id };
-  const back = () =>
-    void navigate({
-      to: "/pacientes/$patientId",
-      params: { patientId },
-      search: { seccion: "coberturas" },
-    });
-  return {
-    actions: (busy) => (
-      <>
-        <ActionsMenu disabled={action.pending || busy}>
-          <DropdownMenuItem variant="destructive" onClick={() => setConfirming(true)}>
-            <Trash2Icon />
-            Quitar
-          </DropdownMenuItem>
-        </ActionsMenu>
-        <ConfirmDialog
-          open={confirming}
-          onOpenChange={setConfirming}
-          title="¿Quitar esta cobertura?"
-          description="El paciente deja de tenerla y queda como particular."
-          confirmLabel="Quitar"
-          onConfirm={() =>
-            void action.save(() => deleteCoverage({ data })).then((removed) => removed && back())
-          }
-        />
-      </>
-    ),
-    error: action.error,
-  };
-}
-
-export function offeredInsurers(insurers: Insurer[], coverage: Coverage): Insurer[] {
-  if (coverage.insurerActive) {
+/** The insurers a coverage's form offers: the active ones, after its own when that one is archived. */
+function offeredInsurers(insurers: Insurer[], coverage: Coverage | null): Insurer[] {
+  if (!coverage || coverage.insurerActive) {
     return insurers;
   }
   const own: Insurer = {
@@ -170,49 +97,74 @@ export function offeredInsurers(insurers: Insurer[], coverage: Coverage): Insure
   return [own, ...insurers];
 }
 
-export function CoverageForm(props: {
-  patientId: string;
-  initial: CoverageFields;
-  insurers: Insurer[];
-  submitLabel: string;
-  creates?: boolean;
-  /** An existing coverage's `Acciones` (`useCoverageRecord`). */
-  record?: RecordHeader;
-  onSubmit: (fields: CoverageFields) => Promise<ActionResult>;
-}) {
-  const { patientId, initial } = props;
-  const page = useFormPage({
-    to: "/pacientes/$patientId",
-    params: { patientId },
-    search: { seccion: "coberturas" },
-  });
-  const action = useAction();
-  const form = useAppForm({
-    defaultValues: {
-      insurerId: initial.insurerId,
-      plan: initial.plan ?? "",
-      memberNumber: initial.memberNumber,
-    },
+function coverageValues(coverage: Coverage | null) {
+  const { insurerId, plan, memberNumber } = coverage ?? noCoverage;
+  return { insurerId, plan: plan ?? "", memberNumber };
+}
+
+const noCoverage = { insurerId: "", plan: null, memberNumber: "" };
+
+/** The coverage's form and its save: an edit of `coverage`, or the patient's new one. */
+function useCoverageForm(
+  patientId: string,
+  coverage: Coverage | null,
+  action: ReturnType<typeof useFormAction<keyof typeof refusalMessages>>,
+  dialog: FormDialogControl,
+) {
+  return useAppForm({
+    defaultValues: coverageValues(coverage),
     onSubmit: async ({ value }) => {
       const checked = coverageFieldsSchema.safeParse(value, { reportInput: true });
       if (!checked.success) {
-        page.showProblems(fieldProblems(checked.error.issues, messageIn(fieldMessages)));
+        dialog.showProblems(fieldProblems(checked.error.issues, messageIn(fieldMessages)));
         return;
       }
-      if (await action.save(() => props.onSubmit(checked.data))) {
-        page.leave();
+      const fields = checked.data;
+      const saved = await action.run(() =>
+        coverage
+          ? editCoverage({ data: { ...fields, coverageId: coverage.id } })
+          : addPatientCoverage({ data: { ...fields, patientId } }),
+      );
+      if (saved) {
+        dialog.hide();
       }
     },
   });
+}
 
+function CoverageDialog(props: {
+  patientId: string;
+  coverage: Coverage | null;
+  insurers: Insurer[];
+  dialog: FormDialogControl;
+}) {
+  const { dialog } = props;
+  // As it opened: the page reads it again before the dialog closes.
+  const [coverage] = useState(props.coverage);
+  const action = useFormAction(refusalMessages, { insurerInactive: "insurerId" });
+  const form = useCoverageForm(props.patientId, coverage, action, dialog);
+  const removal = useRemoval({
+    title: "¿Quitar esta cobertura?",
+    description: "El paciente deja de tenerla y queda como particular.",
+    pending: action.pending,
+    onConfirm: () => {
+      if (coverage) {
+        void action
+          .run(() => deleteCoverage({ data: { coverageId: coverage.id } }))
+          .then((removed) => removed && dialog.hide());
+      }
+    },
+  });
   return (
-    <ActionFormPage
-      page={page}
+    <FormDialog
+      dialog={dialog}
       form={form}
-      submitLabel={props.submitLabel}
-      creates={props.creates}
-      record={props.record}
       action={action}
+      title={coverage ? "Editar cobertura" : "Agregar cobertura"}
+      description="Una sola por paciente. Sin ninguna, es particular."
+      submitLabel={coverage ? "Guardar" : "Agregar cobertura"}
+      question={removal.question}
+      aside={coverage && removal.button}
     >
       <form.AppField name="insurerId">
         {(field) => (
@@ -220,7 +172,10 @@ export function CoverageForm(props: {
             label="Obra social / prepaga"
             required
             placeholder="Elegí una"
-            options={props.insurers.map((insurer) => ({ value: insurer.id, label: insurer.name }))}
+            options={offeredInsurers(props.insurers, coverage).map((insurer) => ({
+              value: insurer.id,
+              label: insurer.name,
+            }))}
           />
         )}
       </form.AppField>
@@ -230,6 +185,6 @@ export function CoverageForm(props: {
       <form.AppField name="memberNumber">
         {(field) => <field.TextField label="Número de afiliado" required />}
       </form.AppField>
-    </ActionFormPage>
+    </FormDialog>
   );
 }

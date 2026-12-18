@@ -281,6 +281,12 @@
   }
 }
 
+/* Two rows, the second taking what height is left: an item spanning both then
+   leaves no gap under the first. */
+@utility grid-rows-rest {
+  grid-template-rows: auto 1fr;
+}
+
 @keyframes navigation-wait {
   from {
     opacity: 0;

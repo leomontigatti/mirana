@@ -65,6 +65,11 @@ describe("a new booking form", () => {
       start: null,
     });
   });
+
+  it("starts with the patient whose page it opened from", () => {
+    expect(initialBookingValues(null, [juan], "2099-01-12", maria).patient).toEqual(maria);
+    expect(initialBookingValues(null, [juan], "2099-01-12").patient).toBeNull();
+  });
 });
 
 const ready: BookingValues = {

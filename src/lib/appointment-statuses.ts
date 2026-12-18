@@ -79,6 +79,17 @@ export function statusActionsFor(
   return statusActions.filter((target) => decideStatusChange(appointment, target, actor, now).ok);
 }
 
+/**
+ * The patient's next appointment: the first of `upcoming`, soonest first, whose
+ * visit is still to come or under way. One marked attended or a no-show before
+ * its end is still listed as upcoming, but it is over.
+ */
+export function nextAppointment<T extends { status: AppointmentStatus }>(
+  upcoming: readonly T[],
+): T | null {
+  return upcoming.find(({ status }) => status !== "attended" && status !== "noShow") ?? null;
+}
+
 function localDate(instant: Date, timeZone: string): string {
   return format(instant, "yyyy-MM-dd", { in: tz(timeZone) });
 }

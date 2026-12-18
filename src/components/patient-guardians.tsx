@@ -1,44 +1,43 @@
-import { Trash2Icon, UsersIcon } from "lucide-react";
 import { useStore } from "@tanstack/react-form";
-import { Link, useNavigate } from "@tanstack/react-router";
-import { useState } from "react";
-import type * as z from "zod";
+import { useRef, useState } from "react";
 
-import { OptionSelect } from "#/components/option-select.tsx";
-import { ActionsMenu, ErrorAlert, useFormAction } from "#/components/admin-form.tsx";
+import { useFormAction } from "#/components/admin-form.tsx";
 import { useAppForm } from "#/components/app-form.tsx";
-import { ConfirmDialog } from "#/components/confirm-dialog.tsx";
-import { DataTable, RowName, useClientDataTable } from "#/components/data-table.tsx";
-import type { DataTableColumn } from "#/components/data-table.tsx";
-import { EmptyState } from "#/components/empty-state.tsx";
+import { FormDialog, useFormDialog } from "#/components/form-dialog.tsx";
+import type { FormDialogControl } from "#/components/form-dialog.tsx";
 import { fieldProblems } from "#/components/form-problems.ts";
-import { ActionFormPage, CreateButton, useFormPage } from "#/components/form-page.tsx";
-import type { RecordHeader } from "#/components/form-page.tsx";
 import {
   documentNumberPlaceholder,
   documentTypeOptions,
   patientMessage,
 } from "#/components/patient-form.tsx";
+import { RecipientMark } from "#/components/recipient-mark.tsx";
+import { AddButton, RecordCard, RecordRow } from "#/components/record-card.tsx";
+import { useRemoval } from "#/components/removal.tsx";
 import { Alert, AlertDescription, AlertTitle } from "#/components/ui/alert.tsx";
-import { Badge } from "#/components/ui/badge.tsx";
-import { DropdownMenuItem } from "#/components/ui/dropdown-menu.tsx";
-import { Field, FieldLabel } from "#/components/ui/field.tsx";
+import { useRefresh } from "#/hooks/use-refresh.ts";
 import {
   guardianRelationshipLabel,
   guardianRelationshipLabels,
   guardianRelationships,
 } from "#/lib/guardian-relationships.ts";
+import { guardianInputSchema } from "#/lib/guardians.ts";
 import type { GuardianInput } from "#/lib/guardians.ts";
-import { documentLabel } from "#/lib/patients.ts";
 import type { DocumentType } from "#/lib/patients.ts";
 import { splitPhone } from "#/lib/phones.ts";
-import { changeMessageContact, deleteGuardian } from "#/server/guardians.functions.ts";
+import {
+  addPatientGuardian,
+  changeMessageContact,
+  deleteGuardian,
+  editGuardian,
+  getGuardians,
+} from "#/server/guardians.functions.ts";
 import type { Guardian } from "#/organization/guardians.ts";
 import type { Patient } from "#/organization/patients.ts";
 
-// The guardians section of the patient page: the list, the add and edit form,
-// who messages go to, and the prompt to add a guardian for a minor, which
-// never blocks a save.
+// The patient page's `Responsables`: the guardians, the dialog that adds, edits
+// or removes one and says whether the messages go to them, and the prompt to
+// add one for a minor, which never blocks a save.
 
 const refusalMessages = {
   unauthenticated: "Tu sesión terminó. Ingresá de nuevo.",
@@ -48,9 +47,7 @@ const refusalMessages = {
   notFound: "No encontramos ese responsable.",
 };
 
-type ActionResult = { ok: true } | { ok: false; reason: keyof typeof refusalMessages };
-
-type GuardianFields = Omit<GuardianInput, "patientId">;
+type GuardianInputFields = Omit<GuardianInput, "patientId">;
 
 function useAction() {
   return useFormAction(refusalMessages);
@@ -69,222 +66,263 @@ export function MinorPrompt(props: { patient: Patient; guardians: Guardian[] }) 
   );
 }
 
-/** A guardian in the patient's list, with the patient its page hangs off. */
-type ListedGuardian = Guardian & { patientId: string };
-
-const guardianColumns: DataTableColumn<ListedGuardian>[] = [
-  {
-    id: "name",
-    header: "Nombre",
-    cell: (guardian) => (
-      <RowName
-        name={guardian.name}
-        link={{
-          to: "/pacientes/$patientId/responsables/$guardianId",
-          params: { patientId: guardian.patientId, guardianId: guardian.id },
-        }}
-        status={guardian.messageContact && <Badge variant="outline">Recibe los mensajes</Badge>}
-      />
-    ),
-  },
-  {
-    id: "relationship",
-    header: "Relación",
-    cell: (guardian) => guardianRelationshipLabel(guardian.relationship),
-  },
-  { id: "phone", header: "Teléfono", cell: (guardian) => guardian.phone },
-  { id: "document", header: "Documento", cell: (guardian) => documentLabel(guardian) },
-];
-
-/** The patient's guardians, in the patient page's `Responsables` tab: a row's name opens its page. */
-export function GuardianList(props: { patientId: string; guardians: Guardian[] }) {
-  const { table } = useClientDataTable({
-    rows: props.guardians.map((guardian) => ({ ...guardian, patientId: props.patientId })),
-    columns: guardianColumns,
-    getRowId: (guardian) => guardian.id,
-  });
-  return (
-    <DataTable
-      table={table}
-      noRecords={props.guardians.length === 0}
-      empty={
-        <EmptyState
-          icon={UsersIcon}
-          title="Sin responsables"
-          description="Los mensajes van al paciente."
-        >
-          <CreateButton
-            link={
-              <Link
-                to="/pacientes/$patientId/responsables/nuevo"
-                params={{ patientId: props.patientId }}
-              />
-            }
-          >
-            Agregar responsable
-          </CreateButton>
-        </EmptyState>
-      }
-    />
-  );
-}
-
-/** A guardian's page's `Acciones`: `Quitar`, which asks first and goes back to the patient's guardians. */
-export function useGuardianRecord(patientId: string, guardian: Guardian): RecordHeader {
-  const action = useAction();
-  const navigate = useNavigate();
-  const [confirming, setConfirming] = useState(false);
-  return {
-    actions: (busy) => (
-      <>
-        <ActionsMenu disabled={action.pending || busy}>
-          <DropdownMenuItem variant="destructive" onClick={() => setConfirming(true)}>
-            <Trash2Icon />
-            Quitar
-          </DropdownMenuItem>
-        </ActionsMenu>
-        <ConfirmDialog
-          open={confirming}
-          onOpenChange={setConfirming}
-          title="¿Quitar este responsable?"
-          description={
-            guardian.messageContact
-              ? "Deja de estar a cargo del paciente, y los mensajes vuelven a ir al paciente."
-              : "Deja de estar a cargo del paciente."
-          }
-          confirmLabel="Quitar"
-          onConfirm={() =>
-            void action
-              .save(() => deleteGuardian({ data: { guardianId: guardian.id } }))
-              .then(
-                (removed) =>
-                  removed &&
-                  void navigate({
-                    to: "/pacientes/$patientId",
-                    params: { patientId },
-                    search: { seccion: "responsables" },
-                  }),
-              )
-          }
-        />
-      </>
-    ),
-    error: action.error,
-  };
-}
-
-/** Who messages go to: the patient, the default, or one of their guardians. */
-export function MessageContactChoice(props: { patient: Patient; guardians: Guardian[] }) {
-  const action = useAction();
-  if (props.guardians.length === 0) {
-    return null;
-  }
-  const current = props.guardians.find((guardian) => guardian.messageContact);
-  const id = `${props.patient.id}-messageContact`;
-  return (
-    <Field>
-      <FieldLabel htmlFor={id}>Los mensajes van a</FieldLabel>
-      <OptionSelect
-        id={id}
-        value={current?.id ?? ""}
-        disabled={action.pending}
-        onValueChange={(value) => {
-          const guardianId = value || null;
-          void action.run(() =>
-            changeMessageContact({ data: { patientId: props.patient.id, guardianId } }),
-          );
-        }}
-        options={[
-          { value: "", label: `El paciente (${props.patient.phone})` },
-          ...props.guardians.map((guardian) => ({
-            value: guardian.id,
-            label: `${guardian.name} (${guardian.phone})`,
-          })),
-        ]}
-      />
-      <ErrorAlert message={action.error} />
-    </Field>
-  );
-}
-
 const relationshipOptions = guardianRelationships.map((relationship) => ({
   value: relationship,
   label: guardianRelationshipLabels[relationship],
 }));
 
-interface GuardianFormProps {
-  patientId: string;
-  /** The guardian's fields, the phone as stored (E.164), or empty for a new guardian. */
-  initial: Omit<GuardianFields, "phone"> & { phone: string };
-  submitLabel: string;
-  creates?: boolean;
-  /** The schema the server function checks the input with, which the form checks first. */
-  schema: z.ZodType;
-  /** The ids the input carries beside the fields, for `schema`. */
-  ids: Record<string, string>;
-  /** An existing guardian's `Acciones` (`useGuardianRecord`). */
-  record?: RecordHeader;
-  onSubmit: (fields: GuardianFields) => Promise<ActionResult>;
+/** `Responsables`: one row each, opening the guardian's dialog; `+` adds one in the same dialog. */
+export function GuardiansCard(props: { patient: Patient; guardians: Guardian[] }) {
+  const { patient, guardians } = props;
+  const title = useRef<HTMLSpanElement>(null);
+  const dialog = useFormDialog(title);
+  const [opened, setOpened] = useState<Guardian | null>(null);
+  const open = (guardian: Guardian | null) => {
+    setOpened(guardian);
+    dialog.show();
+  };
+  return (
+    <RecordCard
+      title="Responsables"
+      titleRef={title}
+      action={<AddButton label="Agregar responsable" onClick={() => open(null)} />}
+    >
+      {guardians.length === 0 ? (
+        <p className="text-muted-foreground text-sm">No tiene responsables.</p>
+      ) : (
+        <ul className="flex flex-col gap-2.5">
+          {guardians.map((guardian) => (
+            <li key={guardian.id}>
+              <RecordRow
+                title={guardian.name}
+                description={
+                  <span className="flex items-center gap-1.5">
+                    {guardianRelationshipLabel(guardian.relationship)} · {guardian.phone}
+                    {guardian.messageContact && (
+                      <RecipientMark on={patient.whatsappConsent} inButton />
+                    )}
+                  </span>
+                }
+                onOpen={() => open(guardian)}
+              />
+            </li>
+          ))}
+        </ul>
+      )}
+      {dialog.mounted && (
+        <GuardianDialog
+          key={dialog.opening}
+          patientId={patient.id}
+          guardian={opened}
+          otherContact={guardians.find((one) => one.messageContact && one.id !== opened?.id)}
+          dialog={dialog}
+        />
+      )}
+    </RecordCard>
+  );
 }
 
-const guardianValues = (initial: GuardianFormProps["initial"]) => ({
-  name: initial.name,
-  relationship: initial.relationship,
-  phone: splitPhone(initial.phone),
-  documentType: (initial.documentType ?? "") as string,
-  documentNumber: initial.documentNumber ?? "",
-});
+const noGuardian = {
+  name: "",
+  relationship: "parent" as const,
+  phone: "",
+  documentType: null,
+  documentNumber: null,
+  messageContact: false,
+};
 
-export function GuardianForm(props: GuardianFormProps) {
-  const { patientId } = props;
-  const page = useFormPage({
-    to: "/pacientes/$patientId",
-    params: { patientId },
-    search: { seccion: "responsables" },
-  });
-  const action = useAction();
-  const form = useAppForm({
-    defaultValues: guardianValues(props.initial),
+function guardianValues(guardian: Guardian | null) {
+  const held = guardian ?? noGuardian;
+  return {
+    name: held.name,
+    relationship: held.relationship,
+    phone: splitPhone(held.phone),
+    documentType: (held.documentType ?? "") as string,
+    documentNumber: held.documentNumber ?? "",
+    messageContact: held.messageContact,
+  };
+}
+
+const receives = (guardians: Guardian[], guardianId: string) =>
+  guardians.some((one) => one.id === guardianId && one.messageContact);
+
+/**
+ * A guardian's form and its save: their own fields and, when
+ * `Recibe los mensajes` changed, who the messages go to. Each is a request of
+ * its own, so the order matters: the messages leave a guardian before their
+ * phone changes, and reach one only once their phone is saved, so no reminder
+ * due in between goes to a number nobody meant. After one failed halfway, the
+ * next try edits the guardian it added, never adds them twice, and settles who
+ * the messages go to even when the box is back as it opened.
+ */
+function useGuardianForm(props: {
+  patientId: string;
+  guardian: Guardian | null;
+  action: ReturnType<typeof useAction>;
+  dialog: FormDialogControl;
+}) {
+  const { patientId, guardian, action, dialog } = props;
+  const refresh = useRefresh();
+  const [addedId, setAddedId] = useState<string | null>(null);
+  const [contactTried, setContactTried] = useState(false);
+  const savedId = guardian?.id ?? addedId;
+
+  async function saveFields(fields: GuardianInputFields) {
+    if (savedId) {
+      const edited = await editGuardian({ data: { ...fields, guardianId: savedId } });
+      return edited.ok ? { ok: true as const, id: savedId } : edited;
+    }
+    const added = await addPatientGuardian({ data: { ...fields, patientId } });
+    if (!added.ok) {
+      return added;
+    }
+    setAddedId(added.guardian.id);
+    return { ok: true as const, id: added.guardian.id };
+  }
+
+  async function moveMessages(guardianId: string, toGuardian: boolean) {
+    setContactTried(true);
+    // Asked now, not taken from the page: someone else may have chosen another
+    // guardian since, whom unticking this one must not clear.
+    const current = await getGuardians({ data: { patientId } });
+    if (!current.ok || receives(current.guardians, guardianId) === toGuardian) {
+      return current;
+    }
+    const change = { patientId, guardianId: toGuardian ? guardianId : null };
+    return changeMessageContact({ data: change }).catch(async (error: unknown) => {
+      // Its answer may be all that was lost: then it is saved, and the page reads it again.
+      const now = await getGuardians({ data: { patientId } });
+      if (now.ok && receives(now.guardians, guardianId) === toGuardian) {
+        return now;
+      }
+      throw error;
+    });
+  }
+
+  async function save(fields: GuardianInputFields, messageContact: boolean) {
+    const changed = messageContact !== (guardian?.messageContact ?? false);
+    const moves = changed || contactTried;
+    if (moves && !messageContact && savedId) {
+      const moved = await moveMessages(savedId, false);
+      if (!moved.ok) {
+        return moved;
+      }
+      void refresh();
+    }
+    const saved = await saveFields(fields);
+    if (!saved.ok || !moves || !messageContact) {
+      return saved;
+    }
+    // Saved whatever comes next: the page shows them behind it.
+    void refresh();
+    return moveMessages(saved.id, true);
+  }
+
+  return useAppForm({
+    defaultValues: guardianValues(guardian),
     onSubmit: async ({ value }) => {
+      const { messageContact, ...typed } = value;
       const fields = {
-        ...value,
-        documentType: (value.documentType || null) as DocumentType | null,
+        ...typed,
+        documentType: (typed.documentType || null) as DocumentType | null,
       };
-      const checked = props.schema.safeParse({ ...fields, ...props.ids }, { reportInput: true });
+      const checked = guardianInputSchema.safeParse(
+        { ...fields, patientId },
+        { reportInput: true },
+      );
       if (!checked.success) {
-        page.showProblems(fieldProblems(checked.error.issues, patientMessage));
+        dialog.showProblems(fieldProblems(checked.error.issues, patientMessage));
         return;
       }
-      if (await action.save(() => props.onSubmit(fields))) {
-        page.leave();
+      if (await action.run(() => save(fields, messageContact))) {
+        dialog.hide();
       }
     },
   });
+}
 
-  const documentType = useStore(form.store, (state) => state.values.documentType);
-
+/** A guardian added or edited; an existing one has `Quitar`, which asks first. */
+function GuardianDialog(props: {
+  patientId: string;
+  /** As it opened, or none to add one. */
+  guardian: Guardian | null;
+  /** Who else the messages go to now. */
+  otherContact: Guardian | undefined;
+  dialog: FormDialogControl;
+}) {
+  const { guardian, dialog } = props;
+  const action = useAction();
+  const form = useGuardianForm({ patientId: props.patientId, guardian, action, dialog });
+  const removal = useRemoval({
+    title: "¿Quitar este responsable?",
+    description: guardian?.messageContact
+      ? "Deja de estar a cargo del paciente, y los mensajes vuelven a ir al paciente."
+      : "Deja de estar a cargo del paciente.",
+    pending: action.pending,
+    onConfirm: () => {
+      if (guardian) {
+        void action
+          .run(() => deleteGuardian({ data: { guardianId: guardian.id } }))
+          .then((removed) => removed && dialog.hide());
+      }
+    },
+  });
   return (
-    <ActionFormPage
-      page={page}
+    <FormDialog
+      dialog={dialog}
       form={form}
-      submitLabel={props.submitLabel}
-      creates={props.creates}
-      record={props.record}
       action={action}
+      title={guardian ? "Editar responsable" : "Agregar responsable"}
+      description="Quien está a cargo del paciente y puede recibir sus mensajes."
+      submitLabel={guardian ? "Guardar" : "Agregar responsable"}
+      wide
+      question={removal.question}
+      aside={guardian && removal.button}
     >
+      <GuardianFields form={form} otherContact={props.otherContact} />
+    </FormDialog>
+  );
+}
+
+/** A guardian's name and relationship; the phone and whether the messages go to it; the document. */
+function GuardianFields(props: {
+  form: ReturnType<typeof useGuardianForm>;
+  otherContact: Guardian | undefined;
+}) {
+  const { form, otherContact } = props;
+  const documentType = useStore(form.store, (state) => state.values.documentType);
+  return (
+    <>
       <form.AppField name="name">
-        {(field) => <field.TextField label="Nombre" required />}
+        {(field) => <field.TextField label="Nombre" size="half" required />}
       </form.AppField>
       <form.AppField name="relationship">
-        {(field) => <field.SelectField label="Relación" required options={relationshipOptions} />}
+        {(field) => (
+          <field.SelectField label="Relación" size="half" required options={relationshipOptions} />
+        )}
       </form.AppField>
       <form.AppField name="phone">
-        {(field) => <field.PhoneField label="Teléfono" required />}
+        {(field) => <field.PhoneField label="Teléfono" size="half" required />}
+      </form.AppField>
+      <form.AppField name="messageContact">
+        {(field) => (
+          <field.CheckboxField
+            legend="Mensajes"
+            label="Recibe los mensajes"
+            size="half"
+            hint={
+              otherContact
+                ? `En lugar de ${otherContact.name}: van a un solo teléfono.`
+                : "Van a su teléfono en lugar del del paciente."
+            }
+          />
+        )}
       </form.AppField>
       <form.AppField name="documentType">
         {(field) => (
           <field.SelectField
             label="Tipo de documento"
+            size="half"
             startsRow
             optional
             options={documentTypeOptions}
@@ -295,11 +333,12 @@ export function GuardianForm(props: GuardianFormProps) {
         {(field) => (
           <field.TextField
             label="Número de documento"
+            size="half"
             optional
             placeholder={documentNumberPlaceholder(documentType)}
           />
         )}
       </form.AppField>
-    </ActionFormPage>
+    </>
   );
 }

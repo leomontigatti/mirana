@@ -12,7 +12,7 @@ import { changeWhatsappConsent } from "#/server/patients.functions.ts";
 import type { Patient } from "#/organization/patients.ts";
 
 // A patient's WhatsApp, on their page: sending to them is the regular state,
-// so only its exceptions show, as an alert above the form (one that no longer
+// so only its exceptions show, as an alert above what it holds (one that no longer
 // receives, one whose reply looks like an opt-out); `Acciones` turns it off
 // and back on.
 
@@ -106,12 +106,10 @@ export function WhatsappAlert(props: {
   );
 }
 
-/** After the phone's number: the conversation with the number the patient's messages go to. */
-export function ConversationButton(props: { conversationId: string }) {
+/** `Acciones`' item: the conversation with the number the patient's messages go to. */
+export function ConversationMenuItem(props: { conversationId: string }) {
   return (
-    <Button
-      variant="outline"
-      nativeButton={false}
+    <DropdownMenuItem
       render={
         <Link
           to="/conversaciones/$conversationId"
@@ -119,8 +117,8 @@ export function ConversationButton(props: { conversationId: string }) {
         />
       }
     >
-      <MessagesSquareIcon data-icon="inline-start" aria-hidden />
+      <MessagesSquareIcon />
       Ver conversación
-    </Button>
+    </DropdownMenuItem>
   );
 }

@@ -114,8 +114,9 @@ export function ActionsMenu(props: { disabled: boolean; children: ReactNode }) {
   return (
     <DropdownMenu>
       <DropdownMenuTrigger render={<Button variant="outline" disabled={props.disabled} />}>
-        <EllipsisIcon data-icon="inline-start" />
-        Acciones
+        <EllipsisIcon data-icon="inline-start" aria-hidden />
+        {/* Only the icon on a phone, where a page may have another button beside it. */}
+        <span className="max-sm:sr-only">Acciones</span>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-auto">
         {props.children}
@@ -125,9 +126,8 @@ export function ActionsMenu(props: { disabled: boolean; children: ReactNode }) {
 }
 
 /**
- * A record's `Acciones`: `items` first, such as a create for one of its lists,
- * then, past a separator, `states`, such as a patient's WhatsApp, and
- * `Archivar` in red or `Restaurar`. `deactivation` is for a record whose
+ * A record's `Acciones`: `items` first, such as a patient's conversation, then,
+ * past a separator, `Archivar` in red or `Restaurar`. `deactivation` is for a record whose
  * deactivation sends appointments to the "to reschedule" list: it asks first
  * when it does.
  */
@@ -137,7 +137,6 @@ function RecordActionsMenu(props: {
   onChange: (active: boolean) => void;
   deactivation?: Deactivation;
   items?: ReactNode;
-  states?: ReactNode;
 }) {
   const { active, deactivation } = props;
   const deactivate = useDeactivation(
@@ -149,7 +148,6 @@ function RecordActionsMenu(props: {
     <>
       <ActionsMenu disabled={props.pending}>
         <LeadingItems items={props.items} />
-        {props.states}
         <ArchiveItem active={active} disabled={deactivate.checking} onClick={toggle} />
       </ActionsMenu>
       {deactivate.dialog}
@@ -159,7 +157,7 @@ function RecordActionsMenu(props: {
 
 const noUpcoming = () => Promise.resolve({ ok: true as const, count: 0 });
 
-/** The menu's first items, such as its creates, past a separator from its states. */
+/** The menu's first items, past a separator from the archive. */
 function LeadingItems(props: { items?: ReactNode }) {
   if (!props.items) {
     return null;
@@ -237,10 +235,8 @@ export function activeRecord(props: {
   toggle: { pending: boolean; error: string | null };
   onChange: (active: boolean) => void;
   deactivation?: Deactivation;
-  /** What comes first in the menu: a create for one of the record's lists. */
+  /** What comes first in the menu: what else the record does. */
   items?: ReactNode;
-  /** The record's other states, beside `Archivar`: a patient's WhatsApp. */
-  states?: ReactNode;
 }): RecordHeader {
   const { active, toggle } = props;
   return {
@@ -260,7 +256,6 @@ export function activeRecord(props: {
         onChange={props.onChange}
         deactivation={props.deactivation}
         items={props.items}
-        states={props.states}
       />
     ),
     error: toggle.error,

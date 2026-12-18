@@ -1,14 +1,10 @@
-import {
-  CalendarCheckIcon,
-  CalendarClockIcon,
-  CalendarXIcon,
-  PencilIcon,
-  UserXIcon,
-} from "lucide-react";
-import type { LucideIcon } from "lucide-react";
+import { PencilIcon } from "lucide-react";
+import { useState } from "react";
 import type { ReactNode } from "react";
 
-import { Card, CardContent } from "#/components/ui/card.tsx";
+import { Badge } from "#/components/ui/badge.tsx";
+import { Card, CardAction, CardContent, CardHeader, CardTitle } from "#/components/ui/card.tsx";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "#/components/ui/tabs.tsx";
 import {
   Trace,
   TraceCollapsible,
@@ -22,15 +18,20 @@ import {
 import { appointmentStatusLabels, cancellationText } from "#/lib/appointment-statuses.ts";
 import type { AppointmentStatus } from "#/lib/appointments.ts";
 import { assistantUserId } from "#/lib/audit-fields.ts";
-import { formatDateTime } from "#/lib/dates.ts";
-import { practiceTimeZone } from "#/lib/dates.ts";
+import {
+  formatDate,
+  formatDateTime,
+  formatTime,
+  formatWeekday,
+  practiceTimeZone,
+} from "#/lib/dates.ts";
 import { historyChanges, historyTitle } from "#/lib/patients.ts";
 import type { PatientAppointment } from "#/organization/appointments.ts";
 import type { HistoryEntry } from "#/organization/patient-history.ts";
+import { cn } from "cn";
 
-// A patient's `Actividad` tab, as `Trace` lines that open on their detail:
-// `Turnos`, the upcoming ones soonest first, the past ones collapsed under
-// them; and, for an admin, `Historial`, the changes to their data, collapsed.
+// The patient page's `Actividad`: `Turnos`, the upcoming ones soonest first and
+// then the past ones; and, for an admin, `Cambios`, the changes to their data.
 
 interface Appointments {
   upcoming: PatientAppointment[];
@@ -42,62 +43,40 @@ interface History {
   names: Record<string, string>;
 }
 
-export function ActivityTab(props: { appointments: Appointments | null; history: History | null }) {
+/** `Actividad`, its two parts one at a time; `history` is null for who may not read it. */
+export function ActivityCard(props: { appointments: Appointments; history: History | null }) {
+  const [shown, setShown] = useState("turnos");
+  const { history } = props;
   return (
-    <Card>
-      <CardContent className="flex flex-col gap-6">
-        {props.appointments && <AppointmentsSection appointments={props.appointments} />}
-        {props.history && <HistorySection history={props.history} />}
-      </CardContent>
-    </Card>
-  );
-}
-
-function AppointmentsSection({ appointments }: { appointments: Appointments }) {
-  const { upcoming, past } = appointments;
-  return (
-    <Section title="Turnos">
-      <Trace>
-        {upcoming.length === 0 && <Empty>No tiene turnos próximos.</Empty>}
-        {upcoming.map((one) => (
-          <AppointmentLine key={one.id} appointment={one} />
-        ))}
-        {past.length > 0 && (
-          <Collapsed label={countLabel(past.length, "turno anterior", "turnos anteriores")}>
-            {past.map((one) => (
-              <AppointmentLine key={one.id} appointment={one} />
-            ))}
-          </Collapsed>
-        )}
-      </Trace>
-    </Section>
-  );
-}
-
-function HistorySection({ history }: { history: History }) {
-  const { entries, names } = history;
-  return (
-    <Section title="Historial">
-      <Trace>
-        <Collapsed label={countLabel(entries.length, "cambio", "cambios")}>
-          {entries.map((entry) => (
-            <ChangeLine key={entry.id} entry={entry} names={names} />
-          ))}
-        </Collapsed>
-      </Trace>
-    </Section>
-  );
-}
-
-const countLabel = (count: number, one: string, many: string) =>
-  `${count} ${count === 1 ? one : many}`;
-
-function Section(props: { title: string; children: ReactNode }) {
-  return (
-    <div className="flex flex-col gap-2">
-      <h3 className="text-sm font-medium">{props.title}</h3>
-      {props.children}
-    </div>
+    <Tabs value={shown} onValueChange={(value: string) => setShown(value)}>
+      <Card>
+        <CardHeader>
+          <CardTitle>Actividad</CardTitle>
+          {history && (
+            <CardAction>
+              <TabsList>
+                <TabsTrigger value="turnos">Turnos</TabsTrigger>
+                <TabsTrigger value="cambios">Cambios</TabsTrigger>
+              </TabsList>
+            </CardAction>
+          )}
+        </CardHeader>
+        <CardContent className="max-h-96 overflow-y-auto">
+          {history ? (
+            <>
+              <TabsContent value="turnos">
+                <AppointmentTimeline {...props.appointments} />
+              </TabsContent>
+              <TabsContent value="cambios">
+                <HistoryTrace history={history} />
+              </TabsContent>
+            </>
+          ) : (
+            <AppointmentTimeline {...props.appointments} />
+          )}
+        </CardContent>
+      </Card>
+    </Tabs>
   );
 }
 
@@ -105,60 +84,93 @@ const Empty = (props: { children: ReactNode }) => (
   <p className="text-muted-foreground text-sm">{props.children}</p>
 );
 
-/** Lines hidden behind one that says how many, closed until opened. */
-function Collapsed(props: { label: string; children: ReactNode }) {
+/** Every appointment, joined by a line down their dots. */
+function AppointmentTimeline({ upcoming, past }: Appointments) {
+  const appointments = [...upcoming, ...past];
+  if (appointments.length === 0) {
+    return <Empty>No tiene turnos.</Empty>;
+  }
   return (
-    <TraceCollapsible>
-      <TraceCollapsibleTrigger>
-        <TraceLine>
-          <TraceTitle>{props.label}</TraceTitle>
-        </TraceLine>
-      </TraceCollapsibleTrigger>
-      <TraceCollapsibleContent>
-        <Trace>{props.children}</Trace>
-      </TraceCollapsibleContent>
-    </TraceCollapsible>
+    <ol className="flex flex-col">
+      {appointments.map((one) => (
+        <AppointmentRow key={one.id} appointment={one} />
+      ))}
+    </ol>
   );
 }
 
-const statusIcons: Partial<Record<AppointmentStatus, LucideIcon>> = {
-  noShow: UserXIcon,
-  cancelled: CalendarXIcon,
-  attended: CalendarCheckIcon,
+/**
+ * Each status in its own colour: what is still ahead in blue, confirmed in
+ * green, in the waiting room in amber, a no-show in red; what is over in grey.
+ */
+const statusVariants: Record<
+  AppointmentStatus,
+  "info" | "success" | "warning" | "destructive" | "secondary"
+> = {
+  booked: "info",
+  confirmed: "success",
+  checkedIn: "warning",
+  attended: "secondary",
+  noShow: "destructive",
+  cancelled: "secondary",
 };
 
-/** An appointment: with whom and what, when and its status; it opens on where, and why it was cancelled. */
-function AppointmentLine({ appointment }: { appointment: PatientAppointment }) {
-  const Icon = statusIcons[appointment.status] ?? CalendarClockIcon;
+/** `Martes 16/12/2026 · 09:30`: the year too, as the list goes back through them. */
+function shortWhen(instant: Date) {
+  const day = `${formatWeekday(instant, practiceTimeZone)} ${formatDate(instant, practiceTimeZone)}`;
+  return `${day} · ${formatTime(instant, practiceTimeZone)}`;
+}
+
+/** An appointment: what and with whom; when, where and why it was cancelled; its status. */
+function AppointmentRow({ appointment }: { appointment: PatientAppointment }) {
   const details = [
+    shortWhen(appointment.start),
     appointment.roomName,
-    appointment.overbooking ? "Sobreturno" : null,
     cancellationText(appointment),
-  ].filter(Boolean);
+  ];
   return (
-    <TraceCollapsible>
-      <TraceCollapsibleTrigger>
-        <TraceLine status={appointment.status === "noShow" ? "error" : undefined}>
-          <TraceIcon>
-            <Icon />
-          </TraceIcon>
-          <TraceTitle>
-            {appointment.practitionerName} · {appointment.medicalServiceName}
-          </TraceTitle>
-          <TraceDescription>
-            {formatDateTime(appointment.start, practiceTimeZone)} ·{" "}
-            {appointmentStatusLabels[appointment.status]}
-          </TraceDescription>
-        </TraceLine>
-      </TraceCollapsibleTrigger>
-      <TraceCollapsibleContent>
-        {details.map((detail) => (
-          <p key={detail} className="text-sm">
-            {detail}
+    <li className="group/row relative flex gap-3 pb-4 last:pb-0">
+      <span
+        aria-hidden
+        className="bg-border absolute top-5 bottom-0 left-1.5 w-px group-last/row:hidden"
+      />
+      <span
+        aria-hidden
+        className={cn(
+          "bg-card relative mt-1 size-3 shrink-0 rounded-full border-2",
+          appointment.status === "noShow" ? "border-destructive" : "border-border",
+        )}
+      />
+      <div className="flex min-w-0 flex-1 flex-col gap-0.5 text-sm">
+        <div className="flex items-start gap-2">
+          <p className="min-w-0 flex-1">
+            <span className="font-medium">{appointment.medicalServiceName}</span>
+            <span className="text-muted-foreground"> · {appointment.practitionerName}</span>
           </p>
-        ))}
-      </TraceCollapsibleContent>
-    </TraceCollapsible>
+          <div className="flex shrink-0 flex-wrap justify-end gap-1">
+            {appointment.overbooking && <Badge variant="outline">Sobreturno</Badge>}
+            <Badge variant={statusVariants[appointment.status]}>
+              {appointmentStatusLabels[appointment.status]}
+            </Badge>
+          </div>
+        </div>
+        <p className="text-muted-foreground">{details.filter(Boolean).join(" · ")}</p>
+      </div>
+    </li>
+  );
+}
+
+/** `Cambios`, each opening on its fields. */
+function HistoryTrace({ history }: { history: History }) {
+  if (history.entries.length === 0) {
+    return <Empty>No hay cambios.</Empty>;
+  }
+  return (
+    <Trace>
+      {history.entries.map((entry) => (
+        <ChangeLine key={entry.id} entry={entry} names={history.names} />
+      ))}
+    </Trace>
   );
 }
 

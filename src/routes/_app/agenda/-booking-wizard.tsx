@@ -91,7 +91,7 @@ export function BookingWizard(props: {
         form={booking.form}
         action={refusalAction(booking.pending, refusal, booking.clearAnswer)}
         title={bookingTitle(setup.overbooking)}
-        description={describe(setup, steps)}
+        description={describe(setup, steps, answers.values)}
         submitLabel={submitLabelOf(step, overbooking)}
         advance={advance}
         wide
@@ -133,7 +133,7 @@ export function BookingWizard(props: {
 function useSteps(setup: BookingSetup, values: BookingValues, refusal: FieldProblem | null) {
   const overbooking = setup.overbooking !== null;
   const asks = {
-    patient: true,
+    patient: setup.patient === null,
     practitioner: setup.practitioners.length !== 1,
     time: asksBookingTime(setup.from, values, overbooking),
   };
@@ -160,8 +160,17 @@ function submitLabelOf(step: BookingStep, overbooking: boolean): string {
   return overbooking ? "Dar sobreturno" : "Dar turno";
 }
 
-/** The time a clicked cell fixed, while no step asks it; otherwise where the booking's room comes from. */
-function describe({ from, overbooking }: BookingSetup, steps: readonly BookingStep[]): string {
+/** What no step asks: the patient, or the time a clicked cell fixed; otherwise where the booking's room comes from. */
+function describe(
+  setup: BookingSetup,
+  steps: readonly BookingStep[],
+  { patient }: BookingValues,
+): string {
+  const { from, overbooking } = setup;
+  // Asked again after a refusal, the step says who it is for.
+  if (patient && !steps.includes("patient")) {
+    return `Para ${patient.name}. El consultorio sale del horario del profesional.`;
+  }
   if (from && !steps.includes("when")) {
     return placedAt(from.start, from.roomName);
   }

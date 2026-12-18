@@ -17,7 +17,12 @@ import {
   overbookingFieldNames,
   overbookingRequestOf,
 } from "#/lib/booking-draft.ts";
-import type { BookingStart, BookingValues, BookingWarning } from "#/lib/booking-draft.ts";
+import type {
+  BookingStart,
+  BookingValues,
+  BookingWarning,
+  PickedPatient,
+} from "#/lib/booking-draft.ts";
 import type { RoomOccupant } from "#/organization/appointment-placement.ts";
 import { addAppointment, addOverbooking } from "#/server/appointments.functions.ts";
 import { formatTime } from "#/lib/dates.ts";
@@ -188,6 +193,8 @@ async function send(request: BookingRequest, confirmWarnings: boolean) {
 export interface BookingSetup {
   /** The clicked free cell, or the appointment an overbooking goes over. */
   from: BookingStart | null;
+  /** Set from the patient's own page, which the form does not ask. */
+  patient: PickedPatient | null;
   /** Whom the form books for; it asks only when there are several. */
   practitioners: { id: string; displayName: string }[];
   defaultDate: string;
@@ -207,6 +214,7 @@ function initialValuesOf(setup: BookingSetup): BookingValues {
     setup.from,
     setup.practitioners.map((practitioner) => practitioner.id),
     setup.defaultDate,
+    setup.patient,
   );
 }
 

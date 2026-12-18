@@ -166,7 +166,7 @@ export function patientBadges(patient: {
 }) {
   return [
     ...(patient.incompletePatient ? [{ label: "Incompleto", variant: "warning" as const }] : []),
-    ...(patient.minor ? [{ label: "Menor de edad", variant: "outline" as const }] : []),
+    ...(patient.minor ? [{ label: "Menor de edad", variant: "info" as const }] : []),
     // `info`, like the alert its page shows.
     ...(patient.whatsappConsent ? [] : [{ label: "Sin WhatsApp", variant: "info" as const }]),
   ];
