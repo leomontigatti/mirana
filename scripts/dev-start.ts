@@ -20,6 +20,7 @@ import { git } from "./worktree-port.ts";
 
 const WAIT_MS = 120_000;
 const POLL_MS = 500;
+const KILL_GRACE_MS = 5000;
 const LOG = path.join(".wrangler", "dev.log");
 
 type Outcome = "up" | "exited" | "timeout";
@@ -45,6 +46,17 @@ async function answers(url: string): Promise<boolean> {
     return true;
   } catch {
     return false;
+  }
+}
+
+/** Signals the process group; false when no process is left in it (ESRCH). */
+function signalGroup(group: number, signal: NodeJS.Signals | 0): boolean {
+  try {
+    process.kill(group, signal);
+    return true;
+  } catch (error) {
+    if (error instanceof Error && "code" in error && error.code === "ESRCH") return false;
+    throw error;
   }
 }
 
@@ -119,13 +131,17 @@ async function main() {
   }
   if (outcome === "timeout" && child.pid !== undefined) {
     // A server that never bound the port is out of `pnpm dev:stop`'s reach,
-    // which finds it by port: end the whole session it started here.
-    try {
-      process.kill(-child.pid, "SIGTERM");
-    } catch (error) {
-      // ESRCH: the session already ended on its own.
-      if (!(error instanceof Error && "code" in error && error.code === "ESRCH")) throw error;
-    }
+    // which finds it by port: end the whole group it started here, by force
+    // when a stalled startup also stalls its shutdown.
+    const group = -child.pid;
+    signalGroup(group, "SIGTERM");
+    await waitForServer({
+      answers: async () => !signalGroup(group, 0),
+      exited: () => false,
+      timeoutMs: KILL_GRACE_MS,
+      intervalMs: 100,
+    });
+    signalGroup(group, "SIGKILL");
   }
   console.error(
     outcome === "exited"
