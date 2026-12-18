@@ -1,7 +1,9 @@
 # Access
 
 Three roles, and a member can hold any combination of them: admin, receptionist
-and practitioner. Who sees a patient is decided per patient, by their editors
+and practitioner. The first version offers no receptionist: practitioners register
+their patients and book their own appointments, and the receptionist's rules below
+wait for its return. Who sees a patient is decided per patient, by their editors
 ([ADR-0022](../adr/0022-a-patient-is-seen-by-their-editors.md)).
 
 - **Staff accounts are created by an admin**, with a starting password the member
@@ -20,17 +22,19 @@ and practitioner. Who sees a patient is decided per patient, by their editors
 | Receptionist | read           | all                       | all                                          | no                        |
 | Practitioner | edit their own | see all, change their own | name and document of all; the rest if editor | their patients' if editor |
 
-- **An admin sees and does everything**, a clinical record included. Holding the
-  role is a deliberate choice: a practitioner who is also an admin sees every other
-  practitioner's patients. Every read of a record is audited, an admin's too.
+- **An admin sees and does everything**, and reads every clinical record; writing in
+  one stays with the practitioners who keep records
+  ([clinical-records.md](./clinical-records.md)). Holding the role is a deliberate
+  choice: a practitioner who is also an admin sees every other practitioner's patients.
+  Every read of a record is audited, an admin's too.
 - **A patient's editors** are the practitioners who see and change the patient's
   details, contact, coverage and guardians included, and read and write their
   clinical record ([patients.md](./patients.md#editors)). The patient belongs to the
   organization, which Ley 26.529 makes the record's custodian; the editors are who,
-  inside it, may see them. Every read of a record is written to the audit log.
+  inside it, may see them.
 - **Every practitioner sees every patient's name and document**, in the search and
   in the duplicate check, so the same person is not registered twice. Nothing else
-  about a patient they do not edit reaches them, nor which phone a duplicate matched.
+  about a patient they do not edit reaches them, a phone match included.
 - **Receptionists never see clinical records.** They see every appointment and every
   patient's details, and read every WhatsApp conversation, a patient's health words
   included: patients write to the organization, and reception acts on what it reads,

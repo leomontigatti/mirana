@@ -27,7 +27,7 @@ check-ups, is booked one appointment after the other.
 
 ## Booking
 
-Reception books from a free cell clicked on the calendar, which fills in the
+Staff book from a free cell clicked on the calendar, which fills in the
 time, the room and the practitioner free there, or from `Nuevo turno`: patient, practitioner and
 medical service, then the free times for that service's duration. The service comes
 before the time because its duration decides which times fit; the duration can
@@ -103,7 +103,8 @@ The "to reschedule" list is computed, never stored: every future booked or
 confirmed appointment that now falls outside working time, outside the
 practitioner's schedules or inside their time off or a closure. An appointment
 leaves it when it is moved or cancelled. Overbookings are left out, being outside
-working time on purpose. Reception sees the list with a count in the menu.
+working time on purpose. Reception and the admins see the whole list with a count in
+the menu; a practitioner sees, and reschedules, only their own appointments on it.
 
 Saving a time off or a closure, new or edited, that sends appointments to the list
 asks first how many it sends, leaving out those on the list already, and whether to
@@ -145,7 +146,8 @@ this order: the room, required, from the active rooms by name; then a
 practitioner, optional; then a medical service, optional, from the chosen practitioner's active ones or all of them, which
 implies its practitioner. The practitioners to filter by are those with a
 schedule or an active appointment in the room that week, and, for reception and
-admins with cancelled and no-show appointments shown, one of those too; a filter the room's week
+admins with cancelled and no-show appointments shown, one of those too. A practitioner
+who is neither filters by medical service only among their own; a filter the room's week
 cannot take (a deactivated medical service, a practitioner with nothing there)
 is ignored, never refused. Its columns are the days; there are no columns per
 practitioner, and no day or month view.
@@ -156,8 +158,9 @@ appointments that week, else a room they are scheduled in that week, else the fi
 room; removing the `Profesional` filter then shows everyone in that room.
 
 Each day is a stack of 30-minute cells, with the times on the left. A cell is
-white when at least one practitioner who matches the filters and has a schedule
-in the room is free for the whole cell, starting on their own grid; with a
+white when at least one practitioner who matches the filters, and whom the viewer
+books for (only themselves, for a practitioner who is neither reception nor an
+admin), has a schedule in the room and is free for the whole cell, starting on their own grid; with a
 medical service filtered, when its duration fits from that start. Every other
 cell is grey. Clicking a white cell books there, with the medical service filled
 in when it is filtered.
@@ -175,14 +178,14 @@ role: it is not drawn unless asked for, and then faded in its own lane, and
 opening it allows an undo.
 
 A practitioner sees their own appointments in full, and books, edits and cancels
-only their own. Every other practitioner's appointment is shown too, since
-practitioners who share a room share its time, but read-only, and its card holds the
-time, the practitioner's colour and the patient, never the medical service, the note
-or the status: the server sends no more
-([ADR-0022](../adr/0022-a-patient-is-seen-by-their-editors.md)). A practitioner may
-book their own appointment with a patient they do not edit; they then see that
-patient's name and document, never the contact
-([patients.md](./patients.md#editors)).
+only their own. Every other practitioner's booked, confirmed, checked-in or attended
+appointment is shown too, since practitioners who share a room share its time, but
+read-only: its card holds the time, the practitioner's colour and the patient, never
+the medical service, the note or the status, and the server sends no more
+([ADR-0022](../adr/0022-a-patient-is-seen-by-their-editors.md)). Another practitioner's
+cancelled and no-show appointments are never drawn for them, and an undo reaches only
+their own. A practitioner may book their own appointment with a patient they do not
+edit ([patients.md](./patients.md#editors)).
 
 ## Patient history
 
@@ -191,8 +194,9 @@ cancellations and no-shows included: "missed the last three" is what reception
 needs to know when booking. A cancelled appointment is listed as past even
 before its date, with its badge and who cancelled, the patient or the business,
 whether staff or the assistant recorded it: it no longer holds a time for the
-patient. A practitioner who is not one of the patient's editors sees only the
-appointments with themselves there.
+patient. The patient's editors see every appointment there, other practitioners'
+included; a practitioner who does not edit the patient sees only the appointments with
+themselves.
 
 Each appointment also says whether its reminder went out: sent once one did,
 programmed while one still waits, not sent when none could go or WhatsApp did

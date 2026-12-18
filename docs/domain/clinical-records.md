@@ -1,8 +1,10 @@
 # Clinical records
 
 A patient has one clinical record in the organization, read and written by the
-patient's editors who keep clinical records, and read by the admins
-([patients.md](./patients.md#editors)). Today every practitioner keeps clinical
+patient's editors who keep clinical records, and read by every admin
+([patients.md](./patients.md#editors)). A note is written only by a practitioner
+who keeps records: an admin who is one writes in any patient's record, and an admin
+who is not one only reads. Today every practitioner keeps clinical
 records; whether one does is a setting on the practitioner, so a future specialty
 that keeps none just has it off. How notes are kept is in
 [ADR-0005](../adr/0005-versioned-clinical-notes.md).
@@ -11,8 +13,9 @@ that keeps none just has it off. How notes are kept is in
 
 The record is a `Historia clínica` tab on the patient's page, shown only to the
 patient's editors who keep clinical records, and to the admins. It lists notes newest first, with the
-active medical alerts pinned at the top. An appointment in the day view offers
-`Escribir evolución`, which opens a new note tied to it.
+active medical alerts pinned at the top. An appointment offers its practitioner
+`Escribir evolución`, which opens a new note tied to it, once they are one of the
+patient's editors: booking a patient makes no one an editor.
 
 ## Notes
 
@@ -20,7 +23,9 @@ A note belongs to the patient's record, written by one practitioner, and
 optionally tied to an appointment. It is free text, and part of the record once
 saved: there are no drafts and no signing step.
 
-The author, and only the author, can edit their note at any time. Every version is
+The author, and only the author, can edit their note at any time while they can
+still reach the record: an admin who removes them from the patient's editors
+leaves the note as it is. Every version is
 kept: the note shows `Editado` and its earlier versions with their dates. A late
 finding, such as an X-ray that arrives after the visit, is a new note.
 

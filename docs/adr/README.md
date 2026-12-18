@@ -57,15 +57,16 @@ of it was built, is gone the same way.
   and files live in R2.
 - [ADR-0022: A patient's details and record are seen by their editors; every practitioner sees the calendar](./0022-a-patient-is-seen-by-their-editors.md) -
   a patient belongs to the organization and keeps a list of the practitioners who see and
-  change them, the one who registered them first; sharing is adding one; every practitioner
-  sees each patient's name and document and the whole calendar, changing only their own
-  appointments; admins see everything. Amends ADR-0003 and ADR-0013. Not built yet.
+  change them, the one who registered them first; editors add, only admins remove; every
+  practitioner sees each patient's name and document and the whole calendar, changing only
+  their own appointments; admins see everything. Amends ADR-0003 and ADR-0013. Not built yet.
 - [ADR-0006: Patients talk to an assistant on the organization's WhatsApp number](./0006-patient-assistant-on-whatsapp.md) -
   the model interprets and Rubens decides through proposals; TanStack AI. Its channel
   (WAHA on the organization's own number) and pg-boss worker are superseded by ADR-0010.
 - [ADR-0013: Reception reads every conversation; the clinical record stays with the practitioners](./0013-reception-reads-every-conversation.md) -
   reception and admins read every WhatsApp message, and the assistant hands to the
-  practitioner only what needs one; amends #169's burst ruling.
+  practitioner only what needs one; amends #169's burst ruling. Amended by ADR-0022: the
+  record stays with the patient's editors and the admins.
 - [ADR-0008: Rubens runs on Cloudflare Workers, one Durable Object per organization](./0008-cloudflare-workers-one-object-per-organization.md) -
   each organization's data in its own SQLite object as the tenant boundary, booking
   rules and jobs in the object, app-level encryption of clinical data; supersedes

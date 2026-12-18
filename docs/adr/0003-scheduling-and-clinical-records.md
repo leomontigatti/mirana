@@ -36,9 +36,8 @@ checks that no other practitioner holds the room then, by a schedule or a future
 appointment there.
 
 Amended 2026-12-18 ([ADR-0022](./0022-a-patient-is-seen-by-their-editors.md)): a
-record is no longer readable by every practitioner who keeps records. A patient's
-editors who keep records read and write it, and the admins read it; the institution is
-still the custodian, and every read is still audited.
+record is no longer readable by every practitioner who keeps records, as the
+clinical-records section below says.
 
 Names follow FHIR where one fits (Location, Practitioner, PractitionerRole,
 Schedule, Slot, Appointment, Encounter, Patient) without running a FHIR server.

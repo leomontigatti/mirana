@@ -22,15 +22,20 @@ multi-organization.
 
 The first version serves practitioners who share a room: one calendar every
 practitioner sees, each booking and changing their own appointments, and patients
-seen in full by their editors ([access.md](./access.md)). Staff book in the app.
-mirana bills nothing.
+seen in full by their editors ([access.md](./access.md)). Practitioners register
+their patients and book in the app; there is no receptionist. A patient's clinical
+record holds notes, written on their own or from an appointment
+([clinical-records.md](./clinical-records.md)). mirana bills nothing.
 
 Not in the first version, in rough order of arrival:
 
 - WhatsApp: reminders, the inbox, and the assistant that lets patients book, cancel
   and reschedule ([assistant.md](./assistant.md#for-patients), [messages.md](./messages.md)).
-  The first version ships with it switched off for the whole deployment.
-- Asking in the app to become a patient's editor ([patients.md](./patients.md#editors)).
+  The first version ships with one setting that switches it off for the whole
+  deployment. Where the other docs describe it, they describe its return.
+- The receptionist role ([access.md](./access.md)).
+- Asking in the app to become a patient's editor, in the second version
+  ([patients.md](./patients.md#editors)).
 - Clinical records beyond notes ([clinical-records.md](./clinical-records.md)): files,
   medical alerts, voiding and the patient's copy. The odontogram is their first
   structured feature.

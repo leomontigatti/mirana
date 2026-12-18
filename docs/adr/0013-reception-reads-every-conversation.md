@@ -30,7 +30,9 @@ We decided:
   conversation of their patients (#156, #201): reception answers the rest, and a
   practitioner sees what someone sent them. The number's link to its patients still
   routes a handoff to the appointment's practitioner.
-- **The clinical record stays practitioner-only.** It is what Ley 26.529 protects, and
+- **The clinical record stays practitioner-only** (superseded 2026-12-18 by
+  [ADR-0022](./0022-a-patient-is-seen-by-their-editors.md): it stays with the patient's
+  editors and the admins). It is what Ley 26.529 protects, and
   nothing about who reads it changes ([access.md](../domain/access.md)). Staff who read
   a conversation are bound by professional secrecy.
 - **The judgement asks whether a message is a health question**: symptoms, care, a

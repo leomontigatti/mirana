@@ -3,30 +3,35 @@
 ## One registry
 
 The organization keeps one patient registry. A patient belongs to the
-organization, not to a practitioner, and is seen in full by their editors, the
-admins and reception ([access.md](./access.md)). Every change to a patient's details
-goes to the audit log with who, when, and the values before and after, so a patient
-can learn who changed their data (Ley 25.326).
+organization, not to a practitioner, and is seen in full by their editors and the
+admins ([access.md](./access.md)); only an admin deactivates a patient. Every change
+to a patient's details goes to the audit log with who, when, and the values before
+and after, so a patient can learn who changed their data (Ley 25.326).
 
 ## Editors
 
 A patient's editors are the practitioners who see and change the patient's
 details and read and write their clinical record
-([ADR-0022](../adr/0022-a-patient-is-seen-by-their-editors.md)). The practitioner
-who registers a patient is their first editor; an admin or a receptionist who
-registers one names the first editor.
+([ADR-0022](../adr/0022-a-patient-is-seen-by-their-editors.md)). Admins are on no
+list: they see every patient.
 
-Sharing a patient is adding an editor: there is no read-only share, since two
-practitioners who treat the same patient both write in the record. Any editor adds
-another practitioner; a practitioner removes only themselves, so no one locks out
-the practitioner who registered the patient; an admin changes the list as they
-like. A patient whose last editor leaves is seen in full only by admins and
-reception, and an admin adds the next one. Every change to the list goes to the
-audit log.
+- **The practitioner who registers a patient is their first editor.** An admin who
+  registers one names the first editor.
+- **Any editor adds another practitioner**, which is how a patient is shared. There
+  is no read-only share, since two practitioners who treat the same patient both
+  write in the record.
+- **Only an admin removes an editor**, as a correction: a share made by mistake, or a
+  practitioner who left. A removed practitioner loses the patient, their own notes
+  included, which stay in the record under their name.
+- **A deactivated practitioner, or one who loses the role, stops counting as an
+  editor**, and counts again once reactivated. An admin finds the patients left with
+  no active editor, and adds one.
+- **Booking makes no one an editor.** A practitioner who books a patient they do not
+  edit asks an editor to add them before the visit; asking in the app comes in the
+  second version. Every change to a list goes to the audit log.
 
-Booking an appointment with a patient makes the practitioner no editor of them. A
-practitioner who needs to see a patient they do not edit asks an editor to add them;
-the first version has no request in the app.
+A practitioner who opens a patient they do not edit sees their name, their
+document and their own appointments with them, and nothing else.
 
 ## Registering
 
@@ -110,22 +115,22 @@ a DNI is 6 to 9 digits only.
 Staff find a patient from one search box: by name, ignoring accents, case
 and word order (`perez juan` finds `Juan Pérez`), by document number, or by phone
 digits. A practitioner finds every patient by name or document, and by phone only
-the patients they edit, since a phone match would give away a patient's number.
+the patients they edit, since a phone match would give away whose number it is.
 Deactivated patients appear only on request.
 
 Registering warns about likely duplicates (the same phone, or the same name and
-birth date) and offers the existing patient; only the same document blocks. A
-practitioner who does not edit the patient found is shown only their name and
-document, never which phone or birth date matched, and asks one of the patient's
-editors to add them.
+birth date) and offers the existing patient; only the same document blocks. For a
+practitioner, a patient they do not edit matches by name and birth date or by
+document only, never by phone, and shows only their name and document: they ask one
+of the patient's editors to add them.
 Siblings share phones, so a phone match cannot block. Merging two patients is a
 later admin tool, and it moves records, never deletes them.
 
 ## Never deleted
 
 Patients and everything in their clinical record are kept for at least ten years
-from the last entry (Ley 26.529), so a patient is deactivated, never deleted, and
-one of their editors or an admin does it. The one exception is a note or file voided from a record because it never belonged
+from the last entry (Ley 26.529), so a patient is deactivated, never deleted. The
+one exception is a note or file voided from a record because it never belonged
 there ([clinical-records.md](./clinical-records.md#voiding)). A deactivated patient
 leaves the search results; their data stays, and their future appointments go to the
 "to reschedule" list ([appointments.md](./appointments.md#rescheduling)).
