@@ -115,6 +115,9 @@ Scripts that call `scripts/*.ts` run under `tsx`.
   organization object's methods on real SQLite storage, and the request-to-caller step.
   `workers-auth` runs the files `vite.config.ts` names with Better Auth's secret set, so
   the object uses Better Auth's accounts. No service or account needed.
+- `test:unit`, `test:workers` and the two test runs of `check:pre-push` run under
+  `scripts/test-lock.sh`, one machine-wide lock, so test runs from several sessions queue
+  ([validation.md](../agents/validation.md#before-committing)).
 - `test:e2e` ⚠️ `pnpm build`, then `tests/e2e/prepare.ts`, which deletes the suite's own
   object storage (`.wrangler/e2e-state`), then `playwright test`: the browser suite against
   the production Worker, served by `wrangler dev` with the dev sign-in on `PORT` plus 10000.

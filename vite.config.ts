@@ -254,6 +254,12 @@ const sqlAsText: Plugin = {
   },
 };
 
+/**
+ * The Workers tests' timeout, above Vitest's 5 s: the slowest took 3.6 s in a whole-suite run
+ * (2.7 s alone), and other work on the laptop, outside `scripts/test-lock.sh`, slows them more.
+ */
+const workersTestTimeout = 15_000;
+
 /** The Workers tests whose object runs with Better Auth's secret (the `workers-auth` project). */
 const betterAuthWorkerTests = [
   "src/server/auth.workers.test.ts",
@@ -809,6 +815,7 @@ export default defineConfig({
         plugins: workersRuntime(),
         test: {
           name: "workers",
+          testTimeout: workersTestTimeout,
           include: ["src/**/*.workers.test.ts"],
           exclude: ["node_modules/**", ...betterAuthWorkerTests],
           setupFiles: ["./src/organization/typing-pause.test-support.ts"],
@@ -821,6 +828,7 @@ export default defineConfig({
         plugins: workersRuntime({ BETTER_AUTH_SECRET: testAuthSecret }),
         test: {
           name: "workers-auth",
+          testTimeout: workersTestTimeout,
           include: betterAuthWorkerTests,
           setupFiles: ["./src/organization/typing-pause.test-support.ts"],
         },

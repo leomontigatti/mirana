@@ -23,6 +23,15 @@ into `tail` or `head`, which hides the failure.
 
 Run `pnpm typecheck` and `pnpm build` one after the other, never in parallel.
 
+Test runs queue across the laptop. `pnpm test:unit`, `pnpm test:workers` and the two test
+runs of `pnpm check:pre-push` each take one machine-wide lock (`scripts/test-lock.sh`,
+`/tmp/mirana-vitest.lock`): a run that finds another session's tests holding it prints that it
+is waiting, and gives up after 15 minutes with exit code 75 and no tests run. Each run starts
+about one Vitest worker per core, each Workers worker its own workerd, and several sessions'
+runs side by side pushed Workers tests past Vitest's 5 s timeout. Run Vitest through those
+scripts, never `vp test` directly, so the run joins the queue. The Workers projects time out at
+15 s (`workersTestTimeout` in `vite.config.ts`), about four times their slowest test.
+
 The pre-commit hook (`.vite-hooks/pre-commit`: `vp staged`, a whole-project `pnpm typecheck`,
 fallow) peaks near 3 GB. With 4 GB, oxlint panicked in `oxc_allocator` and the type check was
 killed (RUBE-11, RUBE-24). Never commit with `--no-verify` to get past it; free memory instead,
