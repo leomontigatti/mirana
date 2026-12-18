@@ -8,16 +8,19 @@ import { useState } from "react";
 import { useAppForm } from "#/components/app-form.tsx";
 import { fieldProblems, messageIn } from "#/components/form-problems.ts";
 import type { FieldProblem } from "#/components/form-problems.ts";
-import { FormPage, useFormPage } from "#/components/form-page.tsx";
+import { FormDialog, refusalAction } from "#/components/form-dialog.tsx";
 import { serverAnswer, shownPath } from "#/components/save-failure.ts";
-import { rescheduleQueryOf, rescheduleRequestOf } from "#/lib/booking-draft.ts";
+import { rescheduleRequestOf } from "#/lib/booking-draft.ts";
 import type { BookingWarning, RescheduleValues } from "#/lib/booking-draft.ts";
 import { moveAppointment } from "#/server/appointments.functions.ts";
 
-import { appointmentBack } from "#/routes/_app/agenda/-appointment-page.tsx";
-import type { LoadedAppointment } from "#/routes/_app/agenda/-appointment-page.tsx";
+import { WithAppointment, appointmentLine } from "#/routes/_app/agenda/-appointment-record.tsx";
+import type {
+  AppointmentDialogProps,
+  LoadedAppointment,
+} from "#/routes/_app/agenda/-appointment-record.tsx";
 import { PatientWarnings, durationMessage } from "#/routes/_app/agenda/-booking.tsx";
-import { FreeStartsOfWeek, StartGroup } from "#/routes/_app/agenda/-free-starts.tsx";
+import { WeekStartPicker } from "#/routes/_app/agenda/-week-start-picker.tsx";
 import { practiceTimeZone } from "#/lib/dates.ts";
 
 // Rescheduling an appointment through the free-times picker: a new free time
@@ -37,6 +40,7 @@ const refusalMessages = {
   roomRequired: "Ese horario está fuera de los horarios del profesional.",
   timeOff: "El profesional no atiende a esa hora: tiene una ausencia cargada.",
   closed: "La sede está cerrada a esa hora.",
+  past: "Esa hora ya pasó. Elegí una que no haya pasado.",
   roomInactive: "Ese consultorio está archivado.",
   roomFull: "Ese consultorio no tiene lugar a esa hora.",
 };
@@ -92,20 +96,27 @@ function initialValues({ appointment }: LoadedAppointment): RescheduleValues {
   };
 }
 
-export function ReschedulePage({ loaded }: { loaded: LoadedAppointment }) {
+/** Where the reschedule's form lives: it shows the form's problems and closes once done. */
+interface RescheduleHost {
+  showProblems: (problems: FieldProblem[]) => void;
+  clearProblems: () => void;
+  done: () => void;
+}
+
+/** The reschedule's form, its last answer and its submit. */
+function useReschedule(loaded: LoadedAppointment, host: RescheduleHost) {
   const { appointment } = loaded;
-  const page = useFormPage(appointmentBack);
-  const router = useRouter();
   const queryClient = useQueryClient();
+  const router = useRouter();
   const [answer, setAnswer] = useState<Answer>(noAnswer);
   const [pending, setPending] = useState(false);
 
   async function reschedule(values: RescheduleValues, confirmWarnings: boolean) {
-    page.clearProblems();
+    host.clearProblems();
     setAnswer(noAnswer);
     const request = rescheduleRequestOf(values, appointment.id);
     if (!request.success) {
-      page.showProblems(problemsOf(request.error.issues, values));
+      host.showProblems(problemsOf(request.error.issues, values));
       return;
     }
     setPending(true);
@@ -117,7 +128,7 @@ export function ReschedulePage({ loaded }: { loaded: LoadedAppointment }) {
       return;
     }
     if (result.ok) {
-      page.leave();
+      host.done();
     } else {
       await settle(result);
     }
@@ -143,53 +154,79 @@ export function ReschedulePage({ loaded }: { loaded: LoadedAppointment }) {
     listeners: { onChange: () => setAnswer((last) => ({ ...last, warnings: null })) },
     onSubmit: ({ value }) => reschedule(value, false),
   });
-  const query = useStore(form.store, (state) =>
-    rescheduleQueryOf(
-      { id: appointment.id, practitionerId: appointment.practitionerId },
-      state.values.freeFrom,
-      Number(state.values.durationMinutes),
-    ),
-  );
+  return {
+    form,
+    appointment,
+    answer,
+    pending,
+    clearAnswer: () => setAnswer(noAnswer),
+    confirm: () => void reschedule(form.state.values, true),
+  };
+}
 
+type Reschedule = ReturnType<typeof useReschedule>;
+
+/**
+ * The week of free times from the appointment's own week, for its
+ * own duration, and the patient's warnings to confirm past.
+ */
+function RescheduleFields({ reschedule }: { reschedule: Reschedule }) {
+  const { form, appointment } = reschedule;
+  const values = useStore(form.store, (state) => state.values);
   return (
-    <FormPage
-      page={page}
-      form={form}
-      submitLabel="Reprogramar"
-      pending={pending}
-      refusals={answer.refusal ? [answer.refusal] : undefined}
-      onClear={() => setAnswer(noAnswer)}
-    >
-      <form.AppField
-        name="durationMinutes"
-        listeners={{ onChange: () => form.setFieldValue("start", null) }}
-      >
-        {(field) => (
-          <field.TextField label="Duración (minutos)" type="number" min={1} max={720} required />
-        )}
-      </form.AppField>
-      <form.AppField name="freeFrom">
-        {(field) => <field.DateField label="Horarios libres desde" />}
-      </form.AppField>
+    <>
       <form.Field name="start">
         {(field) => (
-          <StartGroup>
-            {query && (
-              <FreeStartsOfWeek
-                query={query}
-                picked={field.state.value}
-                onPick={field.handleChange}
-              />
-            )}
-          </StartGroup>
+          <WeekStartPicker
+            practitionerId={appointment.practitionerId}
+            durationMinutes={values.durationMinutes}
+            appointmentId={appointment.id}
+            fromDate={values.freeFrom}
+            picked={field.state.value}
+            onPick={field.handleChange}
+          />
         )}
       </form.Field>
       <PatientWarnings
-        warnings={answer.warnings}
-        pending={pending}
-        onConfirm={() => void reschedule(form.state.values, true)}
+        warnings={reschedule.answer.warnings}
+        pending={reschedule.pending}
+        onConfirm={reschedule.confirm}
         confirmLabel="Reprogramar igual"
       />
-    </FormPage>
+    </>
+  );
+}
+
+/** `Reprogramar`, over the calendar or the `A reprogramar` list. Rendered while `dialog` is `mounted`. */
+export function RescheduleDialog(props: AppointmentDialogProps) {
+  return (
+    <WithAppointment {...props} title="Reprogramar turno">
+      {(loaded) => <RescheduleForm {...props} loaded={loaded} />}
+    </WithAppointment>
+  );
+}
+
+function RescheduleForm(props: AppointmentDialogProps & { loaded: LoadedAppointment }) {
+  const { dialog } = props;
+  const reschedule = useReschedule(props.loaded, {
+    showProblems: (problems) => dialog.showProblems(problems),
+    clearProblems: () => dialog.clearProblems(),
+    done: () => {
+      dialog.hide();
+      props.onDone();
+    },
+  });
+  return (
+    <FormDialog
+      dialog={dialog}
+      form={reschedule.form}
+      action={refusalAction(reschedule.pending, reschedule.answer.refusal, reschedule.clearAnswer)}
+      title="Reprogramar turno"
+      description={appointmentLine(props.loaded.appointment)}
+      submitLabel="Reprogramar"
+      wide
+    >
+      <RescheduleFields reschedule={reschedule} />
+    </FormDialog>
   );
 }

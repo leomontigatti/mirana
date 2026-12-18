@@ -27,7 +27,7 @@ export function useStartingPasswordDialog(member: { memberId: string; name: stri
   const action = useAction();
   const form = useAppForm({
     defaultValues: { password: "" },
-    onSubmit: async ({ value, formApi }) => {
+    onSubmit: async ({ value }) => {
       const fields = fieldsSchema.safeParse(value, { reportInput: true });
       if (!fields.success) {
         dialog.showProblems(fieldProblems(fields.error.issues, messageIn(fieldMessages)));
@@ -37,7 +37,6 @@ export function useStartingPasswordDialog(member: { memberId: string; name: stri
         resetStartingPassword({ data: { memberId: member.memberId, ...fields.data } }),
       );
       if (done) {
-        formApi.reset();
         dialog.hide();
         toast.add({
           title: "Contraseña asignada",

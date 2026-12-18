@@ -210,10 +210,7 @@ export function FormPage(props: {
   refusals?: FieldProblem[];
   /** Clears what the last submit answered. */
   onClear: () => void;
-  /**
-   * Above the fields, outside the form element: what holds a form of its own,
-   * such as the patient picker's quick registration.
-   */
+  /** Above the fields, outside the form element: what is said about the form, such as a warning. */
   lead?: ReactNode;
   record?: RecordHeader;
   /** What the form sits in, such as a tab beside the record's other parts. */

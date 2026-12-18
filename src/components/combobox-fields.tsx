@@ -1,4 +1,6 @@
+import { Button as ButtonPrimitive } from "@base-ui/react/button";
 import { SearchIcon } from "lucide-react";
+import { cn } from "cn";
 import { useState } from "react";
 
 import { comboboxTextChange } from "#/components/combobox-text.ts";
@@ -28,9 +30,10 @@ import {
 import { Field } from "#/components/ui/field.tsx";
 import { InputGroupAddon } from "#/components/ui/input-group.tsx";
 import { Spinner } from "#/components/ui/spinner.tsx";
+import { normalizeText } from "#/lib/search-text.ts";
 
-// The form kit's comboboxes, registered in `app-form.tsx`: one record picked
-// from a server search, and several picked from a list the page holds.
+// The form kit's comboboxes, registered in `app-form.tsx`: one pick, from a
+// server search or a list the page holds, and several picked from a list the page holds.
 
 /** What a `ComboboxField` finds for the text in its box. */
 export interface ComboboxSearch<Item> {
@@ -44,7 +47,14 @@ export interface ComboboxSearch<Item> {
   note?: string | null;
 }
 
-export interface ComboboxFieldProps<Item> extends FieldPlace {
+/** An option of a `ComboboxField` over a list the page holds: its value, name, and a line that tells it apart. */
+interface ComboboxOption {
+  value: string;
+  label: string;
+  detail?: string | null;
+}
+
+interface ComboboxCommon extends FieldPlace {
   label: string;
   /** Marks the label `Opcional`. */
   optional?: boolean;
@@ -53,26 +63,100 @@ export interface ComboboxFieldProps<Item> extends FieldPlace {
   clearLabel: string;
   /** The line the list shows when nothing matches. */
   emptyText: string;
+  /**
+   * A link at the list's bottom that creates the record searched for: after
+   * `emptyText` when nothing matches, after `prompt` otherwise.
+   */
+  create?: { label: string; prompt: string; onCreate: () => void };
+}
+
+/** One record, found by a server search, held whole in the field. */
+interface ComboboxSearchProps<Item> extends ComboboxCommon {
   /** Searches the server for what is typed, as style-guide § Tables says. */
   useSearch: (query: string) => ComboboxSearch<Item>;
   itemLabel: (item: Item) => string;
   itemKey: (item: Item) => string;
+  /** A muted line under an item's name that tells it apart. */
+  itemDetail?: (item: Item) => string | null;
 }
 
+/** One option of a list the page holds, its value held in the field. */
+interface ComboboxOptionsProps extends ComboboxCommon {
+  options: ComboboxOption[];
+}
+
+type ComboboxFieldProps<Item> = ComboboxSearchProps<Item> | ComboboxOptionsProps;
+
 /**
- * One record picked from a server search. The record picked stays in the box,
- * typing searches, and the list opens only on the answer to the text in the box.
+ * One pick from a list that typing narrows: a server search's records, or a
+ * list the page holds. What was picked stays in the box; the list opens on
+ * the answer to the text in the box, or on a click for a held list.
  */
 export function ComboboxField<Item>(props: ComboboxFieldProps<Item>) {
+  return "options" in props ? <OptionsCombobox {...props} /> : <SearchCombobox {...props} />;
+}
+
+function SearchCombobox<Item>(props: ComboboxSearchProps<Item>) {
   const field = useFieldContext<Item | null>();
   const value = field.state.value;
   const box = useComboboxText(value === null ? null : props.itemLabel(value), value !== null, () =>
     field.handleChange(null),
   );
-  const [open, setOpen] = useState(false);
   const search = props.useSearch(box.query);
-  const { problem, errorId, searchErrorId, marked } = useComboboxProblem(field.name, search);
-  const id = useFieldId(field.name);
+  return (
+    <ComboboxBox
+      {...props}
+      search={search}
+      box={box}
+      value={value}
+      onPick={(item) => field.handleChange(item)}
+      onBlur={field.handleBlur}
+      name={field.name}
+    />
+  );
+}
+
+function OptionsCombobox(props: ComboboxOptionsProps) {
+  const field = useFieldContext<string>();
+  const picked = props.options.find((option) => option.value === field.state.value) ?? null;
+  const box = useComboboxText(picked?.label ?? null, picked !== null, () => field.handleChange(""));
+  const query = normalizeText(box.query);
+  const items = props.options.filter((option) =>
+    normalizeText(`${option.label} ${option.detail ?? ""}`).includes(query),
+  );
+  return (
+    <ComboboxBox
+      {...props}
+      search={{ items, waiting: false, problem: null }}
+      box={box}
+      value={picked}
+      onPick={(option) => field.handleChange(option?.value ?? "")}
+      onBlur={field.handleBlur}
+      name={field.name}
+      itemLabel={(option) => option.label}
+      itemKey={(option) => option.value}
+      itemDetail={(option) => option.detail ?? null}
+      openOnClick
+    />
+  );
+}
+
+/** The box both kinds share: the label, the input, the list, and their problems. */
+function ComboboxBox<Item>(
+  props: Omit<ComboboxSearchProps<Item>, "useSearch"> & {
+    search: ComboboxSearch<Item>;
+    box: ReturnType<typeof useComboboxText>;
+    value: Item | null;
+    onPick: (item: Item | null) => void;
+    onBlur: () => void;
+    name: string;
+    openOnClick?: boolean;
+  },
+) {
+  const { search, box, value } = props;
+  const [open, setOpen] = useState(false);
+  const { problem, errorId, searchErrorId, marked } = useComboboxProblem(props.name, search);
+  const id = useFieldId(props.name);
   // The list takes the box's whole width, not the bare input's.
   const anchor = useComboboxAnchor();
 
@@ -85,11 +169,12 @@ export function ComboboxField<Item>(props: ComboboxFieldProps<Item>) {
         items={search.items ?? []}
         filter={null}
         value={value}
-        onValueChange={(item) => field.handleChange(item)}
+        onValueChange={(item) => props.onPick(item)}
         inputValue={box.text}
         onInputValueChange={box.change}
         open={open && search.items !== undefined}
         onOpenChange={setOpen}
+        openOnInputClick={props.openOnClick}
         itemToStringLabel={props.itemLabel}
         isItemEqualToValue={(item, other) => props.itemKey(item) === props.itemKey(other)}
       >
@@ -101,7 +186,7 @@ export function ComboboxField<Item>(props: ComboboxFieldProps<Item>) {
             showTrigger={false}
             showClear={value !== null}
             clearLabel={props.clearLabel}
-            onBlur={field.handleBlur}
+            onBlur={props.onBlur}
             aria-invalid={marked}
             aria-describedby={joinIds(errorId, searchErrorId)}
           >
@@ -109,7 +194,7 @@ export function ComboboxField<Item>(props: ComboboxFieldProps<Item>) {
           </ComboboxInput>
         </div>
         <ComboboxContent anchor={anchor} className="flex flex-col">
-          <ComboboxResults {...props} note={search.note} />
+          <ComboboxResults {...props} note={search.note} empty={search.items?.length === 0} />
         </ComboboxContent>
       </Combobox>
       <FieldProblemText id={errorId}>{problem}</FieldProblemText>
@@ -135,21 +220,60 @@ function SearchMark(props: { waiting: boolean }) {
   );
 }
 
-function ComboboxResults<Item>(props: ComboboxFieldProps<Item> & { note?: string | null }) {
+function ComboboxResults<Item>(
+  props: Omit<ComboboxSearchProps<Item>, "useSearch"> & {
+    note?: string | null;
+    /** Whether the search found nothing. */
+    empty: boolean;
+  },
+) {
+  const { create } = props;
   return (
     <>
-      <ComboboxEmpty>{props.emptyText}</ComboboxEmpty>
+      {!create && <ComboboxEmpty>{props.emptyText}</ComboboxEmpty>}
       <ComboboxList className="min-h-0">
         {(item: Item) => (
           <ComboboxItem key={props.itemKey(item)} value={item}>
-            {props.itemLabel(item)}
+            <span className="flex flex-col">
+              {props.itemLabel(item)}
+              {props.itemDetail?.(item) && (
+                <span className="text-muted-foreground text-xs">{props.itemDetail(item)}</span>
+              )}
+            </span>
           </ComboboxItem>
         )}
       </ComboboxList>
       {props.note && (
         <p className="text-muted-foreground shrink-0 border-t px-3 py-2 text-sm">{props.note}</p>
       )}
+      {create && <CreateLine create={create} emptyText={props.empty ? props.emptyText : null} />}
     </>
+  );
+}
+
+/** Always at the bottom, after `emptyText` when nothing matches: the list may not show the one searched for. */
+function CreateLine(props: {
+  create: NonNullable<ComboboxCommon["create"]>;
+  emptyText: string | null;
+}) {
+  const { create, emptyText } = props;
+  return (
+    <div
+      className={cn(
+        "text-muted-foreground flex shrink-0 flex-wrap items-center justify-center gap-x-1 px-3 py-2 text-sm",
+        emptyText === null && "border-t",
+      )}
+    >
+      {emptyText ?? create.prompt}
+      {/* Opens a dialog, so a button, styled as the links in a sentence are
+          (the assistant status's `Ver …` links). */}
+      <ButtonPrimitive
+        onClick={create.onCreate}
+        className="hover:text-primary underline underline-offset-4"
+      >
+        {create.label}
+      </ButtonPrimitive>
+    </div>
   );
 }
 

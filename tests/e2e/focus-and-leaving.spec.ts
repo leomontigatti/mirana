@@ -1,7 +1,13 @@
 import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
 
-import { appointmentCard, fillBooking, openBooking, visit } from "./steps.test-support.ts";
+import {
+  appointmentCard,
+  fillBooking,
+  openBooking,
+  selectMedicalService,
+  visit,
+} from "./steps.test-support.ts";
 import { fullName, nextWeek, seededPatients, storageStateOf } from "./world.test-support.ts";
 
 // Where focus goes when a filter is added or removed, when a control hands
@@ -126,9 +132,23 @@ test.describe("a form page", () => {
 
 test("the booking's quick registration focuses the first refused field", async ({ page }) => {
   await openBooking(page, nextWeek(4), "11:30");
-  await page.getByRole("button", { name: "Registrar paciente nuevo" }).click();
+  const patientBox = page.getByRole("combobox", { name: "Paciente" });
+  await patientBox.fill("Nadie Todavía");
+  await page.getByRole("button", { name: "Crear uno nuevo." }).click();
   await page.getByRole("button", { name: "Registrar paciente" }).click();
   await expect(page.getByLabel("Nombre", { exact: true })).toBeFocused();
+});
+
+test("each step a clicked cell's booking asks takes focus as it opens", async ({ page }) => {
+  await openBooking(page, nextWeek(6), "11:00");
+  await expect(page.getByRole("combobox", { name: "Paciente" })).toBeFocused();
+  await page.getByRole("combobox", { name: "Paciente" }).fill(fullName(patient));
+  await page.getByRole("option", { name: fullName(patient) }).click();
+  await expect(page.getByRole("combobox", { name: "Prestación" })).toBeFocused();
+  await selectMedicalService(page);
+  await expect(page.getByLabel("Nota de recepción")).toBeFocused();
+  await page.getByRole("button", { name: "Editar Prestación" }).click();
+  await expect(page.getByRole("combobox", { name: "Prestación" })).toBeFocused();
 });
 
 test("the assistant's sandbox focuses a refused message", async ({ page }) => {

@@ -175,9 +175,12 @@ export function slotFor(writer: Writer, appointmentId: string, slotId: string) {
   return slot ? ({ ok: true, slot } as const) : ({ ok: false, reason: "notFree" } as const);
 }
 
-/** A refusal as the patient hears it: a start no longer free is a time taken. */
-function asTaken<T extends { ok: false; reason: string }>(refusal: T) {
-  return refusal.reason === "notFree" ? ({ ok: false, reason: "timeTaken" } as const) : refusal;
+/** A refusal as the patient hears it: a start no longer free, or gone, is a time taken. */
+export function asTaken<Reason extends string>({ reason }: { reason: Reason }) {
+  return {
+    ok: false,
+    reason: reason === "notFree" || reason === "past" ? "timeTaken" : reason,
+  } as const;
 }
 
 /**

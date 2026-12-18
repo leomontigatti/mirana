@@ -1,3 +1,4 @@
+import { cn } from "cn";
 import { createFormHook } from "@tanstack/react-form";
 import { LockIcon } from "lucide-react";
 import { useRef } from "react";
@@ -5,6 +6,7 @@ import type { ComponentProps, ReactNode } from "react";
 
 import { ComboboxField, MultiComboboxField } from "#/components/combobox-fields.tsx";
 import { DateInput, TimeInput } from "#/components/date-time-input.tsx";
+import type { CalendarRules } from "#/components/date-time-input.tsx";
 import {
   FieldHint,
   FormFieldLabel,
@@ -69,11 +71,20 @@ type InputProps = Pick<
  * whole row: the attribute selectors outweigh `&>*`, and the row start
  * outweighs the span's shorthand, whatever order the stylesheet writes them in.
  */
-export function FormGrid(props: Omit<ComponentProps<typeof FieldSet>, "className">) {
+export function FormGrid({
+  pairs,
+  ...props
+}: Omit<ComponentProps<typeof FieldSet>, "className"> & {
+  /** Halves side by side from 576px, for a wide dialog, which never gets to the 900px they need on a page. */
+  pairs?: boolean;
+}) {
   return (
     <div className="@container has-[>fieldset:empty]:hidden">
       <FieldSet
-        className="grid grid-cols-1 @md:grid-cols-6 @md:[&>*]:col-span-6 @md:[&>[data-size=quarter]]:col-span-3 @md:[&>[data-size=third]]:col-span-3 @md:[&>[data-size][data-starts-row]]:col-start-1 @[56.25rem]:grid-cols-12 @[56.25rem]:[&>*]:col-span-12 @[56.25rem]:[&>[data-size=half]]:col-span-6 @[56.25rem]:[&>[data-size=third]]:col-span-4"
+        className={cn(
+          "grid grid-cols-1 @md:grid-cols-6 @md:[&>*]:col-span-6 @md:[&>[data-size=quarter]]:col-span-3 @md:[&>[data-size=third]]:col-span-3 @md:[&>[data-size][data-starts-row]]:col-start-1 @[56.25rem]:grid-cols-12 @[56.25rem]:[&>*]:col-span-12 @[56.25rem]:[&>[data-size=half]]:col-span-6 @[56.25rem]:[&>[data-size=third]]:col-span-4",
+          pairs && "@xl:[&>[data-size=half]]:col-span-3",
+        )}
         {...props}
       />
     </div>
@@ -131,7 +142,9 @@ function PasswordField(props: Omit<ComponentProps<typeof TextField>, "type">) {
 
 /** A date or a time, typed or picked: `DateInput` and `TimeInput` say how. */
 function typedField(Box: typeof DateInput | typeof TimeInput) {
-  return function TypedField(props: FieldPlace & Labelled & { required?: boolean }) {
+  return function TypedField(
+    props: FieldPlace & Labelled & { required?: boolean; calendar?: CalendarRules },
+  ) {
     const field = useFieldContext<string>();
     const { problem, errorId, invalid } = useFieldProblem(field.name);
     const id = useFieldId(field.name);
@@ -149,6 +162,7 @@ function typedField(Box: typeof DateInput | typeof TimeInput) {
           required={props.required}
           aria-invalid={invalid}
           aria-describedby={joinIds(hintId, errorId)}
+          calendar={props.calendar}
         />
         <FieldHint id={hintId}>{props.hint}</FieldHint>
         <FieldProblemText id={errorId}>{problem}</FieldProblemText>

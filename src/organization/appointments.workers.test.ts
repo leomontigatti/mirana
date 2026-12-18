@@ -284,6 +284,40 @@ describe("booking an appointment", () => {
   });
 });
 
+describe("a start already gone", () => {
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it("is refused to a booking and to an overbooking, saving nothing", async () => {
+    const w = await world();
+    vi.setSystemTime(at("12:31"));
+
+    expect(await w.tryBook(w.bookingOf({ start: at("12:30") }))).toEqual({
+      ok: false,
+      reason: "past",
+    });
+    expect(await w.tryOverbook(w.overbookingOf({ start: at("12:30") }))).toEqual({
+      ok: false,
+      reason: "past",
+    });
+    expect(await w.appointmentCount()).toBe(0);
+  });
+
+  it("still books through the minute in progress, for who is at the desk now", async () => {
+    const w = await world();
+    vi.setSystemTime(new Date(+at("12:10") + 59_000));
+
+    expect(await w.tryOverbook(w.overbookingOf({ start: at("12:10") }))).toMatchObject({
+      ok: true,
+    });
+  });
+});
+
 describe("the patient warning", () => {
   it("warns when the patient has an overlapping appointment, and books once confirmed", async () => {
     const w = await world();

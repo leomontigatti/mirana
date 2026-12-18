@@ -1,13 +1,10 @@
-import { useQuery } from "@tanstack/react-query";
-import { useRouteContext, useRouter } from "@tanstack/react-router";
-import type { NavigateOptions } from "@tanstack/react-router";
-import { useStore } from "@tanstack/react-form";
+import { useQueryClient } from "@tanstack/react-query";
+import { useRouter } from "@tanstack/react-router";
 import { useState } from "react";
 
 import { useAppForm } from "#/components/app-form.tsx";
 import { fieldProblems, messageIn, requiredMessage } from "#/components/form-problems.ts";
 import type { FieldProblem } from "#/components/form-problems.ts";
-import { FormPage, useFormPage } from "#/components/form-page.tsx";
 import { serverAnswer, shownPath } from "#/components/save-failure.ts";
 import { Alert, AlertAction, AlertDescription, AlertTitle } from "#/components/ui/alert.tsx";
 import { Button } from "#/components/ui/button.tsx";
@@ -16,35 +13,23 @@ import { practiceTimeZone } from "#/lib/dates.ts";
 import {
   bookingFieldNames,
   bookingRequestOf,
-  freeStartsQueryOf,
   initialBookingValues,
-  keepsOfferedStarts,
   overbookingFieldNames,
   overbookingRequestOf,
-  showsWeekOfStarts,
 } from "#/lib/booking-draft.ts";
-import type {
-  BookingStart,
-  BookingValues,
-  BookingWarning,
-  PickedStart,
-} from "#/lib/booking-draft.ts";
-import { getMedicalServices } from "#/server/medical-services.functions.ts";
+import type { BookingStart, BookingValues, BookingWarning } from "#/lib/booking-draft.ts";
 import type { RoomOccupant } from "#/organization/appointment-placement.ts";
 import { addAppointment, addOverbooking } from "#/server/appointments.functions.ts";
-import { FreeStartList, FreeStartsOfWeek, StartGroup } from "#/routes/_app/agenda/-free-starts.tsx";
-import { PatientPicker } from "#/routes/_app/agenda/-patient-picker.tsx";
-import { formatDateTime, formatTime } from "#/lib/dates.ts";
+import { formatTime } from "#/lib/dates.ts";
 
-// Booking a patient on a page of its own, from either entry: a free cell
-// clicked on the calendar, which fixes the time, the room and the
-// practitioner free there, or "Nuevo turno", which picks
-// the practitioner, the medical service and then a free time for that
-// duration. An overbooking takes a typed date and time instead, and a room
-// when it falls outside the practitioner's schedules.
+// Booking a patient, whatever opened the dialog: a free cell clicked on the
+// calendar fixes the time, the room and the practitioner free there;
+// "Nuevo turno" picks the practitioner, the medical service and then a free
+// time for that duration. An overbooking takes a typed date and time instead,
+// and a room when it falls outside the practitioner's schedules.
 
 /** The copy for every refusal booking can return. */
-const refusalMessages = {
+export const refusalMessages = {
   unauthenticated: "Tu sesión terminó. Ingresá de nuevo.",
   forbidden: "Solo recepción, un administrador o el propio profesional pueden dar turnos.",
   mustChangePassword: "Elegí una contraseña nueva para continuar.",
@@ -57,6 +42,7 @@ const refusalMessages = {
   roomRequired: "Ese horario está fuera de los horarios del profesional: elegí un consultorio.",
   timeOff: "El profesional no atiende a esa hora: tiene una ausencia cargada.",
   closed: "La sede está cerrada a esa hora.",
+  past: "Esa hora ya pasó. Elegí una que no haya pasado.",
   roomInactive: "Ese consultorio está archivado.",
 };
 
@@ -70,22 +56,28 @@ const refusalFields: Partial<Record<RefusalReason, string>> = {
   notFree: "start",
   timeOff: "start",
   closed: "start",
+  past: "start",
   roomRequired: "roomId",
   roomInactive: "roomId",
 };
 
 /** What the form's check says of each field it refuses. */
-const fieldMessages = {
-  patientId: "Elegí un paciente.",
-  practitionerId: "Elegí un profesional.",
-  medicalServiceId: "Elegí una prestación.",
+export const fieldMessages = {
+  patientId: requiredMessage,
+  practitionerId: requiredMessage,
+  medicalServiceId: requiredMessage,
   start: "Elegí un horario libre.",
   receptionNote: `La nota de recepción puede tener hasta ${receptionNoteMaxLength} caracteres.`,
   roomId: "Elegí un consultorio.",
 };
 
-/** An overbooking's start is typed, in its date and time. */
-const overbookingMessages = { ...fieldMessages, start: "Ingresá la fecha y la hora." };
+/** What an overbooking's date or time says until it is whole. */
+export function untypedMessage(field: "date" | "time", typed: string): string {
+  if (typed === "") {
+    return requiredMessage;
+  }
+  return field === "date" ? "Ingresá una fecha válida." : "Ingresá una hora válida.";
+}
 
 /**
  * Why the room has no space: who holds it at that time. None when the
@@ -102,6 +94,10 @@ export function roomFullMessage(occupants: readonly RoomOccupant[]): string {
   return `Ese consultorio no tiene lugar a esa hora. Lo ocupan: ${held.join(", ")}.`;
 }
 
+/** The dialog's title, for a booking or an overbooking. */
+export const bookingTitle = (office: OverbookingOffice | null) =>
+  office ? "Sobreturno" : "Nuevo turno";
+
 /** Where an overbooking can go: the office's rooms. */
 export interface OverbookingOffice {
   rooms: { id: string; name: string }[];
@@ -111,25 +107,18 @@ type BookingRefusal =
   | Exclude<Awaited<ReturnType<typeof addAppointment>>, { ok: true }>
   | Exclude<Awaited<ReturnType<typeof addOverbooking>>, { ok: true }>;
 
-/** What the last attempt answered: warnings to confirm past, the free times left, or a refusal. */
+/** What the last attempt answered: warnings to confirm past, or a refusal. */
 interface Answer {
   warnings: BookingWarning[] | null;
-  freshStarts: PickedStart[] | null;
   refusal: FieldProblem | null;
 }
 
-const noAnswer: Answer = { warnings: null, freshStarts: null, refusal: null };
+const noAnswer: Answer = { warnings: null, refusal: null };
 
-/** What a refusal answers; a start no longer free brings the free times its day has left. */
 function answerOf(refusal: BookingRefusal, office: OverbookingOffice | null): Answer {
-  if (refusal.reason === "patientWarning") {
-    return { ...noAnswer, warnings: refusal.warnings };
-  }
-  return {
-    ...noAnswer,
-    freshStarts: refusal.reason === "notFree" ? refusal.freeStarts : null,
-    refusal: refusalProblem(refusal, office),
-  };
+  return refusal.reason === "patientWarning"
+    ? { warnings: refusal.warnings, refusal: null }
+    : { warnings: null, refusal: refusalProblem(refusal, office) };
 }
 
 type PlainRefusal = Exclude<BookingRefusal, { reason: "patientWarning" }>;
@@ -168,7 +157,11 @@ function requestOf(values: BookingValues, office: OverbookingOffice | null) {
   const duration = { durationMinutes: durationMessage(values.durationMinutes) };
   if (office) {
     const parsed = overbookingRequestOf(values);
-    const messages = messageIn({ ...overbookingMessages, ...duration });
+    const messages = messageIn({
+      ...fieldMessages,
+      ...duration,
+      start: untypedMessage("time", values.time),
+    });
     return parsed.success
       ? { overbooking: true as const, data: parsed.data }
       : fieldProblems(parsed.error.issues, messages, overbookingFieldNames);
@@ -191,9 +184,8 @@ async function send(request: BookingRequest, confirmWarnings: boolean) {
     : addAppointment({ data: { ...request.data, confirmWarnings } });
 }
 
-export interface BookingPageProps {
-  /** Where `Volver` goes when the page was opened from a link. */
-  back: NavigateOptions;
+/** What the booking's form starts from and books for. */
+export interface BookingSetup {
   /** The clicked free cell, or the appointment an overbooking goes over. */
   from: BookingStart | null;
   /** Whom the form books for; it asks only when there are several. */
@@ -203,18 +195,35 @@ export interface BookingPageProps {
   overbooking: OverbookingOffice | null;
 }
 
-function useBookingForm(props: BookingPageProps) {
-  const page = useFormPage(props.back);
+/** Where the booking's form lives: it shows the form's problems and closes once booked. */
+interface BookingHost {
+  showProblems: (problems: FieldProblem[]) => void;
+  clearProblems: () => void;
+  done: () => void;
+}
+
+function initialValuesOf(setup: BookingSetup): BookingValues {
+  return initialBookingValues(
+    setup.from,
+    setup.practitioners.map((practitioner) => practitioner.id),
+    setup.defaultDate,
+  );
+}
+
+/** The booking's form, with its last answer and its submit. */
+export function useBooking(setup: BookingSetup, host: BookingHost) {
+  const [initial] = useState(() => initialValuesOf(setup));
   const router = useRouter();
+  const queryClient = useQueryClient();
   const [answer, setAnswer] = useState<Answer>(noAnswer);
   const [pending, setPending] = useState(false);
 
   async function book(values: BookingValues, confirmWarnings: boolean) {
-    page.clearProblems();
+    host.clearProblems();
     setAnswer(noAnswer);
-    const request = requestOf(values, props.overbooking);
+    const request = requestOf(values, setup.overbooking);
     if (Array.isArray(request)) {
-      page.showProblems(request);
+      host.showProblems(request);
       return;
     }
     setPending(true);
@@ -226,301 +235,36 @@ function useBookingForm(props: BookingPageProps) {
       return;
     }
     if (result.ok) {
-      page.leave();
+      host.done();
       return;
     }
-    if (result.reason === "notFree") {
+    if (result.reason === "notFree" || result.reason === "past") {
+      // The picker drops the start and reads the free times again.
       form.setFieldValue("start", null);
+      void queryClient.invalidateQueries({ queryKey: ["freeTimes"] });
     }
-    setAnswer(answerOf(result, props.overbooking));
+    setAnswer(answerOf(result, setup.overbooking));
   }
 
   const form = useAppForm({
-    defaultValues: initialBookingValues(
-      props.from,
-      props.practitioners.map((practitioner) => practitioner.id),
-      props.defaultDate,
-    ),
+    defaultValues: initial,
     // A warning confirmed after a change would book what it never warned about.
-    // The times left stay until what they were read for changes: on a page
-    // opened from a cell they are the only picker until then. A refusal stays
-    // until the next submit.
-    listeners: {
-      onChange: ({ fieldApi }) =>
-        setAnswer((last) => ({
-          ...noAnswer,
-          refusal: last.refusal,
-          freshStarts: keepsOfferedStarts(String(fieldApi.name)) ? last.freshStarts : null,
-        })),
-    },
+    // A refusal stays until the next submit.
+    listeners: { onChange: () => setAnswer((last) => ({ ...last, warnings: null })) },
     onSubmit: ({ value }) => book(value, false),
   });
 
   return {
-    page,
+    setup,
     form,
     answer,
-    refusals: answer.refusal ? [answer.refusal] : undefined,
     clearAnswer: () => setAnswer(noAnswer),
     pending,
-    book,
+    confirm: () => void book(form.state.values, true),
   };
 }
 
-type BookingForm = ReturnType<typeof useBookingForm>["form"];
-
-export function BookingPage(props: BookingPageProps) {
-  const { page, form, answer, refusals, clearAnswer, pending, book } = useBookingForm(props);
-  // Asks among several, or none to pick from; one is named under the title.
-  const ask = props.practitioners.length !== 1;
-
-  return (
-    <FormPage
-      page={page}
-      form={form}
-      submitLabel="Dar turno"
-      creates
-      pending={pending}
-      refusals={refusals}
-      onClear={clearAnswer}
-      lead={
-        <form.AppField name="patient">{(field) => <PatientPicker field={field} />}</form.AppField>
-      }
-    >
-      <WhoAndWhen form={form} props={props} ask={ask} freshStarts={answer.freshStarts} />
-      <form.AppField name="receptionNote">
-        {(field) => (
-          <field.TextField
-            label="Nota de recepción"
-            optional
-            hint="La información clínica va en la historia clínica, no acá."
-            placeholder="Por ejemplo: trae radiografías"
-            maxLength={receptionNoteMaxLength}
-            startsRow
-          />
-        )}
-      </form.AppField>
-      <PatientWarnings
-        warnings={answer.warnings}
-        pending={pending}
-        onConfirm={() => void book(form.state.values, true)}
-        confirmLabel="Dar turno igual"
-      />
-    </FormPage>
-  );
-}
-
-/** The practitioner when there is a choice, the medical service and duration, and the start. */
-function WhoAndWhen(params: {
-  form: BookingForm;
-  props: BookingPageProps;
-  ask: boolean;
-  freshStarts: PickedStart[] | null;
-}) {
-  const { form, props } = params;
-  const fixed = props.from !== null;
-  return (
-    <>
-      {params.ask && <PractitionerField form={form} practitioners={props.practitioners} />}
-      <TypeAndDuration form={form} />
-      {props.overbooking ? (
-        <OverbookingFields form={form} rooms={props.overbooking.rooms} />
-      ) : (
-        <StartField form={form} fixed={fixed} freshStarts={params.freshStarts} />
-      )}
-    </>
-  );
-}
-
-/** Whom to book for, among several; a new one drops the medical service and the start. */
-function PractitionerField(props: {
-  form: BookingForm;
-  practitioners: { id: string; displayName: string }[];
-}) {
-  const { form } = props;
-  return (
-    <form.AppField
-      name="practitionerId"
-      listeners={{
-        onChange: () => {
-          form.setFieldValue("medicalServiceId", "");
-          form.setFieldValue("durationMinutes", "");
-          form.setFieldValue("start", null);
-        },
-      }}
-    >
-      {(field) => (
-        <field.SelectField
-          label="Profesional"
-          required
-          placeholder="Elegí un profesional"
-          options={props.practitioners.map((practitioner) => ({
-            value: practitioner.id,
-            label: practitioner.displayName,
-          }))}
-        />
-      )}
-    </form.AppField>
-  );
-}
-
-/** The medical service picker's empty option, once the services have loaded or before. */
-function servicePlaceholder(services: readonly unknown[] | undefined): string {
-  return services?.length === 0 ? "Este profesional no tiene prestaciones" : "Elegí una prestación";
-}
-
-/**
- * The practitioner's active medical services, and the duration, which starts
- * at the service's, once a practitioner is chosen.
- */
-function TypeAndDuration({ form }: { form: BookingForm }) {
-  const { viewer } = useRouteContext({ from: "/_app" });
-  const practitionerId = useStore(form.store, (state) => state.values.practitionerId);
-  const { data } = useQuery({
-    queryKey: ["medicalServices", viewer.organizationId, viewer.userId, practitionerId],
-    queryFn: () => getMedicalServices({ data: { practitionerId, includeInactive: false } }),
-    select: (result) => (result.ok ? result.medicalServices : []),
-    enabled: practitionerId !== "",
-  });
-  if (!practitionerId) {
-    return null;
-  }
-  const options = data ?? [];
-  return (
-    <>
-      <form.AppField
-        name="medicalServiceId"
-        listeners={{
-          onChange: ({ value }) => {
-            const chosen = options.find((option) => option.id === value);
-            form.setFieldValue("durationMinutes", chosen ? String(chosen.durationMinutes) : "");
-          },
-        }}
-      >
-        {(field) => (
-          <field.SelectField
-            label="Prestación"
-            size="half"
-            startsRow
-            required
-            placeholder={servicePlaceholder(data)}
-            options={options.map((option) => ({
-              value: option.id,
-              label: `${option.name} (${option.durationMinutes} min)`,
-            }))}
-          />
-        )}
-      </form.AppField>
-      <form.AppField name="durationMinutes">
-        {(field) => (
-          <field.TextField label="Duración (minutos)" type="number" min={1} max={720} required />
-        )}
-      </form.AppField>
-    </>
-  );
-}
-
-/**
- * A booking's start: the one clicked, or picked from the practitioner's free
- * times for the duration, a week from a date.
- */
-function StartField(props: {
-  form: BookingForm;
-  fixed: boolean;
-  /** The free times left that day, after the one picked stopped being free. */
-  freshStarts: PickedStart[] | null;
-}) {
-  const { form, fixed } = props;
-  const query = useStore(form.store, (state) => freeStartsQueryOf(state.values));
-  const showsWeek = (start: PickedStart | null) =>
-    showsWeekOfStarts({ fixed, start, offeredStarts: props.freshStarts });
-  return (
-    <form.Field name="start">
-      {(field) => (
-        <StartGroup>
-          {showsWeek(field.state.value) && (
-            <form.AppField name="freeFrom">
-              {(from) => <from.DateField label="Horarios libres desde" />}
-            </form.AppField>
-          )}
-          {showsWeek(field.state.value) && query && (
-            <FreeStartsOfWeek
-              query={query}
-              picked={field.state.value}
-              onPick={field.handleChange}
-            />
-          )}
-          <FreshStarts
-            starts={props.freshStarts}
-            picked={field.state.value}
-            onPick={field.handleChange}
-          />
-          <PickedSummary start={field.state.value} />
-        </StartGroup>
-      )}
-    </form.Field>
-  );
-}
-
-/** An overbooking's local date and time, and its room when outside the schedules. */
-function OverbookingFields(props: { form: BookingForm; rooms: { id: string; name: string }[] }) {
-  const { form } = props;
-  return (
-    <>
-      <form.AppField name="date">
-        {(field) => <field.DateField label="Fecha" startsRow required />}
-      </form.AppField>
-      <form.AppField name="time">
-        {(field) => <field.TimeField label="Hora" required />}
-      </form.AppField>
-      <form.AppField name="roomId">
-        {(field) => (
-          <field.SelectField
-            label="Consultorio"
-            hint="Fuera de los horarios del profesional, elegí un consultorio con lugar a esa hora."
-            options={[
-              { value: "", label: "El del horario del profesional" },
-              ...props.rooms.map((room) => ({ value: room.id, label: room.name })),
-            ]}
-          />
-        )}
-      </form.AppField>
-    </>
-  );
-}
-
-function PickedSummary({ start }: { start: PickedStart | null }) {
-  if (!start) {
-    return null;
-  }
-  return (
-    <p className="text-sm">
-      <span className="text-muted-foreground">Turno:</span>{" "}
-      <span className="font-medium">{formatDateTime(start.start, practiceTimeZone)}</span>,{" "}
-      {start.roomName}
-    </p>
-  );
-}
-
-/** The free times left that day, once the one picked stopped being free. */
-function FreshStarts(props: {
-  starts: PickedStart[] | null;
-  picked: PickedStart | null;
-  onPick: (start: PickedStart) => void;
-}) {
-  if (!props.starts) {
-    return null;
-  }
-  if (props.starts.length === 0) {
-    return <p className="text-muted-foreground text-sm">No quedan horarios libres ese día.</p>;
-  }
-  return (
-    <div className="flex flex-col gap-2">
-      <p className="text-sm">Horarios libres que quedan ese día:</p>
-      <FreeStartList starts={props.starts} picked={props.picked} onPick={props.onPick} />
-    </div>
-  );
-}
+export type Booking = ReturnType<typeof useBooking>;
 
 /** The patient's other appointments that day, which the user confirms past. */
 export function PatientWarnings(props: {

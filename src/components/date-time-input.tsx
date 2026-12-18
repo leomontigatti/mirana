@@ -36,6 +36,16 @@ export interface TypedInputProps {
   "aria-label"?: string;
   "aria-invalid"?: true;
   "aria-describedby"?: string;
+  /** A date's calendar only; a time has none. */
+  calendar?: CalendarRules;
+}
+
+/** The days a date's calendar refuses, and the month it shows. */
+export interface CalendarRules {
+  /** A local date `YYYY-MM-DD` that cannot be picked. */
+  disabledDate: (date: string) => boolean;
+  /** The calendar moved to the month of this local date, its first day. */
+  onMonthShown: (firstDate: string) => void;
 }
 
 /** The box's text: what is being typed, until the box loses focus or the value moves. */
@@ -129,6 +139,10 @@ export function DateInput(
               endMonth={lastMonth}
               selected={picked}
               defaultMonth={picked}
+              disabled={
+                props.calendar && ((day) => props.calendar?.disabledDate(localDateOf(day)) ?? false)
+              }
+              onMonthChange={(month) => props.calendar?.onMonthShown(localDateOf(month))}
               onSelect={(day) => {
                 if (day) {
                   props.onChange(localDateOf(day));

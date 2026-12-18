@@ -6,6 +6,7 @@ import { clockTime } from "#/test-support/weekly-slots.ts";
 import type { RangeEntry, TimeRange } from "#/lib/time-ranges.ts";
 
 import {
+  hasPassed,
   instantOf,
   rangeEntryLabel,
   rangeEntrySchema,
@@ -176,4 +177,18 @@ describe("time range round trips", () => {
       );
     },
   );
+});
+
+describe("whether a start is gone", () => {
+  const now = +new Date("2099-01-05T12:00:30Z");
+
+  it("takes the minute in progress, and nothing before it", () => {
+    expect(hasPassed(new Date("2099-01-05T12:00:00Z"), now)).toBe(false);
+    expect(hasPassed(new Date("2099-01-05T11:59:00Z"), now)).toBe(true);
+  });
+
+  it("counts whole minutes, whatever seconds the start holds", () => {
+    expect(hasPassed(new Date("2099-01-05T11:59:45Z"), now)).toBe(true);
+    expect(hasPassed(new Date("2099-01-05T12:00:10Z"), now)).toBe(false);
+  });
 });

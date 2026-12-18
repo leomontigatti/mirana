@@ -32,7 +32,11 @@ time, the room and the practitioner free there, or from `Nuevo turno`: patient, 
 medical service, then the free times for that service's duration. The service comes
 before the time because its duration decides which times fit; the duration can
 still be adjusted. The patient is found with the search box, or registered on
-the spot with the quick registration.
+the spot, which keeps what the booking already holds.
+
+Nothing is booked, overbooked or rescheduled into the past: the server refuses a start
+whose minute is over. The minute in progress still books, for a patient standing at the
+desk.
 
 An appointment takes the room of the schedule it falls in. Reception can move it
 to another room only if no other practitioner holds it at that time, by a

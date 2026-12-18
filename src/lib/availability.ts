@@ -45,28 +45,41 @@ function onceTheDatesParse(payload: z.core.ParsePayload): boolean {
   return payload.issues.length === 0;
 }
 
+interface DateWindow {
+  firstDate: string;
+  lastDate: string;
+}
+
+const inOrder = (query: DateWindow) => query.firstDate <= query.lastDate;
+const outOfOrder = { path: ["lastDate"], message: "lastBeforeFirst" };
+const withinMax = (query: DateWindow) => query.lastDate < shiftDate(query.firstDate, maxWindowDays);
+const tooLong = { path: ["lastDate"], message: "windowTooLong", when: onceTheDatesParse };
+
+const practitionerDatesSchema = z.object({
+  practitionerId: z.uuid(),
+  firstDate: z.iso.date(),
+  lastDate: z.iso.date(),
+});
+
 /**
  * What the free-times screen asks for: a practitioner, local dates in the
  * practice's zone (both inclusive) and a duration in minutes.
  */
-export const availabilityQuerySchema = z
-  .object({
-    practitionerId: z.uuid(),
-    firstDate: z.iso.date(),
-    lastDate: z.iso.date(),
+export const availabilityQuerySchema = practitionerDatesSchema
+  .extend({
     durationMinutes: durationMinutesSchema,
     /** The appointment being rescheduled: its own time counts as free. */
     appointmentId: z.uuid().optional(),
   })
-  .refine((query) => query.firstDate <= query.lastDate, {
-    path: ["lastDate"],
-    message: "lastBeforeFirst",
-  })
-  .refine((query) => query.lastDate < shiftDate(query.firstDate, maxWindowDays), {
-    path: ["lastDate"],
-    message: "windowTooLong",
-    when: onceTheDatesParse,
-  });
+  .refine(inOrder, outOfOrder)
+  .refine(withinMax, tooLong);
+
+/** What an overbooking's form asks for: a practitioner's working time on those dates. */
+export const workingTimeQuerySchema = practitionerDatesSchema
+  .refine(inOrder, outOfOrder)
+  .refine(withinMax, tooLong);
+
+export type WorkingTimeQuery = z.input<typeof workingTimeQuerySchema>;
 
 export type AvailabilityQuery = z.input<typeof availabilityQuerySchema>;
 
@@ -146,7 +159,8 @@ function datesIn(window: TimeRange, timeZone: string): string[] {
   return dates;
 }
 
-function appliesOn(schedule: WeeklySlot, date: string): boolean {
+/** Whether the weekly schedule has its hours on the local `date`. */
+export function appliesOn(schedule: WeeklySlot, date: string): boolean {
   return (
     schedule.weekdays.includes(weekdayOf(date)) &&
     schedule.firstDate <= date &&
@@ -184,7 +198,8 @@ export interface WorkingTime {
 
 export type OutsideWorkingTime = "timeOff" | "closure" | "outsideSchedules";
 
-function blockedBy(span: TimeRange, workingTime: WorkingTime) {
+/** What takes part of `span` from the practitioner: a time off first, then a closure. */
+export function blockedBy(span: TimeRange, workingTime: WorkingTime) {
   if (workingTime.timeOff.some((range) => intersects(range, span))) {
     return "timeOff";
   }

@@ -105,23 +105,6 @@ export function RefusalMessage({ message }: { message: string }) {
   );
 }
 
-export function FormActions(props: {
-  pending: boolean;
-  submitLabel: string;
-  onCancel: () => void;
-}) {
-  return (
-    <div className="flex gap-2">
-      <Button type="submit" disabled={props.pending}>
-        {props.submitLabel}
-      </Button>
-      <Button type="button" variant="ghost" onClick={props.onCancel}>
-        Cancelar
-      </Button>
-    </div>
-  );
-}
-
 /**
  * A record's `Acciones` menu, beside its page's title: `children` are its
  * items. A dialog an item opens goes beside the menu, not in it, which closes

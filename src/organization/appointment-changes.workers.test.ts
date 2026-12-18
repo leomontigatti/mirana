@@ -464,6 +464,22 @@ describe("rescheduling", () => {
   });
 });
 
+describe("rescheduling to a start already gone", () => {
+  it("is refused, and the appointment keeps its time", async () => {
+    const w = await world();
+    const id = await w.bookJuan();
+    const { start, end, roomId } = await w.appointmentOf(id);
+    vi.setSystemTime(at("13:10"));
+
+    expect(await w.reschedule({ appointmentId: id, start: at("13:00") })).toEqual({
+      ok: false,
+      reason: "past",
+    });
+    expect(await w.appointmentOf(id)).toMatchObject({ start, end, roomId });
+    expect(await w.changesOf(id)).toEqual([]);
+  });
+});
+
 describe("status changes", () => {
   it("confirms, checks in and marks attended, auditing each change", async () => {
     const w = await world();

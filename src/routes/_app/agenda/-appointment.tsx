@@ -15,8 +15,8 @@ import { StatusSection } from "#/routes/_app/agenda/-appointment-status.tsx";
 import { formatTime, practiceTimeZone } from "#/lib/dates.ts";
 
 // An appointment clicked on the calendar: what it is and its status, the
-// status changes, its room and reception note, and the links to editing them,
-// rescheduling, cancelling and an overbooking over it, each on its own page.
+// status changes, its room and reception note, and the buttons for editing them,
+// rescheduling, cancelling and an overbooking over it, each in its own dialog.
 
 /** The appointment clicked, with its practitioner. */
 export interface PickedAppointment {
@@ -24,16 +24,15 @@ export interface PickedAppointment {
   practitioner: { id: string; displayName: string };
 }
 
-/** The calendar viewed: what an overbooking's page opens on. */
-export interface ViewedCalendar {
-  roomId: string;
-  date: string;
-}
+/** A change to an appointment made in a dialog of its own. */
+export type AppointmentChange = "edit" | "reschedule" | "cancel";
 
 export function AppointmentDialog(props: {
   picked: PickedAppointment | null;
   onClose: () => void;
-  viewed: ViewedCalendar;
+  /** Closes this dialog and opens the change's, or the overbooking's, in its place. */
+  onChange: (change: AppointmentChange, appointmentId: string) => void;
+  onOverbook: (appointment: DayAppointment) => void;
 }) {
   const { picked } = props;
   // Closing clears `picked`: the dialog keeps showing the last one while it fades out.
@@ -49,8 +48,9 @@ export function AppointmentDialog(props: {
             // A new appointment starts the dialog over.
             key={shown.appointment.id}
             picked={shown}
-            viewed={props.viewed}
             onClose={props.onClose}
+            onChange={props.onChange}
+            onOverbook={props.onOverbook}
           />
         )}
       </DialogContent>
@@ -60,8 +60,9 @@ export function AppointmentDialog(props: {
 
 function AppointmentDetails(props: {
   picked: PickedAppointment;
-  viewed: ViewedCalendar;
   onClose: () => void;
+  onChange: (change: AppointmentChange, appointmentId: string) => void;
+  onOverbook: (appointment: DayAppointment) => void;
 }) {
   const { appointment, practitioner } = props.picked;
   return (
@@ -75,7 +76,11 @@ function AppointmentDetails(props: {
           {appointment.overbooking && " · Sobreturno"}
         </DialogDescription>
       </DialogHeader>
-      <StatusSection appointment={appointment} onDone={props.onClose} />
+      <StatusSection
+        appointment={appointment}
+        onDone={props.onClose}
+        onCancel={() => props.onChange("cancel", appointment.id)}
+      />
       <div className="flex flex-col gap-1 text-sm">
         <p>
           <span className="text-muted-foreground">Consultorio:</span> {appointment.roomName}
@@ -85,49 +90,34 @@ function AppointmentDetails(props: {
           {appointment.receptionNote ?? "sin nota."}
         </p>
       </div>
-      <AppointmentLinks picked={props.picked} viewed={props.viewed} />
+      <AppointmentLinks
+        picked={props.picked}
+        onChange={props.onChange}
+        onOverbook={props.onOverbook}
+      />
     </>
   );
 }
 
 /** Editing, rescheduling, an overbooking at its time, and its patient. */
-function AppointmentLinks(props: { picked: PickedAppointment; viewed: ViewedCalendar }) {
-  const { appointment, practitioner } = props.picked;
-  const params = { appointmentId: appointment.id };
+function AppointmentLinks(props: {
+  picked: PickedAppointment;
+  onChange: (change: AppointmentChange, appointmentId: string) => void;
+  onOverbook: (appointment: DayAppointment) => void;
+}) {
+  const { appointment } = props.picked;
   return (
     <div className="flex flex-wrap gap-2">
-      <Button
-        variant="outline"
-        nativeButton={false}
-        render={<Link to="/agenda/turnos/$appointmentId/editar" params={params} />}
-      >
+      <Button variant="outline" onClick={() => props.onChange("edit", appointment.id)}>
         Editar
       </Button>
       {/* Rescheduling is open to whoever may cancel: a booked or confirmed appointment. */}
       {appointment.actions.includes("cancelled") && (
-        <Button
-          variant="outline"
-          nativeButton={false}
-          render={<Link to="/agenda/turnos/$appointmentId/reprogramar" params={params} />}
-        >
+        <Button variant="outline" onClick={() => props.onChange("reschedule", appointment.id)}>
           Reprogramar
         </Button>
       )}
-      <Button
-        variant="outline"
-        nativeButton={false}
-        render={
-          <Link
-            to="/agenda/sobreturnos/nuevo"
-            search={{
-              consultorio: props.viewed.roomId,
-              fecha: props.viewed.date,
-              inicio: appointment.start.toISOString(),
-              profesionales: [practitioner.id],
-            }}
-          />
-        }
-      >
+      <Button variant="outline" onClick={() => props.onOverbook(appointment)}>
         Dar sobreturno a esta hora
       </Button>
       <Button

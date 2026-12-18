@@ -4,8 +4,18 @@ import { and, asc, eq, gt, gte, isNull, lt, lte, ne, or } from "drizzle-orm";
 
 import { actsForEveryone } from "#/lib/access.ts";
 import { activeAppointmentStatuses } from "#/lib/appointments.ts";
-import { availabilityQuerySchema, findFreeStarts } from "#/lib/availability.ts";
-import type { AvailabilityQuery, AvailabilitySchedule, FreeStart } from "#/lib/availability.ts";
+import {
+  availabilityQuerySchema,
+  findFreeStarts,
+  workingTimeQuerySchema,
+} from "#/lib/availability.ts";
+import type {
+  AvailabilityQuery,
+  AvailabilitySchedule,
+  FreeStart,
+  WorkingTime,
+  WorkingTimeQuery,
+} from "#/lib/availability.ts";
 import { practiceTimeZone } from "#/lib/dates.ts";
 import { present } from "#/lib/present.ts";
 import { toTimeRange } from "#/lib/time-ranges.ts";
@@ -159,6 +169,40 @@ function findBusy(
   return { busy, roomBusy };
 }
 
+/** The practitioner's schedules in active rooms on the local dates `range` touches, of one office or all. */
+function findSchedules(
+  writer: Writer,
+  practitionerId: string,
+  range: TimeRange,
+  officeId?: string,
+): FreeTimeSchedule[] {
+  const firstDate = localDate(range.start, practiceTimeZone);
+  const lastDate = localDate(range.end, practiceTimeZone);
+  return writer
+    .select({
+      officeId: office.id,
+      roomId: room.id,
+      roomName: room.name,
+      weekdays: schedule.weekdays,
+      startTime: schedule.startTime,
+      endTime: schedule.endTime,
+      firstDate: schedule.firstDate,
+      lastDate: schedule.lastDate,
+    })
+    .from(schedule)
+    .innerJoin(room, and(eq(room.id, schedule.roomId), eq(room.active, true)))
+    .innerJoin(office, and(eq(office.id, room.officeId), eq(office.active, true)))
+    .where(
+      and(
+        eq(schedule.practitionerId, practitionerId),
+        officeId === undefined ? undefined : eq(office.id, officeId),
+        lte(schedule.firstDate, lastDate),
+        or(isNull(schedule.lastDate), gte(schedule.lastDate, firstDate)),
+      ),
+    )
+    .all();
+}
+
 /**
  * The practitioner's free starts of `durationMinutes` inside `window`, and the
  * schedules they come from. With `officeId`, only that office's schedules
@@ -178,31 +222,7 @@ export function findFreeTimes(
   const { window, durationMinutes, officeId, excludeAppointmentId } = options;
   // A start near the window's end runs past it by up to the duration.
   const reach = { start: window.start, end: new Date(+window.end + durationMinutes * 60_000) };
-  const firstDate = localDate(window.start, practiceTimeZone);
-  const lastDate = localDate(reach.end, practiceTimeZone);
-  const schedules = writer
-    .select({
-      officeId: office.id,
-      roomId: room.id,
-      roomName: room.name,
-      weekdays: schedule.weekdays,
-      startTime: schedule.startTime,
-      endTime: schedule.endTime,
-      firstDate: schedule.firstDate,
-      lastDate: schedule.lastDate,
-    })
-    .from(schedule)
-    .innerJoin(room, and(eq(room.id, schedule.roomId), eq(room.active, true)))
-    .innerJoin(office, and(eq(office.id, room.officeId), eq(office.active, true)))
-    .where(
-      and(
-        eq(schedule.practitionerId, owner.id),
-        officeId === undefined ? undefined : eq(office.id, officeId),
-        lte(schedule.firstDate, lastDate),
-        or(isNull(schedule.lastDate), gte(schedule.lastDate, firstDate)),
-      ),
-    )
-    .all();
+  const schedules = findSchedules(writer, owner.id, reach, officeId);
   const blocking = findBlocking(writer, owner.id, reach);
   const free = findFreeStarts({
     schedules,
@@ -249,6 +269,18 @@ function toAvailableStarts(
   });
 }
 
+/** The practitioner, when the viewer may read their times: reception, an admin or themself. */
+function findReadable(writer: Writer, acting: Acting, practitionerId: string) {
+  const found = findPractitioner(writer, acting, practitionerId);
+  if (!found) {
+    return { ok: false, reason: "notFound" } as const;
+  }
+  if (!actsForEveryone(acting) && !found.canEdit) {
+    return { ok: false, reason: "forbidden" } as const;
+  }
+  return { ok: true, found } as const;
+}
+
 /** The practitioner's free starts from the first to the last date, for the duration. */
 export function getAvailability(
   writer: Writer,
@@ -264,13 +296,11 @@ export function getAvailability(
     return { ok: false, reason: "invalidInput" };
   }
   const { practitionerId, firstDate, lastDate, durationMinutes, appointmentId } = parsed.data;
-  const found = findPractitioner(writer, acting, practitionerId);
-  if (!found) {
-    return { ok: false, reason: "notFound" };
+  const readable = findReadable(writer, acting, practitionerId);
+  if (!readable.ok) {
+    return readable;
   }
-  if (!actsForEveryone(acting) && !found.canEdit) {
-    return { ok: false, reason: "forbidden" };
-  }
+  const { found } = readable;
   const window = toTimeRange({ kind: "days", firstDate, lastDate }, practiceTimeZone);
   const { free, schedules } = findFreeTimes(writer, found, {
     window,
@@ -282,5 +312,34 @@ export function getAvailability(
     practitioner: { id: found.id, displayName: found.displayName },
     gridMinutes: found.gridMinutes,
     freeStarts: toAvailableStarts(free, schedules),
+  };
+}
+
+/**
+ * The practitioner's working time on those dates: the schedules, and the time
+ * off and closures that take from them, for an overbooking's form to check its
+ * typed date and time against before it is sent.
+ */
+export function getWorkingTime(
+  writer: Writer,
+  acting: Acting,
+  input: WorkingTimeQuery,
+): Result<{ workingTime: WorkingTime }> {
+  const parsed = workingTimeQuerySchema.safeParse(input);
+  if (!parsed.success) {
+    return { ok: false, reason: "invalidInput" };
+  }
+  const { practitionerId, firstDate, lastDate } = parsed.data;
+  const readable = findReadable(writer, acting, practitionerId);
+  if (!readable.ok) {
+    return readable;
+  }
+  const window = toTimeRange({ kind: "days", firstDate, lastDate }, practiceTimeZone);
+  return {
+    ok: true,
+    workingTime: {
+      schedules: findSchedules(writer, practitionerId, window),
+      ...findBlocking(writer, practitionerId, window),
+    },
   };
 }

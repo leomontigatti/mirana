@@ -253,6 +253,25 @@
   scroll-margin-block: 2rem;
 }
 
+/* A row that scrolls sideways fades the same way, at its start and end. */
+[data-slot="fading-row"] {
+  --fade-above: 0px;
+  --fade-below: 0px;
+  mask-image: linear-gradient(
+    to right,
+    transparent,
+    black var(--fade-above),
+    black calc(100% - var(--fade-below)),
+    transparent
+  );
+}
+[data-slot="fading-row"][data-hidden-above] {
+  --fade-above: 2rem;
+}
+[data-slot="fading-row"][data-hidden-below] {
+  --fade-below: 2rem;
+}
+
 /* The sidebar's list, and a chat's messages, scroll without a bar beside them. */
 @utility no-scrollbar {
   scrollbar-width: none;
