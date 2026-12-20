@@ -116,8 +116,10 @@ Plain vars, not secrets: `wrangler.jsonc` sets them under `vars`, and a deploy a
   unset or anything else is off. **v1 deploys it `"false"`** (docs/domain/README.md: v1
   ships without WhatsApp). Off, the inbox, conversations, WhatsApp's settings and
   templates and the notifications redirect to the calendar, their menu entries and the
-  patient's WhatsApp marks and actions are hidden, and the organization's object queues no
-  message to a patient and sends none it held from before. The dev server
+  patient's WhatsApp marks and actions are hidden, as are the WhatsApp fields of the
+  medical service and guardian forms, whose stored values a save keeps; the
+  organization's object queues no message to a patient and sends none it held from
+  before. The dev server
   (`.env.example`), the browser suite (`playwright.config.ts`) and the Workers tests
   (`vite.config.ts`) set it `"true"`; the `workers-whatsapp-off` project runs a file with it off.
 

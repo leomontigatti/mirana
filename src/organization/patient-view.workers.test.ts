@@ -114,7 +114,11 @@ describe("a receptionist", () => {
       ).patients,
     ).toEqual([inFull]);
     expectOk(
-      await organization.updatePatient(rita, { ...juan, address: "Calle 9", patientId: patient.id }),
+      await organization.updatePatient(rita, {
+        ...juan,
+        address: "Calle 9",
+        patientId: patient.id,
+      }),
     );
     expect(
       expectOk(await organization.getPatient(adminCaller, { patientId: patient.id })).patient,

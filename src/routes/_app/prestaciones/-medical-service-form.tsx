@@ -3,9 +3,10 @@ import { useAppForm } from "#/components/app-form.tsx";
 import { fieldProblems, messageIn } from "#/components/form-problems.ts";
 import { ActionFormPage, useFormPage } from "#/components/form-page.tsx";
 import type { RecordHeader } from "#/components/form-page.tsx";
+import { useWhatsappOn } from "#/hooks/use-whatsapp-on.ts";
 import { cutoffChoices, durationChoices } from "#/lib/hour-choices.ts";
 import { medicalServiceInputSchema } from "#/lib/medical-services.ts";
-import type { MedicalServiceFields } from "#/lib/medical-services.ts";
+import type { MedicalServiceFields, MedicalServiceUpdate } from "#/lib/medical-services.ts";
 
 import { refusalMessages, tooManyRemindersText } from "#/routes/_app/prestaciones/-shared.ts";
 import type { RefusalReason } from "#/routes/_app/prestaciones/-shared.ts";
@@ -25,6 +26,9 @@ const fieldMessages: Record<keyof MedicalServiceFields | "practitionerId", strin
 
 const fieldsSchema = medicalServiceInputSchema.omit({ practitionerId: true });
 
+/** What the form saves: with WhatsApp off, its fields are left out, and an edit keeps them. */
+type SavedFields = Omit<MedicalServiceUpdate, "medicalServiceId">;
+
 export function MedicalServiceForm(props: {
   practitionerId: string;
   title: string;
@@ -36,7 +40,7 @@ export function MedicalServiceForm(props: {
   creates?: boolean;
   /** On an edit: the record's status and actions. */
   record?: RecordHeader;
-  onSubmit: (fields: MedicalServiceFields) => Promise<ActionResult>;
+  onSubmit: (fields: SavedFields) => Promise<ActionResult>;
 }) {
   const { initial, practitionerId, templates, onSubmit, ...shown } = props;
   const page = useFormPage({ to: "/prestaciones/$practitionerId", params: { practitionerId } });
@@ -45,6 +49,7 @@ export function MedicalServiceForm(props: {
     tooManyReminders: "templateIds",
   });
   const cutoffHours = initial.rescheduleCutoffHours ?? 24;
+  const whatsappOn = useWhatsappOn();
 
   const form = useAppForm({
     defaultValues: {
@@ -67,11 +72,13 @@ export function MedicalServiceForm(props: {
         page.showProblems(fieldProblems(fields.error.issues, messageIn(fieldMessages)));
         return;
       }
-      if (tooManyReminders(templates, fields.data.templateIds)) {
+      const { templateIds, whatsappBooking: _booking, ...rest } = fields.data;
+      if (whatsappOn && tooManyReminders(templates, templateIds)) {
         page.showProblems([{ field: "templateIds", message: tooManyRemindersText }]);
         return;
       }
-      if (await action.save(() => onSubmit(fields.data))) {
+      const saved = whatsappOn ? fields.data : rest;
+      if (await action.save(() => onSubmit(saved))) {
         page.leave();
       }
     },
@@ -92,18 +99,22 @@ export function MedicalServiceForm(props: {
           />
         )}
       </form.AppField>
-      <form.AppField name="templateIds">
-        {(field) => (
-          <field.MultiComboboxField
-            label="Mensajes por WhatsApp"
-            optional
-            options={templateOptions(templates, field.state.value)}
-            emptyText="No hay plantillas listas para enviar."
-            noMatchText={(query) => `Ninguna plantilla lista para enviar coincide con “${query}”.`}
-            removeLabel={(name) => `Quitar ${name}`}
-          />
-        )}
-      </form.AppField>
+      {whatsappOn && (
+        <form.AppField name="templateIds">
+          {(field) => (
+            <field.MultiComboboxField
+              label="Mensajes por WhatsApp"
+              optional
+              options={templateOptions(templates, field.state.value)}
+              emptyText="No hay plantillas listas para enviar."
+              noMatchText={(query) =>
+                `Ninguna plantilla lista para enviar coincide con “${query}”.`
+              }
+              removeLabel={(name) => `Quitar ${name}`}
+            />
+          )}
+        </form.AppField>
+      )}
       <form.AppField name="rescheduleCutoffHours">
         {(field) => (
           <field.SelectField
@@ -116,15 +127,17 @@ export function MedicalServiceForm(props: {
           />
         )}
       </form.AppField>
-      <form.AppField name="whatsappBooking">
-        {(field) => (
-          <field.CheckboxField
-            label="Los pacientes la pueden pedir por WhatsApp"
-            size="half"
-            startsRow
-          />
-        )}
-      </form.AppField>
+      {whatsappOn && (
+        <form.AppField name="whatsappBooking">
+          {(field) => (
+            <field.CheckboxField
+              label="Los pacientes la pueden pedir por WhatsApp"
+              size="half"
+              startsRow
+            />
+          )}
+        </form.AppField>
+      )}
     </ActionFormPage>
   );
 }

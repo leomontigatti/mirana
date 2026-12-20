@@ -30,8 +30,14 @@ export const medicalServiceInputSchema = medicalServiceFields.extend({
   whatsappBooking: z.boolean().default(true),
 });
 
+/**
+ * An edit. The WhatsApp fields are optional: the form leaves them out while
+ * WhatsApp is off, and the medical service keeps what it had.
+ */
 export const medicalServiceUpdateSchema = medicalServiceFields.extend({
   medicalServiceId: z.uuid(),
+  templateIds: templateIdsSchema.optional(),
+  whatsappBooking: z.boolean().optional(),
 });
 
 export const medicalServiceActiveChangeSchema = z.object({ id: z.uuid(), active: z.boolean() });

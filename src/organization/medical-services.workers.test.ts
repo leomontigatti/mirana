@@ -1,7 +1,7 @@
 import { eq } from "drizzle-orm";
 import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
-import type { MedicalServiceInput, MedicalServiceUpdate } from "#/lib/medical-services.ts";
+import type { MedicalServiceInput } from "#/lib/medical-services.ts";
 
 import {
   addStaff,
@@ -464,22 +464,36 @@ describe("the templates a medical service sends", () => {
     ]);
   });
 
-  it("refuses an edit that leaves its templates out, rather than clearing them", async () => {
+  it("keeps its templates and WhatsApp booking on an edit that leaves them out, as the form does with WhatsApp off", async () => {
     const { organization, firstVisit, created, servicesOf } = await world();
     const ids = await drafts(servicesOf);
-    const service = await created(adminCaller, firstVisit({ templateIds: [ids["Seguimiento"]!] }));
+    const service = await created(
+      adminCaller,
+      firstVisit({ templateIds: [ids["Seguimiento"]!], whatsappBooking: false }),
+    );
 
-    // The shape of an edit form opened before medical services picked templates.
-    expect(
+    expectOk(
       await organization.updateMedicalService(adminCaller, {
         name: "Primera vez",
         durationMinutes: 40,
+        rescheduleCutoffHours: 12,
         medicalServiceId: service.id,
-      } as MedicalServiceUpdate),
-    ).toEqual({ ok: false, reason: "invalidInput" });
+      }),
+    );
+
     expect((await servicesOf(adminCaller, false)).medicalServices).toMatchObject([
-      { name: "Primera consulta", templateIds: [ids["Seguimiento"]] },
+      {
+        name: "Primera vez",
+        rescheduleCutoffHours: 12,
+        templateIds: [ids["Seguimiento"]],
+        whatsappBooking: false,
+      },
     ]);
+    const [, update] = await auditEntriesFor(organization, service.id);
+    expect({ before: update?.before, after: update?.after }).toEqual({
+      before: { name: "Primera consulta", rescheduleCutoffHours: 24 },
+      after: { name: "Primera vez", rescheduleCutoffHours: 12 },
+    });
   });
 
   it("audits a change to its templates", async () => {

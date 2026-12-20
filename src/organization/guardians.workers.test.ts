@@ -242,6 +242,23 @@ describe("the message contact", () => {
     expect(await contactName()).toBeNull();
   });
 
+  it("stays on a guardian whose details are edited, as the form saves them with WhatsApp off", async () => {
+    const { organization, editor, add, contact, contactName } = await patientWithGuardians();
+    const mother = await add(editor);
+    expect(await contact(mother.id)).toEqual({ ok: true });
+
+    expect(
+      await organization.updateGuardian(editor, {
+        guardianId: mother.id,
+        name: "Laura Gómez de Pérez",
+        relationship: "parent",
+        phone: { country: "AR", number: "3514441111" },
+      }),
+    ).toMatchObject({ ok: true });
+
+    expect(await contactName()).toBe("Laura Gómez de Pérez");
+  });
+
   it("refuses another patient's guardian", async () => {
     const { organization, editor, add, contact } = await patientWithGuardians();
     const other = await organization.registerPatient(editor, {
