@@ -1,5 +1,6 @@
 import { useRouteContext } from "@tanstack/react-router";
 import { useRef, useState } from "react";
+import type { RefObject } from "react";
 
 import { ErrorAlert, useFormAction } from "#/components/admin-form.tsx";
 import { useAppForm } from "#/components/app-form.tsx";
@@ -34,7 +35,7 @@ export function EditorsCard(props: { patientId: string; editors: PatientEditor[]
   const { viewer } = useRouteContext({ from: "/_app" });
   const title = useRef<HTMLSpanElement>(null);
   const dialog = useFormDialog(title);
-  const removal = useEditorRemoval(patientId);
+  const removal = useEditorRemoval(patientId, title);
   const canAdd = seesPatientInFull(
     viewer,
     editors.map((editor) => editor.userId),
@@ -52,7 +53,7 @@ export function EditorsCard(props: { patientId: string; editors: PatientEditor[]
       ) : (
         <ul className="flex flex-col gap-2.5">
           {editors.map((editor) => (
-            <li key={editor.userId}>
+            <li key={editor.userId} ref={removal.handOver}>
               <EditorRow
                 editor={editor}
                 onOpen={canRemove ? () => removal.ask(editor) : undefined}
@@ -97,23 +98,49 @@ function EditorRow(props: { editor: PatientEditor; onOpen: (() => void) | undefi
   );
 }
 
-/** The question that takes an editor off the list, and its refusal. */
-function useEditorRemoval(patientId: string) {
+/**
+ * The question that takes an editor off the list, and its refusal. It stays
+ * mounted, holding the editor it asked about, so it closes as it opened and
+ * gives the focus back to their row; once their row is gone, to `title`.
+ */
+function useEditorRemoval(patientId: string, title: RefObject<HTMLElement | null>) {
   const action = useFormAction(refusalMessages);
   const [asked, setAsked] = useState<PatientEditor | null>(null);
-  const dialog = asked && (
+  const [open, setOpen] = useState(false);
+  const opener = useRef<Element | null>(null);
+
+  // The row can go before the question has closed, or after it gave the row the focus back.
+  const finalFocus = () => (opener.current?.isConnected ? true : title.current);
+  const handOver = (row: HTMLLIElement | null) => () => {
+    if (row?.contains(document.activeElement)) {
+      queueMicrotask(() => {
+        if (!row.isConnected) {
+          title.current?.focus();
+        }
+      });
+    }
+  };
+
+  const dialog = (
     <ConfirmDialog
-      open
-      onOpenChange={(open) => !open && setAsked(null)}
-      title={`¿Quitar a ${asked.name} de los editores?`}
+      open={open}
+      onOpenChange={setOpen}
+      title={`¿Quitar a ${asked?.name ?? ""} de los editores?`}
       description="Deja de ver y cambiar los datos del paciente. Se puede volver a agregar."
       confirmLabel="Quitar"
+      finalFocus={finalFocus}
       onConfirm={() =>
+        asked &&
         void action.run(() => removeEditor({ data: { patientId, editorId: asked.userId } }))
       }
     />
   );
-  return { action, dialog, ask: setAsked };
+  const ask = (editor: PatientEditor) => {
+    opener.current = document.activeElement;
+    setAsked(editor);
+    setOpen(true);
+  };
+  return { action, dialog, ask, handOver };
 }
 
 /** The `+`'s dialog: an active practitioner not on the list yet. */
