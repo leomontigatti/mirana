@@ -7,6 +7,7 @@ import {
   setUpTestOrganization,
 } from "#/organization/organization.test-support.ts";
 import type { OrganizationStub } from "#/organization/organization.test-support.ts";
+import type { Patient } from "#/organization/patients.ts";
 
 // What a practitioner sees and changes of a patient they do not edit
 // (ADR-0022, docs/domain/patients.md § Editors): their name and document, and
@@ -96,34 +97,63 @@ describe("opening a patient", () => {
 });
 
 describe("changing a patient", () => {
-  const changes = {
-    "their details": (organization: OrganizationStub, caller: { userId: string }, id: string) =>
-      organization.updatePatient(caller, { ...juan, address: "Calle 2", patientId: id }),
-    "their WhatsApp consent": (
+  type Caller = { userId: string };
+  type Turn = 0 | 1;
+  type Stored = string | boolean | null;
+  /** A change that sets its value for the turn, and reads it back off the stored patient. */
+  interface ChangeCase {
+    set: (
       organization: OrganizationStub,
-      caller: { userId: string },
+      caller: Caller,
       id: string,
-    ) => organization.setWhatsappConsent(caller, { patientId: id, whatsappConsent: false }),
-  };
+      turn: Turn,
+    ) => Promise<{ ok: boolean }>;
+    stored: (patient: Patient) => Stored;
+    values: readonly [Stored, Stored];
+  }
+  const addresses = ["Calle 2", "Calle 3"] as const;
+  const consents = [false, true] as const;
+  const changes = {
+    "their details": {
+      set: (organization, caller, id, turn) =>
+        organization.updatePatient(caller, { ...juan, address: addresses[turn], patientId: id }),
+      stored: (patient) => patient.address,
+      values: addresses,
+    },
+    "their WhatsApp consent": {
+      set: (organization, caller, id, turn) =>
+        organization.setWhatsappConsent(caller, { patientId: id, whatsappConsent: consents[turn] }),
+      stored: (patient) => patient.whatsappConsent,
+      values: consents,
+    },
+  } satisfies Record<string, ChangeCase>;
 
-  for (const [what, change] of Object.entries(changes)) {
+  async function storedPatient(organization: OrganizationStub, patientId: string) {
+    const opened = expectOk(await organization.getPatient(adminCaller, { patientId }));
+    if (!opened.inFull) {
+      throw new Error("An admin sees every patient in full");
+    }
+    return opened.patient;
+  }
+
+  for (const [what, { set, stored, values }] of Object.entries<ChangeCase>(changes)) {
     it(`refuses ${what} to a practitioner who does not edit them, changing nothing`, async () => {
       const { organization, marta, patient } = await sharedRoom();
 
-      expect(await change(organization, marta, patient.id)).toEqual({
+      expect(await set(organization, marta, patient.id, 0)).toEqual({
         ok: false,
         reason: "forbidden",
       });
-      expect(
-        expectOk(await organization.getPatient(adminCaller, { patientId: patient.id })).patient,
-      ).toEqual(patient);
+      expect(await storedPatient(organization, patient.id)).toEqual(patient);
     });
 
-    it(`lets their editor and an admin change ${what}`, async () => {
+    it(`lets their editor and an admin change ${what}, each change stored`, async () => {
       const { organization, lucia, patient } = await sharedRoom();
 
-      expect(await change(organization, lucia, patient.id)).toMatchObject({ ok: true });
-      expect(await change(organization, adminCaller, patient.id)).toMatchObject({ ok: true });
+      expect(await set(organization, lucia, patient.id, 0)).toMatchObject({ ok: true });
+      expect(stored(await storedPatient(organization, patient.id))).toBe(values[0]);
+      expect(await set(organization, adminCaller, patient.id, 1)).toMatchObject({ ok: true });
+      expect(stored(await storedPatient(organization, patient.id))).toBe(values[1]);
     });
   }
 });
@@ -158,15 +188,19 @@ describe("a patient's coverage", () => {
     ).toEqual([coverage]);
   });
 
-  it("refuses adding one to a practitioner who does not edit them, and lets an admin", async () => {
+  it("refuses adding one to a practitioner who does not edit them, adding nothing, and lets an admin", async () => {
     const { organization, marta, patient, insurer } = await sharedRoom();
     const input = { patientId: patient.id, insurerId: insurer.id, plan: null, memberNumber: "1" };
+    const coverages = async () =>
+      expectOk(await organization.listCoverages(adminCaller, { patientId: patient.id })).coverages;
 
     expect(await organization.addCoverage(marta, input)).toEqual({
       ok: false,
       reason: "forbidden",
     });
+    expect(await coverages()).toEqual([]);
     expect(await organization.addCoverage(adminCaller, input)).toMatchObject({ ok: true });
+    expect(await coverages()).toEqual([expect.objectContaining({ memberNumber: "1" })]);
   });
 });
 
@@ -177,7 +211,7 @@ describe("a patient's guardians", () => {
     phone: { country: "AR", number: "3515550000" },
   } as const;
 
-  it("are refused to a practitioner who does not edit them, read or changed, changing nothing", async () => {
+  it("are refused to a practitioner who does not edit them, read or changed, changing nothing, and added by an admin", async () => {
     const { organization, lucia, marta, patient } = await sharedRoom();
     const { guardian } = expectOk(
       await organization.addGuardian(lucia, { ...ana, patientId: patient.id }),
@@ -207,13 +241,12 @@ describe("a patient's guardians", () => {
     expect(
       expectOk(await organization.listGuardians(adminCaller, { patientId: patient.id })).guardians,
     ).toEqual([guardian]);
-  });
-
-  it("are changed by an admin", async () => {
-    const { organization, patient } = await sharedRoom();
-
     expect(
-      await organization.addGuardian(adminCaller, { ...ana, patientId: patient.id }),
+      await organization.addGuardian(adminCaller, {
+        ...ana,
+        name: "Otra Pérez",
+        patientId: patient.id,
+      }),
     ).toMatchObject({ ok: true });
   });
 });
@@ -322,52 +355,5 @@ describe("the duplicate check", () => {
         confirmDuplicates: true,
       }),
     ).toEqual({ ok: false, reason: "documentTaken", patient: { id: patient.id, ...juanIdentity } });
-  });
-
-  it("warns their editor and an admin by phone, and by name only with the birth date, in full", async () => {
-    const { organization, lucia, marta, patient } = await sharedRoom();
-    const sibling = { firstName: "Lucía", lastName: "Pérez", phone: juan.phone };
-    const namesake = {
-      firstName: "Juan",
-      lastName: "Pérez",
-      phone: otherPhone,
-      birthDate: "1985-01-01",
-    };
-    const marked = { ...namesake, documentType: "dni" as const, documentNumber: "30123456" };
-
-    for (const caller of [lucia, adminCaller]) {
-      const editorId = caller === adminCaller ? marta.userId : undefined;
-      expect(await organization.registerPatient(caller, { ...sibling, editorId })).toEqual({
-        ok: false,
-        reason: "possibleDuplicates",
-        candidates: [
-          {
-            patient: expect.objectContaining({ id: patient.id, address: "Av. Colón 100" }),
-            matches: ["phone"],
-          },
-        ],
-      });
-      expect(
-        await organization.registerPatient(caller, {
-          ...namesake,
-          editorId,
-          birthDate: juan.birthDate,
-        }),
-      ).toMatchObject({
-        reason: "possibleDuplicates",
-        candidates: [{ patient: { id: patient.id }, matches: ["nameAndBirthDate"] }],
-      });
-      expect(
-        await organization.registerPatient(caller, {
-          ...marked,
-          editorId,
-          confirmDuplicates: true,
-        }),
-      ).toMatchObject({
-        reason: "documentTaken",
-        patient: { id: patient.id, phone: "+5493515551234" },
-      });
-    }
-    expect(await organization.registerPatient(lucia, namesake)).toMatchObject({ ok: true });
   });
 });

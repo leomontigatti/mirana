@@ -573,22 +573,25 @@ describe("permissions", () => {
 describe("the duplicate check", () => {
   const sibling = { firstName: "Lucía", lastName: "Pérez", phone: juan.phone };
 
-  it("names the patient who already has the document", async () => {
+  it("names the patient who already has the document, in full to their editor and an admin", async () => {
     const { organization, practitioner: editor } = await registry();
     const holder = await register(organization, editor, complete);
 
-    const result = await organization.registerPatient(editor, {
-      ...sibling,
-      documentType: "dni",
-      documentNumber: "30123456",
-      confirmDuplicates: true,
-    });
+    for (const caller of [editor, adminCaller]) {
+      const result = await organization.registerPatient(caller, {
+        ...sibling,
+        documentType: "dni",
+        documentNumber: "30123456",
+        confirmDuplicates: true,
+        editorId: caller === adminCaller ? editor.userId : undefined,
+      });
 
-    expect(result).toMatchObject({
-      ok: false,
-      reason: "documentTaken",
-      patient: { id: holder.id, firstName: "Juan" },
-    });
+      expect(result).toMatchObject({
+        ok: false,
+        reason: "documentTaken",
+        patient: { id: holder.id, firstName: "Juan", address: "Av. Colón 100" },
+      });
+    }
   });
 
   it("warns about a patient with the same phone, and registers a sibling once confirmed", async () => {
@@ -601,10 +604,16 @@ describe("the duplicate check", () => {
       confirmDuplicates: true,
     });
 
+    // In full to their editor: an identity carries no phone.
     expect(warned).toEqual({
       ok: false,
       reason: "possibleDuplicates",
-      candidates: [{ patient: expect.objectContaining({ id: first.id }), matches: ["phone"] }],
+      candidates: [
+        {
+          patient: expect.objectContaining({ id: first.id, phone: "+5493515551234" }),
+          matches: ["phone"],
+        },
+      ],
     });
     expect(confirmed).toMatchObject({ ok: true, patient: { firstName: "Lucía" } });
     expect(await listAll(organization)).toHaveLength(2);

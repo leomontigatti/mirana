@@ -190,17 +190,24 @@ describe("adding an editor", () => {
     expect(await auditEntriesFor(organization, patient.id)).toHaveLength(entries);
   });
 
-  it("refuses to add a member who is not an active practitioner", async () => {
-    const { organization, lucia, receptionist } = await room();
+  it("refuses to add a member who is not an active practitioner, a receptionist or a deactivated practitioner, changing nothing", async () => {
+    const { organization, lucia, marta, receptionist } = await room();
     const { patient } = expectOk(await organization.registerPatient(lucia, juan));
+    await organization.setMemberActive(adminCaller, { memberId: marta.userId, active: false });
+    const entries = (await auditEntriesFor(organization, patient.id)).length;
 
-    expect(
-      await organization.addPatientEditor(lucia, {
-        patientId: patient.id,
-        editorId: receptionist.userId,
-      }),
-    ).toEqual({ ok: false, reason: "invalidEditor" });
-    expect(await editorsOf(organization, patient.id)).toHaveLength(1);
+    for (const member of [receptionist, marta]) {
+      expect(
+        await organization.addPatientEditor(lucia, {
+          patientId: patient.id,
+          editorId: member.userId,
+        }),
+      ).toEqual({ ok: false, reason: "invalidEditor" });
+    }
+    expect(await editorsOf(organization, patient.id)).toEqual([
+      { name: "Lucía Díaz", active: true },
+    ]);
+    expect(await auditEntriesFor(organization, patient.id)).toHaveLength(entries);
   });
 
   it("keeps an editor added again once, with no second entry", async () => {
@@ -248,6 +255,7 @@ describe("removing an editor", () => {
   it("refuses every practitioner, an editor removing themselves included, changing nothing", async () => {
     const { organization, lucia, marta } = await room();
     const { patient } = expectOk(await organization.registerPatient(lucia, juan));
+    const entries = (await auditEntriesFor(organization, patient.id)).length;
 
     for (const caller of [lucia, marta]) {
       expect(
@@ -257,7 +265,10 @@ describe("removing an editor", () => {
         }),
       ).toEqual({ ok: false, reason: "forbidden" });
     }
-    expect(await editorsOf(organization, patient.id)).toHaveLength(1);
+    expect(await editorsOf(organization, patient.id)).toEqual([
+      { name: "Lucía Díaz", active: true },
+    ]);
+    expect(await auditEntriesFor(organization, patient.id)).toHaveLength(entries);
   });
 
   it("answers notFound for a member not on the list", async () => {
