@@ -31,14 +31,17 @@ wait for its return. Who sees a patient is decided per patient, by their editors
   details, contact, coverage and guardians included, and, keeping clinical records,
   read and write their record ([clinical-records.md](./clinical-records.md#who-writes)). The patient belongs to the
   organization, which Ley 26.529 makes the record's custodian; the editors are who,
-  inside it, may see them.
+  inside it, may see them. An admin is never put on a list for being an admin; a
+  member who also holds the practitioner role may be on lists as a practitioner,
+  and that entry counts if the admin role is later removed.
 - **Every practitioner sees every patient's name and document**, in the search and
   in the duplicate check, so the same person is not registered twice. Nothing else
   about a patient they do not edit reaches them there, a phone match included; their
   page shows only that and the practitioner's own appointments with them
   ([patients.md](./patients.md#editors)).
-- **Receptionists never see clinical records.** They see every appointment and every
-  patient's details, and read every WhatsApp conversation, a patient's health words
+- **Receptionists never see clinical records.** They see every appointment, see and
+  change every patient's details, coverage and guardians included, without being on
+  their editors list, and read every WhatsApp conversation, a patient's health words
   included: patients write to the organization, and reception acts on what it reads,
   bound by professional secrecy ([ADR-0013](../adr/0013-reception-reads-every-conversation.md)).
   The clinical record is what Ley 26.529 protects, and it stays with the editors and
