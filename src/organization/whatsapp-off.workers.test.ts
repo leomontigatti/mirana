@@ -161,6 +161,18 @@ describe("with WhatsApp switched off, staff", () => {
     expect(sentToMeta()).toEqual([]);
   });
 
+  it("store a patient's message without queuing the assistant's turn, so none waits for the switch", async () => {
+    await bookMartina();
+    await martinaWrites();
+
+    expect(await storedMessages()).toEqual([{ direction: "incoming" }]);
+    expect(
+      await inStorage(world.organization, (database) =>
+        database.select({ assistantDueAt: conversation.assistantDueAt }).from(conversation).all(),
+      ),
+    ).toEqual([{ assistantDueAt: null }]);
+  });
+
   it("are refused the inbox, a conversation, its handoffs and a message's media", async () => {
     await bookMartina();
     const { conversationId, messageId } = await martinaWrites();
