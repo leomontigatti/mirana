@@ -348,6 +348,8 @@ export interface PatientAppointment {
   cancelledBy: "patient" | "business" | null;
   cancellationReason: string | null;
   reminder: ReminderState | null;
+  /** Whether the caller may cancel or move it: their own, or any for one who acts for everyone. */
+  mayChange: boolean;
 }
 
 /**
@@ -423,6 +425,7 @@ export function listPatientAppointments(
       roomName: room.name,
       cancelledBy: appointment.cancelledBy,
       cancellationReason: appointment.cancellationReason,
+      practitionerUserId: practitioner.memberId,
     })
     .from(appointment)
     .innerJoin(practitioner, eq(practitioner.id, appointment.practitionerId))
@@ -440,11 +443,12 @@ export function listPatientAppointments(
     .all();
   const now = Date.now();
   const reminders = remindersOf(writer, patientId.data);
-  const appointments = rows.map(({ startsAt, endsAt, ...row }) => ({
+  const appointments = rows.map(({ startsAt, endsAt, practitionerUserId, ...row }) => ({
     ...row,
     start: new Date(startsAt),
     end: new Date(endsAt),
     reminder: reminders.get(row.id) ?? null,
+    mayChange: actsForEveryone(acting) || practitionerUserId === acting.userId,
   }));
   const isPast = (row: PatientAppointment) => row.status === "cancelled" || +row.end <= now;
   return {

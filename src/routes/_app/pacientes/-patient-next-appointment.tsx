@@ -110,7 +110,10 @@ function AppointmentChanges(props: {
   const refresh = useRefresh();
   // The one a dialog opened on, not the one that is next by the time it closes.
   const [openedId, setOpenedId] = useState("");
-  const changeable = appointment !== null && changeableStatuses.includes(appointment.status);
+  const changeable =
+    appointment !== null &&
+    appointment.mayChange &&
+    changeableStatuses.includes(appointment.status);
 
   // The dialog can close, and give the focus to its button, before the page
   // reads the change that takes the button away.

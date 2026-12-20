@@ -611,13 +611,14 @@ describe("a patient's appointments", () => {
 
   async function patientWorld() {
     const w = await world();
-    const bookFor = async (who: "juan" | "lucia", start: Date) => {
+    const bookFor = async (who: "juan" | "lucia", start: Date, receptionNote?: string) => {
       const service = who === "juan" ? w.juanService : w.luciaService;
       const created = await w.book({
         ...w.bookingOf({
           practitionerId: w[who].practitionerId,
           medicalServiceId: service.id,
           start,
+          receptionNote,
         }),
         confirmWarnings: true,
       });
@@ -696,17 +697,10 @@ describe("a patient's appointments", () => {
     });
   });
 
-  it("shows the patient's editor every appointment, with service and status and no reception note", async () => {
+  it("shows the patient's editor every appointment, with service and status and no reception note, and only their own as theirs to change", async () => {
     const w = await patientWorld();
     const withJuan = await w.bookFor("juan", at("12:00"));
-    const withLucia = await w.bookFor("lucia", at("13:00"));
-    await inStorage(w.organization, (database) =>
-      database
-        .update(appointment)
-        .set({ receptionNote: "Viene con dolor" })
-        .where(eq(appointment.id, withLucia))
-        .run(),
-    );
+    const withLucia = await w.bookFor("lucia", at("13:00"), "Viene con dolor");
 
     const listed = await w.listOf(w.juan.caller);
 
@@ -717,6 +711,17 @@ describe("a patient's appointments", () => {
       status: "booked",
     });
     expect(listed.upcoming[1]).not.toHaveProperty("receptionNote");
+    expect(listed.upcoming.map((row) => row.mayChange)).toEqual([true, false]);
+  });
+
+  it("gives reception every appointment of the patient to change", async () => {
+    const w = await patientWorld();
+    await w.bookFor("juan", at("12:00"));
+    await w.bookFor("lucia", at("13:00"));
+
+    const listed = await w.listOf(w.receptionist);
+
+    expect(listed.upcoming.map((row) => row.mayChange)).toEqual([true, true]);
   });
 
   describe("whether its reminder went out", () => {
