@@ -293,7 +293,7 @@ export function graphCloudFor(connection: CloudConnection, fetcher: Fetcher): Gr
   };
 }
 
-/** The Worker's Embedded Signup settings (`wrangler.jsonc`). */
+/** The Worker's Embedded Signup settings. */
 export interface SignupSettings {
   META_APP_ID?: string;
   /** A secret: it also signs the webhook's calls. */

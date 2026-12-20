@@ -10,7 +10,7 @@ validation command, and CI does not run it.
 
 1. `pnpm dev:start`, in the foreground. It starts `pnpm dev` detached from your shell, so the
    server outlives the harness's time limit on background commands, which killed a `pnpm dev`
-   started there; it logs to `.wrangler/dev.log` and returns once the server answers, printing
+   started there; it logs to `.cloudflare/dev.log` and returns once the server answers, printing
    the URL, or the log's tail when it fails. On its first run in a worktree it picks the
    worktree's own port and writes it to the gitignored `.env.local`
    ([local-development.md](../operations/local-development.md#one-port-per-worktree)).
@@ -23,14 +23,14 @@ validation command, and CI does not run it.
 
 Data comes from the dev seed (`src/dev/seed.ts`), which fills the dev organization on the
 sign-in page's first load, never from a copy of production. It lives in the worktree's
-`.wrangler/state/`. Create the other rows the screen needs through the app, with made-up names.
+`.cloudflare/state/`. Create the other rows the screen needs through the app, with made-up names.
 
 ## Doctor
 
 When the launch fails, check in this order:
 
 - **An error on start from a migration**: the branch's to fix. To start from a fresh seed, stop
-  the server and delete this worktree's `.wrangler/state/`, never another worktree's.
+  the server and delete this worktree's `.cloudflare/state/`, never another worktree's.
 - **The email and password sign-in instead of the dev one**: the worktree has a `.env` or
   `.env.local` with `BETTER_AUTH_SECRET`. Leave it; the
   browser suite (`pnpm test:e2e`) always runs on the dev sign-in.

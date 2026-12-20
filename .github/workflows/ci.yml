@@ -125,7 +125,7 @@ jobs:
           # default install, so the flag is visible in this file.
           run-install: false
       - run: vp install --frozen-lockfile
-      # The committed runtime types match wrangler.jsonc's compatibility date and flags
+      # The committed runtime types match cloudflare.config.ts's compatibility date and flags
       # and the installed workerd, before the type check reads them.
       - run: pnpm check:worker-types
       - run: pnpm check
@@ -178,8 +178,8 @@ jobs:
         run: pnpm build
 
   # The browser suite (tests/e2e/README.md): `pnpm test:e2e` builds the app,
-  # clears the suite's object storage and drives the production Worker, served
-  # locally by `wrangler dev` with the dev sign-in, in Chromium. No keys, no
+  # clears the suite's object storage and drives the built Worker, served
+  # locally by `vp preview` with the dev sign-in, in Chromium. No keys, no
   # account, no database service.
   # Not required yet: it becomes a required context after about two weeks
   # without a flaky run (docs/operations/ci.md).
@@ -222,6 +222,13 @@ jobs:
         run: pnpm exec playwright install --only-shell chromium
       - name: test:e2e
         if: steps.diff.outputs.docs_only != 'true'
+        # Made-up auth values in the runner's environment: the suite's servers clear
+        # them (playwright.config.ts). If the dev server inherits the secret, the
+        # `setup` sign-ins fail; if the real-sign-in server inherits the address,
+        # its spec's sign-in is refused as coming from another origin.
+        env:
+          BETTER_AUTH_SECRET: e2e-shell-secret-the-suite-must-not-see
+          BETTER_AUTH_URL: https://e2e-shell.invalid
         run: pnpm test:e2e
       # Traces and screenshots of the failed specs: `npx playwright show-trace
       # <trace.zip>` replays one. Made-up data only (tests/e2e/world.test-support.ts).

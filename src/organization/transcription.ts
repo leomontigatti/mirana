@@ -30,7 +30,7 @@ export function transcriberFor(env: { AI?: Ai }): Transcriber {
   return {
     async transcribe(audio, mimeType) {
       if (!env.AI) {
-        throw new Error("The Worker has no AI binding: check wrangler.jsonc");
+        throw new Error("The Worker has no AI binding: check cloudflare.config.ts");
       }
       const result = await generateTranscription({
         adapter: createCloudflareTranscription(transcriptionModelId, {

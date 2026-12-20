@@ -1,9 +1,12 @@
 # ADR-0021: The Worker builds with the Vite plugin 2 and deploys with `cf`
 
-**Status**: accepted; not built yet. The migration is one planned PR (#589), after
-`@cloudflare/vitest-plugin` 1.12.0 clears `minimumReleaseAge` on 2026-12-19.
+**Status**: accepted; built in #589's migration PR, deployed once its § Consequences say so.
 
-Date: 2026-12-16. Decided with Leo (#589).
+Date: 2026-12-16. Decided with Leo (#589). Amended 2026-12-19, while building it: secrets
+are declared by mode, so a new Worker's first deploy passes the required ones with
+`--secrets-file`; the committed runtime types stay; the browser suite builds in its own
+mode; and the deploy's checks read the live namespace, since a dry run cannot (the
+sections below).
 
 `@cloudflare/vite-plugin` 2.x no longer reads `wrangler.jsonc`: it takes its Worker from
 `cloudflare.config.ts`, writes a Build Output to `.cloudflare/output`, and Wrangler cannot
@@ -28,8 +31,8 @@ for ending. `cf` covers every step the deploy needs:
 | Auth database's migrations | `wrangler d1 migrations apply AUTH_DB` | `cf d1 migrations apply <database id> --dir <migrations>`                                     |
 | Rollback                   | `wrangler rollback`                    | `cf workers versions list`, then `cf workers deployments create` at 100% of the older version |
 | Logs                       | `wrangler tail`                        | `cf observability tail`                                                                       |
-| Runtime types              | `wrangler types`                       | the plugin writes `.cloudflare/types/index.d.ts`; `cf workers types` by hand                  |
-| The built Worker, locally  | `wrangler dev --local`                 | `cf dev`                                                                                      |
+| Runtime types              | `wrangler types`                       | `cf workers types`, its runtime part kept (`pnpm types:generate`)                             |
+| The built Worker, locally  | `wrangler dev --local`                 | `vp preview` of a build in a local mode                                                       |
 
 `cf` has no `rollback` command: a rollback is a deployment of an older version. The old
 caveats stand: an object that ran a newer migration keeps its schema, so only an additive
@@ -44,12 +47,37 @@ match. `v2` and `v3` (the old directory's class, created and deleted) have nothi
 declare. A class created, deleted or renamed goes out with `cf deploy`, never a version
 upload, and no rollback undoes it: that is a one-way door in review.
 
-## Secrets are declared by name
+## Secrets are declared by mode
 
-`cloudflare.config.ts` names each secret the Worker reads with `bindings.secret()`, in
-place of `wrangler.jsonc`'s comment, so the configuration and the types say what a deploy
-needs. Values are set with `cf workers secrets update`, never `cf deploy --secrets-file`,
-and never in the repository.
+A secret declared with `bindings.secret()` is required: a deploy without it fails. And
+locally, a name reaches the Worker only when declared, from `.env`, `.dev.vars` or the
+shell. So `cloudflare.config.ts` declares by mode:
+
+- **`production`** (the build `cf deploy` uploads) and any tool that names no mode:
+  `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL` and `ORGANIZATION_ENCRYPTION_KEY`, which a
+  deployed Worker cannot run without. `SETUP_SECRET`, deleted between setups, and
+  `ANTHROPIC_API_KEY` are set on the Worker when needed and not declared; a secret set on
+  the Worker stays across deploys either way.
+- **`development`** and **`e2e`**: those three, the two optional ones, and the local flags
+  `DEV_SIGN_IN`, `WHATSAPP_FAKE_CHANNEL` and `ASSISTANT_FAKE_MODEL`. A production build
+  cannot carry the dev sign-in, since nothing declares it there.
+- **`test`**: none. Each Workers test file sets what it needs through `miniflare.bindings`,
+  and nothing in a developer's `.env` reaches the tests.
+
+Values are set with `cf workers secrets update`, never in the repository. A new Worker's
+first deploy is the one exception: no secret can be set on a Worker that does not exist,
+so it passes the three required ones with `cf deploy --secrets-file`, from a file outside
+the checkout deleted after, with none of them in the shell, whose values would win. The browser suite builds in the `e2e` mode for this, and serves
+that build with `vp preview` (`playwright.config.ts`).
+
+## The app keeps its own `Env`
+
+`cf workers types` writes the runtime types with an `Env` inferred from the bindings,
+which contradicts the hand-written `WorkerEnv` (`src/server/caller.ts`): its own Durable
+Object binding comes out untyped and every declared secret required. So
+`pnpm types:generate` keeps only the runtime part, committed as
+`worker-configuration.d.ts` as before, and the plugin's own generation is not read
+(`tsconfig.json` leaves `.cloudflare` out).
 
 ## The tests read `cloudflare.config.ts`
 
@@ -72,50 +100,26 @@ migration waits for 1.12.0 to clear `minimumReleaseAge`, with no exclusion.
 
 ## Consequences
 
-The migration PR, item by item:
+The migration PR built the move. What remains is its deploy, which needs Leo's go-ahead:
 
-1. Run `pnpm exec cf migrate` on a clean tree (it detects the Vite plugin and writes
-   `cloudflare.config.ts`), then resolve what it leaves: the `Organization` export with
-   SQLite storage in place of `migrations`, the custom domain `app.rubenssalud.com.ar`,
-   `workers_dev` and `preview_urls` off, the `CHANNEL` service binding with its entrypoint
-   and props, `AI` remote, `AUTH_DB` with its id, `observability`, the compatibility date
-   and flags, `main`, and each secret by name. Each comment `wrangler.jsonc` carries moves
-   beside its line.
-2. Pin `cf` in `devDependencies`; bump `@cloudflare/vite-plugin` to 2.x and
-   `@cloudflare/vitest-plugin` to 1.12.x; drop `wrangler` and its pin, and delete
-   `wrangler.jsonc`.
-3. `vite.config.ts`: the plugin's call reads `cloudflare.config.ts` (the `ssr` environment
-   and `remoteBindings: false` stay); `cloudflareTest` takes `config: true` in place of
-   `wrangler: { configPath }`.
-4. Types: `.cloudflare/types/index.d.ts` replaces `worker-configuration.d.ts`, `tsconfig`
-   includes it, and `types:generate`, `check:worker-types` and the CI step at
-   `.github/workflows/ci.yml` (the runtime-types check) change or go to match.
-5. `.cloudflare/output` and `.cloudflare/state` are gitignored and left out of lint and
-   Fallow; `.wrangler` goes from those lists once nothing writes it.
-6. Local state moves from `.wrangler/state` to `.cloudflare/state`: `auth:migrate` becomes
-   `cf d1 migrations apply <id> --local --dir src/server/auth-migrations`; the browser
-   suite (`playwright.config.ts`, `tests/e2e/environment.ts`) serves the build with
-   `cf dev` and applies its migrations with `--persist-to`; housekeeping's per-worktree
-   databases and `local-development.md` follow.
-7. Every Wrangler command and mention elsewhere follows: `infrastructure.md` (deploy,
-   secrets, D1, rollback with the table above, removing a copy), `scripts.md`, `ci.md`,
-   `verification.md`, `review.md`, `research.md`, `scripts/setup-organization.ts`'s
-   message, `drizzle.auth.config.ts`'s comment, and the comments in `src/`. Afterwards
-   `git grep -il wrangler` lists only what keeps Wrangler as history: this ADR, ADR-0001's
-   amendment, the ADR index, and the infrastructure doc's record of the move to `mirana`,
-   done with Wrangler.
-8. `dependency-updates.md` drops #589 as the parked example and names `cf` with the
-   runtime stack whose majors Leo merges, in `wrangler`'s place.
-9. The `Governs:` lines of this ADR and ADR-0008, and ADR-0018's line on what names the
-   deployed Worker, name `cloudflare.config.ts` in place of `wrangler.jsonc`; this ADR's
-   Status line loses "not built yet".
-10. Before merging, `pnpm exec cf deploy --dry-run` shows `Organization` unchanged with no
-    class created or deleted, and the same bindings, domain and `workers_dev: false`.
-11. The deploy: record the live version's id (the last one Wrangler deployed), run
-    `pnpm exec cf deploy`, then sign in at `/ingresar` and open `Conversaciones`. If it
-    fails, `cf workers deployments create` at 100% of the recorded version; if that is
-    refused, deploy the previous commit with its own Wrangler. The code goes back with a
-    revert PR. The PR applies no D1 migration, so no schema needs undoing.
+1. Before deploying: `pnpm exec cf deploy --dry-run` builds and checks the upload, but
+   sends nothing, so it cannot show what Cloudflare does with the objects. What keeps
+   them is Cloudflare's rule for the first deploy that switches from `migrations` to
+   `exports`: every live class declared with the storage it has, which `Organization`
+   (SQLite) is. So, stopping on any mismatch: first `cf durable-objects namespaces list --per-page 1000`
+   (one page holding them all) shows `Organization` as `mirana`'s only namespace, with
+   `use_sqlite: true` (note its id); only then `cf workers secrets list --worker mirana`
+   shows the three required secrets, one missing being set before the deploy, which
+   would fail without it (setting one deploys a version, so it waits for the check).
+2. After merging, from `main`: record the live version's id (the last one Wrangler
+   deployed), run `pnpm exec cf deploy`, check that the `Organization` namespace kept its
+   id, then sign in at `/ingresar` and open `Conversaciones`. A different id means the
+   objects were not carried over, which no rollback undoes: stop and take it to Leo (they
+   hold test data only, infrastructure.md § Before real patient data). If the app fails,
+   serve the recorded version again with
+   `cf workers deployments create` at 100%, or from the dashboard's **Deployments**. The
+   code goes back with a revert PR. The PR applies no D1 migration, so no schema needs
+   undoing.
 
 Outside this repo:
 
@@ -124,9 +128,9 @@ Outside this repo:
   for everything its configuration describes (deploys, secrets, D1 migrations, rollbacks,
   logs), a repo still on `wrangler.jsonc` keeps its Wrangler, and the global `cf` stays
   for account-level work.
-- **underthing** moves to `cf` too, later and in its own repo; until then it stays on
-  Wrangler. Its bindings with mirana name Workers and entrypoints, not the tool that
+- **underthing** moves to `cf` too, right after mirana's deploy (underthing#22); until
+  then it stays on Wrangler. Its bindings with mirana name Workers and entrypoints, not the tool that
   deployed them, so the two can differ meanwhile. **ringmaster**, on the Vite plugin 1.x,
   meets the same migration when it takes 2.x.
 
-Governs: `wrangler.jsonc`, `vite.config.ts`, `cloudflareTest`
+Governs: `cloudflare.config.ts`, `vite.config.ts`, `scripts/worker-types.ts`, `cloudflareTest`

@@ -76,8 +76,8 @@ Each agent of the workflow runs its steps in its own worktree. None calls the `i
    bundled Vite, `8.3.8000` for Vite `8.3.8`, not the `vite-plus` version), and `vitest@*` to the
    version `pnpm exec vp toolchain vitest` prints, then `pnpm install`. Bumped alone, the two
    Vite copies fail the type check (TS2321 in `vite.config.ts`).
-   When `wrangler` moved, run `pnpm types:generate`: the runtime types follow the workerd it
-   brings, and `pnpm check:worker-types` fails in CI until they are regenerated.
+   When `cf` or `@cloudflare/vite-plugin` moved, run `pnpm types:generate`: the runtime types
+   follow the workerd they bring, and `pnpm check:worker-types` fails in CI until they are regenerated.
 4. **Copy the dependency skills again**:
    `DISABLE_TELEMETRY=1 pnpm exec skills experimental_install --force --no-frozen-lockfile -a codex -a claude-code`.
    It copies every entry in `skills-lock.json` again from `node_modules`; a skill whose package
@@ -193,7 +193,7 @@ chose, so a green tree says too little; Leo merges them.
 
 - **The runtime stack**: `@tanstack/react-start`, `@tanstack/react-router`,
   `@tanstack/react-router-ssr-query`, `@tanstack/router-cli`; `react`, `react-dom`,
-  `@types/react`, `@types/react-dom`; `wrangler` and every `@cloudflare/*` package
+  `@types/react`, `@types/react-dom`; `cf` and every `@cloudflare/*` package
   (`@cloudflare/vite-plugin`, `@cloudflare/vitest-plugin`, `@cloudflare/workers-types`);
   `drizzle-orm`, `drizzle-kit`; `better-auth`.
 - **The rest of ADR-0001's stack**: `vite-plus` and `vite` (the toolchain); `@tanstack/react-query`,
@@ -202,8 +202,8 @@ chose, so a green tree says too little; Leo merges them.
   `@tailwindcss/vite` (the UI).
 - **The hand pins**: Node, pnpm, gitleaks, actionlint, zizmor, which step 12 never bumps
   (§ What stays by hand).
-- **A major whose fix needs an ADR**, whatever the package: #589, `@cloudflare/vite-plugin` 2.x,
-  is one.
+- **A major whose fix needs an ADR**, whatever the package: `@cloudflare/vite-plugin` 2.x
+  was one (#589, ADR-0021).
 
 A package added to `package.json` that ADR-0001 names as a stack choice joins the list in the same
 PR.

@@ -13,6 +13,12 @@ import { devPort } from "./scripts/worktree-port.ts";
 // a port another server holds fails loudly instead of drifting to the next one.
 const port = devPort(process.cwd());
 
+// The browser suite's servers (`playwright.config.ts`) name their own storage here,
+// and read no `.env`: their variables come from the command that starts them, which
+// clears the rest, so an auth secret in a local `.env` cannot switch the suite off
+// the dev sign-in.
+const e2eState = process.env.MIRANA_E2E_STATE;
+
 // Oxlint's correctness category, pinned rule by rule as errors: an Oxlint upgrade
 // adds a rule only through this list, and no rule sits as a warning nobody reads.
 // All but `unicorn/no-useless-spread`, which flags spreads that group values on purpose.
@@ -280,7 +286,8 @@ function workersRuntime(bindings: Record<string, string> = {}) {
     sqlAsText,
     cloudflareTest({
       main: "./src/organization/test-worker.ts",
-      wrangler: { configPath: "./wrangler.jsonc" },
+      // The Worker as cloudflare.config.ts declares it, in its `test` mode (ADR-0021).
+      config: true,
       // Workers AI is remote only: the tests fake transcription at its port, offline.
       remoteBindings: false,
       // A made-up key, so the objects can seal what the app encrypts (ADR-0008),
@@ -303,6 +310,7 @@ function workersRuntime(bindings: Record<string, string> = {}) {
 export default defineConfig({
   resolve: { tsconfigPaths: true },
   server: { port, strictPort: true },
+  envDir: e2eState === undefined ? undefined : false,
   // No app plugins under Vitest: the Worker and Start only serve and build, and
   // in a test run they warn on every file and keep the process from exiting.
   // The Worker runs in workerd (Miniflare in dev), its `ssr` environment.
@@ -312,14 +320,18 @@ export default defineConfig({
         sqlAsText,
         // Workers AI is remote only, and the dev server runs offline: a voice
         // note there is not transcribed, and waits as one Workers AI could not hear.
-        cloudflare({ viteEnvironment: { name: "ssr" }, remoteBindings: false }),
+        cloudflare({
+          viteEnvironment: { name: "ssr" },
+          remoteBindings: false,
+          persistState: e2eState === undefined ? true : { path: e2eState },
+        }),
         tailwindcss(),
         tanstackStart(),
         viteReact(),
       ],
 
   lint: {
-    ignorePatterns: ["dist/**", ".wrangler/**", ".tanstack/**", ...vendoredSkills, ...generated],
+    ignorePatterns: ["dist/**", ".cloudflare/**", ".tanstack/**", ...vendoredSkills, ...generated],
     plugins: ["react", "import", "typescript", "unicorn", "oxc", "promise", "jsx-a11y", "vitest"],
     categories: { correctness: "off" },
     // The style guide's mechanical rules: `@shadcn/lint`, and `ui` for what it

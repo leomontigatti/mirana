@@ -31,7 +31,7 @@ them. The dev organization is seeded on the sign-in page's first load
 (`src/dev/seed.ts`). `pnpm dev` adds the QA world on top (`src/dev/qa-world.ts`), for going
 through the screens by hand; the production build, which the browser suite drives,
 seeds the dev world alone. The seed runs only on a fresh object, so an existing
-`.wrangler/state/` keeps what it was seeded with. Its data lives in `.wrangler/state/`;
+`.cloudflare/state/` keeps what it was seeded with. Its data lives in `.cloudflare/state/`;
 deleting that folder starts from a fresh seed.
 
 Everything runs offline: the dev server and the built Worker start with remote
@@ -50,15 +50,17 @@ the dev server, and the number stays to connect.
 
 `.env` is optional and gitignored. `.env.example` lists every variable the app reads:
 the port, the fake channel, and the secret to sign in through Better Auth locally
-instead of the dev sign-in.
+instead of the dev sign-in. A name reaches the Worker only when `cloudflare.config.ts`
+declares it for the mode (ADR-0021): the dev server's `development` mode declares every
+one the app reads, and a new one is added there.
 
 ## Signing in for real
 
 With `BETTER_AUTH_SECRET` in `.env.local` (any long random string, from
 `openssl rand -base64 32`), `pnpm dev` signs in through Better Auth on `/ingresar`, with
-email and password, against a local D1 database in `.wrangler/state/`
+email and password, against a local D1 database in `.cloudflare/state/`
 (`src/server/auth.ts`). Create its tables once, again after a migration, and again when
-the `database_id` in `wrangler.jsonc` changes: Wrangler keeps a local database per id, so
+`authDatabaseId` in `cloudflare.config.ts` changes: a local database is kept per id, so
 the new one starts empty and the seed below gives its accounts the default password again:
 
 ```sh
@@ -81,7 +83,7 @@ its own port, written to a gitignored `.env.local` by `scripts/worktree-port.ts`
 `pnpm dev` runs first. The port is chosen from the worktree's folder name and kept
 across runs; a port another worktree already claims is skipped. The browser suite
 serves on that port plus 10,000 (`tests/e2e/environment.ts`), so concurrent sessions'
-servers never collide. Each worktree keeps its own `.wrangler/` state. A worktree starts
+servers never collide. Each worktree keeps its own `.cloudflare/` state. A worktree starts
 with no `.env`, so the same `.env.local` turns the fake WhatsApp channel on, as
 `.env.example` does; a `.env.local` written before it lacks the line, which can be added by hand.
 `pnpm dev:url` prints the checkout's dev URL, writing the port first the way `pnpm dev`
@@ -138,12 +140,14 @@ blocking.
 ## Running the production build locally
 
 ```sh
-pnpm build
-pnpm exec wrangler dev --local --var DEV_SIGN_IN:true   # the built Worker, with the dev sign-in
+pnpm exec vp build --mode e2e
+DEV_SIGN_IN=true pnpm exec vp preview   # the built Worker, with the dev sign-in
 ```
 
 A build has no dev server, so without an auth secret it refuses to serve unless
-`DEV_SIGN_IN` is `true`; the browser suite runs it that way. A deployed Worker never
+`DEV_SIGN_IN` is `true`; the browser suite runs it that way. Only a local mode such as
+`e2e` declares `DEV_SIGN_IN` (`cloudflare.config.ts`): the `production` build that
+`pnpm build` writes cannot take it. A deployed Worker never
 sets it ([infrastructure.md](./infrastructure.md)).
 
 ## Stopping

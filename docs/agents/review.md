@@ -15,8 +15,8 @@ terms and destructive scripts the shared skill always sends there:
   object's authorization from its member table, its storage and schema (ADR-0008).
 - **Auth**: the session token check and the dev sign-in, the Better Auth accounts, the setup and seed
   endpoints behind their secrets, and who may call a server function (ADR-0017).
-- **The Worker's deploy config**: `wrangler.jsonc`, its bindings and object migrations, which
-  apply at every deploy.
+- **The Worker's deploy config**: `cloudflare.config.ts`, its bindings, secrets and the
+  object classes it exports, which apply at every deploy (ADR-0021).
 
 The paths, for `review.py`:
 
@@ -29,7 +29,7 @@ full auth: ^src/server/(sign-in\.functions|organization-setup)\.ts$
 full auth: ^src/routes/api/
 full migration: ^src/organization/migrations/
 full migration: ^drizzle\.organization\.config\.ts$
-full deploy config: ^wrangler\.jsonc$
+full deploy config: ^cloudflare\.config\.ts$
 full glossary: ^GLOSSARY\.md$
 quiet: ^\.fallowrc\.json$
 quiet: ^\.vite-hooks/
