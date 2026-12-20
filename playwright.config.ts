@@ -61,6 +61,8 @@ export default defineConfig({
         // the dev seed connects a made-up number, so a reply from the inbox goes out,
         // and the live-inbox spec delivers a patient's message through it.
         "--var WHATSAPP_FAKE_CHANNEL:true",
+        // WhatsApp on, which `wrangler.jsonc` deploys off: the suite drives its screens.
+        "--var WHATSAPP_ENABLED:true",
         `--persist-to ${e2e.stateDirectory}`,
         "--env-file /dev/null",
         "--show-interactive-dev-session=false",

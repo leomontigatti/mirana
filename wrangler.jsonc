@@ -49,6 +49,10 @@
     // The WhatsApp directory went to underthing's channel (ADR-0019).
     { "tag": "v3", "deleted_classes": ["WhatsappDirectory"] },
   ],
+  // WHATSAPP_ENABLED: only "true" switches WhatsApp on (src/lib/whatsapp-switch.ts).
+  // v1 ships without it (docs/domain/README.md): its screens hide and no message
+  // to a patient is queued or sent. The dev server and the tests set it "true".
+  "vars": { "WHATSAPP_ENABLED": "false" },
   // Secrets, never here: BETTER_AUTH_SECRET, which signs Better Auth's cookies
   // and picks its sign-in (`wrangler secret put`). Without it, only the dev
   // server or a build run with DEV_SIGN_IN=true serves; a deployed Worker

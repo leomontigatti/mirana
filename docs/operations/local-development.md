@@ -39,6 +39,10 @@ bindings off, so Workers AI's `AI` binding, which transcribes voice notes, is no
 reached, and a voice note waits untranscribed as it would while Workers AI is down.
 The object's tests fake transcription at its port.
 
+WhatsApp shows only with `WHATSAPP_ENABLED=true`, which `.env.example` and a worktree's
+`.env.local` set; a `.env` written before it existed lacks it, and the dev server then runs
+as v1 deploys, with WhatsApp off ([infrastructure.md](./infrastructure.md#worker-settings)).
+
 WhatsApp goes through underthing's channel (ADR-0019), which the dev server does not
 run: with `WHATSAPP_FAKE_CHANNEL=true` (`.env.example` sets it) the Worker answers the
 channel's calls itself (`src/dev/fake-channel.ts`). The seed connects the dev

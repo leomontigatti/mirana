@@ -16,6 +16,7 @@ import { patientSearchProblem } from "#/components/patient-search.ts";
 import { usePatientSearch } from "#/components/use-patient-search.ts";
 import type { PatientSearch } from "#/components/use-patient-search.ts";
 import { Badge } from "#/components/ui/badge.tsx";
+import { useWhatsappOn } from "#/hooks/use-whatsapp-on.ts";
 import { documentLabel, patientName, patientPageSize } from "#/lib/patients.ts";
 import { getPatients } from "#/server/patients.functions.ts";
 import type { ListedPatient, PatientPage } from "#/organization/patients.ts";
@@ -170,7 +171,7 @@ const columns: DataTableColumn<ListedPatient>[] = [
           <>
             <ArchivedBadge active={patient.active} ending="o" />
             {patient.incompletePatient && <Badge variant="warning">Incompleto</Badge>}
-            {!patient.whatsappConsent && <Badge variant="info">Sin WhatsApp</Badge>}
+            {!patient.whatsappConsent && <NoWhatsappBadge />}
           </>
         }
       />
@@ -184,3 +185,9 @@ const columns: DataTableColumn<ListedPatient>[] = [
   { id: "phone", header: "Teléfono", cell: (patient) => patient.phone },
   { id: "insurer", header: "Obra social", cell: (patient) => patient.insurerName ?? "Particular" },
 ];
+
+/** `Sin WhatsApp`, for a patient who turned it off; none while the deployment has WhatsApp off. */
+function NoWhatsappBadge() {
+  const whatsappOn = useWhatsappOn();
+  return whatsappOn && <Badge variant="info">Sin WhatsApp</Badge>;
+}

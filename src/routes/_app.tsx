@@ -2,7 +2,7 @@ import { useSuspenseQuery } from "@tanstack/react-query";
 import { Outlet, createFileRoute, redirect, useRouter } from "@tanstack/react-router";
 import { useState } from "react";
 
-import { passwordChangePath } from "#/components/app-nav.ts";
+import { isWhatsappPath, passwordChangePath } from "#/components/app-nav.ts";
 import { AppBreadcrumbs } from "#/components/app-breadcrumbs.tsx";
 import { AppSidebar } from "#/components/app-sidebar.tsx";
 import { HydrationMark } from "#/components/hydration-mark.tsx";
@@ -35,7 +35,11 @@ export const Route = createFileRoute("/_app")({
     if (result.viewer.mustChangePassword && location.pathname !== passwordChangePath) {
       throw redirect({ to: passwordChangePath });
     }
-    return { viewer: result.viewer };
+    // With WhatsApp off (`src/lib/whatsapp-switch.ts`) its screens open on the calendar instead.
+    if (!result.whatsappOn && isWhatsappPath(location.pathname)) {
+      throw redirect({ to: "/agenda" });
+    }
+    return { viewer: result.viewer, whatsappOn: result.whatsappOn };
   },
   // The menu's counts of appointments to reschedule and of unread notifications
   // are live queries (docs/adr/0016-live-updates-by-signal.md): the first render is served
@@ -59,7 +63,7 @@ export const Route = createFileRoute("/_app")({
 });
 
 function AppShell() {
-  const { viewer } = Route.useRouteContext();
+  const { viewer, whatsappOn } = Route.useRouteContext();
   const { sidebarOpen } = Route.useLoaderData();
   const toReschedule = useSuspenseQuery(toRescheduleCountQuery(viewer));
   const unread = useSuspenseQuery(unreadNotificationCountQuery(viewer));
@@ -89,7 +93,8 @@ function AppShell() {
         <AppSidebar
           viewer={viewer}
           counts={{ toReschedule: toReschedule.data }}
-          unreadNotifications={unread.data}
+          whatsappOn={whatsappOn}
+          unreadNotifications={whatsappOn ? unread.data : null}
           onSignOut={() => void signOut()}
         />
         <SidebarInset className="min-w-0">

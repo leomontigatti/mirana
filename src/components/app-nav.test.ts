@@ -1,33 +1,73 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import { isCurrentPath, isOpenOn, navFor, sectionOf } from "#/components/app-nav.ts";
+import {
+  isCurrentPath,
+  isOpenOn,
+  isWhatsappPath,
+  navFor,
+  sectionOf,
+} from "#/components/app-nav.ts";
 
 const counts = (toReschedule: number | null) => ({ toReschedule });
 
+const on = { whatsappOn: true };
+
 describe("the menu a member sees", () => {
   it("leaves the admin's screens out for anyone else", () => {
-    const administration = navFor(["receptionist", "practitioner"], counts(0)).at(-1)!;
+    const administration = navFor(["receptionist", "practitioner"], counts(0), on).at(-1)!;
 
     expect(administration.items.map((item) => item.label)).toEqual(["Consultorios", "Cierres"]);
   });
 
   it("keeps them for a member who is an admin among other roles", () => {
-    const administration = navFor(["practitioner", "admin"], counts(0)).at(-1)!;
+    const administration = navFor(["practitioner", "admin"], counts(0), on).at(-1)!;
 
     expect(administration.items.map((item) => item.label)).toContain("Personal");
   });
 
   it("counts the list on its link, and drops the link when the count is refused", () => {
-    const daily = (count: number | null) => navFor(["practitioner"], counts(count))[0]!.items;
+    const daily = (count: number | null) => navFor(["practitioner"], counts(count), on)[0]!.items;
 
     expect(daily(3).find((item) => "to" in item && item.to === "/a-reprogramar")?.count).toBe(3);
     expect(daily(null).some((item) => "to" in item && item.to === "/a-reprogramar")).toBe(false);
   });
 
+  it("leaves the inbox and the WhatsApp folder out while the deployment has WhatsApp off", () => {
+    const labels = (whatsappOn: boolean) =>
+      navFor(["admin"], counts(0), { whatsappOn })
+        .flatMap((group) => group.items)
+        .map((item) => item.label);
+
+    expect(labels(true)).toEqual(expect.arrayContaining(["Conversaciones", "WhatsApp"]));
+    expect(labels(false)).not.toContain("Conversaciones");
+    expect(labels(false)).not.toContain("WhatsApp");
+    expect(labels(false)).toContain("Agenda");
+  });
+
   it("leaves the notifications out of the sidebar", () => {
-    const links = navFor(["admin"], counts(0)).flatMap((group) => group.items);
+    const links = navFor(["admin"], counts(0), on).flatMap((group) => group.items);
 
     expect(links.some((item) => "to" in item && item.to === "/notificaciones")).toBe(false);
+  });
+});
+
+describe("the screens WhatsApp off redirects away from", () => {
+  it("are the inbox, the conversations, WhatsApp's settings and templates, and the notifications", () => {
+    for (const path of [
+      "/conversaciones",
+      "/conversaciones/abc",
+      "/whatsapp/configuracion/reglas",
+      "/whatsapp/plantillas/nueva",
+      "/notificaciones",
+    ]) {
+      expect(isWhatsappPath(path)).toBe(true);
+    }
+  });
+
+  it("are not the others, a path that only starts with the same letters included", () => {
+    for (const path of ["/agenda", "/pacientes/abc", "/conversacionesx", "/whatsappx"]) {
+      expect(isWhatsappPath(path)).toBe(false);
+    }
   });
 });
 
@@ -59,7 +99,7 @@ describe("the breadcrumbs' section", () => {
 
 describe("the WhatsApp group", () => {
   const whatsapp = () => {
-    const item = navFor(["admin"], counts(0))
+    const item = navFor(["admin"], counts(0), on)
       .at(-1)!
       .items.find((one) => one.label === "WhatsApp")!;
     if (!("entries" in item)) {
@@ -87,7 +127,7 @@ describe("the WhatsApp group", () => {
   });
 
   it("is an admin's only", () => {
-    const administration = navFor(["receptionist"], counts(0)).at(-1)!;
+    const administration = navFor(["receptionist"], counts(0), on).at(-1)!;
 
     expect(administration.items.some((item) => item.label === "WhatsApp")).toBe(false);
   });

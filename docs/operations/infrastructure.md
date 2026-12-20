@@ -108,6 +108,19 @@ Workers AI, through the `AI` binding in `wrangler.jsonc`
 (`src/organization/transcription.ts`): no key, billed to the Cloudflare account by
 the minute of audio. Workers AI needs the account's Workers Paid plan.
 
+## Worker settings
+
+Plain vars, not secrets: `wrangler.jsonc` sets them under `vars`, and a deploy applies them.
+
+- `WHATSAPP_ENABLED`: only `"true"` switches WhatsApp on (`src/lib/whatsapp-switch.ts`);
+  unset or anything else is off. **v1 deploys it `"false"`** (docs/domain/README.md: v1
+  ships without WhatsApp). Off, the inbox, conversations, WhatsApp's settings and
+  templates and the notifications redirect to the calendar, their menu entries and the
+  patient's WhatsApp marks and actions are hidden, and the organization's object queues no
+  message to a patient and sends none it held from before. The dev server
+  (`.env.example`), the browser suite (`playwright.config.ts`) and the Workers tests
+  (`vite.config.ts`) set it `"true"`; the `workers-whatsapp-off` project runs a file with it off.
+
 `DEV_SIGN_IN` is never set on a deployed Worker: it would let anyone sign in as any
 member.
 

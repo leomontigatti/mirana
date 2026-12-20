@@ -92,6 +92,7 @@ type PatientDetails = Extract<Awaited<ReturnType<typeof getPatientDetails>>, { o
  * admin archives one.
  */
 function PatientPage({ patient, conversationId, optOutPendingSince }: PatientDetails) {
+  const { whatsappOn } = Route.useRouteContext();
   const { guardians } = usePatientLists();
   const consent = useWhatsappConsent(patient.id);
   const record = usePatientRecord(patient, consent, conversationId);
@@ -111,11 +112,13 @@ function PatientPage({ patient, conversationId, optOutPendingSince }: PatientDet
         {record.alert}
         {patient.incompletePatient && <IncompleteAlert />}
         <MinorPrompt patient={patient} guardians={guardians} />
-        <WhatsappAlert
-          patient={patient}
-          optOutPendingSince={optOutPendingSince}
-          consent={consent}
-        />
+        {whatsappOn && (
+          <WhatsappAlert
+            patient={patient}
+            optOutPendingSince={optOutPendingSince}
+            consent={consent}
+          />
+        )}
       </AlertStack>
       <PatientCards patient={patient} />
     </div>
@@ -167,8 +170,8 @@ function PatientCards({ patient }: { patient: Patient }) {
 
 /**
  * The patient's header: their state and what else to notice beside the name,
- * and `Acciones` with their conversation, their WhatsApp and, for an admin, the
- * archive; and, while they are archived, the alert that says so, with
+ * and `Acciones` with their conversation, their WhatsApp (while the deployment
+ * has it on) and, for an admin, the archive; and, while they are archived, the alert that says so, with
  * `Restaurar` for an admin only.
  */
 function usePatientRecord(
@@ -176,15 +179,16 @@ function usePatientRecord(
   consent: ReturnType<typeof useWhatsappConsent>,
   conversationId: string | null,
 ): RecordHeader {
-  const { viewer } = Route.useRouteContext();
+  const { viewer, whatsappOn } = Route.useRouteContext();
   const toggle = consent.action;
   const queryClient = useQueryClient();
-  const items = (
+  // With WhatsApp off (`src/lib/whatsapp-switch.ts`) its conversation and consent leave the menu.
+  const items = whatsappOn ? (
     <>
       {conversationId && <ConversationMenuItem conversationId={conversationId} />}
       <WhatsappMenuItem patient={patient} consent={consent} />
     </>
-  );
+  ) : undefined;
 
   async function changeActive(active: boolean) {
     const changed = await toggle.run(() =>
@@ -219,7 +223,7 @@ function usePatientRecord(
   }
   return {
     status,
-    actions: (busy) => <ActionsMenu disabled={busy}>{items}</ActionsMenu>,
+    actions: (busy) => items && <ActionsMenu disabled={busy}>{items}</ActionsMenu>,
     error: toggle.error,
     alert: patient.active ? undefined : <ArchivedAlert notice={archivedPatient} ending="o" />,
   };

@@ -39,11 +39,11 @@ interface Viewer {
 type NavItem = ReturnType<typeof navFor>[number]["items"][number];
 type NavFolderItem = Extract<NavItem, { entries: unknown }>;
 
-function NavMenu(props: { roles: readonly Role[]; counts: NavCounts }) {
+function NavMenu(props: { roles: readonly Role[]; counts: NavCounts; whatsappOn: boolean }) {
   const pathname = useRouterState({ select: (state) => state.location.pathname });
   const { setOpenMobile } = useSidebar();
 
-  return navFor(props.roles, props.counts).map((group) => (
+  return navFor(props.roles, props.counts, { whatsappOn: props.whatsappOn }).map((group) => (
     <SidebarGroup key={group.label}>
       <SidebarGroupLabel>{group.label}</SidebarGroupLabel>
       <SidebarGroupContent>
@@ -158,7 +158,10 @@ function NavFolder(props: { folder: NavFolderItem; pathname: string }) {
 export function AppSidebar(props: {
   viewer: Viewer;
   counts: NavCounts;
-  unreadNotifications: number;
+  /** Whether the deployment has WhatsApp on: off, no WhatsApp link shows. */
+  whatsappOn: boolean;
+  /** The unread notifications, `null` with WhatsApp off, when they do not show. */
+  unreadNotifications: number | null;
   onSignOut: () => void;
 }) {
   return (
@@ -171,7 +174,7 @@ export function AppSidebar(props: {
         />
       </SidebarHeader>
       <SidebarContent>
-        <NavMenu roles={props.viewer.roles} counts={props.counts} />
+        <NavMenu roles={props.viewer.roles} counts={props.counts} whatsappOn={props.whatsappOn} />
       </SidebarContent>
     </Sidebar>
   );
