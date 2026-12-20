@@ -683,17 +683,40 @@ describe("a patient's appointments", () => {
     });
   });
 
-  it("shows a practitioner only the appointments with themselves", async () => {
+  it("shows a practitioner who does not edit the patient only the appointments with themselves", async () => {
+    const w = await patientWorld();
+    await w.bookFor("juan", at("12:00"));
+    const withLucia = await w.bookFor("lucia", at("13:00"));
+
+    const listed = await w.listOf(w.lucia.caller);
+
+    expect({ upcoming: ids(listed.upcoming), past: ids(listed.past) }).toEqual({
+      upcoming: [withLucia],
+      past: [],
+    });
+  });
+
+  it("shows the patient's editor every appointment, with service and status and no reception note", async () => {
     const w = await patientWorld();
     const withJuan = await w.bookFor("juan", at("12:00"));
-    await w.bookFor("lucia", at("13:00"));
+    const withLucia = await w.bookFor("lucia", at("13:00"));
+    await inStorage(w.organization, (database) =>
+      database
+        .update(appointment)
+        .set({ receptionNote: "Viene con dolor" })
+        .where(eq(appointment.id, withLucia))
+        .run(),
+    );
 
     const listed = await w.listOf(w.juan.caller);
 
-    expect({ upcoming: ids(listed.upcoming), past: ids(listed.past) }).toEqual({
-      upcoming: [withJuan],
-      past: [],
+    expect(ids(listed.upcoming)).toEqual([withJuan, withLucia]);
+    expect(listed.upcoming[1]).toMatchObject({
+      practitionerName: "Lucía Díaz",
+      medicalServiceName: "Consulta",
+      status: "booked",
     });
+    expect(listed.upcoming[1]).not.toHaveProperty("receptionNote");
   });
 
   describe("whether its reminder went out", () => {

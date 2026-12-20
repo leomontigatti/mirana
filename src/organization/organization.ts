@@ -366,7 +366,7 @@ export class Organization extends OrganizationWhatsapp {
   // Patients
 
   listPatients(caller: Caller, input: PatientListOptions) {
-    return this.as(caller, staffRoles, () => listPatients(this.database, input));
+    return this.as(caller, staffRoles, (acting) => listPatients(this.database, acting, input));
   }
 
   searchPatients(caller: Caller, input: SearchOptions) {
@@ -422,7 +422,7 @@ export class Organization extends OrganizationWhatsapp {
   }
 
   listCoverages(caller: Caller, input: { patientId: string }) {
-    return this.as(caller, staffRoles, () => listCoverages(this.database, input));
+    return this.as(caller, staffRoles, (acting) => listCoverages(this.database, acting, input));
   }
 
   addCoverage(caller: Caller, input: CoverageInput) {
@@ -438,7 +438,7 @@ export class Organization extends OrganizationWhatsapp {
   }
 
   listGuardians(caller: Caller, input: { patientId: string }) {
-    return this.as(caller, staffRoles, () => listGuardians(this.database, input));
+    return this.as(caller, staffRoles, (acting) => listGuardians(this.database, acting, input));
   }
 
   addGuardian(caller: Caller, input: GuardianInput) {

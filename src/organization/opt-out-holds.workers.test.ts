@@ -181,9 +181,17 @@ function scheduledAlarm() {
   return runInDurableObject(world.organization, (_instance, state) => state.storage.getAlarm());
 }
 
+/** The patient's page as an admin, who sees every patient in full. */
+async function patientPage(patientId: string) {
+  const page = expectOk(await world.organization.getPatient(adminCaller, { patientId }));
+  if (!page.inFull) {
+    throw new Error("an admin sees the patient in full");
+  }
+  return page;
+}
+
 async function pendingSince(patientId: string) {
-  return expectOk(await world.organization.getPatient(adminCaller, { patientId }))
-    .optOutPendingSince;
+  return (await patientPage(patientId)).optOutPendingSince;
 }
 
 beforeEach(async () => {
@@ -283,7 +291,7 @@ describe("a reply the model judges an opt-out", () => {
   });
 });
 
-describe("reception keeping a patient of a held number", () => {
+describe("an admin keeping a patient of a held number", () => {
   it("lets that patient's held messages go, read again as they are now, and keeps the others held", async () => {
     await approveReminders();
     await setMessages(false, [48, 2]);
@@ -295,7 +303,7 @@ describe("reception keeping a patient of a held number", () => {
 
     vi.setSystemTime(+at("12:00") - hourMs);
     expectOk(
-      await world.organization.setWhatsappConsent(world.receptionist, {
+      await world.organization.setWhatsappConsent(adminCaller, {
         patientId: martina.id,
         whatsappConsent: true,
       }),
@@ -314,7 +322,7 @@ describe("reception keeping a patient of a held number", () => {
     await numberOptsOut();
 
     expectOk(
-      await world.organization.setWhatsappConsent(world.receptionist, {
+      await world.organization.setWhatsappConsent(adminCaller, {
         patientId: martina.id,
         whatsappConsent: true,
       }),
@@ -323,14 +331,14 @@ describe("reception keeping a patient of a held number", () => {
     const entries = await auditEntriesFor(world.organization, martina.id);
     expect(entries.at(-1)).toMatchObject({
       action: "update",
-      userId: world.receptionist.userId,
+      userId: adminCaller.userId,
       before: { optOutPending: true },
       after: { optOutPending: false },
     });
   });
 });
 
-describe("reception turning a patient of a held number off", () => {
+describe("an admin turning a patient of a held number off", () => {
   it("drops their held messages and lifts their hold", async () => {
     await approveReminders();
     await setMessages(false, [48]);
@@ -339,7 +347,7 @@ describe("reception turning a patient of a held number off", () => {
     await numberOptsOut();
 
     expectOk(
-      await world.organization.setWhatsappConsent(world.receptionist, {
+      await world.organization.setWhatsappConsent(adminCaller, {
         patientId: martina.id,
         whatsappConsent: false,
       }),
@@ -381,7 +389,7 @@ describe("a patient of a held number nobody decided on", () => {
       );
     }
     expectOk(
-      await world.organization.setWhatsappConsent(world.receptionist, {
+      await world.organization.setWhatsappConsent(adminCaller, {
         patientId: martina.id,
         whatsappConsent: false,
       }),
@@ -413,8 +421,7 @@ async function optOutMessage() {
 }
 
 async function consentOf(patientId: string) {
-  return expectOk(await world.organization.getPatient(adminCaller, { patientId })).patient
-    .whatsappConsent;
+  return (await patientPage(patientId)).patient.whatsappConsent;
 }
 
 describe("the opt-out's notification", () => {
@@ -517,7 +524,7 @@ describe("the opt-out under its message in the conversation", () => {
 
     vi.setSystemTime(Date.now() + hourMs);
     expectOk(
-      await world.organization.decideOptOut(world.receptionist, {
+      await world.organization.decideOptOut(adminCaller, {
         messageId: message.id,
         patientId: martina.id,
         whatsappConsent: true,
@@ -531,7 +538,7 @@ describe("the opt-out under its message in the conversation", () => {
       {
         messageId: message.id,
         patient: { id: martina.id, name: "Martina Paz" },
-        decision: { kept: true, by: "Rita Paz", at: Date.now() },
+        decision: { kept: true, by: "Ana Admin", at: Date.now() },
       },
       { messageId: message.id, patient: { id: tomas.id, name: "Tomás Paz" }, decision: null },
     ]);
@@ -550,7 +557,7 @@ describe("the opt-out under its message in the conversation", () => {
     await numberOptsOut();
     const message = await optOutMessage();
     expectOk(
-      await world.organization.decideOptOut(world.receptionist, {
+      await world.organization.decideOptOut(adminCaller, {
         messageId: message.id,
         patientId: martina.id,
         whatsappConsent: true,
@@ -600,7 +607,7 @@ describe("the opt-out under its message in the conversation", () => {
     const message = await optOutMessage();
     const decision = { messageId: message.id, patientId: martina.id };
     expectOk(
-      await world.organization.decideOptOut(world.receptionist, {
+      await world.organization.decideOptOut(adminCaller, {
         ...decision,
         whatsappConsent: true,
       }),

@@ -6,7 +6,7 @@ import type { DuplicateCandidate, DuplicateRefusal, Patient } from "#/organizati
 /** The copy for every refusal the patient server functions return. */
 export const patientRefusalMessages = {
   unauthenticated: "Tu sesión terminó. Ingresá de nuevo.",
-  forbidden: "Solo un administrador puede archivar pacientes y ver su historial de cambios.",
+  forbidden: "No tenés permiso para esto: lo hace un editor del paciente o un administrador.",
   mustChangePassword: "Elegí una contraseña nueva para continuar.",
   invalidInput: "Revisá los datos ingresados.",
   notFound: "No encontramos ese paciente.",

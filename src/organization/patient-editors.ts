@@ -6,6 +6,7 @@ import { editorChangeSchema } from "#/lib/patients.ts";
 import type { EditorChange } from "#/lib/patients.ts";
 
 import { recordAudit } from "#/organization/audit.ts";
+import { inList } from "#/organization/database.ts";
 import type { Database, Writer } from "#/organization/database.ts";
 import type { Acting } from "#/organization/members.ts";
 import { member, patient, patientEditor } from "#/organization/schema.ts";
@@ -53,6 +54,28 @@ function editorIdsOf(writer: Writer, patientId: string): string[] {
     .where(eq(patientEditor.patientId, patientId))
     .all()
     .map((row) => row.memberId);
+}
+
+/** Whether `acting` sees the patient in full, by their editors list (`seesPatientInFull`). */
+export function seesInFull(writer: Writer, acting: Acting, patientId: string): boolean {
+  return seesPatientInFull(acting, editorIdsOf(writer, patientId));
+}
+
+/** `editorIdsOf` for each of `patientIds` at once: a patient with no editor is left out. */
+export function editorIdsByPatient(writer: Writer, patientIds: readonly string[]) {
+  const editors = new Map<string, string[]>();
+  if (patientIds.length === 0) {
+    return editors;
+  }
+  const rows = writer
+    .select({ patientId: patientEditor.patientId, memberId: patientEditor.memberId })
+    .from(patientEditor)
+    .where(inList(patientEditor.patientId, patientIds))
+    .all();
+  for (const { patientId, memberId } of rows) {
+    editors.set(patientId, [...(editors.get(patientId) ?? []), memberId]);
+  }
+  return editors;
 }
 
 function isActivePractitioner(writer: Writer, userId: string): boolean {

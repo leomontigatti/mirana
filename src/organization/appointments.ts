@@ -21,6 +21,7 @@ import { recordAudit } from "#/organization/audit.ts";
 import type { Database, Writer } from "#/organization/database.ts";
 import type { Acting } from "#/organization/members.ts";
 import { queueOnBooking } from "#/organization/template-messages.ts";
+import { seesInFull } from "#/organization/patient-editors.ts";
 import { findPatient, patientIdSchema } from "#/organization/patients.ts";
 import { findPractitioner } from "#/organization/practitioners.ts";
 import {
@@ -394,8 +395,10 @@ function remindersOf(writer: Writer, patientId: string) {
 /**
  * A patient's appointments (docs/domain/appointments.md § Patient history),
  * cancellations and no-shows included: upcoming ones soonest first, then past
- * ones latest first; one is past once it ends or is cancelled. Reception and
- * admins see all of them, a practitioner only those with themselves.
+ * ones latest first; one is past once it ends or is cancelled. Reception, and
+ * whoever sees the patient in full (an admin, their editors: ADR-0022), see all
+ * of them, any other practitioner only those with themselves. None carries its
+ * reception note.
  */
 export function listPatientAppointments(
   writer: Writer,
@@ -428,7 +431,9 @@ export function listPatientAppointments(
     .where(
       and(
         eq(appointment.patientId, patientId.data),
-        actsForEveryone(acting) ? undefined : eq(practitioner.memberId, acting.userId),
+        actsForEveryone(acting) || seesInFull(writer, acting, patientId.data)
+          ? undefined
+          : eq(practitioner.memberId, acting.userId),
       ),
     )
     .orderBy(asc(appointment.startsAt), asc(appointment.id))

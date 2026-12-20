@@ -4,7 +4,7 @@ import { expectSignedInAs, pickOption, visit } from "./steps.test-support.ts";
 import { fullName, people, roles, seededPatients, storageStateOf } from "./world.test-support.ts";
 
 // The app serves, each role is signed in and reaches the agenda, and what only
-// an admin may do stays out of a receptionist's reach.
+// an admin may do stays out of another member's reach.
 
 for (const role of roles) {
   test.describe(`as the ${role}`, () => {
@@ -37,8 +37,8 @@ test.describe("as the admin", () => {
   });
 });
 
-test.describe("as the receptionist", () => {
-  test.use({ storageState: storageStateOf("receptionist") });
+test.describe("as the practitioner who edits the patient", () => {
+  test.use({ storageState: storageStateOf("practitioner") });
 
   test("sees no admin controls", async ({ page }) => {
     await visit(page, "/pacientes");
@@ -46,8 +46,9 @@ test.describe("as the receptionist", () => {
     await expect(
       page.getByLabel("Ubicación").getByText(patientName, { exact: true }),
     ).toBeVisible();
-    // Every member edits a patient; the deactivation, in `Acciones` for an
-    // admin (the test above), is absent here.
+    // The seed makes the practitioner every patient's editor, who edits them;
+    // the deactivation, in `Acciones` for an admin (the test above), is absent
+    // here.
     await expect(page.getByRole("button", { name: "Editar" })).toBeVisible();
     await expect(page.getByRole("button", { name: "Agregar responsable" })).toBeVisible();
     await page.getByRole("button", { name: "Acciones" }).click();
@@ -57,6 +58,10 @@ test.describe("as the receptionist", () => {
     await expect(page.getByRole("menuitem", { name: "Archivar" })).toHaveCount(0);
     await expect(page.getByRole("link", { name: "Personal" })).toHaveCount(0);
   });
+});
+
+test.describe("as the receptionist", () => {
+  test.use({ storageState: storageStateOf("receptionist") });
 
   test("registers a patient and finds them from the search box", async ({ page }) => {
     const firstName = "Paula";

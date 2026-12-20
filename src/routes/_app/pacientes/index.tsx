@@ -19,7 +19,8 @@ import { Badge } from "#/components/ui/badge.tsx";
 import { useWhatsappOn } from "#/hooks/use-whatsapp-on.ts";
 import { documentLabel, patientName, patientPageSize } from "#/lib/patients.ts";
 import { getPatients } from "#/server/patients.functions.ts";
-import type { ListedPatient, PatientPage } from "#/organization/patients.ts";
+import { listedInFull } from "#/organization/patients.ts";
+import type { ListedPatient, PatientIdentity, PatientPage } from "#/organization/patients.ts";
 
 export const Route = createFileRoute("/_app/pacientes/")({
   head: () => ({ meta: [{ title: "Pacientes · mirana" }] }),
@@ -159,7 +160,9 @@ function NoPatients(props: { search: PatientSearch; archivados?: boolean; onlyIn
   );
 }
 
-const columns: DataTableColumn<ListedPatient>[] = [
+// A patient the viewer does not edit comes by name and document only
+// (docs/domain/patients.md § Editors): their other cells stay empty.
+const columns: DataTableColumn<ListedPatient | PatientIdentity>[] = [
   {
     id: "name",
     header: "Nombre",
@@ -167,13 +170,7 @@ const columns: DataTableColumn<ListedPatient>[] = [
       <RowName
         name={patientName(patient)}
         link={{ to: "/pacientes/$patientId", params: { patientId: patient.id } }}
-        status={
-          <>
-            <ArchivedBadge active={patient.active} ending="o" />
-            {patient.incompletePatient && <Badge variant="warning">Incompleto</Badge>}
-            {!patient.whatsappConsent && <NoWhatsappBadge />}
-          </>
-        }
+        status={listedInFull(patient) && <PatientStatus patient={patient} />}
       />
     ),
   },
@@ -182,9 +179,27 @@ const columns: DataTableColumn<ListedPatient>[] = [
     header: "Documento",
     cell: (patient) => documentLabel(patient) ?? "Sin documento",
   },
-  { id: "phone", header: "Teléfono", cell: (patient) => patient.phone },
-  { id: "insurer", header: "Obra social", cell: (patient) => patient.insurerName ?? "Particular" },
+  {
+    id: "phone",
+    header: "Teléfono",
+    cell: (patient) => listedInFull(patient) && patient.phone,
+  },
+  {
+    id: "insurer",
+    header: "Obra social",
+    cell: (patient) => listedInFull(patient) && (patient.insurerName ?? "Particular"),
+  },
 ];
+
+function PatientStatus({ patient }: { patient: ListedPatient }) {
+  return (
+    <>
+      <ArchivedBadge active={patient.active} ending="o" />
+      {patient.incompletePatient && <Badge variant="warning">Incompleto</Badge>}
+      {!patient.whatsappConsent && <NoWhatsappBadge />}
+    </>
+  );
+}
 
 /** `Sin WhatsApp`, for a patient who turned it off; none while the deployment has WhatsApp off. */
 function NoWhatsappBadge() {

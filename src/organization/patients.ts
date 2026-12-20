@@ -1,6 +1,7 @@
 import { and, asc, count, desc, eq, max, ne, or } from "drizzle-orm";
 import * as z from "zod";
 
+import { seesPatientInFull } from "#/lib/access.ts";
 import { changedFields, createdFields } from "#/lib/audit-fields.ts";
 import { practiceTimeZone } from "#/lib/dates.ts";
 import {
@@ -29,7 +30,12 @@ import { recordAudit } from "#/organization/audit.ts";
 import { inList } from "#/organization/database.ts";
 import type { Database, Writer } from "#/organization/database.ts";
 import type { Acting } from "#/organization/members.ts";
-import { firstEditorOf, insertEditor } from "#/organization/patient-editors.ts";
+import {
+  editorIdsByPatient,
+  firstEditorOf,
+  insertEditor,
+  seesInFull,
+} from "#/organization/patient-editors.ts";
 import { isHeldUnder, liftOptOutHold, optOutPendingSince } from "#/organization/opt-out-holds.ts";
 import { dropQueuedForPatient, requeueForPatient } from "#/organization/outbox.ts";
 import { normalizeText, wordsOf } from "#/lib/search-text.ts";
@@ -40,10 +46,12 @@ import { relinkPatient } from "#/organization/whatsapp-messages.ts";
 import { byName } from "#/organization/name-order.ts";
 
 // The organization's patient registry. Reception, admins and practitioners
-// register and edit patients, a registration with its first editor
-// (`patient-editors.ts`); only an admin deactivates one (the object's
-// requirements). Nothing is deleted. Every change is written to the audit log
-// in its own transaction. Registering, and an edit to a patient's names,
+// register patients, a registration with its first editor
+// (`patient-editors.ts`); who sees and changes one in full is decided per
+// patient, by their editors list (ADR-0022): anyone else sees their name and
+// document only. Only an admin deactivates one (the object's requirements).
+// Nothing is deleted. Every change is written to the audit log in its own
+// transaction. Registering, and an edit to a patient's names,
 // phone, document or birth date, run the duplicate check first.
 
 export interface Patient {
@@ -72,6 +80,26 @@ export interface Patient {
 /** A patient as a list shows them; a private patient has no insurer. */
 export type ListedPatient = Patient & { insurerName: string | null };
 
+/**
+ * A patient as one who does not see them in full sees them (ADR-0022): their
+ * names and document, so nobody registers them twice, and nothing else.
+ */
+export type PatientIdentity = Pick<
+  Patient,
+  "id" | "firstName" | "lastName" | "chosenName" | "documentType" | "documentNumber"
+>;
+
+/** `row` cut down to its `PatientIdentity`. */
+export function identityOf(row: PatientIdentity): PatientIdentity {
+  const { id, firstName, lastName, chosenName, documentType, documentNumber } = row;
+  return { id, firstName, lastName, chosenName, documentType, documentNumber };
+}
+
+/** Whether a listed patient came in full, not as their identity alone. */
+export function listedInFull(row: ListedPatient | PatientIdentity): row is ListedPatient {
+  return "phone" in row;
+}
+
 /** Why a registration or an edit matched an existing patient. */
 export type DuplicateMatch = "phone" | "nameAndBirthDate";
 
@@ -81,6 +109,9 @@ export interface DuplicateCandidate {
 }
 
 type Refusal = "invalidInput" | "notFound";
+
+/** A change to a patient the caller does not see in full. */
+const forbidden = { ok: false, reason: "forbidden" } as const;
 
 type Result<T> = ({ ok: true } & T) | { ok: false; reason: Refusal };
 
@@ -242,7 +273,8 @@ const listOptionsSchema = z.object({
 export type PatientListOptions = z.input<typeof listOptionsSchema>;
 
 export interface PatientPage {
-  patients: ListedPatient[];
+  /** In full, or by their identity alone when the caller does not see them in full. */
+  patients: (ListedPatient | PatientIdentity)[];
   total: number;
   page: number;
   /** The default list shows none, yet some patients exist, all inactive. */
@@ -258,8 +290,15 @@ function selectListedPatients(database: Database) {
     .leftJoin(insurer, eq(insurer.id, coverage.insurerId));
 }
 
-/** One page of the registry; a page past the end answers with the last one. */
-export function listPatients(database: Database, options: PatientListOptions): Result<PatientPage> {
+/**
+ * One page of the registry, each patient as `acting` sees them; a page past
+ * the end answers with the last one.
+ */
+export function listPatients(
+  database: Database,
+  acting: Acting,
+  options: PatientListOptions,
+): Result<PatientPage> {
   const parsed = listOptionsSchema.safeParse(options);
   if (!parsed.success) {
     return invalidInput;
@@ -279,14 +318,31 @@ export function listPatients(database: Database, options: PatientListOptions): R
     !parsed.data.includeInactive &&
     total === 0 &&
     database.select({ id: patient.id }).from(patient).limit(1).get() !== undefined;
-  return { ok: true, patients: rows.map(toPatient), total, page, onlyInactive };
+  const editors = editorIdsByPatient(
+    database,
+    rows.map((row) => row.id),
+  );
+  const patients = rows.map((row) =>
+    seesPatientInFull(acting, editors.get(row.id) ?? []) ? toPatient(row) : identityOf(row),
+  );
+  return { ok: true, patients, total, page, onlyInactive };
 }
+
+/** A patient's page as `acting` sees it: in full, or their identity alone. */
+type PatientView =
+  | {
+      inFull: true;
+      patient: Patient;
+      optOutPendingSince: number | null;
+      conversationId: string | null;
+    }
+  | { inFull: false; patient: PatientIdentity };
 
 export function getPatient(
   database: Database,
   acting: Acting,
   input: { patientId: string },
-): Result<{ patient: Patient; optOutPendingSince: number | null; conversationId: string | null }> {
+): Result<PatientView> {
   const patientId = patientIdSchema.safeParse(input.patientId);
   if (!patientId.success) {
     return notFound;
@@ -295,8 +351,12 @@ export function getPatient(
   if (!found) {
     return notFound;
   }
+  if (!seesInFull(database, acting, found.id)) {
+    return { ok: true, inFull: false, patient: identityOf(found) };
+  }
   return {
     ok: true,
+    inFull: true,
     patient: toPatient(found),
     optOutPendingSince: optOutPendingSince(database, found.id),
     conversationId: conversationOf(database, acting, found),
@@ -392,7 +452,7 @@ export function updatePatient(
   database: Database,
   acting: Acting,
   input: PatientUpdate & DuplicateConfirmation,
-): Result<{ patient: Patient }> | DuplicateRefusal {
+): Result<{ patient: Patient }> | DuplicateRefusal | typeof forbidden {
   const parsed = patientUpdateSchema.safeParse(input);
   if (!parsed.success) {
     return invalidInput;
@@ -402,6 +462,9 @@ export function updatePatient(
     const current = findPatient(tx, patientId);
     if (!current) {
       return notFound;
+    }
+    if (!seesInFull(tx, acting, patientId)) {
+      return forbidden;
     }
     if (changesDuplicateFields(current, fields)) {
       const duplicates = checkDuplicates(tx, fields, {
@@ -451,7 +514,7 @@ export function setWhatsappConsent(
   database: Database,
   acting: Acting,
   input: WhatsappConsentChange,
-): Result<{ patient: Patient }> {
+): Result<{ patient: Patient }> | typeof forbidden {
   const parsed = whatsappConsentChangeSchema.safeParse(input);
   if (!parsed.success) {
     return invalidInput;
@@ -469,7 +532,7 @@ export function decideOptOut(
   database: Database,
   acting: Acting,
   input: OptOutDecision,
-): Result<object> | { ok: false; reason: "decided" } {
+): Result<object> | { ok: false; reason: "decided" } | typeof forbidden {
   const parsed = optOutDecisionSchema.safeParse(input);
   if (!parsed.success) {
     return invalidInput;
@@ -489,10 +552,13 @@ function changeConsent(
   acting: Acting,
   patientId: string,
   whatsappConsent: boolean,
-): Result<{ patient: Patient }> {
+): Result<{ patient: Patient }> | typeof forbidden {
   const current = findPatient(tx, patientId);
   if (!current) {
     return notFound;
+  }
+  if (!seesInFull(tx, acting, patientId)) {
+    return forbidden;
   }
   const held = liftOptOutHold(tx, acting, patientId, whatsappConsent);
   if (current.whatsappConsent === whatsappConsent) {

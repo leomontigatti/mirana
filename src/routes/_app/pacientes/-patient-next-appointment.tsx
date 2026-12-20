@@ -13,7 +13,7 @@ import { formatDayHeading, formatTime, practiceTimeZone } from "#/lib/dates.ts";
 import { patientName } from "#/lib/patients.ts";
 import { today } from "#/lib/schedules.ts";
 import type { PatientAppointment } from "#/organization/appointments.ts";
-import type { Patient } from "#/organization/patients.ts";
+import type { PatientIdentity } from "#/organization/patients.ts";
 import { CancelDialog } from "#/routes/_app/agenda/-cancel.tsx";
 import { NewBookingDialog } from "#/routes/_app/agenda/-new-booking.tsx";
 import { RescheduleDialog } from "#/routes/_app/agenda/-reschedule.tsx";
@@ -158,7 +158,7 @@ function AppointmentChanges(props: {
 }
 
 /** The header's `Nuevo turno`: the booking dialog, for this patient. */
-export function NewAppointmentButton({ patient }: { patient: Patient }) {
+export function NewAppointmentButton({ patient }: { patient: PatientIdentity }) {
   const dialog = useFormDialog();
   const refresh = useRefresh();
   return (

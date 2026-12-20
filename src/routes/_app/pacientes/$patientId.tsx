@@ -1,5 +1,6 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
+import type { ReactNode } from "react";
 
 import {
   ActionsMenu,
@@ -31,10 +32,10 @@ import {
   getPatientDetails,
   getPatientUpcomingCount,
 } from "#/server/patients.functions.ts";
-import type { Patient } from "#/organization/patients.ts";
+import type { Patient, PatientIdentity } from "#/organization/patients.ts";
 
 import { ActivityCard } from "#/routes/_app/pacientes/-patient-activity.tsx";
-import { PatientData } from "#/routes/_app/pacientes/-patient-data.tsx";
+import { IdentityData, PatientData } from "#/routes/_app/pacientes/-patient-data.tsx";
 import { EditorsCard } from "#/routes/_app/pacientes/-patient-editors.tsx";
 import {
   NewAppointmentButton,
@@ -84,10 +85,35 @@ function PatientScreen() {
   }
   // Keyed by patient: a link to another patient stays on this route, and must
   // not carry one patient's dialogs or messages over.
-  return <PatientPage key={details.patient.id} {...details} />;
+  return details.inFull ? (
+    <PatientPage key={details.patient.id} {...details} />
+  ) : (
+    <IdentityPage key={details.patient.id} patient={details.patient} />
+  );
 }
 
-type PatientDetails = Extract<Awaited<ReturnType<typeof getPatientDetails>>, { ok: true }>;
+type PatientDetails = Extract<
+  Awaited<ReturnType<typeof getPatientDetails>>,
+  { ok: true; inFull: true }
+>;
+
+/**
+ * The page of a patient the viewer does not edit (docs/domain/patients.md §
+ * Editors): their name and document, `Nuevo turno`, the viewer's own
+ * appointments with them, and who edits them, to ask for the rest.
+ */
+function IdentityPage({ patient }: { patient: PatientIdentity }) {
+  const editors = usePatientEditors();
+  return (
+    <div className="flex flex-col gap-6">
+      <PageHeader actions={<NewAppointmentButton patient={patient} />} />
+      <CardsLayout>
+        <IdentityData patient={patient} />
+        <EditorsCard patientId={patient.id} editors={editors} />
+      </CardsLayout>
+    </div>
+  );
+}
 
 /**
  * The patient's page, to read: titled by their name with their states,
@@ -157,21 +183,31 @@ function usePatientLists() {
  * neither column leaves a gap for the other's.
  */
 function PatientCards({ patient }: { patient: Patient }) {
-  const { coverages, guardians, insurers, appointments, history, readAt } = usePatientLists();
+  const { coverages, guardians, insurers } = usePatientLists();
   const editors = usePatientEditors();
+  return (
+    <CardsLayout>
+      <PatientData
+        patient={patient}
+        toGuardian={guardians.some((guardian) => guardian.messageContact)}
+      />
+      <CoverageCard patientId={patient.id} coverage={coverages[0] ?? null} insurers={insurers} />
+      <GuardiansCard patient={patient} guardians={guardians} />
+      <EditorsCard patientId={patient.id} editors={editors} />
+    </CardsLayout>
+  );
+}
+
+/** The next appointment and the activity, with `children`, the patient's cards, beside them. */
+function CardsLayout({ children }: { children: ReactNode }) {
+  const { appointments, history, readAt } = usePatientLists();
   return (
     <div className="flex flex-col gap-4 lg:grid lg:grid-cols-3 lg:grid-rows-rest lg:items-start">
       <div className="lg:col-span-2">
         <NextAppointment appointment={nextAppointment(appointments.upcoming)} now={readAt} />
       </div>
       <div className="flex flex-col gap-4 lg:col-start-3 lg:row-span-2 lg:row-start-1">
-        <PatientData
-          patient={patient}
-          toGuardian={guardians.some((guardian) => guardian.messageContact)}
-        />
-        <CoverageCard patientId={patient.id} coverage={coverages[0] ?? null} insurers={insurers} />
-        <GuardiansCard patient={patient} guardians={guardians} />
-        <EditorsCard patientId={patient.id} editors={editors} />
+        {children}
       </div>
       <div className="lg:col-span-2">
         <ActivityCard appointments={appointments} history={history} />
