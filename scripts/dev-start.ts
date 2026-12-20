@@ -11,7 +11,7 @@ import { git } from "./worktree-port.ts";
 // Starts this worktree's dev server (`pnpm dev`) in its own session, so it
 // outlives the shell that started it: an agent's background command is killed
 // at the harness's time limit, and a server started inside it died with it.
-// Output goes to `.wrangler/dev.log`. Returns once the URL answers.
+// Output goes to `.cloudflare/dev.log`. Returns once the URL answers.
 //
 // Usage: pnpm dev:start. Exit 0 when the server answers, this worktree's
 // server already running included; 1 when the port is held from outside this
@@ -21,7 +21,7 @@ import { git } from "./worktree-port.ts";
 const WAIT_MS = 120_000;
 const POLL_MS = 500;
 const KILL_GRACE_MS = 5000;
-const LOG = path.join(".wrangler", "dev.log");
+const LOG = path.join(".cloudflare", "dev.log");
 
 type Outcome = "up" | "exited" | "timeout";
 

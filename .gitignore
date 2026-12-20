@@ -5,6 +5,8 @@ node_modules
 .env.local
 *.local
 dist
+.cloudflare
+# local state from before ADR-0021, in worktrees that still hold it
 .wrangler
 .dev.vars*
 .tanstack

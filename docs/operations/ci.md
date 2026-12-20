@@ -85,7 +85,7 @@ reports rather than fixing it on each.
 4. **`vp install --frozen-lockfile`** after `voidzero-dev/setup-vp`, which installs
    Node from `.nvmrc` and pnpm from `packageManager`.
 5. **`pnpm check:worker-types`**, then **`pnpm check`** (`vp check`): the committed
-   `worker-configuration.d.ts` is current with `wrangler.jsonc` and the installed
+   `worker-configuration.d.ts` is current with `cloudflare.config.ts` and the installed
    workerd, then format, lint and typecheck.
 6. **`pnpm check:labels`**: every label a workflow, script or agent doc names in a
    `--label` flag, a workflow condition or a `priority:`/`wayfinder:` name is in
@@ -118,8 +118,8 @@ reports rather than fixing it on each.
    diff every later step skips and the job still reports.
 2. **`vp install --frozen-lockfile`** after `setup-vp`.
 3. **Install Chromium**: the headless shell of the pinned `@playwright/test`.
-4. **`pnpm test:e2e`**: the production build, the suite's object storage cleared, the
-   Worker served by `wrangler dev` with the dev sign-in (no keys, no database service),
+4. **`pnpm test:e2e`**: the build in the `e2e` mode, the suite's object storage cleared, the
+   Worker served by `vp preview` with the dev sign-in (no keys, no database service),
    then the specs, two workers, no retries.
 5. **On failure, upload `test-results/e2e/`** as the `e2e-traces` artifact: each failed
    spec's trace and screenshots, made-up data only.

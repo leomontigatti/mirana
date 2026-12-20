@@ -5,7 +5,7 @@ have no value and must not be guessed at.
 
 ## Shape
 
-One Cloudflare Worker, `mirana` (`wrangler.jsonc`), at <https://app.rubenssalud.com.ar>,
+One Cloudflare Worker, `mirana` (`cloudflare.config.ts`), at <https://app.rubenssalud.com.ar>,
 a custom domain in the `rubenssalud.com.ar` zone with no `workers.dev` address, on Workers Paid, US$5/month
 ([ADR-0008](../adr/0008-cloudflare-workers-one-object-per-organization.md)). It serves
 the app and holds one SQLite-backed Durable Object per organization (`ORGANIZATION`,
@@ -28,8 +28,10 @@ channel deploys is in underthing's README § The channel.
 Deploys are manual: a person runs them from a checkout of `main`. Pushing to `main`
 deploys nothing.
 
-Agents reach Cloudflare through the repo's Wrangler (`pnpm exec wrangler`) for everything
-`wrangler.jsonc` describes: deploys, secrets, D1 migrations, `wrangler tail`. For zone
+Agents reach Cloudflare through the repo's `cf` (`pnpm exec cf`, pinned in
+`devDependencies`) for everything `cloudflare.config.ts` describes: deploys, secrets, D1
+migrations, rollbacks, `cf observability tail --worker mirana` for logs
+([ADR-0021](../adr/0021-the-worker-builds-with-the-vite-plugin-2-and-deploys-with-cf.md)). For zone
 work outside it, such as DNS or the rate-limiting rule below, they use the `cf` CLI. The
 `cloudflare` MCP server is only for reading. The operator's `infra` repo, README
 § Cloudflare, says which tool does what across projects.
@@ -55,10 +57,12 @@ test data (§ Before real patient data).
 
 One D1 database per environment, `mirana-auth`, holds Better Auth's users,
 accounts, sessions and rate-limit counters (`src/server/auth.ts`). Production's exists,
-and its id is the `database_id` in `wrangler.jsonc`. A new account or environment
-creates its own with `pnpm exec wrangler d1 create mirana-auth` and puts the id it
+and its id is `authDatabaseId` in `cloudflare.config.ts`. A new account or environment
+creates its own with `pnpm exec cf d1 create --name mirana-auth` and puts the id it
 prints there. Apply the migrations (`src/server/auth-migrations/`) before the deploy
-that needs them: `pnpm exec wrangler d1 migrations apply AUTH_DB --remote`.
+that needs them:
+`pnpm exec cf d1 migrations apply <its id> --dir src/server/auth-migrations` (remote unless
+`--local`).
 
 The database was `underthing-auth` until 2026-12-11. D1 cannot rename a database, so
 `mirana-auth` was created, given the migrations, and loaded with the old one's rows,
@@ -77,9 +81,16 @@ limits are both 8 to 72; change them together. A password in a known breach is r
 
 ## Worker secrets
 
-Set with `pnpm exec wrangler secret put <NAME>`, which prompts for the value and
-deploys a new version with it. Never in `wrangler.jsonc`, the repository or a `.env`
-that is committed.
+Set with `pnpm exec cf workers secrets update <NAME> --worker mirana --type secret_text`,
+with the value on standard input, never as `--text` on the command line where the shell's
+history keeps it; it deploys a new version with it. Delete one with
+`pnpm exec cf workers secrets delete <NAME> --worker mirana`. Never in
+`cloudflare.config.ts`, the repository or a `.env` that is committed.
+
+`cloudflare.config.ts` declares `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL` and
+`ORGANIZATION_ENCRYPTION_KEY` for the production build, so a deploy fails while one is
+not set. `SETUP_SECRET` and `ANTHROPIC_API_KEY` are optional and not declared for it: a
+declared secret is required. A secret set on the Worker stays across deploys either way.
 
 | Secret                        | What it does                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
 | ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
@@ -104,13 +115,13 @@ Business app numbers. While the app is in development mode, `Un número nuevo` w
 anyone with a role on the app.
 
 Voice notes are transcribed with Whisper (`@cf/openai/whisper-large-v3-turbo`) on
-Workers AI, through the `AI` binding in `wrangler.jsonc`
+Workers AI, through the `AI` binding in `cloudflare.config.ts`
 (`src/organization/transcription.ts`): no key, billed to the Cloudflare account by
 the minute of audio. Workers AI needs the account's Workers Paid plan.
 
 ## Worker settings
 
-Plain vars, not secrets: `wrangler.jsonc` sets them under `vars`, and a deploy applies them.
+Plain text, not secrets: `cloudflare.config.ts` declares them for the deployed Worker, and a deploy applies them; the dev server and the browser suite read them from the environment.
 
 - `WHATSAPP_ENABLED`: only `"true"` switches WhatsApp on (`src/lib/whatsapp-switch.ts`);
   unset or anything else is off. **v1 deploys it `"false"`** (docs/domain/README.md: v1
@@ -141,7 +152,7 @@ lockout: anyone who knew a receptionist's email could otherwise lock her out.
 - **Cloudflare's rate-limiting rule**, which stops a flood before it reaches the Worker. It
   is set by hand in the dashboard of the zone that serves the app: it is in place in
   `underthing.dev`, and the move to `mirana` sets it again in `rubenssalud.com.ar`. Rules
-  belong to a zone, and none run on `workers.dev`. So `wrangler.jsonc` serves the
+  belong to a zone, and none run on `workers.dev`. So `cloudflare.config.ts` serves the
   Worker on its custom domain only (`workers_dev: false`), or that address would be a way
   around the rule.
 
@@ -175,18 +186,39 @@ rule's blocks.
 
 From a clean checkout of the commit to deploy, with `pnpm install` done:
 
-1. **Sign in to Cloudflare**: `pnpm exec wrangler login`, as the account that owns the
-   Worker.
-2. **Build and deploy**: `pnpm build`, then `pnpm exec wrangler deploy`. The build writes
-   the deploy config wrangler picks up. The first deploy creates the Worker, the
-   `ORGANIZATION` binding and the object class (the migrations in `wrangler.jsonc`),
-   and prints the Worker's URL. It needs underthing's channel deployed, which the
-   `CHANNEL` binding names; the one deploy before the channel exists is the move's (below).
-3. **Set the secrets** (above): `BETTER_AUTH_SECRET` (`openssl rand -base64 32`) and
-   `BETTER_AUTH_URL` (the app's address) on the first deploy, and `SETUP_SECRET` when an
-   organization is to be created. A Worker deployed before `BETTER_AUTH_URL` existed
-   gets it once; it takes effect at once, since Better Auth also reads it on its own.
-4. **Create the organization**, its office and its first admin:
+1. **Sign in to Cloudflare**: `pnpm exec cf auth login`, as the account that owns the
+   Worker. `cf` keeps its own credentials.
+2. **Check before deploying** an existing Worker, in this order, and stop on any mismatch:
+   - `pnpm exec cf durable-objects namespaces list --per-page 1000` shows `Organization` as
+     `mirana`'s only namespace, with `use_sqlite: true`: what `exports` declares, and what
+     keeps its objects. Note its id. This comes first: setting a secret below deploys a
+     new version.
+   - `pnpm exec cf workers secrets list --worker mirana` lists `BETTER_AUTH_SECRET`,
+     `BETTER_AUTH_URL` and `ORGANIZATION_ENCRYPTION_KEY`, which `cloudflare.config.ts`
+     requires. One missing is set with `cf workers secrets update` (above), or the
+     deploy fails.
+   - `pnpm exec cf deploy --dry-run` builds and checks the upload without sending it; it
+     cannot show what Cloudflare does with the objects.
+3. **Build and deploy**: `pnpm exec cf deploy`, which builds in the `production` mode and
+   uploads and deploys the Build Output (`.cloudflare/output`). Afterwards the
+   `Organization` namespace keeps the id noted in step 2. A different id means the objects
+   were not carried over: stop, deploy nothing more, and take it to the owner; a rollback
+   serves old code but does not bring a namespace back. A new Worker's first deploy
+   creates the Worker, the `ORGANIZATION` binding and the object class (`exports` in
+   `cloudflare.config.ts`), and needs the three required secrets with it, since none
+   can be set on a Worker that does not exist yet: put them in a `.env`-style file
+   outside the checkout (`BETTER_AUTH_SECRET` from `openssl rand -base64 32`,
+   `BETTER_AUTH_URL` the app's address, `ORGANIZATION_ENCRYPTION_KEY` from
+   `openssl rand -base64 32`), and deploy with none of the three in the shell, since a
+   value there overrides the file's:
+   `env -u BETTER_AUTH_SECRET -u BETTER_AUTH_URL -u ORGANIZATION_ENCRYPTION_KEY pnpm exec cf deploy --secrets-file <path>`.
+   Delete the file after.
+   A deploy needs underthing's channel deployed, which the `CHANNEL` binding names; the
+   one deploy before the channel existed was the move's (below).
+4. **Set the optional secrets** (above) when needed, with `cf workers secrets update`:
+   `SETUP_SECRET` when an organization is to be created, `ANTHROPIC_API_KEY` for the
+   assistant. `ORGANIZATION_ENCRYPTION_KEY` is never replaced (§ Worker secrets).
+5. **Create the organization**, its office and its first admin:
 
    ```sh
    SETUP_SECRET=<the value set above> pnpm setup:organization --url https://<worker url> \
@@ -199,17 +231,24 @@ From a clean checkout of the commit to deploy, with `pnpm install` done:
    the organization's member table, and must
    replace the starting password at first sign-in. A second run for the same
    organization changes nothing and says so. Then
-   `pnpm exec wrangler secret delete SETUP_SECRET`.
+   `pnpm exec cf workers secrets delete SETUP_SECRET --worker mirana`.
 
-5. **Check it**: sign in at `<BETTER_AUTH_URL>/ingresar` as the admin.
+6. **Check it**: sign in at `<BETTER_AUTH_URL>/ingresar` as the admin.
 
 A later deploy applies the auth database's migrations first, which nothing applies on
 its own (it does nothing when none is new):
-`pnpm exec wrangler d1 migrations apply AUTH_DB --remote`; then step 3 for any secret the Worker lacks, and steps 2 and 5. An
+`pnpm exec cf d1 migrations apply <its id> --dir src/server/auth-migrations`; then steps 2, 3
+and 6. An
 object's schema change ships with its migration, which each object applies on its next
 start; a migration on `main` is never edited.
 
-Rollback: `pnpm exec wrangler rollback` returns to the previous version. An object
+Rollback: `pnpm exec cf workers versions list --worker mirana` lists the versions, then
+`pnpm exec cf workers deployments create --worker mirana --strategy percentage --versions
+'[{"version_id":"<previous>","percentage":100}]'` serves the previous one; the dashboard's
+**Deployments** offers the same. `cf` has no `rollback` command. It refuses a version from
+before a secret changed unless given `--bypass-deployment-checks`: each version carries
+the secrets it was deployed with, so that one brings back the old value. A class created, deleted or renamed in `exports` is not undone by
+a rollback (ADR-0021). An object
 that already ran a newer migration keeps its schema, so a rollback is only safe when
 the migration was additive. Never roll back past the deploy that moved the auth database
 to `mirana-auth` (§ The auth database): the older version binds `underthing-auth`,
@@ -218,7 +257,8 @@ which is deleted.
 ## Moving to the Worker mirana
 
 Done on 2026-12-11, but for two of step 9's checks (§ Status); kept as the record of how,
-and for step 4, which § Before real patient data reuses. The cut-over from the Worker
+and for step 4, which § Before real patient data reuses. Its commands are Wrangler's, as
+run then; today's are in § Deploy and § Worker secrets (ADR-0021). The cut-over from the Worker
 `underthing`, which calls Meta itself, to the Worker `mirana` beside underthing's
 channel (ADR-0019 § Consequences; underthing's README § The channel, whose steps 2, 3,
 5 and 6 are the channel's). The two Workers bind each
@@ -246,7 +286,7 @@ patient data to carry over.
    everyone out), `ORGANIZATION_ENCRYPTION_KEY` (`openssl rand -base64 32`: nothing
    sealed with the old one moves), `ANTHROPIC_API_KEY`, and `SETUP_SECRET` for the next
    step. No Meta name.
-4. **Set up `rubens` again**: § Deploy step 4 with `--url https://app.rubenssalud.com.ar
+4. **Set up `rubens` again**: § Deploy step 5 with `--url https://app.rubenssalud.com.ar
    --id rubens`, the same admin email, and a new starting password. The admin's account
    in `mirana-auth` is adopted, as it belongs to `rubens` and the new object has no
    member yet (`src/organization/staff.ts`); add the other staff again the same way, from
@@ -273,7 +313,7 @@ patient data to carry over.
     namespaces are gone. Its Meta secrets go with it; the D1 database stays.
 
 To remove a deployed copy (a test or measurement deploy):
-`pnpm exec wrangler delete`. Check in Cloudflare's dashboard that the Worker and its
+`pnpm exec cf workers delete <its name>`. Check in Cloudflare's dashboard that the Worker and its
 Durable Object namespace are gone, and delete that copy's D1 database if it had its own.
 
 ## Before real patient data
@@ -296,7 +336,7 @@ data goes with a wipe, which needs the owner's go-ahead:
 Workers Paid allows 30 s of CPU per request by default, configurable up to 5 minutes,
 and includes 10 million requests and 30 million CPU ms a month; beyond that, US$0.30 per
 million requests and US$0.02 per million CPU ms (ADR-0008). Watch a deploy's CPU in the
-Worker's metrics on Cloudflare's dashboard (`observability` is on in `wrangler.jsonc`).
+Worker's metrics on Cloudflare's dashboard (`observability` is on in `cloudflare.config.ts`).
 
 Measured deployed on 2026-11-06, a signed-in page takes about 20–30 ms of CPU (the agenda
 week a median 20–21 ms, a plain page 29 ms, 91 ms at most), and a server-function call
@@ -318,7 +358,7 @@ appointment times, notes and anything else identifying. Concretely:
 
 - do not log request or response bodies on the server path;
 - thrown error messages name the failure, never the record;
-- Workers logs (`observability` in `wrangler.jsonc`) are kept by Cloudflare: treat them
+- Workers logs (`observability` in `cloudflare.config.ts`) are kept by Cloudflare: treat them
   as containing no patient data by construction, not by filtering.
 
 Staff identities (names, emails, password hashes) live in the `mirana-auth` D1

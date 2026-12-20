@@ -12,7 +12,7 @@ import type { Organization } from "#/organization/organization.ts";
  * The Worker's bindings, vars and secrets, for the request side and the
  * organization's object alike: `Cloudflare.Env`, the type of every `env`
  * (`src/worker-env.d.ts`). Written by hand: nothing checks it against
- * `wrangler.jsonc` or the secrets a deploy sets.
+ * `cloudflare.config.ts` or the secrets a deploy sets.
  */
 export interface WorkerEnv {
   ORGANIZATION: DurableObjectNamespace<Organization>;
@@ -72,7 +72,7 @@ export function authMode(env: WorkerEnv, devServer: boolean): AuthMode {
     return "dev";
   }
   throw new Error(
-    "BETTER_AUTH_SECRET is required outside dev: set it with `wrangler secret put BETTER_AUTH_SECRET`",
+    "BETTER_AUTH_SECRET is required outside dev: set it with `cf workers secrets update BETTER_AUTH_SECRET`",
   );
 }
 

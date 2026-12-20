@@ -14,7 +14,7 @@ Scripts that call `scripts/*.ts` run under `tsx`.
   sign-in when no `BETTER_AUTH_SECRET` is set. Strict port: if the port is taken, it fails rather
   than moving.
 - `dev:start`: starts `pnpm dev` detached from the calling shell (its own session), logging to
-  `.wrangler/dev.log`, and returns once the URL answers, this worktree's running server
+  `.cloudflare/dev.log`, and returns once the URL answers, this worktree's running server
   included. Exits 1 when another worktree holds the port or the URL does not answer within
   2 minutes; a server it started is then stopped. What agents launch with ([verification.md](../agents/verification.md#launch)).
 - `dev:url`: prints this checkout's dev URL, `http://localhost:<PORT>`, the port `pnpm dev`
@@ -26,21 +26,22 @@ Scripts that call `scripts/*.ts` run under `tsx`.
 - `routes:generate` ⚠️ rewrites `src/routeTree.gen.ts` from the route files. Generated,
   so only ever regenerate it, never edit it.
 - `types:generate` ⚠️ rewrites `worker-configuration.d.ts`, the Workers runtime types for
-  `wrangler.jsonc`'s compatibility date and flags and the installed workerd (`wrangler types`).
-  It leaves out the `Env` types: `Cloudflare.Env` is hand-written in `src/worker-env.d.ts`.
-  It deletes the file first, because `wrangler types` keeps an existing file's body when its
-  header still matches. Committed and generated, so rerun it after changing the
-  compatibility date or flags or bumping `wrangler`, never edit it.
+  `cloudflare.config.ts`'s compatibility date and flags and the installed workerd
+  (`scripts/worker-types.ts`, over `cf workers types`). It leaves out the `Env` that `cf`
+  infers from the bindings: `Cloudflare.Env` is hand-written in `src/worker-env.d.ts`.
+  Committed and generated, so rerun it after changing the compatibility date or flags or
+  bumping `cf` or `@cloudflare/vite-plugin`, never edit it.
 
 ## Build and checks
 
-- `build`: `vp build`. Produces the Worker and its assets under `dist/`, and the deploy
-  config `wrangler deploy` and `wrangler dev` pick up ([infrastructure.md](./infrastructure.md#deploy)).
+- `build`: `vp build`, in the `production` mode. Writes the Build Output, the Worker, its
+  assets and its configuration, to `.cloudflare/output`, which `cf deploy` uploads
+  ([infrastructure.md](./infrastructure.md#deploy)).
 - `check`: `vp check`: format check, lint and typecheck. This is what CI runs.
-- `check:worker-types`: generates the runtime types again under `node_modules/.cache/` and
-  fails when `worker-configuration.d.ts` differs from them by a byte: stale against
-  `wrangler.jsonc` or the installed workerd, edited by hand, or written by a plain
-  `wrangler types`, which adds `Env` types. `types:generate` fixes it. CI runs it.
+- `check:worker-types`: generates the runtime types again and fails when
+  `worker-configuration.d.ts` differs from them by a byte: stale against
+  `cloudflare.config.ts` or the installed workerd, or edited by hand. `types:generate`
+  fixes it. CI runs it.
 - `check:fix` ⚠️ `vp check --fix`: rewrites files in place to fix what it can.
 - `typecheck`: `vp check --no-fmt --no-lint`. Typecheck only; the pre-commit hook runs it.
 - `lint`: `vp lint`, Oxlint with the type-aware rules configured in `vite.config.ts`.
@@ -123,9 +124,11 @@ Scripts that call `scripts/*.ts` run under `tsx`.
 - `test:unit`, `test:workers` and the two test runs of `check:pre-push` run under
   `scripts/test-lock.sh`, one machine-wide lock, so test runs from several sessions queue
   ([validation.md](../agents/validation.md#before-committing)).
-- `test:e2e` ⚠️ `pnpm build`, then `tests/e2e/prepare.ts`, which deletes the suite's own
-  object storage (`.wrangler/e2e-state`), then `playwright test`: the browser suite against
-  the production Worker, served by `wrangler dev` with the dev sign-in on `PORT` plus 10000.
+- `test:e2e` ⚠️ `vp build --mode e2e`, then `tests/e2e/prepare.ts`, which deletes the suite's
+  own object storage (`.cloudflare/e2e-state`), then `playwright test`: the browser suite
+  against the built Worker, served by `vp preview` with the dev sign-in on `PORT` plus 10000.
+  The `e2e` mode builds the production Worker with the local names declared
+  (`cloudflare.config.ts`), so the suite can turn the dev sign-in on.
   The build seeds the dev organization on its first sign-in page. Arguments go to
   Playwright, so `pnpm test:e2e tests/e2e/<spec>` runs one spec. It never touches the dev
   data. CI runs it in the `e2e` job ([tests/e2e/README.md](../../tests/e2e/README.md)).
@@ -155,7 +158,8 @@ Scripts that call `scripts/*.ts` run under `tsx`.
   under `src/server/auth-migrations`. Offline. Commit what it writes, and never edit a
   migration that is already on `main`.
 - `auth:migrate` applies `src/server/auth-migrations` to the local `AUTH_DB` D1 database
-  in `.wrangler/state/` (`wrangler d1 migrations apply AUTH_DB --local`), for
+  in `.cloudflare/state/` (`scripts/auth-migrate.ts`: `cf d1 migrations apply` with the id
+  `cloudflare.config.ts` gives, `--local`; more arguments go to it), for
   `pnpm dev` with `BETTER_AUTH_SECRET` ([local-development.md](./local-development.md#signing-in-for-real)).
 - `setup:organization` ⚠️ runs `scripts/setup-organization.ts`: creates an organization,
   its office and its first admin, with `--url <worker url> --organization "<name>"
