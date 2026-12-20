@@ -183,6 +183,12 @@ function NoPatients(props: {
         }
       >
         {props.onlyInactive && showInactive("default")}
+        <EmptyStateLink
+          variant={props.onlyInactive ? "outline" : "default"}
+          link={<Link to="/pacientes" search={{ archivados }} />}
+        >
+          Ver todos los pacientes
+        </EmptyStateLink>
       </EmptyState>
     );
   }
