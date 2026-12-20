@@ -392,9 +392,20 @@ describe("the calendar week of a room", () => {
     expect(shown.days[0]!.freeStarts).toHaveLength(4);
   });
 
-  it("gives a practitioner their own appointments and nothing of others'", async () => {
+  it("gives a practitioner another practitioner's active appointment as its time, colour and patient only", async () => {
     const w = await world();
     const juans = await w.book();
+    const juansOverbooking = await w.overbook({
+      patientId: (await w.anotherPatient()).id,
+      start: at("12:30"),
+      receptionNote: "Sobreturno urgente",
+    });
+    await w.setStatus(juansOverbooking.id, "confirmed");
+    const cancelled = await w.book({
+      patientId: (await w.anotherPatient()).id,
+      start: at("13:00"),
+    });
+    await w.setStatus(cancelled.id, "cancelled");
     const lucias = await w.book({
       patientId: (await w.anotherPatient()).id,
       practitionerId: w.lucia.practitionerId,
@@ -403,17 +414,103 @@ describe("the calendar week of a room", () => {
       receptionNote: "Viene en ayunas",
     });
 
-    const week = await w.weekOf(w.lucia.caller);
+    const week = await w.weekOf(w.lucia.caller, { includeCancelledAndNoShow: true });
 
     expect(week.days[0]!.cards).toEqual([
-      expect.objectContaining({ id: lucias.id, practitionerId: w.lucia.practitionerId }),
+      expect.objectContaining({ id: lucias.id, receptionNote: "Viene en ayunas" }),
     ]);
-    const sent = JSON.stringify(week.days);
-    for (const leak of [juans.id, w.maria.id, "María", "Trae estudios"]) {
+    const juanColor = week.practitioners.find((one) => one.id === w.juan.practitionerId)!.color;
+    expect(week.days[0]!.busy).toEqual([
+      {
+        id: juans.id,
+        start: at("12:00"),
+        end: at("12:30"),
+        color: juanColor,
+        patientName: "María Paz",
+      },
+      {
+        id: juansOverbooking.id,
+        start: at("12:30"),
+        end: at("13:00"),
+        color: juanColor,
+        patientName: "Paciente 1 Paz",
+      },
+    ]);
+    const sent = JSON.stringify(week);
+    for (const leak of [cancelled.id, w.juanService.id, "Trae estudios", "Sobreturno urgente"]) {
       expect(sent).not.toContain(leak);
     }
     // A practitioner books only for themselves.
     expect(w.mondayFree(week).every((free) => free.endsWith("Lucía Díaz"))).toBe(true);
+  });
+
+  it("gives reception and admins every appointment in full, and no narrow card", async () => {
+    const w = await world();
+    const juans = await w.book();
+
+    for (const caller of [w.receptionist, adminCaller]) {
+      const week = await w.weekOf(caller);
+      expect(week.days[0]!.cards).toEqual([
+        expect.objectContaining({ id: juans.id, receptionNote: "Trae estudios" }),
+      ]);
+      expect(week.days[0]!.busy).toEqual([]);
+    }
+  });
+
+  it("offers a practitioner only their own medical services to filter by", async () => {
+    const w = await world();
+    await w.book();
+
+    const week = await w.weekOf(w.lucia.caller);
+
+    expect(week.medicalServices.map((service) => service.id)).toEqual([w.luciaService.id]);
+    expect(week.practitioners.map((one) => one.id).sort()).toEqual(
+      [w.juan.practitionerId, w.lucia.practitionerId].sort(),
+    );
+  });
+
+  it("refuses a practitioner every change to another's appointment drawn on their calendar", async () => {
+    const w = await world();
+    const { id } = await w.book();
+    await w.setStatus(id, "confirmed");
+    expect((await w.weekOf(w.lucia.caller)).days[0]!.busy).toEqual([
+      expect.objectContaining({ id }),
+    ]);
+    const before = await w.appointmentOf(id);
+    const { caller } = w.lucia;
+    const forbidden = { ok: false, reason: "forbidden" };
+
+    expect(await w.organization.getAppointment(caller, { appointmentId: id })).toEqual({
+      ok: false,
+      reason: "notFound",
+    });
+    expect(
+      await w.organization.rescheduleAppointment(caller, {
+        appointmentId: id,
+        start: at("12:30"),
+        durationMinutes: 30,
+      }),
+    ).toEqual(forbidden);
+    expect(
+      await w.organization.cancelAppointment(caller, {
+        appointmentId: id,
+        cancelledBy: "patient",
+        reason: "",
+      }),
+    ).toEqual(forbidden);
+    expect(
+      await w.organization.changeAppointmentStatus(caller, {
+        appointmentId: id,
+        status: "attended",
+      }),
+    ).toEqual(forbidden);
+    expect(await w.organization.undoAppointmentStatus(caller, { appointmentId: id })).toEqual(
+      forbidden,
+    );
+    expect(
+      await w.organization.updateAppointment(caller, { appointmentId: id, receptionNote: "Otra" }),
+    ).toEqual(forbidden);
+    expect(await w.appointmentOf(id)).toEqual(before);
   });
 
   it("offers each viewer the status changes and the undo they may make", async () => {

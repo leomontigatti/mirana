@@ -12,6 +12,7 @@ import {
 } from "#/lib/appointments.ts";
 import type { CalendarWeekQuery } from "#/lib/appointments.ts";
 import { occurrencesDuring } from "#/lib/availability.ts";
+import { patientName } from "#/lib/patients.ts";
 import { cellMinutes } from "#/lib/calendar-layout.ts";
 import type { PractitionerColor } from "#/lib/practitioner-colors.ts";
 import { shiftDate } from "#/lib/schedules.ts";
@@ -39,10 +40,25 @@ import {
 // Monday to Sunday in the practice's zone, narrowed to a practitioner or a
 // medical service. Its free cells are those a matching practitioner `acting`
 // books for can be booked from. A practitioner who does not book for everyone
-// gets only their own appointments.
+// gets their own appointments in full and every other practitioner's active
+// one as a `BusyAppointment` (ADR-0022).
 
 /** An appointment drawn in full: the viewer's own, or any for reception and admins. */
 export type CalendarAppointment = DayAppointment;
+
+/**
+ * Another practitioner's active appointment, as a practitioner who does not
+ * book for everyone sees it: the room is taken, by whom and for which patient.
+ * It cannot be opened.
+ */
+export interface BusyAppointment {
+  id: string;
+  start: Date;
+  end: Date;
+  /** Its practitioner's colour. */
+  color: PractitionerColor;
+  patientName: string;
+}
 
 export interface CalendarDay {
   date: string;
@@ -51,6 +67,8 @@ export interface CalendarDay {
   /** A free start per practitioner free from it, on the 30-minute cells. */
   freeStarts: { start: Date; practitionerId: string }[];
   cards: CalendarAppointment[];
+  /** Other practitioners' active appointments, for a viewer who books only for themselves. */
+  busy: BusyAppointment[];
 }
 
 interface CalendarPractitioner {
@@ -65,7 +83,7 @@ export interface CalendarWeek {
   office: { id: string; rooms: { id: string; name: string }[] };
   /** The practitioners with a schedule or an appointment in the room that week. */
   practitioners: CalendarPractitioner[];
-  /** Their active medical services. */
+  /** Their active medical services; only the viewer's own unless they book for everyone. */
   medicalServices: { id: string; name: string; durationMinutes: number; practitionerId: string }[];
   /** The filters as applied: a medical service sets its practitioner. */
   filter: { practitionerId: string | null; medicalServiceId: string | null };
@@ -240,8 +258,15 @@ function findRoom(writer: Writer, roomId: string) {
 
 type FoundRoom = NonNullable<ReturnType<typeof findRoom>>;
 
-/** The practitioners' active medical services, by name. */
-function listServices(writer: Writer, practitionerIds: string[]): CalendarWeek["medicalServices"] {
+/**
+ * The practitioners' active medical services, by name: of those `acting`
+ * books for only, so a practitioner filters by their own.
+ */
+function listServices(
+  writer: Writer,
+  acting: Acting,
+  practitionerIds: string[],
+): CalendarWeek["medicalServices"] {
   if (practitionerIds.length === 0) {
     return [];
   }
@@ -253,8 +278,13 @@ function listServices(writer: Writer, practitionerIds: string[]): CalendarWeek["
       practitionerId: medicalService.practitionerId,
     })
     .from(medicalService)
+    .innerJoin(practitioner, eq(practitioner.id, medicalService.practitionerId))
     .where(
-      and(inList(medicalService.practitionerId, practitionerIds), eq(medicalService.active, true)),
+      and(
+        inList(medicalService.practitionerId, practitionerIds),
+        eq(medicalService.active, true),
+        actsForEveryone(acting) ? undefined : eq(practitioner.memberId, acting.userId),
+      ),
     )
     .orderBy(asc(medicalService.name), asc(medicalService.id))
     .all();
@@ -296,7 +326,8 @@ function findFreeCells(
 
 /**
  * The room's appointments that week `acting` sees, in time order: all of them
- * for whoever books for everyone, else their own.
+ * in full for whoever books for everyone; else their own in full, and every
+ * other practitioner's active one as busy.
  */
 function findCards(
   writer: Writer,
@@ -308,7 +339,7 @@ function findCards(
     medicalServiceId: string | null;
     includeCancelledAndNoShow: boolean;
   },
-): CalendarAppointment[] {
+): Pick<CalendarDay, "cards" | "busy"> {
   const rows = selectDayAppointments(writer)
     .where(
       and(
@@ -326,13 +357,26 @@ function findCards(
     .orderBy(asc(appointment.startsAt), asc(appointment.endsAt), asc(appointment.id))
     .all();
   const now = new Date();
-  return rows.flatMap((booked) => {
+  const cards: CalendarAppointment[] = [];
+  const busy: BusyAppointment[] = [];
+  for (const booked of rows) {
     const own = booked.practitionerUserId === acting.userId;
-    return actsForEveryone(acting) || own
-      ? [toDayAppointment(booked, { roles: acting.roles, own }, now)]
-      : [];
-  });
+    if (actsForEveryone(acting) || own) {
+      cards.push(toDayAppointment(booked, { roles: acting.roles, own }, now));
+    } else if (activeStatuses.includes(booked.status)) {
+      busy.push({
+        id: booked.id,
+        start: new Date(booked.startsAt),
+        end: new Date(booked.endsAt),
+        color: booked.color,
+        patientName: patientName(booked),
+      });
+    }
+  }
+  return { cards, busy };
 }
+
+const activeStatuses: readonly string[] = activeAppointmentStatuses;
 
 /** The week's free starts, cards and schedules, split by local day. */
 function splitByDay(
@@ -340,20 +384,21 @@ function splitByDay(
   parts: {
     schedules: readonly RoomSchedule[];
     freeStarts: CalendarDay["freeStarts"];
-    cards: CalendarAppointment[];
-  },
+  } & Pick<CalendarDay, "cards" | "busy">,
 ): CalendarDay[] {
   return dates.map((date) => {
     const range = toTimeRange({ kind: "days", firstDate: date, lastDate: date }, practiceTimeZone);
     const within = (instant: Date) => range.start <= instant && instant < range.end;
     // A card across midnight is on both days; the layout clips it to each.
+    const meetsDay = (card: TimeRange) => card.start < range.end && card.end > range.start;
     return {
       date,
       schedules: parts.schedules
         .flatMap((row) => occurrencesDuring(row, range))
         .filter((occurrence) => within(occurrence.start)),
       freeStarts: parts.freeStarts.filter((free) => within(free.start)),
-      cards: parts.cards.filter((card) => card.start < range.end && card.end > range.start),
+      cards: parts.cards.filter(meetsDay),
+      busy: parts.busy.filter(meetsDay),
     };
   });
 }
@@ -374,6 +419,7 @@ function buildWeek(writer: Writer, acting: Acting, found: FoundRoom, query: Quer
   });
   const medicalServices = listServices(
     writer,
+    acting,
     practitioners.map((one) => one.id),
   );
   const filter = resolveFilter(
@@ -392,7 +438,7 @@ function buildWeek(writer: Writer, acting: Acting, found: FoundRoom, query: Quer
     room: found,
     durationMinutes: filter.service?.durationMinutes,
   });
-  const cards = findCards(writer, acting, {
+  const { cards, busy } = findCards(writer, acting, {
     roomId: found.id,
     week: window,
     practitionerId: filter.practitionerId,
@@ -418,6 +464,7 @@ function buildWeek(writer: Writer, acting: Acting, found: FoundRoom, query: Quer
       schedules: schedules.filter(viewed),
       freeStarts,
       cards,
+      busy,
     }),
   };
 }

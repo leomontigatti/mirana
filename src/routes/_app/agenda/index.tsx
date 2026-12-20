@@ -333,7 +333,10 @@ function WeekGrid(props: {
 }) {
   const { week } = props;
   const views = visibleWeekHours(
-    week.days.map((day) => ({ date: day.date, ranges: [...day.schedules, ...day.cards] })),
+    week.days.map((day) => ({
+      date: day.date,
+      ranges: [...day.schedules, ...day.cards, ...day.busy],
+    })),
     practiceTimeZone,
   );
   const [firstView] = views;
