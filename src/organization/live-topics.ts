@@ -71,6 +71,8 @@ const topicTables: Record<LiveTopic, readonly SQLiteTable[]> = {
   // A handoff's notification reads the handoff's state, such as a held reply
   // dropped, which changes with no write to its notification.
   notifications: [handoff, notification],
+  // A patient's page: who edits the patient decides whether a member sees them in full.
+  patientPage: [patientEditor],
   inbox: [
     conversation,
     conversationPatient,
@@ -92,7 +94,7 @@ const topicTables: Record<LiveTopic, readonly SQLiteTable[]> = {
 };
 
 // The tables no live query reads: the audit trail, usage records, the
-// directory of coverage, patients' editors lists, the WhatsApp connection and
+// directory of coverage, the WhatsApp connection and
 // template settings, and the assistant's proposals, the log of edits and deletions. A table is in a topic's list or here, and
 // `live-topics.test.ts` fails for a new table in neither.
 export const silentTables: readonly SQLiteTable[] = [
@@ -104,7 +106,6 @@ export const silentTables: readonly SQLiteTable[] = [
   medicalServiceTemplate,
   modelUsage,
   messageChange,
-  patientEditor,
   proposal,
   rejectedWebhookEvent,
   template,

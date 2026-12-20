@@ -1,4 +1,4 @@
-import { useQueryClient } from "@tanstack/react-query";
+import { useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
 import type { ReactNode } from "react";
 
@@ -21,22 +21,14 @@ import { patientSearchQueries } from "#/components/patient-search.ts";
 import { Badge } from "#/components/ui/badge.tsx";
 import { nextAppointment } from "#/lib/appointment-statuses.ts";
 import { patientBadges, patientName } from "#/lib/patients.ts";
-import { getPatientAppointments } from "#/server/appointments.functions.ts";
-import { getCoverages } from "#/server/coverages.functions.ts";
-import { getGuardians } from "#/server/guardians.functions.ts";
-import { getInsurers } from "#/server/insurers.functions.ts";
-import { getPatientEditors } from "#/server/patient-editors.functions.ts";
-import {
-  changePatientActive,
-  getPatientChanges,
-  getPatientDetails,
-  getPatientUpcomingCount,
-} from "#/server/patients.functions.ts";
+import { readOnVisit } from "#/lib/live-updates.ts";
+import { changePatientActive, getPatientUpcomingCount } from "#/server/patients.functions.ts";
 import type { Patient, PatientIdentity } from "#/organization/patients.ts";
 
 import { ActivityCard } from "#/routes/_app/pacientes/-patient-activity.tsx";
 import { IdentityData, PatientData } from "#/routes/_app/pacientes/-patient-data.tsx";
 import { EditorsCard } from "#/routes/_app/pacientes/-patient-editors.tsx";
+import { patientPageQuery } from "#/routes/_app/pacientes/-patient-page-query.ts";
 import {
   NewAppointmentButton,
   NextAppointment,
@@ -49,22 +41,9 @@ import {
 } from "#/routes/_app/pacientes/-patient-whatsapp.tsx";
 
 export const Route = createFileRoute("/_app/pacientes/$patientId")({
-  loader: async ({ params, context }) => {
-    const data = { patientId: params.patientId };
-    const [details, coverages, guardians, editors, history, appointments, insurers] =
-      await Promise.all([
-        getPatientDetails({ data }),
-        getCoverages({ data }),
-        getGuardians({ data }),
-        getPatientEditors({ data }),
-        context.viewer.roles.includes("admin") ? getPatientChanges({ data }) : null,
-        getPatientAppointments({ data }),
-        getInsurers({ data: { includeInactive: false } }),
-      ]);
-    // When it was read, which says how far the next appointment is.
-    const readAt = new Date();
-    return { details, coverages, guardians, editors, history, appointments, insurers, readAt };
-  },
+  // Read on each visit too, as a save or another member's change may have come since.
+  loader: ({ params, context }) =>
+    readOnVisit(context.queryClient, patientPageQuery(context.viewer, params.patientId)),
   head: ({ loaderData }) => ({
     meta: [
       {
@@ -78,8 +57,15 @@ export const Route = createFileRoute("/_app/pacientes/$patientId")({
   component: PatientScreen,
 });
 
+/** What the page shows of the patient, as last read. */
+function usePatientPage() {
+  const { viewer } = Route.useRouteContext();
+  const { patientId } = Route.useParams();
+  return useSuspenseQuery(patientPageQuery(viewer, patientId)).data;
+}
+
 function PatientScreen() {
-  const { details } = Route.useLoaderData();
+  const { details } = usePatientPage();
   if (!details.ok) {
     return <RefusalMessage message={patientRefusalMessages[details.reason]} />;
   }
@@ -93,7 +79,7 @@ function PatientScreen() {
 }
 
 type PatientDetails = Extract<
-  Awaited<ReturnType<typeof getPatientDetails>>,
+  ReturnType<typeof usePatientPage>["details"],
   { ok: true; inFull: true }
 >;
 
@@ -157,15 +143,15 @@ function PatientPage({ patient, conversationId, optOutPendingSince }: PatientDet
 
 const noAppointments = { upcoming: [], past: [] };
 
-/** The patient's editors as the loader read them, a refused read as none. */
+/** The patient's editors as last read, a refused read as none. */
 function usePatientEditors() {
-  const { editors } = Route.useLoaderData();
+  const { editors } = usePatientPage();
   return editors.ok ? editors.editors : [];
 }
 
-/** What the loader read of the patient, a refused read as none. */
+/** What was last read of the patient, a refused read as none. */
 function usePatientLists() {
-  const { coverages, guardians, insurers, appointments, history, readAt } = Route.useLoaderData();
+  const { coverages, guardians, insurers, appointments, history, readAt } = usePatientPage();
   return {
     readAt,
     coverages: coverages.ok ? coverages.coverages : [],
@@ -292,6 +278,6 @@ function PatientBadges({ patient }: { patient: Patient }) {
 }
 
 function Crumbs() {
-  const { details } = Route.useLoaderData();
+  const { details } = usePatientPage();
   return <PageCrumbs items={[{ label: details.ok ? patientName(details.patient) : "Paciente" }]} />;
 }

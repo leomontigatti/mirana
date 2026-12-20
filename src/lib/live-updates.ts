@@ -6,7 +6,13 @@ import * as z from "zod";
 // drop. A signal names a topic and never data.
 
 /** What changed, as the object names it: each topic's queries read their data again. */
-export const liveTopics = ["calendar", "inbox", "notifications", "toReschedule"] as const;
+export const liveTopics = [
+  "calendar",
+  "inbox",
+  "notifications",
+  "patientPage",
+  "toReschedule",
+] as const;
 
 export type LiveTopic = (typeof liveTopics)[number];
 

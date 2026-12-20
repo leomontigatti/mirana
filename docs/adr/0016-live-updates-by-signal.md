@@ -70,6 +70,14 @@ upgrade whose `Origin` is not the app's own is refused, since the browser sends 
 member's cookies with another site's socket too. The upgrade passes on no renewed session
 cookie, which a socket's response cannot carry; the next server function call renews it.
 
+## Amended 2026-12-20: the patient's page
+
+A fifth topic, `patientPage`, signals on a write to `patient_editor`, and the patient's page reads
+through a live query on it (`src/routes/_app/pacientes/-patient-page-query.ts`). Who edits a
+patient decides whether a member sees them in full (ADR-0022), so an editor an admin removes
+sees the page drop to the patient's identity without reloading it. The signal names no patient:
+every open patient page reads again, which an editors list's rare changes keep cheap.
+
 ## Considered options
 
 - **TanStack DB** (collections and live queries over the calendar). The spike found about twenty times
