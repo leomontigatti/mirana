@@ -37,6 +37,7 @@ export const medicalServiceInputSchema = medicalServiceFields.extend({
 export const medicalServiceUpdateSchema = medicalServiceFields.extend({
   medicalServiceId: z.uuid(),
   templateIds: templateIdsSchema.optional(),
+  rescheduleCutoffHours: rescheduleCutoffHoursSchema.optional(),
   whatsappBooking: z.boolean().optional(),
 });
 

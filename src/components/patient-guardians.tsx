@@ -252,6 +252,7 @@ function GuardianDialog(props: {
   dialog: FormDialogControl;
 }) {
   const { guardian, dialog } = props;
+  const whatsappOn = useWhatsappOn();
   const action = useAction();
   const form = useGuardianForm({ patientId: props.patientId, guardian, action, dialog });
   const removal = useRemoval({
@@ -274,7 +275,11 @@ function GuardianDialog(props: {
       form={form}
       action={action}
       title={guardian ? "Editar responsable" : "Agregar responsable"}
-      description="Quien está a cargo del paciente y puede recibir sus mensajes."
+      description={
+        whatsappOn
+          ? "Quien está a cargo del paciente y puede recibir sus mensajes."
+          : "Quien está a cargo del paciente."
+      }
       submitLabel={guardian ? "Guardar" : "Agregar responsable"}
       wide
       question={removal.question}

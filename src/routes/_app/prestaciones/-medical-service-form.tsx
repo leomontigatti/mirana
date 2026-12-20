@@ -72,7 +72,12 @@ export function MedicalServiceForm(props: {
         page.showProblems(fieldProblems(fields.error.issues, messageIn(fieldMessages)));
         return;
       }
-      const { templateIds, whatsappBooking: _booking, ...rest } = fields.data;
+      const {
+        templateIds,
+        rescheduleCutoffHours: _cutoff,
+        whatsappBooking: _booking,
+        ...rest
+      } = fields.data;
       if (whatsappOn && tooManyReminders(templates, templateIds)) {
         page.showProblems([{ field: "templateIds", message: tooManyRemindersText }]);
         return;
@@ -115,28 +120,30 @@ export function MedicalServiceForm(props: {
           )}
         </form.AppField>
       )}
-      <form.AppField name="rescheduleCutoffHours">
-        {(field) => (
-          <field.SelectField
-            label="Reprogramar hasta"
-            hint="Hasta cuándo el paciente puede mover su turno con el asistente."
-            size="quarter"
-            startsRow
-            required
-            options={cutoffChoices(cutoffHours)}
-          />
-        )}
-      </form.AppField>
       {whatsappOn && (
-        <form.AppField name="whatsappBooking">
-          {(field) => (
-            <field.CheckboxField
-              label="Los pacientes la pueden pedir por WhatsApp"
-              size="half"
-              startsRow
-            />
-          )}
-        </form.AppField>
+        <>
+          <form.AppField name="rescheduleCutoffHours">
+            {(field) => (
+              <field.SelectField
+                label="Reprogramar hasta"
+                hint="Hasta cuándo el paciente puede mover su turno con el asistente."
+                size="quarter"
+                startsRow
+                required
+                options={cutoffChoices(cutoffHours)}
+              />
+            )}
+          </form.AppField>
+          <form.AppField name="whatsappBooking">
+            {(field) => (
+              <field.CheckboxField
+                label="Los pacientes la pueden pedir por WhatsApp"
+                size="half"
+                startsRow
+              />
+            )}
+          </form.AppField>
+        </>
       )}
     </ActionFormPage>
   );

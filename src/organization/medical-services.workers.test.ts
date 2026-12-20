@@ -464,19 +464,22 @@ describe("the templates a medical service sends", () => {
     ]);
   });
 
-  it("keeps its templates and WhatsApp booking on an edit that leaves them out, as the form does with WhatsApp off", async () => {
+  it("keeps its templates, WhatsApp booking and rescheduling cutoff on an edit that leaves them out, as the form does with WhatsApp off", async () => {
     const { organization, firstVisit, created, servicesOf } = await world();
     const ids = await drafts(servicesOf);
     const service = await created(
       adminCaller,
-      firstVisit({ templateIds: [ids["Seguimiento"]!], whatsappBooking: false }),
+      firstVisit({
+        templateIds: [ids["Seguimiento"]!],
+        whatsappBooking: false,
+        rescheduleCutoffHours: 12,
+      }),
     );
 
     expectOk(
       await organization.updateMedicalService(adminCaller, {
         name: "Primera vez",
         durationMinutes: 40,
-        rescheduleCutoffHours: 12,
         medicalServiceId: service.id,
       }),
     );
@@ -491,8 +494,8 @@ describe("the templates a medical service sends", () => {
     ]);
     const [, update] = await auditEntriesFor(organization, service.id);
     expect({ before: update?.before, after: update?.after }).toEqual({
-      before: { name: "Primera consulta", rescheduleCutoffHours: 24 },
-      after: { name: "Primera vez", rescheduleCutoffHours: 12 },
+      before: { name: "Primera consulta" },
+      after: { name: "Primera vez" },
     });
   });
 
