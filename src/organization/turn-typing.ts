@@ -6,6 +6,7 @@ import { reach } from "#/organization/sending.ts";
 import { typingRenewalWait } from "#/organization/typing-pause.ts";
 import type { WhatsappCloud } from "#/organization/whatsapp-cloud.ts";
 import { whatsappMessage } from "#/organization/whatsapp-schema.ts";
+import { whatsappOn } from "#/organization/whatsapp-switch.ts";
 
 // When the patient sees the assistant typing (docs/domain/assistant.md §
 // Pace): from when their message queues a turn, renewed while the turn runs,
@@ -82,7 +83,8 @@ function showTyping(database: Database, cloud: WhatsappCloud, conversationId: st
 
 /**
  * Shows typing in each conversation in `queued` whose turn the patient's
- * messages just queued. Waits for Meta at most `queueTypingWaitMs`: Meta's
+ * messages just queued, unless the deployment has WhatsApp off and so runs no
+ * turn. Waits for Meta at most `queueTypingWaitMs`: Meta's
  * delivery is answered after it, and a slow typing goes on without holding it.
  */
 export async function showTypingOnQueue(
@@ -91,7 +93,7 @@ export async function showTypingOnQueue(
   queued: readonly string[],
 ) {
   const { whatsapp, assistant } = services;
-  if (assistant.missingSetting()) {
+  if (!whatsappOn() || assistant.missingSetting()) {
     return;
   }
   const shown = Promise.all(

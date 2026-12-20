@@ -195,12 +195,16 @@ import {
   listToReschedule,
 } from "#/organization/to-reschedule.ts";
 import { listConversations, readConversation } from "#/organization/inbox.ts";
+import { whatsappOn } from "#/organization/whatsapp-switch.ts";
 import {
   countUnreadNotifications,
   listNotifications,
   markNotificationRead,
   markNotificationUnread,
 } from "#/organization/notifications.ts";
+
+/** The notification feed of a deployment with WhatsApp off. */
+const noNotifications = { ok: true as const, notifications: [] };
 
 /**
  * One organization's data, in its own SQLite-backed Durable Object (ADR-0008):
@@ -599,14 +603,19 @@ export class Organization extends OrganizationWhatsapp {
     return this.as(caller, bookers, (acting) => countToReschedule(this.database, acting));
   }
 
-  // Each member reads and marks only their own notifications.
+  // Each member reads and marks only their own notifications. Every one tells
+  // of WhatsApp or the assistant, so with WhatsApp off the feed is empty.
 
   listNotifications(caller: Caller) {
-    return this.as(caller, "any", (acting) => listNotifications(this.database, acting));
+    return this.as(caller, "any", (acting) =>
+      whatsappOn() ? listNotifications(this.database, acting) : noNotifications,
+    );
   }
 
   countUnreadNotifications(caller: Caller) {
-    return this.as(caller, "any", (acting) => countUnreadNotifications(this.database, acting));
+    return this.as(caller, "any", (acting) =>
+      whatsappOn() ? countUnreadNotifications(this.database, acting) : { ok: true as const, count: 0 },
+    );
   }
 
   markNotificationRead(caller: Caller, input: NotificationReference) {
@@ -639,10 +648,10 @@ export class Organization extends OrganizationWhatsapp {
   // messages' words, is the area's to decide (`src/organization/inbox.ts`).
 
   listConversations(caller: Caller, input: ConversationListOptions) {
-    return this.as(caller, staffRoles, (acting) => listConversations(this.database, acting, input));
+    return this.asOnWhatsapp(caller, staffRoles, (acting) => listConversations(this.database, acting, input));
   }
 
   readConversation(caller: Caller, input: ConversationReference) {
-    return this.as(caller, staffRoles, (acting) => readConversation(this.database, acting, input));
+    return this.asOnWhatsapp(caller, staffRoles, (acting) => readConversation(this.database, acting, input));
   }
 }

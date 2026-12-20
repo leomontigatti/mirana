@@ -2,6 +2,7 @@ import { DurableObject } from "cloudflare:workers";
 
 import { errorClass, log } from "#/lib/log.ts";
 import { whatsappSwitchedOn } from "#/lib/whatsapp-switch.ts";
+import { whatsappOn } from "#/organization/whatsapp-switch.ts";
 import { fakeModel, fakesModel } from "#/dev/fake-model.ts";
 import { accountsFor } from "#/organization/accounts.ts";
 import { assistantTurnsJob } from "#/organization/assistant.ts";
@@ -51,10 +52,11 @@ const jobs: readonly Job[] = [
 ];
 
 /**
- * The jobs that send what waits for a patient: none runs while the deployment
- * has WhatsApp off, so a message queued before it was switched off stays queued.
+ * The jobs that send to a patient: none runs while the deployment has WhatsApp
+ * off, so a message queued before it was switched off stays queued, and no
+ * assistant answers a number Meta still delivers to.
  */
-const toPatients: readonly Job[] = [outboxJob, lateRepliesJob];
+const toPatients: readonly Job[] = [outboxJob, lateRepliesJob, assistantTurnsJob];
 
 /** The jobs of a deployment with WhatsApp on or off. */
 function jobsWith(whatsappOn: boolean) {
@@ -144,6 +146,18 @@ export abstract class OrganizationRuntime extends DurableObject {
   ): Promise<Awaited<T> | { ok: false; reason: Refusal }> {
     const authorized = authorize(this.database, caller, requirement);
     return authorized.ok ? this.armingOnWrite(() => work(authorized.acting)) : authorized;
+  }
+
+  /**
+   * `as`, for a method that shows a patient's WhatsApp or writes to them:
+   * refused as `forbidden` while the deployment has WhatsApp off.
+   */
+  protected async asOnWhatsapp<T>(
+    caller: Caller,
+    requirement: Requirement,
+    work: (acting: Acting) => T,
+  ): Promise<Awaited<T> | { ok: false; reason: Refusal }> {
+    return whatsappOn() ? this.as(caller, requirement, work) : { ok: false, reason: "forbidden" };
   }
 
   /**
