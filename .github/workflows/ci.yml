@@ -222,11 +222,13 @@ jobs:
         run: pnpm exec playwright install --only-shell chromium
       - name: test:e2e
         if: steps.diff.outputs.docs_only != 'true'
-        # A made-up auth secret in the runner's environment: the suite's servers
-        # clear it (playwright.config.ts), so the dev sign-in still serves. If one
-        # ever inherits it, the `setup` project's sign-in fails.
+        # Made-up auth values in the runner's environment: the suite's servers clear
+        # them (playwright.config.ts). If the dev server inherits the secret, the
+        # `setup` sign-ins fail; if either server inherits the address, its
+        # sign-ins are refused as coming from another origin.
         env:
           BETTER_AUTH_SECRET: e2e-shell-secret-the-suite-must-not-see
+          BETTER_AUTH_URL: https://e2e-shell.invalid
         run: pnpm test:e2e
       # Traces and screenshots of the failed specs: `npx playwright show-trace
       # <trace.zip>` replays one. Made-up data only (tests/e2e/world.test-support.ts).

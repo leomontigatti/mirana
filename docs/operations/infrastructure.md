@@ -173,14 +173,15 @@ From a clean checkout of the commit to deploy, with `pnpm install` done:
 
 1. **Sign in to Cloudflare**: `pnpm exec cf auth login`, as the account that owns the
    Worker. `cf` keeps its own credentials.
-2. **Check before deploying** an existing Worker, and stop on any mismatch:
+2. **Check before deploying** an existing Worker, in this order, and stop on any mismatch:
+   - `pnpm exec cf durable-objects namespaces list --per-page 1000` shows `Organization` as
+     `mirana`'s only namespace, with `use_sqlite: true`: what `exports` declares, and what
+     keeps its objects. Note its id. This comes first: setting a secret below deploys a
+     new version.
    - `pnpm exec cf workers secrets list --worker mirana` lists `BETTER_AUTH_SECRET`,
      `BETTER_AUTH_URL` and `ORGANIZATION_ENCRYPTION_KEY`, which `cloudflare.config.ts`
-     requires. One missing is set first with `cf workers secrets update` (above), or the
+     requires. One missing is set with `cf workers secrets update` (above), or the
      deploy fails.
-   - `pnpm exec cf durable-objects namespaces list` shows `Organization` as `mirana`'s only
-     namespace, with `use_sqlite: true`: what `exports` declares, and what keeps its
-     objects. Note its id.
    - `pnpm exec cf deploy --dry-run` builds and checks the upload without sending it; it
      cannot show what Cloudflare does with the objects.
 3. **Build and deploy**: `pnpm exec cf deploy`, which builds in the `production` mode and

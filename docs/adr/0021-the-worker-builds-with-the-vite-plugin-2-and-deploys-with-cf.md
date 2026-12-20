@@ -106,10 +106,11 @@ The migration PR built the move. What remains is its deploy, which needs Leo's g
    sends nothing, so it cannot show what Cloudflare does with the objects. What keeps
    them is Cloudflare's rule for the first deploy that switches from `migrations` to
    `exports`: every live class declared with the storage it has, which `Organization`
-   (SQLite) is. So, stopping on any mismatch: `cf durable-objects namespaces list` shows
-   `Organization` as `mirana`'s only namespace, with `use_sqlite: true` (note its id), and
-   `cf workers secrets list --worker mirana` shows the three required secrets; one
-   missing is set before the deploy, which would fail without it.
+   (SQLite) is. So, stopping on any mismatch: first `cf durable-objects namespaces list`
+   (one page holding them all) shows `Organization` as `mirana`'s only namespace, with
+   `use_sqlite: true` (note its id); only then `cf workers secrets list --worker mirana`
+   shows the three required secrets, one missing being set before the deploy, which
+   would fail without it (setting one deploys a version, so it waits for the check).
 2. After merging, from `main`: record the live version's id (the last one Wrangler
    deployed), run `pnpm exec cf deploy`, check that the `Organization` namespace kept its
    id, then sign in at `/ingresar` and open `Conversaciones`. A different id means the
