@@ -274,11 +274,11 @@ describe("removing an editor", () => {
 });
 
 describe("an editor who stops counting", () => {
-  /** Lucía registers Juan, so edits him. */
+  /** `lucia` registers `juan`, so edits him. */
   async function luciaEditsJuan() {
     const { organization, lucia, marta } = await room();
     const { patient } = expectOk(await organization.registerPatient(lucia, juan));
-    /** Whether Lucía sees Juan in full, and whether she may add Marta as his editor. */
+    /** Whether `lucia` sees `juan` in full, and whether she may add `marta` as his editor. */
     const luciaActs = async () => ({
       opened: await organization.getPatient(lucia, { patientId: patient.id }),
       added: await organization.addPatientEditor(lucia, {
