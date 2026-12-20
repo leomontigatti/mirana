@@ -594,41 +594,52 @@ describe("the duplicate check", () => {
     }
   });
 
-  it("warns about a patient with the same phone, and registers a sibling once confirmed", async () => {
+  it("warns their editor and an admin about a patient with the same phone, and registers a sibling once confirmed", async () => {
     const { organization, practitioner: editor } = await registry();
     const first = await register(organization, editor);
 
-    const warned = await organization.registerPatient(editor, sibling);
+    for (const caller of [editor, adminCaller]) {
+      const editorId = caller === adminCaller ? editor.userId : undefined;
+      // In full: an identity carries no phone.
+      expect(await organization.registerPatient(caller, { ...sibling, editorId })).toEqual({
+        ok: false,
+        reason: "possibleDuplicates",
+        candidates: [
+          {
+            patient: expect.objectContaining({ id: first.id, phone: "+5493515551234" }),
+            matches: ["phone"],
+          },
+        ],
+      });
+    }
     const confirmed = await organization.registerPatient(editor, {
       ...sibling,
       confirmDuplicates: true,
     });
 
-    // In full to their editor: an identity carries no phone.
-    expect(warned).toEqual({
-      ok: false,
-      reason: "possibleDuplicates",
-      candidates: [
-        {
-          patient: expect.objectContaining({ id: first.id, phone: "+5493515551234" }),
-          matches: ["phone"],
-        },
-      ],
-    });
     expect(confirmed).toMatchObject({ ok: true, patient: { firstName: "Lucía" } });
     expect(await listAll(organization)).toHaveLength(2);
   });
 
-  it("warns about the same name, however it is written, and the same birth date", async () => {
+  it("warns their editor and an admin about the same name, however it is written, and the same birth date", async () => {
     const { organization, practitioner: editor } = await registry();
     const first = await register(organization, editor, { ...juan, birthDate: "1990-04-12" });
 
-    const sameName = await organization.registerPatient(editor, {
-      firstName: " juan ",
-      lastName: "PEREZ",
-      phone: { country: "AR", number: "1144449876" },
-      birthDate: "1990-04-12",
-    });
+    for (const caller of [editor, adminCaller]) {
+      const sameName = await organization.registerPatient(caller, {
+        firstName: " juan ",
+        lastName: "PEREZ",
+        phone: { country: "AR", number: "1144449876" },
+        birthDate: "1990-04-12",
+        editorId: caller === adminCaller ? editor.userId : undefined,
+      });
+
+      expect(sameName).toMatchObject({
+        ok: false,
+        reason: "possibleDuplicates",
+        candidates: [{ patient: { id: first.id }, matches: ["nameAndBirthDate"] }],
+      });
+    }
     const otherBirthDate = await organization.registerPatient(editor, {
       firstName: "Juan",
       lastName: "Pérez",
@@ -636,11 +647,6 @@ describe("the duplicate check", () => {
       birthDate: "1991-04-12",
     });
 
-    expect(sameName).toMatchObject({
-      ok: false,
-      reason: "possibleDuplicates",
-      candidates: [{ patient: { id: first.id }, matches: ["nameAndBirthDate"] }],
-    });
     expect(otherBirthDate).toMatchObject({ ok: true });
   });
 
