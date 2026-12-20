@@ -4,12 +4,12 @@ import { fakeChannel, fakesChannel } from "#/dev/fake-channel.ts";
 import type { WorkerEnv } from "#/server/caller.ts";
 
 // underthing's channel (ADR-0019), which the object calls for everything that
-// touches Meta: the Worker's `CHANNEL` service binding (`wrangler.jsonc`), or
+// touches Meta: the Worker's `CHANNEL` service binding (`cloudflare.config.ts`), or
 // the fake one the browser suite and the dev server run with.
 
 const unbound = () =>
   Promise.reject(
-    new Error("The Worker has no CHANNEL binding to underthing's channel (wrangler.jsonc)"),
+    new Error("The Worker has no CHANNEL binding to underthing's channel (cloudflare.config.ts)"),
   );
 
 /** A channel every call to which fails, as an unreachable one does: what a Worker without the binding has. */

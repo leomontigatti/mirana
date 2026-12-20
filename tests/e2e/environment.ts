@@ -24,7 +24,7 @@ export const e2e = {
   port,
   origin: `http://localhost:${port}`,
   /** Where the served build keeps its Durable Objects' storage, wiped by `prepare.ts`. */
-  stateDirectory: ".wrangler/e2e-state",
+  stateDirectory: ".cloudflare/e2e-state",
   /**
    * The same build served with Better Auth (`real-sign-in.spec.ts`), on its own
    * port and storage, its D1 database included. Its secrets are made up for
@@ -33,7 +33,7 @@ export const e2e = {
   real: {
     port: realPort,
     origin: `http://localhost:${realPort}`,
-    stateDirectory: ".wrangler/e2e-real-state",
+    stateDirectory: ".cloudflare/e2e-real-state",
     authSecret: "e2e-better-auth-secret-made-up-for-the-suite",
     setupSecret: "e2e-setup-secret",
   },

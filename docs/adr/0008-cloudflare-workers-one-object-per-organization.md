@@ -134,4 +134,4 @@ keys is the one with no Better Auth secret. The organization's data stays in its
 D1 holds only the users, sessions and rate-limit counters sign-in needs before it knows
 the organization.
 
-Governs: `wrangler.jsonc`, `src/organization/organization.ts`, `src/organization/organization-runtime.ts`, `src/organization/jobs.ts`, `src/organization/encryption.ts`, `src/lib/search-text.ts`
+Governs: `cloudflare.config.ts`, `src/organization/organization.ts`, `src/organization/organization-runtime.ts`, `src/organization/jobs.ts`, `src/organization/encryption.ts`, `src/lib/search-text.ts`

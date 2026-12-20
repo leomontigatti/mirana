@@ -40,8 +40,8 @@ export async function deliverWhatsappEvents(
 
 /**
  * What underthing's WhatsApp channel calls, through its service binding to
- * this Worker: the contract names it, and the channel's `wrangler.jsonc`
- * binds that name. `src/server.ts` exports it.
+ * this Worker: the contract names it, and the channel's Worker
+ * configuration binds that name. `src/server.ts` exports it.
  */
 export class ChannelProduct extends WorkerEntrypoint<WorkerEnv> implements ProductEntrypoint {
   deliverWhatsappEvents(delivery: Delivery) {

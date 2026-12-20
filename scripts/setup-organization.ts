@@ -34,7 +34,9 @@ if (!url || !organization || !office || !address || !name || !email || !password
 
 const secret = process.env.SETUP_SECRET;
 if (!secret) {
-  console.error("SETUP_SECRET is required: the value set with `wrangler secret put SETUP_SECRET`");
+  console.error(
+    "SETUP_SECRET is required: the value set with `cf workers secrets update SETUP_SECRET`",
+  );
   process.exit(1);
 }
 

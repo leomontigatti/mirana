@@ -47,7 +47,8 @@ of it was built, is gone the same way.
 - [ADR-0021: The Worker builds with the Vite plugin 2 and deploys with `cf`](./0021-the-worker-builds-with-the-vite-plugin-2-and-deploys-with-cf.md) -
   `cloudflare.config.ts` is the one Worker configuration, for the build and the tests; the
   repo's `cf` deploys, sets secrets, applies D1 migrations and rolls back; Wrangler and
-  `wrangler.jsonc` go. Not built yet (#589).
+  `wrangler.jsonc` go. Secrets are declared by mode, so a production build cannot carry
+  the dev sign-in.
 - [ADR-0003: Scheduling integrity and clinical records](./0003-scheduling-and-clinical-records.md) -
   exclusion constraints and schedules against double booking; audited clinical
   records. Amended by ADR-0022: a record is read by the patient's editors and the admins.

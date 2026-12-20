@@ -5,7 +5,7 @@ node_modules
 .env.local
 *.local
 dist
-.wrangler
+.cloudflare
 .dev.vars*
 .tanstack
 .vite-hooks/_

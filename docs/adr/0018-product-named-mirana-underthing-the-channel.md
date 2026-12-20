@@ -60,7 +60,7 @@ stays.
 
 - Until the move, the deployed Worker, its D1 database and its address keep the old
   names: Worker `underthing`, database `underthing-auth`, <https://app.underthing.dev>,
-  which is also Meta's webhook callback today. `wrangler.jsonc` names what is deployed.
+  which is also Meta's webhook callback today. `cloudflare.config.ts` names what is deployed.
   mirana's own address will be `app.rubenssalud.com.ar`; renaming a Worker means
   deploying a new one, with its secrets set and the test organization created again.
 - The ADRs before ADR-0011 say "Rubens" for this product, as they were written; read it
