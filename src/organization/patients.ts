@@ -1,4 +1,4 @@
-import { and, asc, count, desc, eq, like, max, ne, or } from "drizzle-orm";
+import { and, asc, count, desc, eq, like, max, ne, not, or } from "drizzle-orm";
 import * as z from "zod";
 
 import { seesPatientInFull } from "#/lib/access.ts";
@@ -33,6 +33,7 @@ import type { Acting } from "#/organization/members.ts";
 import {
   editorIdsByPatient,
   firstEditorOf,
+  hasActiveEditor,
   insertEditor,
   seesInFull,
 } from "#/organization/patient-editors.ts";
@@ -256,6 +257,8 @@ function checkDuplicates(
 
 const listOptionsSchema = z.object({
   includeInactive: z.boolean(),
+  /** Only the patients with no editor who counts: an admin's list, to give each one. */
+  withoutActiveEditor: z.boolean().default(false),
   page: z.number().int().positive().default(1),
 });
 
@@ -281,18 +284,24 @@ function selectListedPatients(database: Database) {
 
 /**
  * One page of the registry, each patient as `acting` sees them; a page past
- * the end answers with the last one.
+ * the end answers with the last one. Only an admin asks for the patients with
+ * no active editor.
  */
 export function listPatients(
   database: Database,
   acting: Acting,
   options: PatientListOptions,
-): Result<PatientPage> {
+): Result<PatientPage> | typeof forbidden {
   const parsed = listOptionsSchema.safeParse(options);
   if (!parsed.success) {
     return invalidInput;
   }
-  const shown = parsed.data.includeInactive ? undefined : eq(patient.active, true);
+  const { includeInactive, withoutActiveEditor } = parsed.data;
+  if (withoutActiveEditor && !acting.roles.includes("admin")) {
+    return forbidden;
+  }
+  const editorless = withoutActiveEditor ? not(hasActiveEditor(database)) : undefined;
+  const shown = and(includeInactive ? undefined : eq(patient.active, true), editorless);
   const { total } = database.select({ total: count() }).from(patient).where(shown).get() ?? {
     total: 0,
   };
@@ -304,9 +313,10 @@ export function listPatients(
     .offset((page - 1) * patientPageSize)
     .all();
   const onlyInactive =
-    !parsed.data.includeInactive &&
+    !includeInactive &&
     total === 0 &&
-    database.select({ id: patient.id }).from(patient).limit(1).get() !== undefined;
+    database.select({ id: patient.id }).from(patient).where(editorless).limit(1).get() !==
+      undefined;
   const editors = editorIdsByPatient(
     database,
     rows.map((row) => row.id),

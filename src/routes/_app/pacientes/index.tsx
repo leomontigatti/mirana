@@ -1,4 +1,4 @@
-import { UsersIcon } from "lucide-react";
+import { UserRoundXIcon, UsersIcon } from "lucide-react";
 import { Link, createFileRoute } from "@tanstack/react-router";
 import { useState } from "react";
 import * as z from "zod";
@@ -7,6 +7,7 @@ import { DataTable, RowName, useServerDataTable } from "#/components/data-table.
 import type { DataTableColumn } from "#/components/data-table.tsx";
 import { EmptyState, EmptyStateLink } from "#/components/empty-state.tsx";
 import { includesArchivedPick, archivedFilter } from "#/components/filter-groups.ts";
+import type { FilterGroup } from "#/components/filter-groups.ts";
 import { ArchivedBadge, ErrorAlert, RefusalMessage } from "#/components/admin-form.tsx";
 import { CreateButton } from "#/components/form-page.tsx";
 import { PageHeader } from "#/components/page-header.tsx";
@@ -28,10 +29,13 @@ export const Route = createFileRoute("/_app/pacientes/")({
   // the browser's history, and patient data must not.
   validateSearch: z.object({
     archivados: z.boolean().optional().catch(undefined),
+    // An admin's: the patients with no active editor, to give each one.
+    sinEditor: z.boolean().optional().catch(undefined),
     pagina: z.number().int().positive().optional().catch(undefined),
   }),
   loaderDeps: ({ search }) => ({
     includeInactive: search.archivados ?? false,
+    withoutActiveEditor: search.sinEditor ?? false,
     page: search.pagina,
   }),
   loader: ({ deps }) => getPatients({ data: deps }),
@@ -55,7 +59,8 @@ function shownPatients(listed: PatientPage, { searching, found }: PatientSearch)
 }
 
 function Registry({ listed }: { listed: PatientPage }) {
-  const { archivados } = Route.useSearch();
+  const { archivados, sinEditor } = Route.useSearch();
+  const { viewer } = Route.useRouteContext();
   const navigate = Route.useNavigate();
   const [query, setQuery] = useState("");
   const search = usePatientSearch(query, archivados === true);
@@ -71,8 +76,17 @@ function Registry({ listed }: { listed: PatientPage }) {
     onPageChange: (pagina: number) =>
       void navigate({ search: (previous) => ({ ...previous, pagina }) }),
   };
-  const changeStatus = (value: string | null) =>
-    void navigate({ search: { archivados: includesArchivedPick(value) } });
+  const changeFilter = (id: string, value: string | null) =>
+    void navigate({
+      search: (previous) => ({
+        archivados: id === "archivados" ? includesArchivedPick(value) : previous.archivados,
+        sinEditor: id === "editores" ? withoutEditorPick(value) : previous.sinEditor,
+      }),
+    });
+  const filterGroups = [
+    archivedFilter(archivados, { group: "Archivados", included: "Incluidos" }),
+    ...(viewer.roles.includes("admin") ? [editorFilter(sinEditor)] : []),
+  ];
 
   return (
     <div className="flex flex-col gap-6">
@@ -94,9 +108,9 @@ function Registry({ listed }: { listed: PatientPage }) {
             loading: search.waiting,
           }}
           filters={{
-            groups: [archivedFilter(archivados, { group: "Archivados", included: "Incluidos" })],
-            onPick: (_id, value) => changeStatus(value),
-            onRemove: () => changeStatus(null),
+            groups: filterGroups,
+            onPick: changeFilter,
+            onRemove: (id) => changeFilter(id, null),
           }}
           pager={search.searching ? undefined : pager}
           noRecords={!search.searching && listed.total === 0}
@@ -104,6 +118,7 @@ function Registry({ listed }: { listed: PatientPage }) {
             <NoPatients
               search={search}
               archivados={archivados}
+              withoutEditor={sinEditor === true}
               onlyInactive={listed.onlyInactive}
             />
           }
@@ -114,7 +129,25 @@ function Registry({ listed }: { listed: PatientPage }) {
   );
 }
 
-function NoPatients(props: { search: PatientSearch; archivados?: boolean; onlyInactive: boolean }) {
+/** `Editores`, an admin's filter: applied, the list shows only the patients with no active editor. */
+function editorFilter(withoutEditor: boolean | undefined): FilterGroup {
+  return {
+    id: "editores",
+    label: "Editores",
+    icon: UserRoundXIcon,
+    value: withoutEditor ? "ninguno" : null,
+    options: [{ value: "ninguno", label: "Sin editor activo" }],
+  };
+}
+
+const withoutEditorPick = (value: string | null) => (value === "ninguno" ? true : undefined);
+
+function NoPatients(props: {
+  search: PatientSearch;
+  archivados?: boolean;
+  withoutEditor: boolean;
+  onlyInactive: boolean;
+}) {
   const { search, archivados } = props;
   const problem = patientSearchProblem(search);
   if (problem) {
@@ -125,11 +158,31 @@ function NoPatients(props: { search: PatientSearch; archivados?: boolean; onlyIn
     !archivados && (
       <EmptyStateLink
         variant={variant}
-        link={<Link to="/pacientes" search={{ archivados: true }} />}
+        link={
+          <Link
+            to="/pacientes"
+            search={{ archivados: true, sinEditor: props.withoutEditor || undefined }}
+          />
+        }
       >
         Ver archivados
       </EmptyStateLink>
     );
+  if (!search.searching && props.withoutEditor) {
+    return (
+      <EmptyState
+        icon={UsersIcon}
+        title="Ningún paciente sin editor activo"
+        description={
+          props.onlyInactive
+            ? "Los pacientes sin editor activo están archivados."
+            : "Cada paciente tiene al menos un editor activo."
+        }
+      >
+        {props.onlyInactive && showInactive("default")}
+      </EmptyState>
+    );
+  }
   if (!search.searching) {
     return (
       <EmptyState

@@ -1,4 +1,4 @@
-import { and, asc, eq } from "drizzle-orm";
+import { and, asc, eq, exists, sql } from "drizzle-orm";
 import * as z from "zod";
 
 import { seesPatientInFull } from "#/lib/access.ts";
@@ -76,6 +76,26 @@ export function editorIdsByPatient(writer: Writer, patientIds: readonly string[]
     editors.set(patientId, [...(editors.get(patientId) ?? []), memberId]);
   }
   return editors;
+}
+
+/**
+ * Whether the joined `patient` row has an editor who counts: an active member
+ * holding the practitioner role, the rule `holdsPractitionerRole` reads.
+ */
+export function hasActiveEditor(database: Database) {
+  return exists(
+    database
+      .select({ one: patientEditor.memberId })
+      .from(patientEditor)
+      .innerJoin(member, eq(member.userId, patientEditor.memberId))
+      .where(
+        and(
+          eq(patientEditor.patientId, patient.id),
+          eq(member.active, true),
+          sql`exists (select 1 from json_each(${member.roles}) where value = 'practitioner')`,
+        ),
+      ),
+  );
 }
 
 function isActivePractitioner(writer: Writer, userId: string): boolean {
