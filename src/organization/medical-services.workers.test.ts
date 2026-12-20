@@ -518,4 +518,23 @@ describe("the templates a medical service sends", () => {
       after: { templateIds: JSON.stringify([ids["Seguimiento"]]) },
     });
   });
+
+  it("audits a change to its rescheduling cutoff, with the old and new value", async () => {
+    const { organization, firstVisit, created } = await world();
+    const service = await created();
+
+    expectOk(
+      await organization.updateMedicalService(adminCaller, {
+        ...firstVisit(),
+        rescheduleCutoffHours: 12,
+        medicalServiceId: service.id,
+      }),
+    );
+
+    const [, update] = await auditEntriesFor(organization, service.id);
+    expect({ before: update?.before, after: update?.after }).toEqual({
+      before: { rescheduleCutoffHours: 24 },
+      after: { rescheduleCutoffHours: 12 },
+    });
+  });
 });
