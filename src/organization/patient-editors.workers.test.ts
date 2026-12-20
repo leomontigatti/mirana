@@ -28,6 +28,8 @@ const editorBackfill = z
   .split("--> statement-breakpoint")
   .filter((statement) => /^\s*INSERT/i.test(statement));
 
+type Caller = { userId: string };
+
 /** A fresh organization with two practitioners and a receptionist. */
 async function room() {
   const { organization } = await setUpTestOrganization();
@@ -188,23 +190,6 @@ describe("adding an editor", () => {
     expect(await auditEntriesFor(organization, patient.id)).toHaveLength(entries);
   });
 
-  it("refuses an editor who lost the practitioner role, who stays on the list without counting", async () => {
-    const { organization, lucia, marta } = await room();
-    const { patient } = expectOk(await organization.registerPatient(lucia, juan));
-    await inStorage(organization, (database) =>
-      database.run(
-        sql`update member set roles = '["receptionist"]' where user_id = ${lucia.userId}`,
-      ),
-    );
-
-    expect(
-      await organization.addPatientEditor(lucia, { patientId: patient.id, editorId: marta.userId }),
-    ).toEqual({ ok: false, reason: "forbidden" });
-    expect(await editorsOf(organization, patient.id)).toEqual([
-      { name: "Lucía Díaz", active: false },
-    ]);
-  });
-
   it("refuses to add a member who is not an active practitioner", async () => {
     const { organization, lucia, receptionist } = await room();
     const { patient } = expectOk(await organization.registerPatient(lucia, juan));
@@ -285,6 +270,134 @@ describe("removing an editor", () => {
         editorId: marta.userId,
       }),
     ).toEqual({ ok: false, reason: "notFound" });
+  });
+});
+
+describe("an editor who stops counting", () => {
+  /** Lucía registers Juan, so edits him. */
+  async function luciaEditsJuan() {
+    const { organization, lucia, marta } = await room();
+    const { patient } = expectOk(await organization.registerPatient(lucia, juan));
+    /** Whether Lucía sees Juan in full, and whether she may add Marta as his editor. */
+    const luciaActs = async () => ({
+      opened: await organization.getPatient(lucia, { patientId: patient.id }),
+      added: await organization.addPatientEditor(lucia, {
+        patientId: patient.id,
+        editorId: marta.userId,
+      }),
+    });
+    return { organization, lucia, patient, luciaActs };
+  }
+
+  it("is refused once deactivated, staying on the list, and counts again once reactivated", async () => {
+    const { organization, lucia, patient, luciaActs } = await luciaEditsJuan();
+    await organization.setMemberActive(adminCaller, { memberId: lucia.userId, active: false });
+
+    expect(await luciaActs()).toEqual({
+      opened: { ok: false, reason: "unauthenticated" },
+      added: { ok: false, reason: "unauthenticated" },
+    });
+    expect(await editorsOf(organization, patient.id)).toEqual([
+      { name: "Lucía Díaz", active: false },
+    ]);
+
+    await organization.setMemberActive(adminCaller, { memberId: lucia.userId, active: true });
+
+    expect(await luciaActs()).toMatchObject({
+      opened: { ok: true, inFull: true },
+      added: { ok: true },
+    });
+  });
+
+  it("sees the patient by name and document only once the practitioner role is removed, and in full once it is given back", async () => {
+    const { organization, lucia, patient, luciaActs } = await luciaEditsJuan();
+    expectOk(
+      await organization.updateMember(adminCaller, {
+        memberId: lucia.userId,
+        roles: ["receptionist"],
+      }),
+    );
+
+    expect(await luciaActs()).toMatchObject({
+      opened: { ok: true, inFull: false },
+      added: { ok: false, reason: "forbidden" },
+    });
+    expect(await editorsOf(organization, patient.id)).toEqual([
+      { name: "Lucía Díaz", active: false },
+    ]);
+
+    expectOk(
+      await organization.updateMember(adminCaller, {
+        memberId: lucia.userId,
+        roles: ["practitioner"],
+      }),
+    );
+
+    expect(await luciaActs()).toMatchObject({
+      opened: { ok: true, inFull: true },
+      added: { ok: true },
+    });
+  });
+});
+
+describe("the patients with no active editor", () => {
+  async function withoutActiveEditor(organization: OrganizationStub, caller: Caller) {
+    return organization.listPatients(caller, { includeInactive: false, withoutActiveEditor: true });
+  }
+
+  it("lists exactly those whose editors are all deactivated or lost the role, and those with none", async () => {
+    const { organization, lucia, marta, receptionist } = await room();
+    const ana = (await addStaff(organization, "Ana Gómez")).caller;
+    const register = async (caller: Caller, lastName: string) =>
+      expectOk(
+        await organization.registerPatient(caller, { ...juan, lastName, confirmDuplicates: true }),
+      ).patient;
+    await register(lucia, "Activo");
+    const deactivated = await register(marta, "Desactivado");
+    const lostRole = await register(ana, "Sinrol");
+    const none = await register(receptionist, "Ninguno");
+    const shared = await register(marta, "Compartido");
+    expectOk(
+      await organization.addPatientEditor(marta, { patientId: shared.id, editorId: lucia.userId }),
+    );
+    await organization.setMemberActive(adminCaller, { memberId: marta.userId, active: false });
+    expectOk(
+      await organization.updateMember(adminCaller, {
+        memberId: ana.userId,
+        roles: ["receptionist"],
+      }),
+    );
+
+    const listed = expectOk(await withoutActiveEditor(organization, adminCaller));
+
+    expect(listed.patients.map(({ id }) => id)).toEqual([deactivated.id, none.id, lostRole.id]);
+    expect(listed.total).toBe(3);
+  });
+
+  it("says it is empty only because of inactive patients when an inactive one has no active editor", async () => {
+    const { organization, lucia, receptionist } = await room();
+    expectOk(await organization.registerPatient(lucia, juan));
+    const listed = async () =>
+      expectOk(await withoutActiveEditor(organization, adminCaller)).onlyInactive;
+
+    expect(await listed()).toBe(false);
+
+    const { patient } = expectOk(
+      await organization.registerPatient(receptionist, { ...juan, confirmDuplicates: true }),
+    );
+    expectOk(await organization.setPatientActive(adminCaller, { id: patient.id, active: false }));
+
+    expect(await listed()).toBe(true);
+  });
+
+  it("is refused to a practitioner", async () => {
+    const { organization, lucia } = await room();
+    await organization.registerPatient(lucia, juan);
+
+    expect(await withoutActiveEditor(organization, lucia)).toEqual({
+      ok: false,
+      reason: "forbidden",
+    });
   });
 });
 
