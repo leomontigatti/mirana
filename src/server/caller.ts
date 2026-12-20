@@ -45,6 +45,8 @@ export interface WorkerEnv {
   ANTHROPIC_API_KEY?: string;
   /** Workers AI, which transcribes voice notes (`src/organization/transcription.ts`). */
   AI?: Ai;
+  /** `"true"` switches WhatsApp on for the deployment; off otherwise (`src/lib/whatsapp-switch.ts`). */
+  WHATSAPP_ENABLED?: string;
   /** `"true"` answers the channel's calls inside the Worker, for the browser suite and the dev server (`src/dev/fake-channel.ts`). */
   WHATSAPP_FAKE_CHANNEL?: string;
   /** `"true"` fakes the assistant's model inside the Worker, for a browser check (`src/dev/fake-model.ts`). */

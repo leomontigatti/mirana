@@ -9,7 +9,11 @@ import { activeAppointmentStatuses } from "#/lib/appointments.ts";
 import { practitionerColorClasses } from "#/lib/practitioner-colors.ts";
 import { weekdayLabels, weekdayOf } from "#/lib/schedules.ts";
 import type { TimeRange } from "#/lib/time-ranges.ts";
-import type { CalendarAppointment, CalendarDay } from "#/organization/calendar-week.ts";
+import type {
+  BusyAppointment,
+  CalendarAppointment,
+  CalendarDay,
+} from "#/organization/calendar-week.ts";
 
 import { StatusIcon } from "#/routes/_app/agenda/-status.tsx";
 import { formatLocalDate, formatTime, practiceTimeZone } from "#/lib/dates.ts";
@@ -96,7 +100,8 @@ export function DayColumn(props: {
 }) {
   const { day, view } = props;
   const byId = new Map(day.cards.map((card) => [card.id, card]));
-  const placed = layoutDay(view, day.freeStarts, day.cards);
+  const busyById = new Map(day.busy.map((card) => [card.id, card]));
+  const placed = layoutDay(view, day.freeStarts, [...day.cards, ...day.busy]);
   const dateLabel = `${weekdayLabels.get(weekdayOf(day.date))} ${formatLocalDate(day.date)}`;
 
   return (
@@ -128,16 +133,18 @@ export function DayColumn(props: {
         ))}
         {placed.cards.flatMap((block) => {
           const appointment = byId.get(block.id);
-          return appointment
-            ? [
-                <AppointmentCard
-                  key={block.id}
-                  block={block}
-                  appointment={appointment}
-                  onOpen={props.onOpen}
-                />,
-              ]
-            : [];
+          if (appointment) {
+            return [
+              <AppointmentCard
+                key={block.id}
+                block={block}
+                appointment={appointment}
+                onOpen={props.onOpen}
+              />,
+            ];
+          }
+          const busy = busyById.get(block.id);
+          return busy ? [<BusyCard key={block.id} block={block} appointment={busy} />] : [];
         })}
       </div>
     </div>
@@ -158,11 +165,54 @@ function AppointmentCard(props: {
 }) {
   const { block, appointment: card } = props;
   return (
+    <CardFrame
+      block={block}
+      color={card.color}
+      className={cn(
+        card.overbooking && "border-dashed",
+        !activeStatuses.includes(card.status) && "opacity-50",
+      )}
+      title={card.receptionNote ?? undefined}
+    >
+      <div className="flex min-w-0 flex-1 flex-col items-start px-1.5 py-0.5">
+        <CardHeading appointment={card} onOpen={props.onOpen} />
+        <span className="text-muted-foreground max-w-full truncate">
+          {card.medicalServiceName} · {card.practitionerName}
+        </span>
+      </div>
+    </CardFrame>
+  );
+}
+
+/**
+ * Another practitioner's appointment, read-only: its practitioner's colour,
+ * the time and the patient, and nothing to open.
+ */
+function BusyCard(props: { block: PlacedBlock; appointment: BusyAppointment }) {
+  const { block, appointment: card } = props;
+  return (
+    <CardFrame block={block} color={card.color} className="text-muted-foreground">
+      <span className="truncate px-1.5 py-0.5">
+        {formatTime(card.start, practiceTimeZone)} {card.patientName}
+      </span>
+    </CardFrame>
+  );
+}
+
+/** A card's box in its lane, with its practitioner's colour down the left. */
+function CardFrame(props: {
+  block: PlacedBlock;
+  color: CalendarAppointment["color"];
+  className?: string;
+  title?: string;
+  children: ReactNode;
+}) {
+  const { block } = props;
+  return (
     <div
       className={cn(
         "bg-background absolute top-(--top) left-(--left) flex h-(--height) w-(--width) overflow-hidden rounded-md border text-xs",
-        card.overbooking && "border-dashed",
-        !activeStatuses.includes(card.status) && "opacity-50",
+        props.className,
       )}
       style={{
         "--top": px(block.top),
@@ -170,15 +220,10 @@ function AppointmentCard(props: {
         "--left": laneLeft(block),
         "--width": laneWidth(block),
       }}
-      title={card.receptionNote ?? undefined}
+      title={props.title}
     >
-      <div className={cn("w-1 shrink-0", practitionerColorClasses[card.color])} />
-      <div className="flex min-w-0 flex-1 flex-col items-start px-1.5 py-0.5">
-        <CardHeading appointment={card} onOpen={props.onOpen} />
-        <span className="text-muted-foreground max-w-full truncate">
-          {card.medicalServiceName} · {card.practitionerName}
-        </span>
-      </div>
+      <div className={cn("w-1 shrink-0", practitionerColorClasses[props.color])} />
+      {props.children}
     </div>
   );
 }
