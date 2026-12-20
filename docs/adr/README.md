@@ -60,7 +60,8 @@ of it was built, is gone the same way.
   a patient belongs to the organization and keeps a list of the practitioners who see and
   change them, the one who registered them first; editors add, only admins remove; every
   practitioner sees each patient's name and document and the whole calendar, changing only
-  their own appointments; admins see everything. Amends ADR-0003 and ADR-0013. Not built yet.
+  their own appointments; admins see everything. Amends ADR-0003 and ADR-0013. Built
+  except the clinical record's part, which waits for clinical notes.
 - [ADR-0006: Patients talk to an assistant on the organization's WhatsApp number](./0006-patient-assistant-on-whatsapp.md) -
   the model interprets and Rubens decides through proposals; TanStack AI. Its channel
   (WAHA on the organization's own number) and pg-boss worker are superseded by ADR-0010.
