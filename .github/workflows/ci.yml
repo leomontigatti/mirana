@@ -224,8 +224,8 @@ jobs:
         if: steps.diff.outputs.docs_only != 'true'
         # Made-up auth values in the runner's environment: the suite's servers clear
         # them (playwright.config.ts). If the dev server inherits the secret, the
-        # `setup` sign-ins fail; if either server inherits the address, its
-        # sign-ins are refused as coming from another origin.
+        # `setup` sign-ins fail; if the real-sign-in server inherits the address,
+        # its spec's sign-in is refused as coming from another origin.
         env:
           BETTER_AUTH_SECRET: e2e-shell-secret-the-suite-must-not-see
           BETTER_AUTH_URL: https://e2e-shell.invalid

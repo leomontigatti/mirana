@@ -106,7 +106,7 @@ The migration PR built the move. What remains is its deploy, which needs Leo's g
    sends nothing, so it cannot show what Cloudflare does with the objects. What keeps
    them is Cloudflare's rule for the first deploy that switches from `migrations` to
    `exports`: every live class declared with the storage it has, which `Organization`
-   (SQLite) is. So, stopping on any mismatch: first `cf durable-objects namespaces list`
+   (SQLite) is. So, stopping on any mismatch: first `cf durable-objects namespaces list --per-page 1000`
    (one page holding them all) shows `Organization` as `mirana`'s only namespace, with
    `use_sqlite: true` (note its id); only then `cf workers secrets list --worker mirana`
    shows the three required secrets, one missing being set before the deploy, which
