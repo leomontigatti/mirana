@@ -15,7 +15,7 @@ import { seesPatientInFull } from "#/lib/access.ts";
 import { inList } from "#/organization/database.ts";
 import type { Database } from "#/organization/database.ts";
 import type { Acting } from "#/organization/members.ts";
-import { editorIdsByPatient } from "#/organization/patient-editors.ts";
+import { editorIdsByPatient, editorlessFilter } from "#/organization/patient-editors.ts";
 import { identityOf, patientColumns, toPatient } from "#/organization/patients.ts";
 import type { ListedPatient, PatientIdentity } from "#/organization/patients.ts";
 import { coverage, insurer, patient } from "#/organization/schema.ts";
@@ -30,6 +30,8 @@ const searchLimit = 20;
 const searchOptionsSchema = z.object({
   query: z.string().max(200),
   includeInactive: z.boolean(),
+  /** Only the patients with no editor who counts, as the admin's list filters them. */
+  withoutActiveEditor: z.boolean().default(false),
 });
 
 export type SearchOptions = z.input<typeof searchOptionsSchema>;
@@ -78,7 +80,8 @@ const byName = new Intl.Collator("es", { sensitivity: "base" });
  * names, in any order and with or without accents, a near miss included;
  * digits in their document or phone too. A patient `acting` does not see in
  * full is found by name or document only, since a phone match would give away
- * whose number it is, and comes back as their identity. Best matches first,
+ * whose number it is, and comes back as their identity. An admin may search
+ * only the patients with no active editor. Best matches first,
  * the first 20 of them, with `more` when others match too.
  */
 export function searchPatients(
@@ -87,10 +90,14 @@ export function searchPatients(
   options: SearchOptions,
 ):
   | { ok: true; patients: (ListedPatient | PatientIdentity)[]; more: boolean }
-  | { ok: false; reason: "invalidInput" } {
+  | { ok: false; reason: "invalidInput" | "forbidden" } {
   const parsed = searchOptionsSchema.safeParse(options);
   if (!parsed.success) {
     return { ok: false, reason: "invalidInput" };
+  }
+  const editorless = editorlessFilter(database, acting, parsed.data.withoutActiveEditor);
+  if (editorless === null) {
+    return { ok: false, reason: "forbidden" };
   }
   const terms = searchTerms(parsed.data.query);
   const { words, digits, phones } = terms;
@@ -119,6 +126,7 @@ export function searchPatients(
     .where(
       and(
         parsed.data.includeInactive ? undefined : eq(patient.active, true),
+        editorless,
         or(couldMatch, digitsCouldMatch),
       ),
     )

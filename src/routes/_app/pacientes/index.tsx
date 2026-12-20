@@ -63,7 +63,10 @@ function Registry({ listed }: { listed: PatientPage }) {
   const { viewer } = Route.useRouteContext();
   const navigate = Route.useNavigate();
   const [query, setQuery] = useState("");
-  const search = usePatientSearch(query, archivados === true);
+  const search = usePatientSearch(query, {
+    includeInactive: archivados === true,
+    withoutActiveEditor: sinEditor === true,
+  });
   const table = useServerDataTable({
     rows: shownPatients(listed, search),
     columns,

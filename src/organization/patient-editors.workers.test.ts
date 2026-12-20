@@ -374,6 +374,24 @@ describe("the patients with no active editor", () => {
     expect(listed.total).toBe(3);
   });
 
+  it("is what a search finds within, for an admin who filters on it", async () => {
+    const { organization, lucia, receptionist } = await room();
+    expectOk(await organization.registerPatient(lucia, juan));
+    const { patient: editorless } = expectOk(
+      await organization.registerPatient(receptionist, { ...juan, confirmDuplicates: true }),
+    );
+
+    const found = expectOk(
+      await organization.searchPatients(adminCaller, {
+        query: juan.lastName,
+        includeInactive: false,
+        withoutActiveEditor: true,
+      }),
+    );
+
+    expect(found.patients.map(({ id }) => id)).toEqual([editorless.id]);
+  });
+
   it("says it is empty only because of inactive patients when an inactive one has no active editor", async () => {
     const { organization, lucia, receptionist } = await room();
     expectOk(await organization.registerPatient(lucia, juan));
@@ -390,7 +408,7 @@ describe("the patients with no active editor", () => {
     expect(await listed()).toBe(true);
   });
 
-  it("is refused to a practitioner", async () => {
+  it("is refused to a practitioner, as a list and as a search", async () => {
     const { organization, lucia } = await room();
     await organization.registerPatient(lucia, juan);
 
@@ -398,6 +416,13 @@ describe("the patients with no active editor", () => {
       ok: false,
       reason: "forbidden",
     });
+    expect(
+      await organization.searchPatients(lucia, {
+        query: juan.lastName,
+        includeInactive: false,
+        withoutActiveEditor: true,
+      }),
+    ).toEqual({ ok: false, reason: "forbidden" });
   });
 });
 

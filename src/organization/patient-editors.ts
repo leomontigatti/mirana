@@ -1,4 +1,5 @@
-import { and, asc, eq, exists, sql } from "drizzle-orm";
+import { and, asc, eq, exists, not, sql } from "drizzle-orm";
+import type { SQL } from "drizzle-orm";
 import * as z from "zod";
 
 import { seesPatientInFull } from "#/lib/access.ts";
@@ -82,7 +83,7 @@ export function editorIdsByPatient(writer: Writer, patientIds: readonly string[]
  * Whether the joined `patient` row has an editor who counts: an active member
  * holding the practitioner role, the rule `holdsPractitionerRole` reads.
  */
-export function hasActiveEditor(database: Database) {
+function hasActiveEditor(database: Database) {
   return exists(
     database
       .select({ one: patientEditor.memberId })
@@ -96,6 +97,22 @@ export function hasActiveEditor(database: Database) {
         ),
       ),
   );
+}
+
+/**
+ * The condition of the filter on the patients with no active editor, which only
+ * an admin asks for (to give each one): `null` when `acting` may not, nothing
+ * when `wanted` is off.
+ */
+export function editorlessFilter(
+  database: Database,
+  acting: Acting,
+  wanted: boolean,
+): SQL | undefined | null {
+  if (!wanted) {
+    return undefined;
+  }
+  return acting.roles.includes("admin") ? not(hasActiveEditor(database)) : null;
 }
 
 function isActivePractitioner(writer: Writer, userId: string): boolean {

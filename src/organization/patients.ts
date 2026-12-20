@@ -1,4 +1,4 @@
-import { and, asc, count, desc, eq, like, max, ne, not, or } from "drizzle-orm";
+import { and, asc, count, desc, eq, like, max, ne, or } from "drizzle-orm";
 import * as z from "zod";
 
 import { seesPatientInFull } from "#/lib/access.ts";
@@ -33,7 +33,7 @@ import type { Acting } from "#/organization/members.ts";
 import {
   editorIdsByPatient,
   firstEditorOf,
-  hasActiveEditor,
+  editorlessFilter,
   insertEditor,
   seesInFull,
 } from "#/organization/patient-editors.ts";
@@ -297,10 +297,10 @@ export function listPatients(
     return invalidInput;
   }
   const { includeInactive, withoutActiveEditor } = parsed.data;
-  if (withoutActiveEditor && !acting.roles.includes("admin")) {
+  const editorless = editorlessFilter(database, acting, withoutActiveEditor);
+  if (editorless === null) {
     return forbidden;
   }
-  const editorless = withoutActiveEditor ? not(hasActiveEditor(database)) : undefined;
   const shown = and(includeInactive ? undefined : eq(patient.active, true), editorless);
   const { total } = database.select({ total: count() }).from(patient).where(shown).get() ?? {
     total: 0,

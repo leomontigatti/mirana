@@ -9,14 +9,25 @@ export const patientSearchQueries = ["patients", "search"] as const;
 
 export function patientSearchKey(
   viewer: { organizationId: string; userId: string },
-  search: { query: string; includeInactive: boolean },
+  search: PatientSearchRequest,
 ) {
   return [...patientSearchQueries, viewer.organizationId, viewer.userId, search] as const;
 }
 
-/** What the search asks the server for the text typing settled on. */
-export function patientSearchRequest(asked: string, includeInactive: boolean) {
-  return { query: asked.trim(), includeInactive };
+/** The list's filters a search keeps: the archived patients, and an admin's patients with no active editor. */
+export interface PatientSearchFilters {
+  includeInactive: boolean;
+  withoutActiveEditor: boolean;
+}
+
+type PatientSearchRequest = PatientSearchFilters & { query: string };
+
+/** What the search asks the server for the text typing settled on, within the list's filters. */
+export function patientSearchRequest(
+  asked: string,
+  filters: PatientSearchFilters,
+): PatientSearchRequest {
+  return { query: asked.trim(), ...filters };
 }
 
 export interface PatientSearchState<Found> {
