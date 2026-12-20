@@ -1,5 +1,5 @@
 import { execFileSync } from "node:child_process";
-import { readFileSync, writeFileSync } from "node:fs";
+import { readFileSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import process from "node:process";
 import { fileURLToPath } from "node:url";
@@ -25,6 +25,9 @@ export function runtimeTypesOf(generated: string): string {
 }
 
 function generate(root: string): string {
+  // From scratch: a file left by the Vite plugin or an earlier run, with a matching
+  // header, could otherwise be kept as it is.
+  rmSync(path.join(root, GENERATED), { force: true });
   execFileSync(path.join(root, "node_modules/.bin/cf"), ["workers", "types"], {
     cwd: root,
     stdio: ["ignore", "ignore", "inherit"],

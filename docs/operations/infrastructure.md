@@ -173,17 +173,28 @@ From a clean checkout of the commit to deploy, with `pnpm install` done:
 
 1. **Sign in to Cloudflare**: `pnpm exec cf auth login`, as the account that owns the
    Worker. `cf` keeps its own credentials.
-2. **Build and deploy**: `pnpm exec cf deploy`, which builds in the `production` mode and
-   uploads and deploys the Build Output (`.cloudflare/output`). `--dry-run` first shows what
-   it would change and needs no sign-in. The first deploy creates the Worker, the
-   `ORGANIZATION` binding and the object class (`exports` in `cloudflare.config.ts`),
-   and prints the Worker's URL. It needs underthing's channel deployed, which the
-   `CHANNEL` binding names; the one deploy before the channel exists is the move's (below).
-3. **Set the secrets** (above): `BETTER_AUTH_SECRET` (`openssl rand -base64 32`) and
-   `BETTER_AUTH_URL` (the app's address) on the first deploy, and `SETUP_SECRET` when an
-   organization is to be created. A Worker deployed before `BETTER_AUTH_URL` existed
-   gets it once; it takes effect at once, since Better Auth also reads it on its own.
-4. **Create the organization**, its office and its first admin:
+2. **Check before deploying** an existing Worker:
+   `pnpm exec cf workers secrets list --worker mirana` lists `BETTER_AUTH_SECRET`,
+   `BETTER_AUTH_URL` and `ORGANIZATION_ENCRYPTION_KEY`, which `cloudflare.config.ts`
+   requires, and `pnpm exec cf durable-objects namespaces list` shows `mirana`'s
+   `Organization` namespace: note its id. `pnpm exec cf deploy --dry-run` builds and
+   checks the upload without sending it; it cannot show what Cloudflare does with the
+   objects.
+3. **Build and deploy**: `pnpm exec cf deploy`, which builds in the `production` mode and
+   uploads and deploys the Build Output (`.cloudflare/output`). Afterwards the
+   `Organization` namespace keeps the id noted in step 2. A new Worker's first deploy
+   creates the Worker, the `ORGANIZATION` binding and the object class (`exports` in
+   `cloudflare.config.ts`), and needs the three required secrets with it, since none
+   can be set on a Worker that does not exist yet: put them in a `.env`-style file
+   outside the checkout (`BETTER_AUTH_SECRET` from `openssl rand -base64 32`,
+   `BETTER_AUTH_URL` the app's address, `ORGANIZATION_ENCRYPTION_KEY` from
+   `openssl rand -base64 32`), pass it as `--secrets-file <path>`, and delete it after.
+   A deploy needs underthing's channel deployed, which the `CHANNEL` binding names; the
+   one deploy before the channel existed was the move's (below).
+4. **Set the other secrets** (above) when needed, with `cf workers secrets update`:
+   `SETUP_SECRET` when an organization is to be created, `ANTHROPIC_API_KEY` for the
+   assistant, and a required one being replaced.
+5. **Create the organization**, its office and its first admin:
 
    ```sh
    SETUP_SECRET=<the value set above> pnpm setup:organization --url https://<worker url> \
@@ -198,11 +209,12 @@ From a clean checkout of the commit to deploy, with `pnpm install` done:
    organization changes nothing and says so. Then
    `pnpm exec cf workers secrets delete SETUP_SECRET --worker mirana`.
 
-5. **Check it**: sign in at `<BETTER_AUTH_URL>/ingresar` as the admin.
+6. **Check it**: sign in at `<BETTER_AUTH_URL>/ingresar` as the admin.
 
 A later deploy applies the auth database's migrations first, which nothing applies on
 its own (it does nothing when none is new):
-`pnpm exec cf d1 migrations apply <its id> --dir src/server/auth-migrations`; then step 3 for any secret the Worker lacks, and steps 2 and 5. An
+`pnpm exec cf d1 migrations apply <its id> --dir src/server/auth-migrations`; then steps 2, 3
+and 6. An
 object's schema change ships with its migration, which each object applies on its next
 start; a migration on `main` is never edited.
 
@@ -250,7 +262,7 @@ patient data to carry over.
    everyone out), `ORGANIZATION_ENCRYPTION_KEY` (`openssl rand -base64 32`: nothing
    sealed with the old one moves), `ANTHROPIC_API_KEY`, and `SETUP_SECRET` for the next
    step. No Meta name.
-4. **Set up `rubens` again**: § Deploy step 4 with `--url https://app.rubenssalud.com.ar
+4. **Set up `rubens` again**: § Deploy step 5 with `--url https://app.rubenssalud.com.ar
    --id rubens`, the same admin email, and a new starting password. The admin's account
    in `mirana-auth` is adopted, as it belongs to `rubens` and the new object has no
    member yet (`src/organization/staff.ts`); add the other staff again the same way, from

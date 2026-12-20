@@ -62,8 +62,10 @@ shell. So `cloudflare.config.ts` declares by mode:
 - **`test`**: none. Each Workers test file sets what it needs through `miniflare.bindings`,
   and nothing in a developer's `.env` reaches the tests.
 
-Values are set with `cf workers secrets update`, never `cf deploy --secrets-file`, and
-never in the repository. The browser suite builds in the `e2e` mode for this, and serves
+Values are set with `cf workers secrets update`, never in the repository. A new Worker's
+first deploy is the one exception: no secret can be set on a Worker that does not exist,
+so it passes the three required ones with `cf deploy --secrets-file`, from a file outside
+the checkout deleted after. The browser suite builds in the `e2e` mode for this, and serves
 that build with `vp preview` (`playwright.config.ts`).
 
 ## The app keeps its own `Env`
@@ -98,11 +100,16 @@ migration waits for 1.12.0 to clear `minimumReleaseAge`, with no exclusion.
 
 The migration PR built the move. What remains is its deploy, which needs Leo's go-ahead:
 
-1. Before merging, `pnpm exec cf deploy --dry-run` shows `Organization` unchanged with no
-   class created or deleted, and the same bindings, domain and `workersDev: false`.
+1. Before deploying: `pnpm exec cf deploy --dry-run` builds and checks the upload, but
+   sends nothing, so it cannot show what Cloudflare does with the objects. What keeps
+   them is Cloudflare's rule for the first deploy that switches from `migrations` to
+   `exports`: every live class declared with the storage it has, which `Organization`
+   (SQLite) is. So: `cf durable-objects namespaces list` shows `Organization` as
+   `mirana`'s only namespace (note its id), and `cf workers secrets list --worker mirana`
+   shows the three required secrets.
 2. After merging, from `main`: record the live version's id (the last one Wrangler
-   deployed), run `pnpm exec cf deploy`, then sign in at `/ingresar` and open
-   `Conversaciones`. If it fails, serve the recorded version again with
+   deployed), run `pnpm exec cf deploy`, check that the `Organization` namespace kept its
+   id, then sign in at `/ingresar` and open `Conversaciones`. If it fails, serve the recorded version again with
    `cf workers deployments create` at 100%, or from the dashboard's **Deployments**. The
    code goes back with a revert PR. The PR applies no D1 migration, so no schema needs
    undoing.

@@ -1,16 +1,16 @@
 import { bindings, defineConfig, exports } from "cf/config";
 
-/**
- * The secrets a deployed Worker cannot run without, so a deploy that lacks one
- * fails (docs/operations/infrastructure.md § Worker secrets): Better Auth's, which
- * signs its cookies and picks its sign-in; its URL, the app's full address; and the
- * key that seals what the app encrypts (src/organization/encryption.ts). The
- * optional ones, SETUP_SECRET and ANTHROPIC_API_KEY, are set on the deployed Worker
- * when needed and not declared for it: a declared secret is required.
- */
-/** `AUTH_DB`'s database: `cf d1` names one by its id alone (`pnpm auth:migrate`, the browser suite). */
+/** `AUTH_DB`'s database: `cf d1` names one by its id alone (`pnpm auth:migrate`). */
 export const authDatabaseId = "ffdb5ee0-d463-457b-bf11-e28e0cd46d65";
 
+/**
+ * The secrets a deployed Worker cannot run without: Better Auth's, which signs its
+ * cookies and picks its sign-in; its URL, the app's full address; and the key that
+ * seals what the app encrypts (src/organization/encryption.ts). A declared secret is
+ * required, so a deploy that lacks one fails (docs/operations/infrastructure.md
+ * § Worker secrets). The optional ones are set on the deployed Worker when needed and
+ * declared only locally, below.
+ */
 const required = {
   BETTER_AUTH_SECRET: bindings.secret(),
   BETTER_AUTH_URL: bindings.secret(),
@@ -19,8 +19,8 @@ const required = {
 
 /**
  * What only a local mode passes to the Worker, from `.env`, `.dev.vars` or the
- * shell: a declared secret is required on a deploy, so none of these is declared
- * for one, and a production build can never carry the dev sign-in.
+ * shell, since locally a name reaches the Worker only when declared. A production
+ * build declares none of them, so it can never carry the dev sign-in.
  */
 const localOnly = {
   // Lets `pnpm setup:organization` create an organization; without it the
@@ -35,6 +35,9 @@ const localOnly = {
   // "true" fakes the assistant's model inside the Worker (src/dev/fake-model.ts).
   ASSISTANT_FAKE_MODEL: bindings.secret(),
 };
+
+/** Every name a local mode reads from the environment: the browser suite clears them. */
+export const localSecretNames = [...Object.keys(required), ...Object.keys(localOnly)];
 
 /** The dev server, and the browser suite's build (`--mode e2e`). */
 const localModes = new Set(["development", "e2e"]);

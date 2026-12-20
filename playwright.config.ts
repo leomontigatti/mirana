@@ -2,7 +2,7 @@ import process from "node:process";
 
 import { defineConfig, devices } from "@playwright/test";
 
-import { authDatabaseId } from "./cloudflare.config.ts";
+import { localSecretNames } from "./cloudflare.config.ts";
 import { e2e } from "./tests/e2e/environment.ts";
 
 // The browser suite (tests/e2e/README.md). `pnpm test:e2e` builds in the `e2e`
@@ -12,6 +12,9 @@ import { e2e } from "./tests/e2e/environment.ts";
 // project alone drives a second server of the same build with Better Auth.
 
 const ci = Boolean(process.env.CI);
+
+/** `env` with every name the `e2e` build reads unset, before a server sets its own. */
+const cleared = ["env", ...localSecretNames.map((name) => `-u ${name}`)].join(" ");
 
 export default defineConfig({
   testDir: "tests/e2e",
@@ -51,10 +54,12 @@ export default defineConfig({
   ],
   webServer: [
     {
-      // The `e2e` build declares the local names (cloudflare.config.ts), and
-      // `MIRANA_E2E_STATE` keeps the server off any `.env` (vite.config.ts), so
-      // these variables are all it gets.
+      // The `e2e` build declares the local names (cloudflare.config.ts). Each server
+      // clears them from its environment and sets its own, and `MIRANA_E2E_STATE`
+      // keeps it off any `.env` (vite.config.ts), so a secret in the shell or a local
+      // file cannot switch the suite off the dev sign-in or reach a real model.
       command: [
+        cleared,
         `MIRANA_E2E_STATE=${e2e.stateDirectory}`,
         "DEV_SIGN_IN=true",
         // underthing's channel answered inside the Worker (`src/dev/fake-channel.ts`):
@@ -72,8 +77,9 @@ export default defineConfig({
       // Better Auth's tables in the server's own local D1, then the build with
       // its secret, and the setup secret the spec creates its organization with.
       command: [
-        `pnpm exec cf d1 migrations apply ${authDatabaseId} --local --dir src/server/auth-migrations --persist-to ${e2e.real.stateDirectory}`,
-        `&& MIRANA_E2E_STATE=${e2e.real.stateDirectory}`,
+        `pnpm auth:migrate --persist-to ${e2e.real.stateDirectory}`,
+        `&& ${cleared}`,
+        `MIRANA_E2E_STATE=${e2e.real.stateDirectory}`,
         `BETTER_AUTH_SECRET=${e2e.real.authSecret}`,
         `SETUP_SECRET=${e2e.real.setupSecret}`,
         `pnpm exec vp preview --port ${e2e.real.port} --strictPort --bypass-lock`,

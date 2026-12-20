@@ -9,11 +9,13 @@
   // The Workers runtime types `pnpm types:generate` writes: Cloudflare's, not ours.
   "ignorePatterns": ["worker-configuration.d.ts"],
   // The repo's own Oxlint JS plugins, and the Worker the object tests run
-  // against, all loaded by path from `vite.config.ts`.
+  // against, all loaded by path from `vite.config.ts`; and the Worker's
+  // configuration, whose default export `cf` and the Cloudflare plugins read.
   "entry": [
     "scripts/oxlint-ui-plugin.mjs",
     "scripts/oxlint-tests-plugin.mjs",
-    "src/organization/test-worker.ts"
+    "src/organization/test-worker.ts",
+    "cloudflare.config.ts"
   ],
   // A Durable Object's public methods are its RPC interface: the Worker calls
   // them through the binding's stub, which fallow cannot follow. The rule

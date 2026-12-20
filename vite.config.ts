@@ -14,8 +14,9 @@ import { devPort } from "./scripts/worktree-port.ts";
 const port = devPort(process.cwd());
 
 // The browser suite's servers (`playwright.config.ts`) name their own storage here,
-// and read no `.env`: their variables come from the shell alone, so an auth secret
-// in a local `.env` cannot switch the suite off the dev sign-in.
+// and read no `.env`: their variables come from the command that starts them, which
+// clears the rest, so an auth secret in a local `.env` cannot switch the suite off
+// the dev sign-in.
 const e2eState = process.env.MIRANA_E2E_STATE;
 
 // Oxlint's correctness category, pinned rule by rule as errors: an Oxlint upgrade
