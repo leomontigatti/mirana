@@ -96,6 +96,32 @@ describe("opening a patient", () => {
   });
 });
 
+describe("a receptionist", () => {
+  it("opens, lists and finds by phone a patient they do not edit in full, and changes them", async () => {
+    const { organization, patient } = await sharedRoom();
+    const rita = (await addStaff(organization, "Rita Paz", ["receptionist"])).caller;
+    const inFull = expect.objectContaining({ id: patient.id, phone: "+5493515551234" });
+
+    expect(await organization.getPatient(rita, { patientId: patient.id })).toMatchObject({
+      ok: true,
+      inFull: true,
+      patient: { id: patient.id, phone: "+5493515551234", address: "Av. Colón 100" },
+    });
+    expect(await listed(organization, rita)).toEqual([inFull]);
+    expect(
+      expectOk(
+        await organization.searchPatients(rita, { query: "3515551234", includeInactive: false }),
+      ).patients,
+    ).toEqual([inFull]);
+    expectOk(
+      await organization.updatePatient(rita, { ...juan, address: "Calle 9", patientId: patient.id }),
+    );
+    expect(
+      expectOk(await organization.getPatient(adminCaller, { patientId: patient.id })).patient,
+    ).toMatchObject({ address: "Calle 9" });
+  });
+});
+
 describe("changing a patient", () => {
   type Caller = { userId: string };
   type Turn = 0 | 1;

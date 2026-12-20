@@ -2,7 +2,7 @@ import { and, asc, eq, exists, not, sql } from "drizzle-orm";
 import type { SQL } from "drizzle-orm";
 import * as z from "zod";
 
-import { seesPatientInFull } from "#/lib/access.ts";
+import { editsPatient, seesPatientInFull } from "#/lib/access.ts";
 import { editorChangeSchema } from "#/lib/patients.ts";
 import type { EditorChange } from "#/lib/patients.ts";
 
@@ -16,7 +16,8 @@ import { member, patient, patientEditor } from "#/organization/schema.ts";
 // practitioners who see and change the patient in full. The practitioner who
 // registers a patient is the first; an admin who registers one names it. Any
 // editor, or an admin, adds another; only an admin removes one (the object's
-// requirement). Admins are on no list. Every change to a list is audited.
+// requirement). No admin is put on a list for being one. Every change to a
+// list is audited.
 
 export interface PatientEditor {
   userId: string;
@@ -237,8 +238,8 @@ export function listEditorChoices(database: Database): EditorChoiceList {
 }
 
 /**
- * Adds an active practitioner to the patient's list, as one who sees the
- * patient in full: an admin, or an editor who counts. One already on it stays,
+ * Adds an active practitioner to the patient's list, as one who edits the
+ * patient: an admin, or an editor who counts; never a receptionist. One already on it stays,
  * with no new entry.
  */
 export function addPatientEditor(
@@ -256,7 +257,7 @@ export function addPatientEditor(
       return refused("notFound");
     }
     const editorIds = editorIdsOf(tx, patientId);
-    if (!seesPatientInFull(acting, editorIds)) {
+    if (!editsPatient(acting, editorIds)) {
       return refused("forbidden");
     }
     if (!isActivePractitioner(tx, editorId)) {

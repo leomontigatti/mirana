@@ -11,7 +11,7 @@ import type { FormDialogControl } from "#/components/form-dialog.tsx";
 import { AddButton, RecordCard, RecordRow } from "#/components/record-card.tsx";
 import { Badge } from "#/components/ui/badge.tsx";
 import { Item, ItemContent, ItemDescription, ItemTitle } from "#/components/ui/item.tsx";
-import { seesPatientInFull } from "#/lib/access.ts";
+import { editsPatient } from "#/lib/access.ts";
 import { formatDate, practiceTimeZone } from "#/lib/dates.ts";
 import { addEditor, removeEditor } from "#/server/patient-editors.functions.ts";
 import type { PatientEditor } from "#/organization/patient-editors.ts";
@@ -36,7 +36,7 @@ export function EditorsCard(props: { patientId: string; editors: PatientEditor[]
   const title = useRef<HTMLSpanElement>(null);
   const dialog = useFormDialog(title);
   const removal = useEditorRemoval(patientId, title);
-  const canAdd = seesPatientInFull(
+  const canAdd = editsPatient(
     viewer,
     editors.map((editor) => editor.userId),
   );

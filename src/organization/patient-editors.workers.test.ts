@@ -190,6 +190,23 @@ describe("adding an editor", () => {
     expect(await auditEntriesFor(organization, patient.id)).toHaveLength(entries);
   });
 
+  it("refuses a receptionist, who sees the patient in full, changing nothing", async () => {
+    const { organization, lucia, marta, receptionist } = await room();
+    const { patient } = expectOk(await organization.registerPatient(lucia, juan));
+    const entries = (await auditEntriesFor(organization, patient.id)).length;
+
+    expect(
+      await organization.addPatientEditor(receptionist, {
+        patientId: patient.id,
+        editorId: marta.userId,
+      }),
+    ).toEqual({ ok: false, reason: "forbidden" });
+    expect(await editorsOf(organization, patient.id)).toEqual([
+      { name: "Lucía Díaz", active: true },
+    ]);
+    expect(await auditEntriesFor(organization, patient.id)).toHaveLength(entries);
+  });
+
   it("refuses to add a member who is not an active practitioner, a receptionist or a deactivated practitioner, changing nothing", async () => {
     const { organization, lucia, marta, receptionist } = await room();
     const { patient } = expectOk(await organization.registerPatient(lucia, juan));
@@ -320,7 +337,7 @@ describe("an editor who stops counting", () => {
     });
   });
 
-  it("sees the patient by name and document only once the practitioner role is removed, and in full once it is given back", async () => {
+  it("is refused once the practitioner role is removed, staying on the list, and counts again once it is given back", async () => {
     const { organization, lucia, patient, luciaActs } = await luciaEditsJuan();
     expectOk(
       await organization.updateMember(adminCaller, {
@@ -329,8 +346,9 @@ describe("an editor who stops counting", () => {
       }),
     );
 
+    // As a receptionist she still sees him in full, but no longer edits him.
     expect(await luciaActs()).toMatchObject({
-      opened: { ok: true, inFull: false },
+      opened: { ok: true, inFull: true },
       added: { ok: false, reason: "forbidden" },
     });
     expect(await editorsOf(organization, patient.id)).toEqual([
