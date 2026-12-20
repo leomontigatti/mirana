@@ -195,7 +195,7 @@ import {
   listToReschedule,
 } from "#/organization/to-reschedule.ts";
 import { listConversations, readConversation } from "#/organization/inbox.ts";
-import { whatsappOn } from "#/organization/whatsapp-switch.ts";
+import { whatsappOn, whileWhatsappOn } from "#/organization/whatsapp-switch.ts";
 import {
   countUnreadNotifications,
   listNotifications,
@@ -614,7 +614,9 @@ export class Organization extends OrganizationWhatsapp {
 
   countUnreadNotifications(caller: Caller) {
     return this.as(caller, "any", (acting) =>
-      whatsappOn() ? countUnreadNotifications(this.database, acting) : { ok: true as const, count: 0 },
+      whatsappOn()
+        ? countUnreadNotifications(this.database, acting)
+        : { ok: true as const, count: 0 },
     );
   }
 
@@ -648,10 +650,14 @@ export class Organization extends OrganizationWhatsapp {
   // messages' words, is the area's to decide (`src/organization/inbox.ts`).
 
   listConversations(caller: Caller, input: ConversationListOptions) {
-    return this.asOnWhatsapp(caller, staffRoles, (acting) => listConversations(this.database, acting, input));
+    return this.as(caller, staffRoles, (acting) =>
+      whileWhatsappOn(() => listConversations(this.database, acting, input)),
+    );
   }
 
   readConversation(caller: Caller, input: ConversationReference) {
-    return this.asOnWhatsapp(caller, staffRoles, (acting) => readConversation(this.database, acting, input));
+    return this.as(caller, staffRoles, (acting) =>
+      whileWhatsappOn(() => readConversation(this.database, acting, input)),
+    );
   }
 }

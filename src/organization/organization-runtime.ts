@@ -1,8 +1,6 @@
 import { DurableObject } from "cloudflare:workers";
 
 import { errorClass, log } from "#/lib/log.ts";
-import { whatsappSwitchedOn } from "#/lib/whatsapp-switch.ts";
-import { whatsappOn } from "#/organization/whatsapp-switch.ts";
 import { fakeModel, fakesModel } from "#/dev/fake-model.ts";
 import { accountsFor } from "#/organization/accounts.ts";
 import { assistantTurnsJob } from "#/organization/assistant.ts";
@@ -31,6 +29,7 @@ import { transcriberFor } from "#/organization/transcription.ts";
 import type { Transcriber } from "#/organization/transcription.ts";
 import { channelFor } from "#/organization/whatsapp-channel.ts";
 import { WhatsappNumber } from "#/organization/whatsapp-connection.ts";
+import { recordWhatsappSwitch, whatsappOn } from "#/organization/whatsapp-switch.ts";
 
 /**
  * The object's jobs, in the order the alarm runs them. A new job is one entry
@@ -112,7 +111,8 @@ export abstract class OrganizationRuntime extends DurableObject {
     this.accounts = accountsFor(env);
     this.assistant = fakesModel(env) ? fakeModel : assistantModelFor(env);
     this.transcriber = transcriberFor(env);
-    this.#jobs = jobsWith(whatsappSwitchedOn(env));
+    recordWhatsappSwitch(env);
+    this.#jobs = jobsWith(whatsappOn());
     this.cipher = (organizationId) =>
       organizationCipher(env.ORGANIZATION_ENCRYPTION_KEY, organizationId);
     const channel = channelFor(env);
@@ -146,18 +146,6 @@ export abstract class OrganizationRuntime extends DurableObject {
   ): Promise<Awaited<T> | { ok: false; reason: Refusal }> {
     const authorized = authorize(this.database, caller, requirement);
     return authorized.ok ? this.armingOnWrite(() => work(authorized.acting)) : authorized;
-  }
-
-  /**
-   * `as`, for a method that shows a patient's WhatsApp or writes to them:
-   * refused as `forbidden` while the deployment has WhatsApp off.
-   */
-  protected async asOnWhatsapp<T>(
-    caller: Caller,
-    requirement: Requirement,
-    work: (acting: Acting) => T,
-  ): Promise<Awaited<T> | { ok: false; reason: Refusal }> {
-    return whatsappOn() ? this.as(caller, requirement, work) : { ok: false, reason: "forbidden" };
   }
 
   /**

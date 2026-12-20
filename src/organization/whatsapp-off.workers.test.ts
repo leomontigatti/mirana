@@ -89,7 +89,10 @@ async function martinaWrites() {
       .select({ conversationId: conversation.id })
       .from(conversation)
       .get()!;
-    const { messageId } = database.select({ messageId: whatsappMessage.id }).from(whatsappMessage).get()!;
+    const { messageId } = database
+      .select({ messageId: whatsappMessage.id })
+      .from(whatsappMessage)
+      .get()!;
     return { conversationId, messageId };
   });
 }

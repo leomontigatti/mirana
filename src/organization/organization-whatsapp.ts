@@ -55,6 +55,7 @@ import { createTemplate, deleteTemplate, editTemplate } from "#/organization/tem
 import { reviewTemplate } from "#/organization/template-review.ts";
 import { refreshWhatsappTemplates } from "#/organization/whatsapp-templates.ts";
 import { showTypingOnQueue } from "#/organization/turn-typing.ts";
+import { whatsappOn, whileWhatsappOn } from "#/organization/whatsapp-switch.ts";
 
 /**
  * The organization object's WhatsApp methods (`Organization` extends this):
@@ -80,13 +81,22 @@ export abstract class OrganizationWhatsapp extends OrganizationRuntime {
     const { queued, ...stored } = await this.armingOnWrite(() =>
       storeWebhookEvents(this.database, events),
     );
-    await showTypingOnQueue(this.database, this.#typingServices(), queued);
+    await this.#showTyping(queued);
     return stored;
   }
 
-  /** What typing on a queued turn reaches: the number, and the model whose setup it needs. */
-  #typingServices() {
-    return { whatsapp: this.whatsapp, assistant: this.assistant };
+  /**
+   * Shows typing on the turns `queued`; none while the deployment has WhatsApp
+   * off, which runs no turn. It reaches the number, and the model whose setup it needs.
+   */
+  async #showTyping(queued: readonly string[]) {
+    if (whatsappOn()) {
+      await showTypingOnQueue(
+        this.database,
+        { whatsapp: this.whatsapp, assistant: this.assistant },
+        queued,
+      );
+    }
   }
 
   /**
@@ -106,7 +116,7 @@ export abstract class OrganizationWhatsapp extends OrganizationRuntime {
       return stored;
     }
     const { queued, ...answer } = stored;
-    await showTypingOnQueue(this.database, this.#typingServices(), queued);
+    await this.#showTyping(queued);
     return answer;
   }
 
@@ -123,59 +133,63 @@ export abstract class OrganizationWhatsapp extends OrganizationRuntime {
 
   /** The open handoffs the member sees in the inbox (`src/organization/handoff-inbox.ts`). */
   listOpenHandoffs(caller: Caller, input: OpenHandoffListOptions) {
-    return this.asOnWhatsapp(caller, staffRoles, (acting) => listOpenHandoffs(this.database, acting, input));
+    return this.as(caller, staffRoles, (acting) =>
+      whileWhatsappOn(() => listOpenHandoffs(this.database, acting, input)),
+    );
   }
 
   resolveHandoff(caller: Caller, input: HandoffReference) {
-    return this.asOnWhatsapp(caller, staffRoles, (acting) =>
-      resolveHandoffWithoutReply(this.database, acting, input),
+    return this.as(caller, staffRoles, (acting) =>
+      whileWhatsappOn(() => resolveHandoffWithoutReply(this.database, acting, input)),
     );
   }
 
   /** Drops the reply the clinical check held on a handoff the member sees. */
   dropHeldReply(caller: Caller, input: HandoffReference) {
-    return this.asOnWhatsapp(caller, staffRoles, (acting) =>
-      dropHandoffHeldReply(this.database, acting, input),
+    return this.as(caller, staffRoles, (acting) =>
+      whileWhatsappOn(() => dropHandoffHeldReply(this.database, acting, input)),
     );
   }
 
   /** Passes a handoff to reception to the practitioner. */
   passToPractitioner(caller: Caller, input: HandoffReference) {
-    return this.asOnWhatsapp(caller, staffRoles, (acting) =>
-      passHandoffToPractitioner(this.database, acting, input),
+    return this.as(caller, staffRoles, (acting) =>
+      whileWhatsappOn(() => passHandoffToPractitioner(this.database, acting, input)),
     );
   }
 
   /** A patient's photo, video, file or voice note in a conversation the member reads, streamed from Meta. */
   openMessageMedia(caller: Caller, input: MessageReference, range: string | null) {
-    return this.asOnWhatsapp(caller, staffRoles, (acting) =>
-      openMessageMedia(this.database, this.whatsapp, acting, input, range),
+    return this.as(caller, staffRoles, (acting) =>
+      whileWhatsappOn(() => openMessageMedia(this.database, this.whatsapp, acting, input, range)),
     );
   }
 
   /** Takes a conversation the member reads over from the assistant (`src/organization/conversation-holds.ts`). */
   takeOverConversation(caller: Caller, input: ConversationReference) {
-    return this.asOnWhatsapp(caller, staffRoles, (acting) =>
-      takeOverConversation(this.database, acting, input),
+    return this.as(caller, staffRoles, (acting) =>
+      whileWhatsappOn(() => takeOverConversation(this.database, acting, input)),
     );
   }
 
   async replyToConversation(caller: Caller, input: PersonalReply) {
-    return this.asOnWhatsapp(caller, staffRoles, (acting) =>
-      replyToConversation(this.database, this.whatsapp, this.#repliesInFlight, acting, input),
+    return this.as(caller, staffRoles, (acting) =>
+      whileWhatsappOn(() =>
+        replyToConversation(this.database, this.whatsapp, this.#repliesInFlight, acting, input),
+      ),
     );
   }
 
   returnConversation(caller: Caller, input: ConversationReference) {
-    return this.asOnWhatsapp(caller, staffRoles, (acting) =>
-      returnConversation(this.database, acting, input),
+    return this.as(caller, staffRoles, (acting) =>
+      whileWhatsappOn(() => returnConversation(this.database, acting, input)),
     );
   }
 
   /** Withdraws the member's own reply that waits behind the reopen template (`src/organization/late-replies.ts`). */
   withdrawLateReply(caller: Caller, input: LateReplyReference) {
-    return this.asOnWhatsapp(caller, staffRoles, (acting) =>
-      withdrawOwnLateReply(this.database, acting, input),
+    return this.as(caller, staffRoles, (acting) =>
+      whileWhatsappOn(() => withdrawOwnLateReply(this.database, acting, input)),
     );
   }
 
