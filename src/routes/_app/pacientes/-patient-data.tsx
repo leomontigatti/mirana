@@ -117,7 +117,7 @@ function PatientEditDialog({ patient, dialog }: { patient: Patient; dialog: Form
     }
     await save.submit(update);
   });
-  const openOther = (other: Patient) =>
+  const openOther = (other: PatientIdentity) =>
     void navigate({ to: "/pacientes/$patientId", params: { patientId: other.id } });
   return (
     <FormDialog

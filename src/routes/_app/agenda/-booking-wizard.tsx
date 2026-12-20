@@ -16,7 +16,7 @@ import {
   stepStateOf,
 } from "#/lib/booking-draft.ts";
 import type { BookingProgress, BookingStep, BookingValues } from "#/lib/booking-draft.ts";
-import type { Patient } from "#/organization/patients.ts";
+import type { PatientIdentity } from "#/organization/patients.ts";
 import { cn } from "cn";
 
 import { bookingTitle, useBooking } from "#/routes/_app/agenda/-booking.tsx";
@@ -78,7 +78,7 @@ export function BookingWizard(props: {
     dialog.clearProblems();
     setStep(edited);
   };
-  const pickRegistered = (patient: Patient) => {
+  const pickRegistered = (patient: PatientIdentity) => {
     booking.form.setFieldValue("patient", pickedPatient(patient));
     registration.hide();
     advance();

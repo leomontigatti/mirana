@@ -370,7 +370,7 @@ export class Organization extends OrganizationWhatsapp {
   }
 
   searchPatients(caller: Caller, input: SearchOptions) {
-    return this.as(caller, staffRoles, () => searchPatients(this.database, input));
+    return this.as(caller, staffRoles, (acting) => searchPatients(this.database, acting, input));
   }
 
   getPatient(caller: Caller, input: { patientId: string }) {

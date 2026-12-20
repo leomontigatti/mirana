@@ -29,7 +29,7 @@ import type {
 import { emptyPhoneEntry, splitPhone } from "#/lib/phones.ts";
 import { getEditorChoices } from "#/server/patient-editors.functions.ts";
 import { addPatient } from "#/server/patients.functions.ts";
-import type { Patient } from "#/organization/patients.ts";
+import type { Patient, PatientIdentity } from "#/organization/patients.ts";
 
 // The patient's registration fields, shared by quick registration (embedded
 // by the patient list, and later by booking) and the patient page's edit.
@@ -98,7 +98,7 @@ export function patientRefusals(save: RefusalState): FieldProblem[] {
 export function PatientSaveFeedback(props: {
   save: RefusalState & { pending: boolean; confirm: () => Promise<void>; dismiss: () => void };
   confirmLabel: string;
-  onUse: (patient: Patient) => void;
+  onUse: (patient: PatientIdentity) => void;
 }) {
   const { save } = props;
   return (
@@ -323,7 +323,7 @@ export function IncompleteAlert() {
  * dialog. An admin names the first editor; anyone else registers with none named.
  */
 export function usePatientRegistration(
-  onRegistered: (patient: Patient) => void,
+  onRegistered: (patient: PatientIdentity) => void,
   showProblems: (problems: FieldProblem[]) => void,
 ) {
   const namesEditor = useNamesEditor();
@@ -421,7 +421,7 @@ function RegistrationFields({ form }: { form: ReturnType<typeof usePatientForm> 
 /** Registers a patient on a page of its own; `Nuevo paciente` then opens their record. */
 export function PatientRegistrationPage() {
   const page = useFormPage({ to: "/pacientes" });
-  const showPatient = (patient: Patient) =>
+  const showPatient = (patient: PatientIdentity) =>
     page.leave({ to: "/pacientes/$patientId", params: { patientId: patient.id } });
   const { save, form } = usePatientRegistration(showPatient, page.showProblems);
   return (

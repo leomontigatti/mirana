@@ -7,12 +7,12 @@ import {
   patientRefusals,
   usePatientRegistration,
 } from "#/components/patient-form.tsx";
-import type { Patient } from "#/organization/patients.ts";
+import type { PatientIdentity } from "#/organization/patients.ts";
 
 /** The patient's form dialog, as the patient's record edits it, to register one. */
 export function NewPatientDialog(props: {
   dialog: FormDialogControl;
-  onRegistered: (patient: Patient) => void;
+  onRegistered: (patient: PatientIdentity) => void;
 }) {
   const { dialog } = props;
   const { save, form } = usePatientRegistration(props.onRegistered, (problems) =>

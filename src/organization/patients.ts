@@ -1,4 +1,4 @@
-import { and, asc, count, desc, eq, max, ne, or } from "drizzle-orm";
+import { and, asc, count, desc, eq, like, max, ne, or } from "drizzle-orm";
 import * as z from "zod";
 
 import { seesPatientInFull } from "#/lib/access.ts";
@@ -39,6 +39,11 @@ import {
 import { isHeldUnder, liftOptOutHold, optOutPendingSince } from "#/organization/opt-out-holds.ts";
 import { dropQueuedForPatient, requeueForPatient } from "#/organization/outbox.ts";
 import { normalizeText, wordsOf } from "#/lib/search-text.ts";
+import {
+  changesDuplicateFields,
+  duplicateMatches,
+} from "#/organization/patient-duplicate-matches.ts";
+import type { DuplicateFields, DuplicateMatch } from "#/organization/patient-duplicate-matches.ts";
 import { coverage, guardian, insurer, patient } from "#/organization/schema.ts";
 import { readerOf } from "#/organization/conversation-access.ts";
 import { conversation, whatsappMessage } from "#/organization/whatsapp-schema.ts";
@@ -95,16 +100,14 @@ export function identityOf(row: PatientIdentity): PatientIdentity {
   return { id, firstName, lastName, chosenName, documentType, documentNumber };
 }
 
-/** Whether a listed patient came in full, not as their identity alone. */
-export function listedInFull(row: ListedPatient | PatientIdentity): row is ListedPatient {
+/** Whether a patient came in full, not as their identity alone. */
+export function listedInFull<Full extends Patient>(row: Full | PatientIdentity): row is Full {
   return "phone" in row;
 }
 
-/** Why a registration or an edit matched an existing patient. */
-export type DuplicateMatch = "phone" | "nameAndBirthDate";
-
 export interface DuplicateCandidate {
-  patient: Patient;
+  /** In full, or by their identity alone when the caller does not see them in full. */
+  patient: Patient | PatientIdentity;
   matches: DuplicateMatch[];
 }
 
@@ -117,10 +120,10 @@ type Result<T> = ({ ok: true } & T) | { ok: false; reason: Refusal };
 
 /**
  * The duplicate check's answers: the document blocks, naming its holder; a
- * phone or a name and birth date only warn, until the caller confirms.
+ * phone or a name only warn, until the caller confirms.
  */
 export type DuplicateRefusal =
-  | { ok: false; reason: "documentTaken"; patient: Patient }
+  | { ok: false; reason: "documentTaken"; patient: Patient | PatientIdentity }
   | { ok: false; reason: "possibleDuplicates"; candidates: DuplicateCandidate[] };
 
 const invalidInput = { ok: false, reason: "invalidInput" } as const;
@@ -185,33 +188,15 @@ export function findPatient(writer: Writer, patientId: string) {
   return writer.select(patientColumns).from(patient).where(eq(patient.id, patientId)).get();
 }
 
-/** The fields the duplicate check reads, as the patient schemas output them. */
-interface DuplicateFields {
-  firstName: string;
-  lastName: string;
-  phone: string;
-  documentType: DocumentType | null;
-  documentNumber: string | null;
-  birthDate: string | null;
-}
-
-/** Whether an edit changes a field the duplicate check reads. */
-function changesDuplicateFields(before: DuplicateFields, after: DuplicateFields): boolean {
-  return (
-    ["firstName", "lastName", "phone", "documentType", "documentNumber", "birthDate"] as const
-  ).some((field) => before[field] !== after[field]);
-}
-
-const fullName = (fields: { firstName: string; lastName: string }) =>
-  normalizeText(`${fields.firstName} ${fields.lastName}`);
-
 /**
- * Runs the duplicate check for `fields`, leaving out the patient `exceptId`
- * (the one being edited). The unique index on the document backs the first
- * step; this lookup is what names the holder.
+ * Runs the duplicate check for `fields` as `acting`, leaving out the patient
+ * `exceptId` (the one being edited); each patient it names comes as `acting`
+ * sees them. The unique index on the document backs the first step; this
+ * lookup is what names the holder.
  */
 function checkDuplicates(
   writer: Writer,
+  acting: Acting,
   fields: DuplicateFields,
   options: { exceptId?: string; confirmed: boolean },
 ): DuplicateRefusal | null {
@@ -229,15 +214,17 @@ function checkDuplicates(
       )
       .get();
     if (holder) {
-      return { ok: false, reason: "documentTaken", patient: toPatient(holder) };
+      const shown = seesInFull(writer, acting, holder.id) ? toPatient(holder) : identityOf(holder);
+      return { ok: false, reason: "documentTaken", patient: shown };
     }
   }
   if (options.confirmed) {
     return null;
   }
-  // The names are compared in code, normalized as the search reads them.
-  const name = fullName(fields);
-  const candidates = writer
+  // The rows that may match, a superset: the names are compared in code,
+  // normalized as the search reads them.
+  const searchName = searchNameOf({ ...fields, chosenName: null });
+  const rows = writer
     .select(patientColumns)
     .from(patient)
     .where(
@@ -245,23 +232,25 @@ function checkDuplicates(
         others,
         or(
           eq(patient.phone, fields.phone),
-          fields.birthDate === null ? undefined : eq(patient.birthDate, fields.birthDate),
+          eq(patient.searchName, searchName),
+          like(patient.searchName, `${searchName} %`),
         ),
       ),
     )
     .orderBy(...byName(patient.lastName, patient.firstName))
-    .all()
-    .map((row) => ({
-      patient: toPatient(row),
-      matches: [
-        row.phone === fields.phone && "phone",
-        fields.birthDate !== null &&
-          row.birthDate === fields.birthDate &&
-          fullName(row) === name &&
-          "nameAndBirthDate",
-      ].filter((match): match is DuplicateMatch => typeof match === "string"),
-    }))
-    .filter((candidate) => candidate.matches.length > 0);
+    .all();
+  const editors = editorIdsByPatient(
+    writer,
+    rows.map((row) => row.id),
+  );
+  const candidates = rows.flatMap((row) => {
+    const inFull = seesPatientInFull(acting, editors.get(row.id) ?? []);
+    const matches = duplicateMatches(row, fields, inFull);
+    if (matches.length === 0) {
+      return [];
+    }
+    return [{ patient: inFull ? toPatient(row) : identityOf(row), matches }];
+  });
   return candidates.length === 0 ? null : { ok: false, reason: "possibleDuplicates", candidates };
 }
 
@@ -411,7 +400,7 @@ export function registerPatient(
     if (!firstEditor.ok) {
       return firstEditor;
     }
-    const duplicates = checkDuplicates(tx, parsed.data, {
+    const duplicates = checkDuplicates(tx, acting, parsed.data, {
       confirmed: input.confirmDuplicates === true,
     });
     if (duplicates) {
@@ -467,7 +456,7 @@ export function updatePatient(
       return forbidden;
     }
     if (changesDuplicateFields(current, fields)) {
-      const duplicates = checkDuplicates(tx, fields, {
+      const duplicates = checkDuplicates(tx, acting, fields, {
         exceptId: patientId,
         confirmed: input.confirmDuplicates === true,
       });

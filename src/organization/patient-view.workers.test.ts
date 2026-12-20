@@ -217,3 +217,157 @@ describe("a patient's guardians", () => {
     ).toMatchObject({ ok: true });
   });
 });
+
+describe("searching patients", () => {
+  const search = async (
+    organization: OrganizationStub,
+    caller: { userId: string },
+    query: string,
+  ) =>
+    expectOk(await organization.searchPatients(caller, { query, includeInactive: false })).patients;
+
+  it("finds a patient a practitioner does not edit by name or document, as their identity, never by phone", async () => {
+    const { organization, marta, patient } = await sharedRoom();
+
+    for (const query of ["perez juan", "30123456"]) {
+      expect(await search(organization, marta, query)).toEqual([
+        { id: patient.id, ...juanIdentity },
+      ]);
+    }
+    for (const query of ["3515551234", "5551234"]) {
+      expect(await search(organization, marta, query)).toEqual([]);
+    }
+  });
+
+  it("finds the patient in full, by phone too, for their editor and an admin", async () => {
+    const { organization, lucia, patient } = await sharedRoom();
+
+    for (const caller of [lucia, adminCaller]) {
+      expect(await search(organization, caller, "3515551234")).toEqual([
+        expect.objectContaining({ id: patient.id, phone: "+5493515551234", insurerName: null }),
+      ]);
+    }
+  });
+});
+
+describe("the duplicate check", () => {
+  const otherPhone = { country: "AR", number: "1144449876" };
+
+  it("warns a practitioner of a patient they do not edit with the same name, whatever the birth date, as their identity", async () => {
+    const { organization, marta, patient } = await sharedRoom();
+    const warning = {
+      ok: false,
+      reason: "possibleDuplicates",
+      candidates: [{ patient: { id: patient.id, ...juanIdentity }, matches: ["name"] }],
+    };
+
+    for (const birthDate of ["1985-01-01", undefined]) {
+      expect(
+        await organization.registerPatient(marta, {
+          firstName: "juan",
+          lastName: "PEREZ",
+          phone: otherPhone,
+          birthDate,
+        }),
+      ).toEqual(warning);
+    }
+  });
+
+  it("warns a practitioner editing their own patient into the name of one they do not edit", async () => {
+    const { organization, marta, patient } = await sharedRoom();
+    const own = expectOk(
+      await organization.registerPatient(marta, {
+        firstName: "Ana",
+        lastName: "Sosa",
+        phone: otherPhone,
+      }),
+    ).patient;
+
+    expect(
+      await organization.updatePatient(marta, {
+        patientId: own.id,
+        firstName: "Juan",
+        lastName: "Pérez",
+        phone: otherPhone,
+      }),
+    ).toEqual({
+      ok: false,
+      reason: "possibleDuplicates",
+      candidates: [{ patient: { id: patient.id, ...juanIdentity }, matches: ["name"] }],
+    });
+  });
+
+  it("does not warn a practitioner of the phone of a patient they do not edit", async () => {
+    const { organization, marta } = await sharedRoom();
+
+    expect(
+      await organization.registerPatient(marta, {
+        firstName: "Lucía",
+        lastName: "Gómez",
+        phone: juan.phone,
+      }),
+    ).toMatchObject({ ok: true });
+  });
+
+  it("refuses a practitioner the document of a patient they do not edit, naming them by their identity", async () => {
+    const { organization, marta, patient } = await sharedRoom();
+
+    expect(
+      await organization.registerPatient(marta, {
+        firstName: "Lucía",
+        lastName: "Gómez",
+        phone: otherPhone,
+        documentType: "dni",
+        documentNumber: "30.123.456",
+        confirmDuplicates: true,
+      }),
+    ).toEqual({ ok: false, reason: "documentTaken", patient: { id: patient.id, ...juanIdentity } });
+  });
+
+  it("warns their editor and an admin by phone, and by name only with the birth date, in full", async () => {
+    const { organization, lucia, marta, patient } = await sharedRoom();
+    const sibling = { firstName: "Lucía", lastName: "Pérez", phone: juan.phone };
+    const namesake = {
+      firstName: "Juan",
+      lastName: "Pérez",
+      phone: otherPhone,
+      birthDate: "1985-01-01",
+    };
+    const marked = { ...namesake, documentType: "dni" as const, documentNumber: "30123456" };
+
+    for (const caller of [lucia, adminCaller]) {
+      const editorId = caller === adminCaller ? marta.userId : undefined;
+      expect(await organization.registerPatient(caller, { ...sibling, editorId })).toEqual({
+        ok: false,
+        reason: "possibleDuplicates",
+        candidates: [
+          {
+            patient: expect.objectContaining({ id: patient.id, address: "Av. Colón 100" }),
+            matches: ["phone"],
+          },
+        ],
+      });
+      expect(
+        await organization.registerPatient(caller, {
+          ...namesake,
+          editorId,
+          birthDate: juan.birthDate,
+        }),
+      ).toMatchObject({
+        reason: "possibleDuplicates",
+        candidates: [{ patient: { id: patient.id }, matches: ["nameAndBirthDate"] }],
+      });
+      expect(
+        await organization.registerPatient(caller, {
+          ...marked,
+          editorId,
+          confirmDuplicates: true,
+        }),
+      ).toMatchObject({
+        reason: "documentTaken",
+        patient: { id: patient.id, phone: "+5493515551234" },
+      });
+    }
+    expect(await organization.registerPatient(lucia, namesake)).toMatchObject({ ok: true });
+  });
+});

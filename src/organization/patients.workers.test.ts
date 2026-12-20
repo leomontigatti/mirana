@@ -574,10 +574,10 @@ describe("the duplicate check", () => {
   const sibling = { firstName: "Lucía", lastName: "Pérez", phone: juan.phone };
 
   it("names the patient who already has the document", async () => {
-    const { organization, receptionist } = await registry();
-    const holder = await register(organization, receptionist, complete);
+    const { organization, practitioner: editor } = await registry();
+    const holder = await register(organization, editor, complete);
 
-    const result = await organization.registerPatient(receptionist, {
+    const result = await organization.registerPatient(editor, {
       ...sibling,
       documentType: "dni",
       documentNumber: "30123456",
@@ -592,11 +592,11 @@ describe("the duplicate check", () => {
   });
 
   it("warns about a patient with the same phone, and registers a sibling once confirmed", async () => {
-    const { organization, receptionist } = await registry();
-    const first = await register(organization, receptionist);
+    const { organization, practitioner: editor } = await registry();
+    const first = await register(organization, editor);
 
-    const warned = await organization.registerPatient(receptionist, sibling);
-    const confirmed = await organization.registerPatient(receptionist, {
+    const warned = await organization.registerPatient(editor, sibling);
+    const confirmed = await organization.registerPatient(editor, {
       ...sibling,
       confirmDuplicates: true,
     });
@@ -611,16 +611,16 @@ describe("the duplicate check", () => {
   });
 
   it("warns about the same name, however it is written, and the same birth date", async () => {
-    const { organization, receptionist } = await registry();
-    const first = await register(organization, receptionist, { ...juan, birthDate: "1990-04-12" });
+    const { organization, practitioner: editor } = await registry();
+    const first = await register(organization, editor, { ...juan, birthDate: "1990-04-12" });
 
-    const sameName = await organization.registerPatient(receptionist, {
+    const sameName = await organization.registerPatient(editor, {
       firstName: " juan ",
       lastName: "PEREZ",
       phone: { country: "AR", number: "1144449876" },
       birthDate: "1990-04-12",
     });
-    const otherBirthDate = await organization.registerPatient(receptionist, {
+    const otherBirthDate = await organization.registerPatient(editor, {
       firstName: "Juan",
       lastName: "Pérez",
       phone: { country: "AR", number: "1144449876" },
@@ -681,21 +681,21 @@ describe("the duplicate check", () => {
 });
 
 describe("searching patients", () => {
-  /** A registry with the search's patients, and a search as the receptionist. */
+  /** A registry with the search's patients, and a search as their editor. */
   async function searchable() {
-    const { organization, receptionist } = await registry();
-    await register(organization, receptionist, {
+    const { organization, practitioner: editor } = await registry();
+    await register(organization, editor, {
       ...juan,
       documentType: "dni",
       documentNumber: "30123456",
     });
-    await register(organization, receptionist, {
+    await register(organization, editor, {
       firstName: "María José",
       lastName: "Núñez",
       chosenName: "Majo",
       phone: { country: "AR", number: "1144449876" },
     });
-    await register(organization, receptionist, {
+    await register(organization, editor, {
       firstName: "Pedro",
       lastName: "Gómez Pereyra",
       phone: { country: "AR", number: "2616667788" },
@@ -703,13 +703,13 @@ describe("searching patients", () => {
       documentNumber: "AB123",
     });
     const search = async (query: string, includeInactive = false) => {
-      const result = await organization.searchPatients(receptionist, { query, includeInactive });
+      const result = await organization.searchPatients(editor, { query, includeInactive });
       if (!result.ok) {
         throw new Error(`searchPatients refused: ${result.reason}`);
       }
       return result.patients.map(patientName);
     };
-    return { organization, receptionist, search };
+    return { organization, editor, search };
   }
 
   it("finds a name ignoring accents, case and word order", async () => {
@@ -722,8 +722,8 @@ describe("searching patients", () => {
   });
 
   it("finds a name with a letter wrong", async () => {
-    const { organization, receptionist, search } = await searchable();
-    await register(organization, receptionist, {
+    const { organization, editor, search } = await searchable();
+    await register(organization, editor, {
       firstName: "Rosa",
       lastName: "González",
       phone: { country: "AR", number: "3517771111" },
@@ -749,8 +749,8 @@ describe("searching patients", () => {
   });
 
   it("puts a patient whose phone is the 10 digits typed first, a mobile stored with its 9", async () => {
-    const { organization, receptionist, search } = await searchable();
-    await register(organization, receptionist, {
+    const { organization, editor, search } = await searchable();
+    await register(organization, editor, {
       firstName: "Ana",
       lastName: "Álvarez",
       phone: { country: "AR", number: "3517772222" },
@@ -762,8 +762,8 @@ describe("searching patients", () => {
   });
 
   it("puts the best match first", async () => {
-    const { organization, receptionist, search } = await searchable();
-    await register(organization, receptionist, {
+    const { organization, editor, search } = await searchable();
+    await register(organization, editor, {
       firstName: "Juan",
       lastName: "Pereyra",
       phone: { country: "AR", number: "3517770000" },
@@ -783,16 +783,16 @@ describe("searching patients", () => {
   });
 
   it("stops at 20 matches, and says when there are more", async () => {
-    const { organization, receptionist } = await searchable();
+    const { organization, editor } = await searchable();
     const searchSosa = async () => {
-      const result = await organization.searchPatients(receptionist, {
+      const result = await organization.searchPatients(editor, {
         query: "sosa",
         includeInactive: false,
       });
       return result.ok && { shown: result.patients.length, more: result.more };
     };
     for (let index = 0; index < 20; index += 1) {
-      await register(organization, receptionist, {
+      await register(organization, editor, {
         firstName: `Ana${index}`,
         lastName: "Sosa",
         phone: { country: "AR", number: `351500${1000 + index}` },
@@ -801,7 +801,7 @@ describe("searching patients", () => {
 
     expect(await searchSosa()).toEqual({ shown: 20, more: false });
 
-    await register(organization, receptionist, {
+    await register(organization, editor, {
       firstName: "Ana20",
       lastName: "Sosa",
       phone: { country: "AR", number: "3515001020" },
@@ -811,12 +811,14 @@ describe("searching patients", () => {
   });
 
   it("finds nothing, and no more, for a name no patient has or an empty query", async () => {
-    const { organization, receptionist } = await searchable();
+    const { organization, editor } = await searchable();
 
     for (const query of ["rodríguez", "  "]) {
-      expect(
-        await organization.searchPatients(receptionist, { query, includeInactive: false }),
-      ).toEqual({ ok: true, patients: [], more: false });
+      expect(await organization.searchPatients(editor, { query, includeInactive: false })).toEqual({
+        ok: true,
+        patients: [],
+        more: false,
+      });
     }
   });
 });
