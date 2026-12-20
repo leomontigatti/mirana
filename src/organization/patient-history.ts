@@ -54,10 +54,11 @@ type EntryRow = {
 };
 
 /**
- * What the history needs to show appointment entries without ids: each
- * entry's appointment and zones, and the names of the practitioners, medical services and
- * rooms the entries point at, by id. A side's times are in the zone of the
- * office of the room that side names, else of the appointment's office now.
+ * What the history needs to show entries without ids: each appointment
+ * entry's appointment and zones, and the names of the practitioners, medical
+ * services, rooms and editors the entries point at, by id. A side's times are
+ * in the zone of the office of the room that side names, else of the
+ * appointment's office now.
  */
 function appointmentContext(database: Database, patientId: string, entries: readonly EntryRow[]) {
   const appointmentEntries = entries.filter((entry) => entry.entityType === "appointment");
@@ -101,6 +102,13 @@ function appointmentContext(database: Database, patientId: string, entries: read
   const rooms = whereIn(idsOf("roomId"), (ids) =>
     database.select({ id: room.id, name: room.name }).from(room).where(inList(room.id, ids)).all(),
   );
+  const editors = whereIn(editorIdsIn(entries), (ids) =>
+    database
+      .select({ id: member.userId, name: member.name })
+      .from(member)
+      .where(inList(member.userId, ids))
+      .all(),
+  );
   const current = new Map(
     appointments.map((row) => [
       row.id,
@@ -111,9 +119,20 @@ function appointmentContext(database: Database, patientId: string, entries: read
     appointmentOf: (entry: EntryRow): HistoryAppointment | null =>
       entry.entityType === "appointment" ? (current.get(entry.entityId) ?? null) : null,
     names: Object.fromEntries(
-      [...practitioners, ...services, ...rooms].map((row) => [row.id, row.name]),
+      [...practitioners, ...services, ...rooms, ...editors].map((row) => [row.id, row.name]),
     ),
   };
+}
+
+/** The members the editors list entries name. */
+function editorIdsIn(entries: readonly EntryRow[]): string[] {
+  return [
+    ...new Set(
+      entries
+        .flatMap((entry) => [entry.before?.editorId, entry.after?.editorId])
+        .filter((value): value is string => typeof value === "string"),
+    ),
+  ];
 }
 
 /** The rows `select` finds for `ids`, with no query when there are none. */
@@ -129,7 +148,7 @@ export function getPatientHistory(
   | {
       ok: true;
       entries: HistoryEntry[];
-      /** The names of the practitioners, medical services and rooms the entries point at, by id. */
+      /** The names of the practitioners, services, rooms and editors the entries point at, by id. */
       names: Record<string, string>;
     }
   | { ok: false; reason: "notFound" } {

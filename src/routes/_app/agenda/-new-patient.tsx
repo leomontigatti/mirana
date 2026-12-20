@@ -1,6 +1,7 @@
 import { FormDialog, refusalAction } from "#/components/form-dialog.tsx";
 import type { FormDialogControl } from "#/components/form-dialog.tsx";
 import {
+  FirstEditorField,
   PatientFields,
   PatientSaveFeedback,
   patientRefusals,
@@ -29,6 +30,7 @@ export function NewPatientDialog(props: {
     >
       <PatientSaveFeedback save={save} confirmLabel="Registrar igual" onUse={props.onRegistered} />
       <PatientFields form={form} full />
+      <FirstEditorField form={form} />
     </FormDialog>
   );
 }

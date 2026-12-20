@@ -262,6 +262,7 @@ describe("a handoff about no appointment on a number siblings share", () => {
         lastName: "Paz",
         phone: splitPhone(martinaPhone),
         confirmDuplicates: true,
+        editorId: world.juan.caller.userId,
       }),
     );
     expectOk(

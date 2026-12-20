@@ -114,6 +114,7 @@ beforeEach(async () => {
       firstName: "Martina",
       lastName: "Paz",
       phone: splitPhone(martinaPhone),
+      editorId: practitioner.userId,
     }),
   );
 });

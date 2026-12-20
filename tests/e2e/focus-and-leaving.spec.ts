@@ -5,10 +5,17 @@ import {
   appointmentCard,
   fillBooking,
   openBooking,
+  pickOption,
   selectMedicalService,
   visit,
 } from "./steps.test-support.ts";
-import { fullName, nextWeek, seededPatients, storageStateOf } from "./world.test-support.ts";
+import {
+  fullName,
+  nextWeek,
+  people,
+  seededPatients,
+  storageStateOf,
+} from "./world.test-support.ts";
 
 // Where focus goes when a filter is added or removed, when a control hands
 // over to the box it works on and when a form refuses what was sent, and the
@@ -149,6 +156,7 @@ test("a small record's dialog gives focus back to what opened it, or to its card
   await page.getByLabel("Nombre", { exact: true }).fill("Foco");
   await page.getByLabel("Apellido").fill("Devuelto");
   await page.getByLabel("Teléfono").fill("3514000177");
+  await pickOption(page, "Editor", people.practitioner.name);
   await page.getByRole("button", { name: "Registrar paciente" }).click();
 
   const add = page.getByRole("button", { name: "Agregar responsable" });
@@ -205,6 +213,7 @@ test("the quick registration keeps the focus once the booking it covers is gone,
   await firstName.fill("Nadie");
   await page.getByLabel("Apellido").fill("Cubierto");
   await page.getByLabel("Teléfono").fill("3514000179");
+  await pickOption(page, "Editor", people.practitioner.name);
   await page.getByRole("button", { name: "Registrar paciente" }).click();
   await expect(firstName).toHaveCount(0);
   await expect(page.getByRole("combobox", { name: "Prestación" })).toBeFocused();

@@ -832,6 +832,8 @@ describe("an appointment in the patient's change history", () => {
       [w.juan.practitionerId]: "Juan Gómez",
       [w.juanService.id]: "Consulta",
       [w.room.id]: "Consultorio 1",
+      // The patient's first editor, whom their registration's entry names.
+      [w.juan.caller.userId]: "Juan Gómez",
     });
   });
 

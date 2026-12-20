@@ -10,6 +10,7 @@ export const patientRefusalMessages = {
   mustChangePassword: "Elegí una contraseña nueva para continuar.",
   invalidInput: "Revisá los datos ingresados.",
   notFound: "No encontramos ese paciente.",
+  invalidEditor: "Ese profesional ya no está activo. Elegí otro como editor.",
 };
 
 type PatientRefusal = keyof typeof patientRefusalMessages;

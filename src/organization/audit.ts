@@ -8,7 +8,15 @@ import { auditLog } from "#/organization/schema.ts";
 // change commit or roll back together. Nothing in the object updates or
 // deletes an entry. An entry holds patient data: it is never logged.
 
-export type AuditAction = "create" | "update" | "delete" | "deactivate" | "reactivate";
+export type AuditAction =
+  | "create"
+  | "update"
+  | "delete"
+  | "deactivate"
+  | "reactivate"
+  // A member added to, or removed from, a patient's editors list.
+  | "addEditor"
+  | "removeEditor";
 
 export interface AuditEntry {
   action: AuditAction;

@@ -1,5 +1,13 @@
 import { sql } from "drizzle-orm";
-import { check, index, integer, sqliteTable, text, uniqueIndex } from "drizzle-orm/sqlite-core";
+import {
+  check,
+  index,
+  integer,
+  primaryKey,
+  sqliteTable,
+  text,
+  uniqueIndex,
+} from "drizzle-orm/sqlite-core";
 
 import type { Role } from "#/lib/access.ts";
 import { appointmentCancellers, appointmentStatuses } from "#/lib/appointments.ts";
@@ -210,6 +218,33 @@ export const patient = sqliteTable(
       "patient_document_check",
       sql`(${table.documentType} is null) = (${table.documentNumber} is null)`,
     ),
+  ],
+);
+
+/**
+ * A patient's editor (ADR-0022): a practitioner who sees and changes the
+ * patient in full (`src/organization/patient-editors.ts`). The row outlives
+ * its member's deactivation or loss of the practitioner role, and counts again
+ * once they are back.
+ */
+export const patientEditor = sqliteTable(
+  "patient_editor",
+  {
+    patientId: text("patient_id")
+      .notNull()
+      .references(() => patient.id),
+    memberId: text("member_id")
+      .notNull()
+      .references(() => member.userId),
+    // A user id, kept without a key like the audit log's.
+    addedBy: text("added_by").notNull(),
+    addedAt: instant("added_at")
+      .notNull()
+      .$defaultFn(() => Date.now()),
+  },
+  (table) => [
+    primaryKey({ columns: [table.patientId, table.memberId] }),
+    index("patient_editor_member_id_idx").on(table.memberId),
   ],
 );
 

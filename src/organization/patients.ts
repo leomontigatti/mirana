@@ -17,6 +17,7 @@ import { today } from "#/lib/schedules.ts";
 import type {
   DocumentType,
   DuplicateConfirmation,
+  FirstEditor,
   PatientActiveChange,
   PatientInput,
   PatientUpdate,
@@ -28,6 +29,7 @@ import { recordAudit } from "#/organization/audit.ts";
 import { inList } from "#/organization/database.ts";
 import type { Database, Writer } from "#/organization/database.ts";
 import type { Acting } from "#/organization/members.ts";
+import { firstEditorOf, insertEditor } from "#/organization/patient-editors.ts";
 import { isHeldUnder, liftOptOutHold, optOutPendingSince } from "#/organization/opt-out-holds.ts";
 import { dropQueuedForPatient, requeueForPatient } from "#/organization/outbox.ts";
 import { normalizeText, wordsOf } from "#/lib/search-text.ts";
@@ -38,7 +40,8 @@ import { relinkPatient } from "#/organization/whatsapp-messages.ts";
 import { byName } from "#/organization/name-order.ts";
 
 // The organization's patient registry. Reception, admins and practitioners
-// register and edit patients; only an admin deactivates one (the object's
+// register and edit patients, a registration with its first editor
+// (`patient-editors.ts`); only an admin deactivates one (the object's
 // requirements). Nothing is deleted. Every change is written to the audit log
 // in its own transaction. Registering, and an edit to a patient's names,
 // phone, document or birth date, run the duplicate check first.
@@ -328,18 +331,26 @@ function conversationOf(database: Database, acting: Acting, found: { id: string;
   return row?.id ?? null;
 }
 
-/** `patientId` is the id the sandbox keeps for a patient it registers again on each step (`assistant-sandbox.ts`). */
+/**
+ * Registers a patient with their first editor (`firstEditorOf`). `patientId`
+ * is the id the sandbox keeps for a patient it registers again on each step
+ * (`assistant-sandbox.ts`).
+ */
 export function registerPatient(
   database: Database,
   acting: Acting,
-  input: PatientInput & DuplicateConfirmation,
+  input: PatientInput & DuplicateConfirmation & FirstEditor,
   { patientId }: { patientId?: string } = {},
-): Result<{ patient: Patient }> | DuplicateRefusal {
+): Result<{ patient: Patient }> | DuplicateRefusal | { ok: false; reason: "invalidEditor" } {
   const parsed = patientInputSchema.safeParse(input);
   if (!parsed.success) {
     return invalidInput;
   }
   return database.transaction((tx) => {
+    const firstEditor = firstEditorOf(tx, acting, input.editorId);
+    if (!firstEditor.ok) {
+      return firstEditor;
+    }
     const duplicates = checkDuplicates(tx, parsed.data, {
       confirmed: input.confirmDuplicates === true,
     });
@@ -365,6 +376,9 @@ export function registerPatient(
       before: null,
       after: createdFields(auditedValues(created)),
     });
+    if (firstEditor.editorId !== null) {
+      insertEditor(tx, acting, created.id, firstEditor.editorId);
+    }
     relinkPatient(tx, created.id);
     return { ok: true as const, patient: toPatient(created) };
   });

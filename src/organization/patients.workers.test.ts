@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vite-plus/test";
 
 import { patientName, patientPageSize } from "#/lib/patients.ts";
-import type { DuplicateConfirmation, PatientInput } from "#/lib/patients.ts";
+import type { DuplicateConfirmation, FirstEditor, PatientInput } from "#/lib/patients.ts";
 
 import { patientWrites } from "#/organization/assistant-model.test-support.ts";
 
@@ -39,7 +39,7 @@ async function registry() {
 async function register(
   organization: OrganizationStub,
   caller: typeof adminCaller,
-  input: PatientInput & DuplicateConfirmation = juan,
+  input: PatientInput & DuplicateConfirmation & FirstEditor = juan,
 ) {
   const result = await organization.registerPatient(caller, input);
   if (!result.ok) {
@@ -276,7 +276,10 @@ describe("editing a patient", () => {
 describe("WhatsApp consent", () => {
   it("is turned off by any editor, audited, and back on records who gave it", async () => {
     const { organization, receptionist, practitioner } = await registry();
-    const patient = await register(organization, adminCaller);
+    const patient = await register(organization, adminCaller, {
+      ...juan,
+      editorId: practitioner.userId,
+    });
 
     const off = await organization.setWhatsappConsent(practitioner, {
       patientId: patient.id,

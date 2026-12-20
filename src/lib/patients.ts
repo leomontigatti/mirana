@@ -119,6 +119,16 @@ export const patientActiveChangeSchema = z.object({ id: z.uuid(), active: z.bool
 
 export const patientReferenceSchema = patientActiveChangeSchema.pick({ id: true });
 
+/** A member added to, or removed from, a patient's editors list, by their user id. */
+export const editorChangeSchema = z.object({ patientId: z.uuid(), editorId: z.string().min(1) });
+
+/** The first editor an admin names when registering a patient, by their user id. */
+export interface FirstEditor {
+  editorId?: string | null;
+}
+
+export type EditorChange = z.input<typeof editorChangeSchema>;
+
 export type PatientInput = z.input<typeof patientInputSchema>;
 
 export interface DuplicateConfirmation {
@@ -223,6 +233,8 @@ const fieldLabelsInFormOrder = new Map(
     cancelledBy: "Canceló",
     cancellationReason: "Motivo de cancelación",
     receptionNote: "Nota de recepción",
+    // An editors list's entry: the member added or removed.
+    editorId: "Editor",
   }),
 );
 
@@ -255,6 +267,7 @@ const formatters = new Map<string, (text: string, context: HistoryContext) => st
     practitionerId: byName,
     medicalServiceId: byName,
     roomId: byName,
+    editorId: byName,
     status: (text) => appointmentStatusLabels[text as keyof typeof appointmentStatusLabels] ?? text,
     cancelledBy: (text) => cancellerLabels[text as keyof typeof cancellerLabels] ?? text,
   }),
@@ -319,6 +332,8 @@ const actionLabels = {
   delete: "Baja",
   deactivate: "Archivado",
   reactivate: "Restauración",
+  addEditor: "Alta de editor",
+  removeEditor: "Baja de editor",
 } as const;
 
 const entityLabels = new Map(

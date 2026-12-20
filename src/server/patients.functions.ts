@@ -2,6 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 
 import type {
   DuplicateConfirmation,
+  FirstEditor,
   OptOutDecision,
   PatientActiveChange,
   PatientReference,
@@ -43,7 +44,7 @@ export const getPatientChanges = createServerFn({ method: "GET" })
   );
 
 export const addPatient = createServerFn({ method: "POST" })
-  .validator((data: PatientInput & DuplicateConfirmation) => data)
+  .validator((data: PatientInput & DuplicateConfirmation & FirstEditor) => data)
   .handler(({ data }) =>
     withOrganization((organization, caller) => organization.registerPatient(caller, data)),
   );

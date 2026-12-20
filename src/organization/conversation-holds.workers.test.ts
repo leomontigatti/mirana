@@ -355,6 +355,7 @@ describe("a person's reply", () => {
         lastName: "Paz",
         phone: splitPhone(martinaPhone),
         confirmDuplicates: true,
+        editorId: world.juan.caller.userId,
       }),
     );
     expectOk(await takeOver(world.receptionist));
@@ -1089,6 +1090,7 @@ describe("an emergency while a member holds the conversation", () => {
         lastName: "Paz",
         phone: splitPhone(martinaPhone),
         confirmDuplicates: true,
+        editorId: world.juan.caller.userId,
       }),
     );
     expectOk(await takeOver(world.receptionist));

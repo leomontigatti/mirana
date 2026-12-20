@@ -43,7 +43,7 @@ import {
   passHandoffToPractitioner,
 } from "#/organization/handoff-inbox.ts";
 import { withdrawOwnLateReply } from "#/organization/late-replies.ts";
-import { patientEditors } from "#/organization/members.ts";
+import { staffRoles } from "#/organization/members.ts";
 import type { Caller } from "#/organization/members.ts";
 import { OrganizationRuntime } from "#/organization/organization-runtime.ts";
 import { organizationIdIn } from "#/organization/whatsapp-connection.ts";
@@ -123,60 +123,58 @@ export abstract class OrganizationWhatsapp extends OrganizationRuntime {
 
   /** The open handoffs the member sees in the inbox (`src/organization/handoff-inbox.ts`). */
   listOpenHandoffs(caller: Caller, input: OpenHandoffListOptions) {
-    return this.as(caller, patientEditors, (acting) =>
-      listOpenHandoffs(this.database, acting, input),
-    );
+    return this.as(caller, staffRoles, (acting) => listOpenHandoffs(this.database, acting, input));
   }
 
   resolveHandoff(caller: Caller, input: HandoffReference) {
-    return this.as(caller, patientEditors, (acting) =>
+    return this.as(caller, staffRoles, (acting) =>
       resolveHandoffWithoutReply(this.database, acting, input),
     );
   }
 
   /** Drops the reply the clinical check held on a handoff the member sees. */
   dropHeldReply(caller: Caller, input: HandoffReference) {
-    return this.as(caller, patientEditors, (acting) =>
+    return this.as(caller, staffRoles, (acting) =>
       dropHandoffHeldReply(this.database, acting, input),
     );
   }
 
   /** Passes a handoff to reception to the practitioner. */
   passToPractitioner(caller: Caller, input: HandoffReference) {
-    return this.as(caller, patientEditors, (acting) =>
+    return this.as(caller, staffRoles, (acting) =>
       passHandoffToPractitioner(this.database, acting, input),
     );
   }
 
   /** A patient's photo, video, file or voice note in a conversation the member reads, streamed from Meta. */
   openMessageMedia(caller: Caller, input: MessageReference, range: string | null) {
-    return this.as(caller, patientEditors, (acting) =>
+    return this.as(caller, staffRoles, (acting) =>
       openMessageMedia(this.database, this.whatsapp, acting, input, range),
     );
   }
 
   /** Takes a conversation the member reads over from the assistant (`src/organization/conversation-holds.ts`). */
   takeOverConversation(caller: Caller, input: ConversationReference) {
-    return this.as(caller, patientEditors, (acting) =>
+    return this.as(caller, staffRoles, (acting) =>
       takeOverConversation(this.database, acting, input),
     );
   }
 
   async replyToConversation(caller: Caller, input: PersonalReply) {
-    return this.as(caller, patientEditors, (acting) =>
+    return this.as(caller, staffRoles, (acting) =>
       replyToConversation(this.database, this.whatsapp, this.#repliesInFlight, acting, input),
     );
   }
 
   returnConversation(caller: Caller, input: ConversationReference) {
-    return this.as(caller, patientEditors, (acting) =>
+    return this.as(caller, staffRoles, (acting) =>
       returnConversation(this.database, acting, input),
     );
   }
 
   /** Withdraws the member's own reply that waits behind the reopen template (`src/organization/late-replies.ts`). */
   withdrawLateReply(caller: Caller, input: LateReplyReference) {
-    return this.as(caller, patientEditors, (acting) =>
+    return this.as(caller, staffRoles, (acting) =>
       withdrawOwnLateReply(this.database, acting, input),
     );
   }

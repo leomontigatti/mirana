@@ -244,9 +244,9 @@ const glossaryTermPattern = /—\s*ui:\s*"([^"]+)"/g;
 // Glossary words that are not evidence of Spanish. Each is here for one of two
 // reasons, and a word without one of them does not belong:
 //
-//   - an English word spelled the same: `social` (from "Obra social");
+//   - an English word spelled the same: `social` (from "Obra social"), `editor`;
 //   - a proper noun: `whatsapp` (from "Acepta WhatsApp").
-const glossaryNounExceptions = new Set(["social", "whatsapp"]);
+const glossaryNounExceptions = new Set(["social", "editor", "whatsapp"]);
 
 const testFunctionNames = new Set(["describe", "it", "test"]);
 const quoteCharacters = new Set(['"', "'", "`"]);

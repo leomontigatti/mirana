@@ -24,6 +24,7 @@ import { getPatientAppointments } from "#/server/appointments.functions.ts";
 import { getCoverages } from "#/server/coverages.functions.ts";
 import { getGuardians } from "#/server/guardians.functions.ts";
 import { getInsurers } from "#/server/insurers.functions.ts";
+import { getPatientEditors } from "#/server/patient-editors.functions.ts";
 import {
   changePatientActive,
   getPatientChanges,
@@ -34,6 +35,7 @@ import type { Patient } from "#/organization/patients.ts";
 
 import { ActivityCard } from "#/routes/_app/pacientes/-patient-activity.tsx";
 import { PatientData } from "#/routes/_app/pacientes/-patient-data.tsx";
+import { EditorsCard } from "#/routes/_app/pacientes/-patient-editors.tsx";
 import {
   NewAppointmentButton,
   NextAppointment,
@@ -48,17 +50,19 @@ import {
 export const Route = createFileRoute("/_app/pacientes/$patientId")({
   loader: async ({ params, context }) => {
     const data = { patientId: params.patientId };
-    const [details, coverages, guardians, history, appointments, insurers] = await Promise.all([
-      getPatientDetails({ data }),
-      getCoverages({ data }),
-      getGuardians({ data }),
-      context.viewer.roles.includes("admin") ? getPatientChanges({ data }) : null,
-      getPatientAppointments({ data }),
-      getInsurers({ data: { includeInactive: false } }),
-    ]);
+    const [details, coverages, guardians, editors, history, appointments, insurers] =
+      await Promise.all([
+        getPatientDetails({ data }),
+        getCoverages({ data }),
+        getGuardians({ data }),
+        getPatientEditors({ data }),
+        context.viewer.roles.includes("admin") ? getPatientChanges({ data }) : null,
+        getPatientAppointments({ data }),
+        getInsurers({ data: { includeInactive: false } }),
+      ]);
     // When it was read, which says how far the next appointment is.
     const readAt = new Date();
-    return { details, coverages, guardians, history, appointments, insurers, readAt };
+    return { details, coverages, guardians, editors, history, appointments, insurers, readAt };
   },
   head: ({ loaderData }) => ({
     meta: [
@@ -124,6 +128,12 @@ function PatientPage({ patient, conversationId, optOutPendingSince }: PatientDet
 
 const noAppointments = { upcoming: [], past: [] };
 
+/** The patient's editors as the loader read them, a refused read as none. */
+function usePatientEditors() {
+  const { editors } = Route.useLoaderData();
+  return editors.ok ? editors.editors : [];
+}
+
 /** What the loader read of the patient, a refused read as none. */
 function usePatientLists() {
   const { coverages, guardians, insurers, appointments, history, readAt } = Route.useLoaderData();
@@ -139,12 +149,13 @@ function usePatientLists() {
 
 /**
  * On a phone one column, in the order it is read: the next appointment, the
- * patient's data, coverage and guardians, and the activity. From `lg` two, the
+ * patient's data, coverage, guardians and editors, and the activity. From `lg` two, the
  * data beside the other two, whose second row takes what height is left, so
  * neither column leaves a gap for the other's.
  */
 function PatientCards({ patient }: { patient: Patient }) {
   const { coverages, guardians, insurers, appointments, history, readAt } = usePatientLists();
+  const editors = usePatientEditors();
   return (
     <div className="flex flex-col gap-4 lg:grid lg:grid-cols-3 lg:grid-rows-rest lg:items-start">
       <div className="lg:col-span-2">
@@ -157,6 +168,7 @@ function PatientCards({ patient }: { patient: Patient }) {
         />
         <CoverageCard patientId={patient.id} coverage={coverages[0] ?? null} insurers={insurers} />
         <GuardiansCard patient={patient} guardians={guardians} />
+        <EditorsCard patientId={patient.id} editors={editors} />
       </div>
       <div className="lg:col-span-2">
         <ActivityCard appointments={appointments} history={history} />

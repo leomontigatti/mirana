@@ -7,6 +7,7 @@ import type { Caller } from "#/organization/members.ts";
 import type { Organization } from "#/organization/organization.ts";
 
 import { accepted } from "#/dev/accepted.ts";
+import { devPeople } from "#/dev/world.ts";
 import {
   qaCancellationReasons,
   qaDayStarts,
@@ -158,6 +159,8 @@ async function registerQaPatient(
     await organization.registerPatient(admin, {
       ...fields,
       ...(dni && { documentType: "dni", documentNumber: dni }),
+      // The admin names the dev practitioner as each one's first editor.
+      editorId: devPeople.practitioner.userId,
     }),
   );
   const patientId = registered.patient.id;

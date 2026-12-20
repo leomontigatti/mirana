@@ -277,7 +277,8 @@ duration is a step of shadcn's scale, on Tailwind's easings and `tw-animate-css`
 - **A patient's page is to read**, in cards (`RecordCard`, `src/components/record-card.tsx`), each
   edited in a [form dialog](#form-dialogs) over it: on the left `Próximo turno`, with
   `Cancelar turno` and `Reprogramar`, then `Actividad`; on the right `Datos`, `Cobertura` (the one
-  they have, or `Particular`) and `Responsables`. On a phone they stack, `Actividad` last. A card's
+  they have, or `Particular`), `Responsables` and `Editores`, whose rows open the question that
+  removes one for an admin only. On a phone they stack, `Actividad` last. A card's
   one action sits at its title's right: `Editar`, or a `+` named by its tooltip (`AddButton`). A
   small record in a card is a row that opens its dialog whole (`RecordRow`), whose footer has
   `Quitar`. `Actividad` lists the `Turnos`, upcoming first, and for an admin, in a second tab, the

@@ -18,6 +18,7 @@ import {
   optOutDecision,
   organization,
   patient,
+  patientEditor,
   practitioner,
   room,
   schedule,
@@ -91,8 +92,8 @@ const topicTables: Record<LiveTopic, readonly SQLiteTable[]> = {
 };
 
 // The tables no live query reads: the audit trail, usage records, the
-// directory of coverage, the WhatsApp connection and template settings, and
-// the assistant's proposals, the log of edits and deletions. A table is in a topic's list or here, and
+// directory of coverage, patients' editors lists, the WhatsApp connection and
+// template settings, and the assistant's proposals, the log of edits and deletions. A table is in a topic's list or here, and
 // `live-topics.test.ts` fails for a new table in neither.
 export const silentTables: readonly SQLiteTable[] = [
   auditLog,
@@ -103,6 +104,7 @@ export const silentTables: readonly SQLiteTable[] = [
   medicalServiceTemplate,
   modelUsage,
   messageChange,
+  patientEditor,
   proposal,
   rejectedWebhookEvent,
   template,
