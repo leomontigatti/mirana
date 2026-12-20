@@ -173,27 +173,35 @@ From a clean checkout of the commit to deploy, with `pnpm install` done:
 
 1. **Sign in to Cloudflare**: `pnpm exec cf auth login`, as the account that owns the
    Worker. `cf` keeps its own credentials.
-2. **Check before deploying** an existing Worker:
-   `pnpm exec cf workers secrets list --worker mirana` lists `BETTER_AUTH_SECRET`,
-   `BETTER_AUTH_URL` and `ORGANIZATION_ENCRYPTION_KEY`, which `cloudflare.config.ts`
-   requires, and `pnpm exec cf durable-objects namespaces list` shows `mirana`'s
-   `Organization` namespace: note its id. `pnpm exec cf deploy --dry-run` builds and
-   checks the upload without sending it; it cannot show what Cloudflare does with the
-   objects.
+2. **Check before deploying** an existing Worker, and stop on any mismatch:
+   - `pnpm exec cf workers secrets list --worker mirana` lists `BETTER_AUTH_SECRET`,
+     `BETTER_AUTH_URL` and `ORGANIZATION_ENCRYPTION_KEY`, which `cloudflare.config.ts`
+     requires. One missing is set first with `cf workers secrets update` (above), or the
+     deploy fails.
+   - `pnpm exec cf durable-objects namespaces list` shows `Organization` as `mirana`'s only
+     namespace, with `use_sqlite: true`: what `exports` declares, and what keeps its
+     objects. Note its id.
+   - `pnpm exec cf deploy --dry-run` builds and checks the upload without sending it; it
+     cannot show what Cloudflare does with the objects.
 3. **Build and deploy**: `pnpm exec cf deploy`, which builds in the `production` mode and
    uploads and deploys the Build Output (`.cloudflare/output`). Afterwards the
-   `Organization` namespace keeps the id noted in step 2. A new Worker's first deploy
+   `Organization` namespace keeps the id noted in step 2. A different id means the objects
+   were not carried over: stop, deploy nothing more, and take it to the owner; a rollback
+   serves old code but does not bring a namespace back. A new Worker's first deploy
    creates the Worker, the `ORGANIZATION` binding and the object class (`exports` in
    `cloudflare.config.ts`), and needs the three required secrets with it, since none
    can be set on a Worker that does not exist yet: put them in a `.env`-style file
    outside the checkout (`BETTER_AUTH_SECRET` from `openssl rand -base64 32`,
    `BETTER_AUTH_URL` the app's address, `ORGANIZATION_ENCRYPTION_KEY` from
-   `openssl rand -base64 32`), pass it as `--secrets-file <path>`, and delete it after.
+   `openssl rand -base64 32`), and deploy with none of the three in the shell, since a
+   value there overrides the file's:
+   `env -u BETTER_AUTH_SECRET -u BETTER_AUTH_URL -u ORGANIZATION_ENCRYPTION_KEY pnpm exec cf deploy --secrets-file <path>`.
+   Delete the file after.
    A deploy needs underthing's channel deployed, which the `CHANNEL` binding names; the
    one deploy before the channel existed was the move's (below).
-4. **Set the other secrets** (above) when needed, with `cf workers secrets update`:
+4. **Set the optional secrets** (above) when needed, with `cf workers secrets update`:
    `SETUP_SECRET` when an organization is to be created, `ANTHROPIC_API_KEY` for the
-   assistant, and a required one being replaced.
+   assistant. `ORGANIZATION_ENCRYPTION_KEY` is never replaced (§ Worker secrets).
 5. **Create the organization**, its office and its first admin:
 
    ```sh

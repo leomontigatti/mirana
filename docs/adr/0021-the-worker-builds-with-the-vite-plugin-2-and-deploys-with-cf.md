@@ -3,8 +3,10 @@
 **Status**: accepted; built in #589's migration PR, deployed once its § Consequences say so.
 
 Date: 2026-12-16. Decided with Leo (#589). Amended 2026-12-19, while building it: secrets
-are declared by mode, the committed runtime types stay, and the browser suite builds in
-its own mode (the sections below).
+are declared by mode, so a new Worker's first deploy passes the required ones with
+`--secrets-file`; the committed runtime types stay; the browser suite builds in its own
+mode; and the deploy's checks read the live namespace, since a dry run cannot (the
+sections below).
 
 `@cloudflare/vite-plugin` 2.x no longer reads `wrangler.jsonc`: it takes its Worker from
 `cloudflare.config.ts`, writes a Build Output to `.cloudflare/output`, and Wrangler cannot
@@ -65,7 +67,7 @@ shell. So `cloudflare.config.ts` declares by mode:
 Values are set with `cf workers secrets update`, never in the repository. A new Worker's
 first deploy is the one exception: no secret can be set on a Worker that does not exist,
 so it passes the three required ones with `cf deploy --secrets-file`, from a file outside
-the checkout deleted after. The browser suite builds in the `e2e` mode for this, and serves
+the checkout deleted after, with none of them in the shell, whose values would win. The browser suite builds in the `e2e` mode for this, and serves
 that build with `vp preview` (`playwright.config.ts`).
 
 ## The app keeps its own `Env`
@@ -104,12 +106,16 @@ The migration PR built the move. What remains is its deploy, which needs Leo's g
    sends nothing, so it cannot show what Cloudflare does with the objects. What keeps
    them is Cloudflare's rule for the first deploy that switches from `migrations` to
    `exports`: every live class declared with the storage it has, which `Organization`
-   (SQLite) is. So: `cf durable-objects namespaces list` shows `Organization` as
-   `mirana`'s only namespace (note its id), and `cf workers secrets list --worker mirana`
-   shows the three required secrets.
+   (SQLite) is. So, stopping on any mismatch: `cf durable-objects namespaces list` shows
+   `Organization` as `mirana`'s only namespace, with `use_sqlite: true` (note its id), and
+   `cf workers secrets list --worker mirana` shows the three required secrets; one
+   missing is set before the deploy, which would fail without it.
 2. After merging, from `main`: record the live version's id (the last one Wrangler
    deployed), run `pnpm exec cf deploy`, check that the `Organization` namespace kept its
-   id, then sign in at `/ingresar` and open `Conversaciones`. If it fails, serve the recorded version again with
+   id, then sign in at `/ingresar` and open `Conversaciones`. A different id means the
+   objects were not carried over, which no rollback undoes: stop and take it to Leo (they
+   hold test data only, infrastructure.md § Before real patient data). If the app fails,
+   serve the recorded version again with
    `cf workers deployments create` at 100%, or from the dashboard's **Deployments**. The
    code goes back with a revert PR. The PR applies no D1 migration, so no schema needs
    undoing.
