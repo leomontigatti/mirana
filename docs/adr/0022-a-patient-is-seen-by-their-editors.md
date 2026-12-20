@@ -1,6 +1,7 @@
 # ADR-0022: A patient's details and record are seen by their editors; every practitioner sees the calendar
 
-Date: 2026-12-18. Decided by the business owner. Not built yet. Amends
+Date: 2026-12-18. Decided by the business owner. Built for patients and the
+calendar in #661; the clinical record's part waits for clinical notes (#58). Amends
 [ADR-0003](./0003-scheduling-and-clinical-records.md)'s clinical access,
 [ADR-0005](./0005-versioned-clinical-notes.md)'s author edit and
 [ADR-0013](./0013-reception-reads-every-conversation.md)'s practitioner-only record.
