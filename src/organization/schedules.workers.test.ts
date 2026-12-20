@@ -234,6 +234,7 @@ describe("a schedule saved in a room an appointment holds", () => {
     roomId: string,
     status: "booked" | "cancelled" = "booked",
   ) {
+    const [editor] = expectOk(await organization.listEditorChoices(adminCaller)).practitioners;
     const registered = expectOk(
       await organization.registerPatient(adminCaller, {
         firstName: "María",
@@ -241,6 +242,7 @@ describe("a schedule saved in a room an appointment holds", () => {
         phone: { country: "AR", number: "3514000001" },
         // Each appointment gets a patient of its own, all with the same name.
         confirmDuplicates: true,
+        editorId: editor?.userId,
       }),
     );
     const service = expectOk(

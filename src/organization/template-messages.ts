@@ -15,6 +15,7 @@ import {
   template,
   whatsappTemplate,
 } from "#/organization/whatsapp-schema.ts";
+import { whatsappOn } from "#/organization/whatsapp-switch.ts";
 
 // The messages of the organization's own templates (docs/domain/messages.md
 // § The organization's templates): queued in the transaction that books,
@@ -84,7 +85,8 @@ type Appointment = NonNullable<ReturnType<typeof readAppointment>>;
 /**
  * The messages of `kinds` the appointment's medical service picks, each for
  * its time: one before the appointment whose time has passed is skipped, not
- * sent late. With `only`, only those templates.
+ * sent late. With `only`, only those templates. None while the deployment has
+ * WhatsApp off.
  */
 function timedMessages(
   tx: Writer,
@@ -92,7 +94,7 @@ function timedMessages(
   kinds: readonly TimingKind[],
   only?: string[],
 ) {
-  if (!booked.whatsappConsent) {
+  if (!booked.whatsappConsent || !whatsappOn()) {
     return [];
   }
   const now = Date.now();

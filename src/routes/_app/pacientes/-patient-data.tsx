@@ -21,7 +21,7 @@ import { formatLocalDate } from "#/lib/dates.ts";
 import { documentLabel, patientUpdateSchema } from "#/lib/patients.ts";
 import type { DuplicateConfirmation, PatientUpdate } from "#/lib/patients.ts";
 import { editPatient } from "#/server/patients.functions.ts";
-import type { Patient } from "#/organization/patients.ts";
+import type { Patient, PatientIdentity } from "#/organization/patients.ts";
 
 // The patient page's `Datos`: what the practice knows of them, and the dialog
 // that edits all of it.
@@ -58,6 +58,23 @@ export function PatientData({ patient, toGuardian }: { patient: Patient; toGuard
       {dialog.mounted && (
         <PatientEditDialog key={dialog.opening} patient={patient} dialog={dialog} />
       )}
+    </RecordCard>
+  );
+}
+
+/**
+ * `Datos` of a patient the viewer does not edit: their name, in the page's
+ * heading, and document are all they see; and who sees the rest.
+ */
+export function IdentityData({ patient }: { patient: PatientIdentity }) {
+  return (
+    <RecordCard title="Datos">
+      <ul className="flex flex-col gap-3">
+        <DataRow icon={IdCardIcon} value={documentLabel(patient)} missing="Sin documento" />
+      </ul>
+      <p className="text-muted-foreground mt-3 text-sm">
+        Solo sus editores ven el resto de sus datos.
+      </p>
     </RecordCard>
   );
 }
@@ -99,7 +116,7 @@ function PatientEditDialog({ patient, dialog }: { patient: Patient; dialog: Form
     }
     await save.submit(update);
   });
-  const openOther = (other: Patient) =>
+  const openOther = (other: PatientIdentity) =>
     void navigate({ to: "/pacientes/$patientId", params: { patientId: other.id } });
   return (
     <FormDialog

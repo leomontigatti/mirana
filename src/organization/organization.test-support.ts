@@ -229,11 +229,13 @@ export async function setUpBookingWorld() {
     return result.medicalService;
   }
 
+  /** Registers `firstName` Paz at `phone`, as the first admin, with Juan as first editor. */
   async function addPatient(firstName: string, phone: string) {
     const result = await organization.registerPatient(adminCaller, {
       firstName,
       lastName: "Paz",
       phone: splitPhone(phone),
+      editorId: juan.caller.userId,
     });
     if (!result.ok) {
       throw new Error(`registerPatient refused: ${result.reason}`);
@@ -254,6 +256,7 @@ export async function setUpBookingWorld() {
           lastName: "Paz",
           phone: splitPhone(phone),
           confirmDuplicates: true,
+          editorId: juan.caller.userId,
         }),
       );
       ids.push(registered.patient.id);

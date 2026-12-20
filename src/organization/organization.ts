@@ -51,6 +51,8 @@ import type {
 } from "#/lib/staff.ts";
 import type {
   DuplicateConfirmation,
+  EditorChange,
+  FirstEditor,
   PatientActiveChange,
   PatientInput,
   PatientReference,
@@ -126,7 +128,7 @@ import {
   insertMember,
   listActiveMembers,
   medicalServiceEditors,
-  patientEditors,
+  staffRoles,
   setUpOrganization,
   viewerOf,
   workingTimeEditors,
@@ -142,6 +144,12 @@ import {
   updateRoom,
 } from "#/organization/offices.ts";
 import type { ListOptions } from "#/organization/offices.ts";
+import {
+  addPatientEditor,
+  listEditorChoices,
+  listPatientEditors,
+  removePatientEditor,
+} from "#/organization/patient-editors.ts";
 import { getPatientHistory } from "#/organization/patient-history.ts";
 import { searchPatients } from "#/organization/patient-search.ts";
 import type { SearchOptions } from "#/organization/patient-search.ts";
@@ -187,12 +195,16 @@ import {
   listToReschedule,
 } from "#/organization/to-reschedule.ts";
 import { listConversations, readConversation } from "#/organization/inbox.ts";
+import { whatsappOn, whileWhatsappOn } from "#/organization/whatsapp-switch.ts";
 import {
   countUnreadNotifications,
   listNotifications,
   markNotificationRead,
   markNotificationUnread,
 } from "#/organization/notifications.ts";
+
+/** The notification feed of a deployment with WhatsApp off. */
+const noNotifications = { ok: true as const, notifications: [] };
 
 /**
  * One organization's data, in its own SQLite-backed Durable Object (ADR-0008):
@@ -358,89 +370,95 @@ export class Organization extends OrganizationWhatsapp {
   // Patients
 
   listPatients(caller: Caller, input: PatientListOptions) {
-    return this.as(caller, patientEditors, () => listPatients(this.database, input));
+    return this.as(caller, staffRoles, (acting) => listPatients(this.database, acting, input));
   }
 
   searchPatients(caller: Caller, input: SearchOptions) {
-    return this.as(caller, patientEditors, () => searchPatients(this.database, input));
+    return this.as(caller, staffRoles, (acting) => searchPatients(this.database, acting, input));
   }
 
   getPatient(caller: Caller, input: { patientId: string }) {
-    return this.as(caller, patientEditors, (acting) => getPatient(this.database, acting, input));
+    return this.as(caller, staffRoles, (acting) => getPatient(this.database, acting, input));
   }
 
   getPatientHistory(caller: Caller, input: { patientId: string }) {
     return this.as(caller, ["admin"], () => getPatientHistory(this.database, input));
   }
 
-  registerPatient(caller: Caller, input: PatientInput & DuplicateConfirmation) {
-    return this.as(caller, patientEditors, (acting) =>
-      registerPatient(this.database, acting, input),
-    );
+  registerPatient(caller: Caller, input: PatientInput & DuplicateConfirmation & FirstEditor) {
+    return this.as(caller, staffRoles, (acting) => registerPatient(this.database, acting, input));
   }
 
   updatePatient(caller: Caller, input: PatientUpdate & DuplicateConfirmation) {
-    return this.as(caller, patientEditors, (acting) => updatePatient(this.database, acting, input));
+    return this.as(caller, staffRoles, (acting) => updatePatient(this.database, acting, input));
   }
 
   setWhatsappConsent(caller: Caller, input: WhatsappConsentChange) {
-    return this.as(caller, patientEditors, (acting) =>
+    return this.as(caller, staffRoles, (acting) =>
       setWhatsappConsent(this.database, acting, input),
     );
   }
 
   decideOptOut(caller: Caller, input: OptOutDecision) {
-    return this.as(caller, patientEditors, (acting) => decideOptOut(this.database, acting, input));
+    return this.as(caller, staffRoles, (acting) => decideOptOut(this.database, acting, input));
   }
 
   setPatientActive(caller: Caller, input: PatientActiveChange) {
     return this.as(caller, ["admin"], (acting) => setPatientActive(this.database, acting, input));
   }
 
+  listPatientEditors(caller: Caller, input: { patientId: string }) {
+    return this.as(caller, staffRoles, () => listPatientEditors(this.database, input));
+  }
+
+  listEditorChoices(caller: Caller) {
+    return this.as(caller, staffRoles, () => listEditorChoices(this.database));
+  }
+
+  addPatientEditor(caller: Caller, input: EditorChange) {
+    return this.as(caller, staffRoles, (acting) => addPatientEditor(this.database, acting, input));
+  }
+
+  removePatientEditor(caller: Caller, input: EditorChange) {
+    return this.as(caller, ["admin"], (acting) =>
+      removePatientEditor(this.database, acting, input),
+    );
+  }
+
   listCoverages(caller: Caller, input: { patientId: string }) {
-    return this.as(caller, patientEditors, () => listCoverages(this.database, input));
+    return this.as(caller, staffRoles, (acting) => listCoverages(this.database, acting, input));
   }
 
   addCoverage(caller: Caller, input: CoverageInput) {
-    return this.as(caller, patientEditors, (acting) => addCoverage(this.database, acting, input));
+    return this.as(caller, staffRoles, (acting) => addCoverage(this.database, acting, input));
   }
 
   updateCoverage(caller: Caller, input: CoverageUpdate) {
-    return this.as(caller, patientEditors, (acting) =>
-      updateCoverage(this.database, acting, input),
-    );
+    return this.as(caller, staffRoles, (acting) => updateCoverage(this.database, acting, input));
   }
 
   removeCoverage(caller: Caller, input: CoverageId) {
-    return this.as(caller, patientEditors, (acting) =>
-      removeCoverage(this.database, acting, input),
-    );
+    return this.as(caller, staffRoles, (acting) => removeCoverage(this.database, acting, input));
   }
 
   listGuardians(caller: Caller, input: { patientId: string }) {
-    return this.as(caller, patientEditors, () => listGuardians(this.database, input));
+    return this.as(caller, staffRoles, (acting) => listGuardians(this.database, acting, input));
   }
 
   addGuardian(caller: Caller, input: GuardianInput) {
-    return this.as(caller, patientEditors, (acting) => addGuardian(this.database, acting, input));
+    return this.as(caller, staffRoles, (acting) => addGuardian(this.database, acting, input));
   }
 
   updateGuardian(caller: Caller, input: GuardianUpdate) {
-    return this.as(caller, patientEditors, (acting) =>
-      updateGuardian(this.database, acting, input),
-    );
+    return this.as(caller, staffRoles, (acting) => updateGuardian(this.database, acting, input));
   }
 
   removeGuardian(caller: Caller, input: GuardianId) {
-    return this.as(caller, patientEditors, (acting) =>
-      removeGuardian(this.database, acting, input),
-    );
+    return this.as(caller, staffRoles, (acting) => removeGuardian(this.database, acting, input));
   }
 
   setMessageContact(caller: Caller, input: MessageContactChange) {
-    return this.as(caller, patientEditors, (acting) =>
-      setMessageContact(this.database, acting, input),
-    );
+    return this.as(caller, staffRoles, (acting) => setMessageContact(this.database, acting, input));
   }
 
   // Schedules, time off, closures and availability
@@ -585,14 +603,21 @@ export class Organization extends OrganizationWhatsapp {
     return this.as(caller, bookers, (acting) => countToReschedule(this.database, acting));
   }
 
-  // Each member reads and marks only their own notifications.
+  // Each member reads and marks only their own notifications. Every one tells
+  // of WhatsApp or the assistant, so with WhatsApp off the feed is empty.
 
   listNotifications(caller: Caller) {
-    return this.as(caller, "any", (acting) => listNotifications(this.database, acting));
+    return this.as(caller, "any", (acting) =>
+      whatsappOn() ? listNotifications(this.database, acting) : noNotifications,
+    );
   }
 
   countUnreadNotifications(caller: Caller) {
-    return this.as(caller, "any", (acting) => countUnreadNotifications(this.database, acting));
+    return this.as(caller, "any", (acting) =>
+      whatsappOn()
+        ? countUnreadNotifications(this.database, acting)
+        : { ok: true as const, count: 0 },
+    );
   }
 
   markNotificationRead(caller: Caller, input: NotificationReference) {
@@ -625,14 +650,14 @@ export class Organization extends OrganizationWhatsapp {
   // messages' words, is the area's to decide (`src/organization/inbox.ts`).
 
   listConversations(caller: Caller, input: ConversationListOptions) {
-    return this.as(caller, patientEditors, (acting) =>
-      listConversations(this.database, acting, input),
+    return this.as(caller, staffRoles, (acting) =>
+      whileWhatsappOn(() => listConversations(this.database, acting, input)),
     );
   }
 
   readConversation(caller: Caller, input: ConversationReference) {
-    return this.as(caller, patientEditors, (acting) =>
-      readConversation(this.database, acting, input),
+    return this.as(caller, staffRoles, (acting) =>
+      whileWhatsappOn(() => readConversation(this.database, acting, input)),
     );
   }
 }

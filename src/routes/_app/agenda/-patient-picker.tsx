@@ -7,10 +7,10 @@ import {
 import { usePatientSearch } from "#/components/use-patient-search.ts";
 import type { PickedPatient } from "#/lib/booking-draft.ts";
 import { documentLabel, patientName } from "#/lib/patients.ts";
-import type { Patient } from "#/organization/patients.ts";
+import type { PatientIdentity } from "#/organization/patients.ts";
 
 /** A patient as the booking holds them. */
-export const pickedPatient = (patient: Patient): PickedPatient => ({
+export const pickedPatient = (patient: PatientIdentity): PickedPatient => ({
   id: patient.id,
   name: patientName(patient),
   document: documentLabel(patient),

@@ -272,6 +272,13 @@ const betterAuthWorkerTests = [
   "src/server/live-socket.workers.test.ts",
 ];
 
+/**
+ * The Workers tests whose object runs with WhatsApp switched off (the
+ * `workers-whatsapp-off` project); every other one runs with it on, as the
+ * dev server does, though `cloudflare.config.ts` deploys it off.
+ */
+const whatsappOffWorkerTests = ["src/organization/whatsapp-off.workers.test.ts"];
+
 /** Better Auth's secret in the Workers tests (`src/test-support/better-auth.ts`). */
 const testAuthSecret = "a-test-secret-of-at-least-32-chars";
 
@@ -296,6 +303,7 @@ function workersRuntime(bindings: Record<string, string> = {}) {
       miniflare: {
         bindings: {
           ORGANIZATION_ENCRYPTION_KEY: btoa("k".repeat(32)),
+          WHATSAPP_ENABLED: "true",
           TEST_AUTH_MIGRATIONS: testAuthMigrations,
           ...bindings,
         },
@@ -829,7 +837,7 @@ export default defineConfig({
           name: "workers",
           testTimeout: workersTestTimeout,
           include: ["src/**/*.workers.test.ts"],
-          exclude: ["node_modules/**", ...betterAuthWorkerTests],
+          exclude: ["node_modules/**", ...betterAuthWorkerTests, ...whatsappOffWorkerTests],
           setupFiles: ["./src/organization/typing-pause.test-support.ts"],
         },
       },
@@ -842,6 +850,17 @@ export default defineConfig({
           name: "workers-auth",
           testTimeout: workersTestTimeout,
           include: betterAuthWorkerTests,
+          setupFiles: ["./src/organization/typing-pause.test-support.ts"],
+        },
+      },
+      {
+        // As the v1 deployment: WhatsApp switched off (`WHATSAPP_ENABLED`).
+        extends: true,
+        plugins: workersRuntime({ WHATSAPP_ENABLED: "false" }),
+        test: {
+          name: "workers-whatsapp-off",
+          testTimeout: workersTestTimeout,
+          include: whatsappOffWorkerTests,
           setupFiles: ["./src/organization/typing-pause.test-support.ts"],
         },
       },

@@ -34,7 +34,17 @@ const localOnly = {
   WHATSAPP_FAKE_CHANNEL: bindings.secret(),
   // "true" fakes the assistant's model inside the Worker (src/dev/fake-model.ts).
   ASSISTANT_FAKE_MODEL: bindings.secret(),
+  // "true" switches WhatsApp on (src/lib/whatsapp-switch.ts): the dev server's
+  // `.env.local` and the browser suite set it; a deployed Worker has it off, below.
+  WHATSAPP_ENABLED: bindings.secret(),
 };
+
+/**
+ * The deployment's WhatsApp switch: only "true" turns it on. v1 ships without
+ * WhatsApp (docs/domain/README.md), so its screens hide and no message to a
+ * patient is queued or sent (docs/operations/infrastructure.md § Worker settings).
+ */
+const deployed = { WHATSAPP_ENABLED: bindings.text("false") };
 
 /** Every name a local mode reads from the environment: the browser suite clears them. */
 export const localSecretNames = [...Object.keys(required), ...Object.keys(localOnly)];
@@ -50,7 +60,7 @@ export default defineConfig(({ mode }) => {
   // The Workers tests (the `test` mode) declare no secret: each test file sets
   // what it needs (`miniflare.bindings` in vite.config.ts), and nothing in a
   // developer's `.env` reaches them.
-  const secrets = mode === "test" ? {} : { ...required, ...(local ? localOnly : null) };
+  const secrets = mode === "test" ? {} : { ...required, ...(local ? localOnly : deployed) };
   return {
     worker: {
       name: "mirana",

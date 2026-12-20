@@ -66,6 +66,8 @@ export default defineConfig({
         // the dev seed connects a made-up number, so a reply from the inbox goes out,
         // and the live-inbox spec delivers a patient's message through it.
         "WHATSAPP_FAKE_CHANNEL=true",
+        // WhatsApp on, which a deployed Worker has off: the suite drives its screens.
+        "WHATSAPP_ENABLED=true",
         // Two previews of one build run at once; Vite+ locks to one unless told.
         `pnpm exec vp preview --port ${e2e.port} --strictPort --bypass-lock`,
       ].join(" "),

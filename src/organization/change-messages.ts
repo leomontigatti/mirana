@@ -8,6 +8,7 @@ import type { Writer } from "#/organization/database.ts";
 import { appointment, patient } from "#/organization/schema.ts";
 import { listedIds } from "#/organization/to-reschedule.ts";
 import { outboxMessage } from "#/organization/whatsapp-schema.ts";
+import { whatsappOn } from "#/organization/whatsapp-switch.ts";
 
 // The messages for an appointment the organization changed
 // (docs/domain/messages.md § To patients): moved or cancelled by staff, or
@@ -42,8 +43,8 @@ export function dropChangeMessages(tx: Writer, appointmentId: string) {
 
 /**
  * Queues the message `kind` about the appointment `appointmentId`, due at
- * once, when its patient accepts WhatsApp, in place of the change message
- * still queued for it.
+ * once, when its patient accepts WhatsApp and the deployment has it on, in
+ * place of the change message still queued for it.
  */
 export function queueChangeMessage(tx: Writer, appointmentId: string, kind: ChangeKind) {
   dropQueued(tx, appointmentId, changeKinds);
@@ -53,7 +54,7 @@ export function queueChangeMessage(tx: Writer, appointmentId: string, kind: Chan
     .innerJoin(patient, eq(patient.id, appointment.patientId))
     .where(eq(appointment.id, appointmentId))
     .get();
-  if (!changed?.whatsappConsent) {
+  if (!changed?.whatsappConsent || !whatsappOn()) {
     return;
   }
   tx.insert(outboxMessage)

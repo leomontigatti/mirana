@@ -119,6 +119,21 @@ Workers AI, through the `AI` binding in `cloudflare.config.ts`
 (`src/organization/transcription.ts`): no key, billed to the Cloudflare account by
 the minute of audio. Workers AI needs the account's Workers Paid plan.
 
+## Worker settings
+
+Plain text, not secrets: `cloudflare.config.ts` declares them for the deployed Worker, and a deploy applies them; the dev server and the browser suite read them from the environment.
+
+- `WHATSAPP_ENABLED`: only `"true"` switches WhatsApp on (`src/lib/whatsapp-switch.ts`);
+  unset or anything else is off. **v1 deploys it `"false"`** (docs/domain/README.md: v1
+  ships without WhatsApp). Off, the inbox, conversations, WhatsApp's settings and
+  templates and the notifications redirect to the calendar, their menu entries and the
+  patient's WhatsApp marks and actions are hidden, as are the WhatsApp fields of the
+  medical service and guardian forms, whose stored values a save keeps; the
+  organization's object queues no message to a patient and sends none it held from
+  before. The dev server
+  (`.env.example`), the browser suite (`playwright.config.ts`) and the Workers tests
+  (`vite.config.ts`) set it `"true"`; the `workers-whatsapp-off` project runs a file with it off.
+
 `DEV_SIGN_IN` is never set on a deployed Worker: it would let anyone sign in as any
 member.
 

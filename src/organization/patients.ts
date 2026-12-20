@@ -1,6 +1,7 @@
-import { and, asc, count, desc, eq, max, ne, or } from "drizzle-orm";
+import { and, asc, count, desc, eq, like, max, ne, or } from "drizzle-orm";
 import * as z from "zod";
 
+import { seesPatientInFull } from "#/lib/access.ts";
 import { changedFields, createdFields } from "#/lib/audit-fields.ts";
 import { practiceTimeZone } from "#/lib/dates.ts";
 import {
@@ -17,6 +18,7 @@ import { today } from "#/lib/schedules.ts";
 import type {
   DocumentType,
   DuplicateConfirmation,
+  FirstEditor,
   PatientActiveChange,
   PatientInput,
   PatientUpdate,
@@ -28,9 +30,21 @@ import { recordAudit } from "#/organization/audit.ts";
 import { inList } from "#/organization/database.ts";
 import type { Database, Writer } from "#/organization/database.ts";
 import type { Acting } from "#/organization/members.ts";
+import {
+  editorIdsByPatient,
+  firstEditorOf,
+  editorlessFilter,
+  insertEditor,
+  seesInFull,
+} from "#/organization/patient-editors.ts";
 import { isHeldUnder, liftOptOutHold, optOutPendingSince } from "#/organization/opt-out-holds.ts";
 import { dropQueuedForPatient, requeueForPatient } from "#/organization/outbox.ts";
 import { normalizeText, wordsOf } from "#/lib/search-text.ts";
+import {
+  changesDuplicateFields,
+  duplicateMatches,
+} from "#/organization/patient-duplicate-matches.ts";
+import type { DuplicateFields, DuplicateMatch } from "#/organization/patient-duplicate-matches.ts";
 import { coverage, guardian, insurer, patient } from "#/organization/schema.ts";
 import { readerOf } from "#/organization/conversation-access.ts";
 import { conversation, whatsappMessage } from "#/organization/whatsapp-schema.ts";
@@ -38,9 +52,12 @@ import { relinkPatient } from "#/organization/whatsapp-messages.ts";
 import { byName } from "#/organization/name-order.ts";
 
 // The organization's patient registry. Reception, admins and practitioners
-// register and edit patients; only an admin deactivates one (the object's
-// requirements). Nothing is deleted. Every change is written to the audit log
-// in its own transaction. Registering, and an edit to a patient's names,
+// register patients, a registration with its first editor
+// (`patient-editors.ts`); who sees and changes one in full is decided per
+// patient, by their editors list (ADR-0022): anyone else sees their name and
+// document only. Only an admin deactivates one (the object's requirements).
+// Nothing is deleted. Every change is written to the audit log in its own
+// transaction. Registering, and an edit to a patient's names,
 // phone, document or birth date, run the duplicate check first.
 
 export interface Patient {
@@ -69,24 +86,45 @@ export interface Patient {
 /** A patient as a list shows them; a private patient has no insurer. */
 export type ListedPatient = Patient & { insurerName: string | null };
 
-/** Why a registration or an edit matched an existing patient. */
-export type DuplicateMatch = "phone" | "nameAndBirthDate";
+/**
+ * A patient as one who does not see them in full sees them (ADR-0022): their
+ * names and document, so nobody registers them twice, and nothing else.
+ */
+export type PatientIdentity = Pick<
+  Patient,
+  "id" | "firstName" | "lastName" | "chosenName" | "documentType" | "documentNumber"
+>;
+
+/** `row` cut down to its `PatientIdentity`. */
+export function identityOf(row: PatientIdentity): PatientIdentity {
+  const { id, firstName, lastName, chosenName, documentType, documentNumber } = row;
+  return { id, firstName, lastName, chosenName, documentType, documentNumber };
+}
+
+/** Whether a patient came in full, not as their identity alone. */
+export function listedInFull<Full extends Patient>(row: Full | PatientIdentity): row is Full {
+  return "phone" in row;
+}
 
 export interface DuplicateCandidate {
-  patient: Patient;
+  /** In full, or by their identity alone when the caller does not see them in full. */
+  patient: Patient | PatientIdentity;
   matches: DuplicateMatch[];
 }
 
 type Refusal = "invalidInput" | "notFound";
 
+/** A change to a patient the caller does not see in full. */
+const forbidden = { ok: false, reason: "forbidden" } as const;
+
 type Result<T> = ({ ok: true } & T) | { ok: false; reason: Refusal };
 
 /**
  * The duplicate check's answers: the document blocks, naming its holder; a
- * phone or a name and birth date only warn, until the caller confirms.
+ * phone or a name only warn, until the caller confirms.
  */
 export type DuplicateRefusal =
-  | { ok: false; reason: "documentTaken"; patient: Patient }
+  | { ok: false; reason: "documentTaken"; patient: Patient | PatientIdentity }
   | { ok: false; reason: "possibleDuplicates"; candidates: DuplicateCandidate[] };
 
 const invalidInput = { ok: false, reason: "invalidInput" } as const;
@@ -151,33 +189,15 @@ export function findPatient(writer: Writer, patientId: string) {
   return writer.select(patientColumns).from(patient).where(eq(patient.id, patientId)).get();
 }
 
-/** The fields the duplicate check reads, as the patient schemas output them. */
-interface DuplicateFields {
-  firstName: string;
-  lastName: string;
-  phone: string;
-  documentType: DocumentType | null;
-  documentNumber: string | null;
-  birthDate: string | null;
-}
-
-/** Whether an edit changes a field the duplicate check reads. */
-function changesDuplicateFields(before: DuplicateFields, after: DuplicateFields): boolean {
-  return (
-    ["firstName", "lastName", "phone", "documentType", "documentNumber", "birthDate"] as const
-  ).some((field) => before[field] !== after[field]);
-}
-
-const fullName = (fields: { firstName: string; lastName: string }) =>
-  normalizeText(`${fields.firstName} ${fields.lastName}`);
-
 /**
- * Runs the duplicate check for `fields`, leaving out the patient `exceptId`
- * (the one being edited). The unique index on the document backs the first
- * step; this lookup is what names the holder.
+ * Runs the duplicate check for `fields` as `acting`, leaving out the patient
+ * `exceptId` (the one being edited); each patient it names comes as `acting`
+ * sees them. The unique index on the document backs the first step; this
+ * lookup is what names the holder.
  */
 function checkDuplicates(
   writer: Writer,
+  acting: Acting,
   fields: DuplicateFields,
   options: { exceptId?: string; confirmed: boolean },
 ): DuplicateRefusal | null {
@@ -195,15 +215,17 @@ function checkDuplicates(
       )
       .get();
     if (holder) {
-      return { ok: false, reason: "documentTaken", patient: toPatient(holder) };
+      const shown = seesInFull(writer, acting, holder.id) ? toPatient(holder) : identityOf(holder);
+      return { ok: false, reason: "documentTaken", patient: shown };
     }
   }
   if (options.confirmed) {
     return null;
   }
-  // The names are compared in code, normalized as the search reads them.
-  const name = fullName(fields);
-  const candidates = writer
+  // The rows that may match, a superset: the names are compared in code,
+  // normalized as the search reads them.
+  const searchName = searchNameOf({ ...fields, chosenName: null });
+  const rows = writer
     .select(patientColumns)
     .from(patient)
     .where(
@@ -211,35 +233,40 @@ function checkDuplicates(
         others,
         or(
           eq(patient.phone, fields.phone),
-          fields.birthDate === null ? undefined : eq(patient.birthDate, fields.birthDate),
+          eq(patient.searchName, searchName),
+          like(patient.searchName, `${searchName} %`),
         ),
       ),
     )
     .orderBy(...byName(patient.lastName, patient.firstName))
-    .all()
-    .map((row) => ({
-      patient: toPatient(row),
-      matches: [
-        row.phone === fields.phone && "phone",
-        fields.birthDate !== null &&
-          row.birthDate === fields.birthDate &&
-          fullName(row) === name &&
-          "nameAndBirthDate",
-      ].filter((match): match is DuplicateMatch => typeof match === "string"),
-    }))
-    .filter((candidate) => candidate.matches.length > 0);
+    .all();
+  const editors = editorIdsByPatient(
+    writer,
+    rows.map((row) => row.id),
+  );
+  const candidates = rows.flatMap((row) => {
+    const inFull = seesPatientInFull(acting, editors.get(row.id) ?? []);
+    const matches = duplicateMatches(row, fields, inFull);
+    if (matches.length === 0) {
+      return [];
+    }
+    return [{ patient: inFull ? toPatient(row) : identityOf(row), matches }];
+  });
   return candidates.length === 0 ? null : { ok: false, reason: "possibleDuplicates", candidates };
 }
 
 const listOptionsSchema = z.object({
   includeInactive: z.boolean(),
+  /** Only the patients with no editor who counts: an admin's list, to give each one. */
+  withoutActiveEditor: z.boolean().default(false),
   page: z.number().int().positive().default(1),
 });
 
 export type PatientListOptions = z.input<typeof listOptionsSchema>;
 
 export interface PatientPage {
-  patients: ListedPatient[];
+  /** In full, or by their identity alone when the caller does not see them in full. */
+  patients: (ListedPatient | PatientIdentity)[];
   total: number;
   page: number;
   /** The default list shows none, yet some patients exist, all inactive. */
@@ -255,13 +282,26 @@ function selectListedPatients(database: Database) {
     .leftJoin(insurer, eq(insurer.id, coverage.insurerId));
 }
 
-/** One page of the registry; a page past the end answers with the last one. */
-export function listPatients(database: Database, options: PatientListOptions): Result<PatientPage> {
+/**
+ * One page of the registry, each patient as `acting` sees them; a page past
+ * the end answers with the last one. Only an admin asks for the patients with
+ * no active editor.
+ */
+export function listPatients(
+  database: Database,
+  acting: Acting,
+  options: PatientListOptions,
+): Result<PatientPage> | typeof forbidden {
   const parsed = listOptionsSchema.safeParse(options);
   if (!parsed.success) {
     return invalidInput;
   }
-  const shown = parsed.data.includeInactive ? undefined : eq(patient.active, true);
+  const { includeInactive, withoutActiveEditor } = parsed.data;
+  const editorless = editorlessFilter(database, acting, withoutActiveEditor);
+  if (editorless === null) {
+    return forbidden;
+  }
+  const shown = and(includeInactive ? undefined : eq(patient.active, true), editorless);
   const { total } = database.select({ total: count() }).from(patient).where(shown).get() ?? {
     total: 0,
   };
@@ -273,17 +313,35 @@ export function listPatients(database: Database, options: PatientListOptions): R
     .offset((page - 1) * patientPageSize)
     .all();
   const onlyInactive =
-    !parsed.data.includeInactive &&
+    !includeInactive &&
     total === 0 &&
-    database.select({ id: patient.id }).from(patient).limit(1).get() !== undefined;
-  return { ok: true, patients: rows.map(toPatient), total, page, onlyInactive };
+    database.select({ id: patient.id }).from(patient).where(editorless).limit(1).get() !==
+      undefined;
+  const editors = editorIdsByPatient(
+    database,
+    rows.map((row) => row.id),
+  );
+  const patients = rows.map((row) =>
+    seesPatientInFull(acting, editors.get(row.id) ?? []) ? toPatient(row) : identityOf(row),
+  );
+  return { ok: true, patients, total, page, onlyInactive };
 }
+
+/** A patient's page as `acting` sees it: in full, or their identity alone. */
+type PatientView =
+  | {
+      inFull: true;
+      patient: Patient;
+      optOutPendingSince: number | null;
+      conversationId: string | null;
+    }
+  | { inFull: false; patient: PatientIdentity };
 
 export function getPatient(
   database: Database,
   acting: Acting,
   input: { patientId: string },
-): Result<{ patient: Patient; optOutPendingSince: number | null; conversationId: string | null }> {
+): Result<PatientView> {
   const patientId = patientIdSchema.safeParse(input.patientId);
   if (!patientId.success) {
     return notFound;
@@ -292,8 +350,12 @@ export function getPatient(
   if (!found) {
     return notFound;
   }
+  if (!seesInFull(database, acting, found.id)) {
+    return { ok: true, inFull: false, patient: identityOf(found) };
+  }
   return {
     ok: true,
+    inFull: true,
     patient: toPatient(found),
     optOutPendingSince: optOutPendingSince(database, found.id),
     conversationId: conversationOf(database, acting, found),
@@ -328,19 +390,27 @@ function conversationOf(database: Database, acting: Acting, found: { id: string;
   return row?.id ?? null;
 }
 
-/** `patientId` is the id the sandbox keeps for a patient it registers again on each step (`assistant-sandbox.ts`). */
+/**
+ * Registers a patient with their first editor (`firstEditorOf`). `patientId`
+ * is the id the sandbox keeps for a patient it registers again on each step
+ * (`assistant-sandbox.ts`).
+ */
 export function registerPatient(
   database: Database,
   acting: Acting,
-  input: PatientInput & DuplicateConfirmation,
+  input: PatientInput & DuplicateConfirmation & FirstEditor,
   { patientId }: { patientId?: string } = {},
-): Result<{ patient: Patient }> | DuplicateRefusal {
+): Result<{ patient: Patient }> | DuplicateRefusal | { ok: false; reason: "invalidEditor" } {
   const parsed = patientInputSchema.safeParse(input);
   if (!parsed.success) {
     return invalidInput;
   }
   return database.transaction((tx) => {
-    const duplicates = checkDuplicates(tx, parsed.data, {
+    const firstEditor = firstEditorOf(tx, acting, input.editorId);
+    if (!firstEditor.ok) {
+      return firstEditor;
+    }
+    const duplicates = checkDuplicates(tx, acting, parsed.data, {
       confirmed: input.confirmDuplicates === true,
     });
     if (duplicates) {
@@ -365,6 +435,9 @@ export function registerPatient(
       before: null,
       after: createdFields(auditedValues(created)),
     });
+    if (firstEditor.editorId !== null) {
+      insertEditor(tx, acting, created.id, firstEditor.editorId);
+    }
     relinkPatient(tx, created.id);
     return { ok: true as const, patient: toPatient(created) };
   });
@@ -378,7 +451,7 @@ export function updatePatient(
   database: Database,
   acting: Acting,
   input: PatientUpdate & DuplicateConfirmation,
-): Result<{ patient: Patient }> | DuplicateRefusal {
+): Result<{ patient: Patient }> | DuplicateRefusal | typeof forbidden {
   const parsed = patientUpdateSchema.safeParse(input);
   if (!parsed.success) {
     return invalidInput;
@@ -389,8 +462,11 @@ export function updatePatient(
     if (!current) {
       return notFound;
     }
+    if (!seesInFull(tx, acting, patientId)) {
+      return forbidden;
+    }
     if (changesDuplicateFields(current, fields)) {
-      const duplicates = checkDuplicates(tx, fields, {
+      const duplicates = checkDuplicates(tx, acting, fields, {
         exceptId: patientId,
         confirmed: input.confirmDuplicates === true,
       });
@@ -437,7 +513,7 @@ export function setWhatsappConsent(
   database: Database,
   acting: Acting,
   input: WhatsappConsentChange,
-): Result<{ patient: Patient }> {
+): Result<{ patient: Patient }> | typeof forbidden {
   const parsed = whatsappConsentChangeSchema.safeParse(input);
   if (!parsed.success) {
     return invalidInput;
@@ -455,7 +531,7 @@ export function decideOptOut(
   database: Database,
   acting: Acting,
   input: OptOutDecision,
-): Result<object> | { ok: false; reason: "decided" } {
+): Result<object> | { ok: false; reason: "decided" } | typeof forbidden {
   const parsed = optOutDecisionSchema.safeParse(input);
   if (!parsed.success) {
     return invalidInput;
@@ -475,10 +551,13 @@ function changeConsent(
   acting: Acting,
   patientId: string,
   whatsappConsent: boolean,
-): Result<{ patient: Patient }> {
+): Result<{ patient: Patient }> | typeof forbidden {
   const current = findPatient(tx, patientId);
   if (!current) {
     return notFound;
+  }
+  if (!seesInFull(tx, acting, patientId)) {
+    return forbidden;
   }
   const held = liftOptOutHold(tx, acting, patientId, whatsappConsent);
   if (current.whatsappConsent === whatsappConsent) {

@@ -19,13 +19,14 @@ import type { DocumentType } from "#/lib/patients.ts";
 import { recordAudit } from "#/organization/audit.ts";
 import type { Database, Writer } from "#/organization/database.ts";
 import type { Acting } from "#/organization/members.ts";
+import { seesInFull } from "#/organization/patient-editors.ts";
 import { findPatient } from "#/organization/patients.ts";
 import { guardian } from "#/organization/schema.ts";
 import { relinkPatient } from "#/organization/whatsapp-messages.ts";
 
 // A patient's guardians: contacts kept on the patient, not links to other
-// patients. Reception, admins and practitioners add, edit and remove them, and
-// choose who messages go to: the patient, or one guardian. Removing the
+// patients. Whoever sees the patient in full (ADR-0022) reads, adds, edits and
+// removes them, and chooses who messages go to: the patient, or one guardian. Removing the
 // guardian who is the contact falls back to the patient. Every change is
 // written to the audit log about the patient, in its own transaction; a change
 // of contact is an entry on the patient, naming the guardian.
@@ -43,12 +44,13 @@ export interface Guardian {
   messageContact: boolean;
 }
 
-type Refusal = "invalidInput" | "notFound";
+type Refusal = "invalidInput" | "notFound" | "forbidden";
 
 type Result<T> = ({ ok: true } & T) | { ok: false; reason: Refusal };
 
 const invalidInput = { ok: false, reason: "invalidInput" } as const;
 const notFound = { ok: false, reason: "notFound" } as const;
+const forbidden = { ok: false, reason: "forbidden" } as const;
 
 const guardianColumns = {
   id: guardian.id,
@@ -129,11 +131,15 @@ function auditContact(
 /** The patient's guardians, in the order they were added. */
 export function listGuardians(
   database: Database,
+  acting: Acting,
   input: { patientId: string },
 ): Result<{ guardians: Guardian[] }> {
   const parsed = messageContactChangeSchema.shape.patientId.safeParse(input.patientId);
   if (!parsed.success || !findPatient(database, parsed.data)) {
     return notFound;
+  }
+  if (!seesInFull(database, acting, parsed.data)) {
+    return forbidden;
   }
   const guardians = database
     .select(guardianColumns)
@@ -157,6 +163,9 @@ export function addGuardian(
   return database.transaction((tx) => {
     if (!findPatient(tx, parsed.data.patientId)) {
       return notFound;
+    }
+    if (!seesInFull(tx, acting, parsed.data.patientId)) {
+      return forbidden;
     }
     const created = tx.insert(guardian).values(parsed.data).returning(guardianColumns).get();
     recordAudit(tx, acting.userId, {
@@ -186,6 +195,9 @@ export function updateGuardian(
     const current = findGuardian(tx, guardianId);
     if (!current) {
       return notFound;
+    }
+    if (!seesInFull(tx, acting, current.patientId)) {
+      return forbidden;
     }
     const updated = tx
       .update(guardian)
@@ -225,6 +237,9 @@ export function removeGuardian(
     if (!current) {
       return notFound;
     }
+    if (!seesInFull(tx, acting, current.patientId)) {
+      return forbidden;
+    }
     tx.delete(guardian).where(eq(guardian.id, current.id)).run();
     recordAudit(tx, acting.userId, {
       action: "delete",
@@ -256,6 +271,9 @@ export function setMessageContact(
   return database.transaction((tx) => {
     if (!findPatient(tx, patientId)) {
       return notFound;
+    }
+    if (!seesInFull(tx, acting, patientId)) {
+      return forbidden;
     }
     const target = contactTarget(tx, patientId, guardianId);
     if (target === undefined) {

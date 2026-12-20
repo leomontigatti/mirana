@@ -16,6 +16,7 @@ import { AddButton, RecordCard, RecordRow } from "#/components/record-card.tsx";
 import { useRemoval } from "#/components/removal.tsx";
 import { Alert, AlertDescription, AlertTitle } from "#/components/ui/alert.tsx";
 import { useRefresh } from "#/hooks/use-refresh.ts";
+import { useWhatsappOn } from "#/hooks/use-whatsapp-on.ts";
 import {
   guardianRelationshipLabel,
   guardianRelationshipLabels,
@@ -251,6 +252,7 @@ function GuardianDialog(props: {
   dialog: FormDialogControl;
 }) {
   const { guardian, dialog } = props;
+  const whatsappOn = useWhatsappOn();
   const action = useAction();
   const form = useGuardianForm({ patientId: props.patientId, guardian, action, dialog });
   const removal = useRemoval({
@@ -273,7 +275,11 @@ function GuardianDialog(props: {
       form={form}
       action={action}
       title={guardian ? "Editar responsable" : "Agregar responsable"}
-      description="Quien está a cargo del paciente y puede recibir sus mensajes."
+      description={
+        whatsappOn
+          ? "Quien está a cargo del paciente y puede recibir sus mensajes."
+          : "Quien está a cargo del paciente."
+      }
       submitLabel={guardian ? "Guardar" : "Agregar responsable"}
       wide
       question={removal.question}
@@ -290,6 +296,8 @@ function GuardianFields(props: {
   otherContact: Guardian | undefined;
 }) {
   const { form, otherContact } = props;
+  // With WhatsApp off the box is hidden; its value stays as it opened, so the save moves no messages.
+  const whatsappOn = useWhatsappOn();
   const documentType = useStore(form.store, (state) => state.values.documentType);
   return (
     <>
@@ -304,20 +312,22 @@ function GuardianFields(props: {
       <form.AppField name="phone">
         {(field) => <field.PhoneField label="Teléfono" size="half" required />}
       </form.AppField>
-      <form.AppField name="messageContact">
-        {(field) => (
-          <field.CheckboxField
-            legend="Mensajes"
-            label="Recibe los mensajes"
-            size="half"
-            hint={
-              otherContact
-                ? `En lugar de ${otherContact.name}: van a un solo teléfono.`
-                : "Van a su teléfono en lugar del del paciente."
-            }
-          />
-        )}
-      </form.AppField>
+      {whatsappOn && (
+        <form.AppField name="messageContact">
+          {(field) => (
+            <field.CheckboxField
+              legend="Mensajes"
+              label="Recibe los mensajes"
+              size="half"
+              hint={
+                otherContact
+                  ? `En lugar de ${otherContact.name}: van a un solo teléfono.`
+                  : "Van a su teléfono en lugar del del paciente."
+              }
+            />
+          )}
+        </form.AppField>
+      )}
       <form.AppField name="documentType">
         {(field) => (
           <field.SelectField

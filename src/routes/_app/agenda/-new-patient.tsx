@@ -1,17 +1,18 @@
 import { FormDialog, refusalAction } from "#/components/form-dialog.tsx";
 import type { FormDialogControl } from "#/components/form-dialog.tsx";
 import {
+  FirstEditorField,
   PatientFields,
   PatientSaveFeedback,
   patientRefusals,
   usePatientRegistration,
 } from "#/components/patient-form.tsx";
-import type { Patient } from "#/organization/patients.ts";
+import type { PatientIdentity } from "#/organization/patients.ts";
 
 /** The patient's form dialog, as the patient's record edits it, to register one. */
 export function NewPatientDialog(props: {
   dialog: FormDialogControl;
-  onRegistered: (patient: Patient) => void;
+  onRegistered: (patient: PatientIdentity) => void;
 }) {
   const { dialog } = props;
   const { save, form } = usePatientRegistration(props.onRegistered, (problems) =>
@@ -29,6 +30,7 @@ export function NewPatientDialog(props: {
     >
       <PatientSaveFeedback save={save} confirmLabel="Registrar igual" onUse={props.onRegistered} />
       <PatientFields form={form} full />
+      <FirstEditorField form={form} />
     </FormDialog>
   );
 }

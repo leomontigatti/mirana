@@ -1,4 +1,4 @@
-import { UsersIcon } from "lucide-react";
+import { UserRoundXIcon, UsersIcon } from "lucide-react";
 import { Link, createFileRoute } from "@tanstack/react-router";
 import { useState } from "react";
 import * as z from "zod";
@@ -7,6 +7,7 @@ import { DataTable, RowName, useServerDataTable } from "#/components/data-table.
 import type { DataTableColumn } from "#/components/data-table.tsx";
 import { EmptyState, EmptyStateLink } from "#/components/empty-state.tsx";
 import { includesArchivedPick, archivedFilter } from "#/components/filter-groups.ts";
+import type { FilterGroup } from "#/components/filter-groups.ts";
 import { ArchivedBadge, ErrorAlert, RefusalMessage } from "#/components/admin-form.tsx";
 import { CreateButton } from "#/components/form-page.tsx";
 import { PageHeader } from "#/components/page-header.tsx";
@@ -16,9 +17,11 @@ import { patientSearchProblem } from "#/components/patient-search.ts";
 import { usePatientSearch } from "#/components/use-patient-search.ts";
 import type { PatientSearch } from "#/components/use-patient-search.ts";
 import { Badge } from "#/components/ui/badge.tsx";
+import { useWhatsappOn } from "#/hooks/use-whatsapp-on.ts";
 import { documentLabel, patientName, patientPageSize } from "#/lib/patients.ts";
 import { getPatients } from "#/server/patients.functions.ts";
-import type { ListedPatient, PatientPage } from "#/organization/patients.ts";
+import { listedInFull } from "#/organization/patients.ts";
+import type { ListedPatient, PatientIdentity, PatientPage } from "#/organization/patients.ts";
 
 export const Route = createFileRoute("/_app/pacientes/")({
   head: () => ({ meta: [{ title: "Pacientes · mirana" }] }),
@@ -26,10 +29,13 @@ export const Route = createFileRoute("/_app/pacientes/")({
   // the browser's history, and patient data must not.
   validateSearch: z.object({
     archivados: z.boolean().optional().catch(undefined),
+    // An admin's: the patients with no active editor, to give each one.
+    sinEditor: z.boolean().optional().catch(undefined),
     pagina: z.number().int().positive().optional().catch(undefined),
   }),
   loaderDeps: ({ search }) => ({
     includeInactive: search.archivados ?? false,
+    withoutActiveEditor: search.sinEditor ?? false,
     page: search.pagina,
   }),
   loader: ({ deps }) => getPatients({ data: deps }),
@@ -53,10 +59,14 @@ function shownPatients(listed: PatientPage, { searching, found }: PatientSearch)
 }
 
 function Registry({ listed }: { listed: PatientPage }) {
-  const { archivados } = Route.useSearch();
+  const { archivados, sinEditor } = Route.useSearch();
+  const { viewer } = Route.useRouteContext();
   const navigate = Route.useNavigate();
   const [query, setQuery] = useState("");
-  const search = usePatientSearch(query, archivados === true);
+  const search = usePatientSearch(query, {
+    includeInactive: archivados === true,
+    withoutActiveEditor: sinEditor === true,
+  });
   const table = useServerDataTable({
     rows: shownPatients(listed, search),
     columns,
@@ -69,8 +79,17 @@ function Registry({ listed }: { listed: PatientPage }) {
     onPageChange: (pagina: number) =>
       void navigate({ search: (previous) => ({ ...previous, pagina }) }),
   };
-  const changeStatus = (value: string | null) =>
-    void navigate({ search: { archivados: includesArchivedPick(value) } });
+  const changeFilter = (id: string, value: string | null) =>
+    void navigate({
+      search: (previous) => ({
+        archivados: id === "archivados" ? includesArchivedPick(value) : previous.archivados,
+        sinEditor: id === "editores" ? withoutEditorPick(value) : previous.sinEditor,
+      }),
+    });
+  const filterGroups = [
+    archivedFilter(archivados, { group: "Archivados", included: "Incluidos" }),
+    ...(viewer.roles.includes("admin") ? [editorFilter(sinEditor)] : []),
+  ];
 
   return (
     <div className="flex flex-col gap-6">
@@ -92,9 +111,9 @@ function Registry({ listed }: { listed: PatientPage }) {
             loading: search.waiting,
           }}
           filters={{
-            groups: [archivedFilter(archivados, { group: "Archivados", included: "Incluidos" })],
-            onPick: (_id, value) => changeStatus(value),
-            onRemove: () => changeStatus(null),
+            groups: filterGroups,
+            onPick: changeFilter,
+            onRemove: (id) => changeFilter(id, null),
           }}
           pager={search.searching ? undefined : pager}
           noRecords={!search.searching && listed.total === 0}
@@ -102,6 +121,7 @@ function Registry({ listed }: { listed: PatientPage }) {
             <NoPatients
               search={search}
               archivados={archivados}
+              withoutEditor={sinEditor === true}
               onlyInactive={listed.onlyInactive}
             />
           }
@@ -112,7 +132,25 @@ function Registry({ listed }: { listed: PatientPage }) {
   );
 }
 
-function NoPatients(props: { search: PatientSearch; archivados?: boolean; onlyInactive: boolean }) {
+/** `Editores`, an admin's filter: applied, the list shows only the patients with no active editor. */
+function editorFilter(withoutEditor: boolean | undefined): FilterGroup {
+  return {
+    id: "editores",
+    label: "Editores",
+    icon: UserRoundXIcon,
+    value: withoutEditor ? "ninguno" : null,
+    options: [{ value: "ninguno", label: "Sin editor activo" }],
+  };
+}
+
+const withoutEditorPick = (value: string | null) => (value === "ninguno" ? true : undefined);
+
+function NoPatients(props: {
+  search: PatientSearch;
+  archivados?: boolean;
+  withoutEditor: boolean;
+  onlyInactive: boolean;
+}) {
   const { search, archivados } = props;
   const problem = patientSearchProblem(search);
   if (problem) {
@@ -123,11 +161,37 @@ function NoPatients(props: { search: PatientSearch; archivados?: boolean; onlyIn
     !archivados && (
       <EmptyStateLink
         variant={variant}
-        link={<Link to="/pacientes" search={{ archivados: true }} />}
+        link={
+          <Link
+            to="/pacientes"
+            search={{ archivados: true, sinEditor: props.withoutEditor || undefined }}
+          />
+        }
       >
         Ver archivados
       </EmptyStateLink>
     );
+  if (!search.searching && props.withoutEditor) {
+    return (
+      <EmptyState
+        icon={UsersIcon}
+        title="Ningún paciente sin editor activo"
+        description={
+          props.onlyInactive
+            ? "Los pacientes sin editor activo están archivados."
+            : "Cada paciente tiene al menos un editor activo."
+        }
+      >
+        {props.onlyInactive && showInactive("default")}
+        <EmptyStateLink
+          variant={props.onlyInactive ? "outline" : "default"}
+          link={<Link to="/pacientes" search={{ archivados }} />}
+        >
+          Ver todos los pacientes
+        </EmptyStateLink>
+      </EmptyState>
+    );
+  }
   if (!search.searching) {
     return (
       <EmptyState
@@ -158,7 +222,9 @@ function NoPatients(props: { search: PatientSearch; archivados?: boolean; onlyIn
   );
 }
 
-const columns: DataTableColumn<ListedPatient>[] = [
+// A patient the viewer does not edit comes by name and document only
+// (docs/domain/patients.md § Editors): their other cells stay empty.
+const columns: DataTableColumn<ListedPatient | PatientIdentity>[] = [
   {
     id: "name",
     header: "Nombre",
@@ -166,13 +232,7 @@ const columns: DataTableColumn<ListedPatient>[] = [
       <RowName
         name={patientName(patient)}
         link={{ to: "/pacientes/$patientId", params: { patientId: patient.id } }}
-        status={
-          <>
-            <ArchivedBadge active={patient.active} ending="o" />
-            {patient.incompletePatient && <Badge variant="warning">Incompleto</Badge>}
-            {!patient.whatsappConsent && <Badge variant="info">Sin WhatsApp</Badge>}
-          </>
-        }
+        status={listedInFull(patient) && <PatientStatus patient={patient} />}
       />
     ),
   },
@@ -181,6 +241,30 @@ const columns: DataTableColumn<ListedPatient>[] = [
     header: "Documento",
     cell: (patient) => documentLabel(patient) ?? "Sin documento",
   },
-  { id: "phone", header: "Teléfono", cell: (patient) => patient.phone },
-  { id: "insurer", header: "Obra social", cell: (patient) => patient.insurerName ?? "Particular" },
+  {
+    id: "phone",
+    header: "Teléfono",
+    cell: (patient) => listedInFull(patient) && patient.phone,
+  },
+  {
+    id: "insurer",
+    header: "Obra social",
+    cell: (patient) => listedInFull(patient) && (patient.insurerName ?? "Particular"),
+  },
 ];
+
+function PatientStatus({ patient }: { patient: ListedPatient }) {
+  return (
+    <>
+      <ArchivedBadge active={patient.active} ending="o" />
+      {patient.incompletePatient && <Badge variant="warning">Incompleto</Badge>}
+      {!patient.whatsappConsent && <NoWhatsappBadge />}
+    </>
+  );
+}
+
+/** `Sin WhatsApp`, for a patient who turned it off; none while the deployment has WhatsApp off. */
+function NoWhatsappBadge() {
+  const whatsappOn = useWhatsappOn();
+  return whatsappOn && <Badge variant="info">Sin WhatsApp</Badge>;
+}

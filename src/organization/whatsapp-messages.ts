@@ -28,6 +28,7 @@ import { addsToOpen, openHandoffsOf } from "#/organization/handoffs.ts";
 import { openOrWait } from "#/organization/waiting-handoffs.ts";
 import { recordIfNotOlder } from "#/organization/event-times.ts";
 import { storeNumberEvent } from "#/organization/whatsapp-limits.ts";
+import { whatsappOn } from "#/organization/whatsapp-switch.ts";
 import {
   storeTemplateCategory,
   storeTemplateStatus,
@@ -309,7 +310,8 @@ function storeIncoming(tx: Writer, message: IncomingWhatsappMessage) {
     return { whatsappId: message.whatsappId, alreadyStored: false };
   }
   linkPatients(tx, conversationId, phone);
-  if (ignored) {
+  // With WhatsApp off no turn runs, and none is left waiting for it to come back.
+  if (ignored || !whatsappOn()) {
     return { whatsappId: message.whatsappId, alreadyStored: false };
   }
   // Each message restarts the assistant's wait, so a burst gets one turn (`assistant.ts`),

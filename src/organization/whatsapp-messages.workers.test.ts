@@ -58,14 +58,14 @@ function linkedPatients(organization: OrganizationStub, conversationId: string) 
   );
 }
 
-/** A patient registered with the Argentine `number`, by a receptionist; returns their id. */
+/** A patient registered with the Argentine `number`, by a practitioner, its editor; returns their id. */
 async function registered(organization: OrganizationStub, firstName: string, number: string) {
-  const receptionist = await addMember(organization, ["receptionist"]);
+  const editor = await addMember(organization, ["practitioner"]);
   const phone = { country: "AR", number };
   const result = expectOk(
-    await organization.registerPatient(receptionist, { firstName, lastName: "Pérez", phone }),
+    await organization.registerPatient(editor, { firstName, lastName: "Pérez", phone }),
   );
-  return { receptionist, patientId: result.patient.id };
+  return { editor, patientId: result.patient.id };
 }
 
 /**
@@ -144,22 +144,20 @@ describe("storing the webhook's WhatsApp events", () => {
     const mateo = await registered(organization, "Mateo", "3515553333");
     // This patient's own phone is the mother's, but her messages go to another guardian.
     const sofia = await registered(organization, "Sofía", "3514440000");
-    for (const { receptionist, patientId } of [tomas, lucia]) {
-      const guardian = expectOk(
-        await organization.addGuardian(receptionist, { patientId, ...mother }),
-      );
+    for (const { editor, patientId } of [tomas, lucia]) {
+      const guardian = expectOk(await organization.addGuardian(editor, { patientId, ...mother }));
       expectOk(
-        await organization.setMessageContact(receptionist, {
+        await organization.setMessageContact(editor, {
           patientId,
           guardianId: guardian.guardian.id,
         }),
       );
     }
     expectOk(
-      await organization.addGuardian(mateo.receptionist, { patientId: mateo.patientId, ...mother }),
+      await organization.addGuardian(mateo.editor, { patientId: mateo.patientId, ...mother }),
     );
     const father = expectOk(
-      await organization.addGuardian(sofia.receptionist, {
+      await organization.addGuardian(sofia.editor, {
         patientId: sofia.patientId,
         name: "Juan Pérez",
         relationship: "parent",
@@ -167,7 +165,7 @@ describe("storing the webhook's WhatsApp events", () => {
       }),
     );
     expectOk(
-      await organization.setMessageContact(sofia.receptionist, {
+      await organization.setMessageContact(sofia.editor, {
         patientId: sofia.patientId,
         guardianId: father.guardian.id,
       }),
@@ -206,11 +204,11 @@ describe("storing the webhook's WhatsApp events", () => {
 
   it("links a number to more patients than one statement binds", async () => {
     const { organization } = await setUpTestOrganization();
-    const receptionist = await addMember(organization, ["receptionist"]);
+    const editor = await addMember(organization, ["practitioner"]);
     const patientIds: string[] = [];
     for (let added = 0; added < 60; added++) {
       const result = expectOk(
-        await organization.registerPatient(receptionist, {
+        await organization.registerPatient(editor, {
           firstName: `Paciente ${added}`,
           lastName: "Pérez",
           phone: { country: "AR", number: "3515551111" },

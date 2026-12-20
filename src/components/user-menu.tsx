@@ -29,12 +29,13 @@ import { initialsOf } from "#/lib/initials.ts";
 
 /**
  * The organization at the top of the sidebar, with a dot while some notifications are unread, opening the signed-in member's
- * account: who they are, their notifications with how many are unread, and the
- * ways to change their password or sign out.
+ * account: who they are, their notifications with how many are unread (not
+ * with WhatsApp off), and the ways to change their password or sign out.
  */
 export function UserMenu(props: {
   viewer: { name: string; email: string; organizationName: string };
-  unreadNotifications: number;
+  /** How many notifications are unread; `null` leaves the notifications out (WhatsApp off). */
+  unreadNotifications: number | null;
   onSignOut: () => void;
 }) {
   const { viewer, unreadNotifications } = props;
@@ -50,7 +51,7 @@ export function UserMenu(props: {
               <span className="bg-primary text-primary-foreground flex size-full items-center justify-center rounded-full">
                 <HouseHeartIcon aria-hidden />
               </span>
-              {unreadNotifications > 0 && (
+              {unreadNotifications !== null && unreadNotifications > 0 && (
                 <AvatarBadge variant="destructive" className="top-0 bottom-auto" />
               )}
             </Avatar>
@@ -76,17 +77,19 @@ export function UserMenu(props: {
               </DropdownMenuLabel>
             </DropdownMenuGroup>
             <DropdownMenuSeparator />
-            <DropdownMenuItem
-              render={<Link to={notificationsPath} onClick={() => setOpenMobile(false)} />}
-            >
-              <BellIcon />
-              Notificaciones
-              {unreadNotifications > 0 && (
-                <Badge variant="destructive" className="ml-auto">
-                  {unreadNotifications}
-                </Badge>
-              )}
-            </DropdownMenuItem>
+            {unreadNotifications !== null && (
+              <DropdownMenuItem
+                render={<Link to={notificationsPath} onClick={() => setOpenMobile(false)} />}
+              >
+                <BellIcon />
+                Notificaciones
+                {unreadNotifications > 0 && (
+                  <Badge variant="destructive" className="ml-auto">
+                    {unreadNotifications}
+                  </Badge>
+                )}
+              </DropdownMenuItem>
+            )}
             <DropdownMenuItem
               render={<Link to={passwordChangePath} onClick={() => setOpenMobile(false)} />}
             >

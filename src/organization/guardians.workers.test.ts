@@ -26,16 +26,23 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-/** A registered patient, with a receptionist and a practitioner. */
+/** A registered patient, edited by two practitioners. */
 async function patientWithGuardians() {
   const { organization } = await setUpTestOrganization();
-  const receptionist = await addMember(organization, ["receptionist"]);
-  const practitioner = await addMember(organization, ["practitioner"]);
-  const registered = await organization.registerPatient(receptionist, patientFields);
+  const editor = await addMember(organization, ["practitioner"]);
+  const coEditor = await addMember(organization, ["practitioner"]);
+  const registered = await organization.registerPatient(editor, patientFields);
   if (!registered.ok) {
     throw new Error(`registerPatient refused: ${registered.reason}`);
   }
   const patientId = registered.patient.id;
+  const shared = await organization.addPatientEditor(editor, {
+    patientId,
+    editorId: coEditor.userId,
+  });
+  if (!shared.ok) {
+    throw new Error(`addPatientEditor refused: ${shared.reason}`);
+  }
 
   const add = async (caller: typeof adminCaller, input: Partial<GuardianInput> = {}) => {
     const result = await organization.addGuardian(caller, { patientId, ...laura, ...input });
@@ -45,13 +52,13 @@ async function patientWithGuardians() {
     return result.guardian;
   };
   const guardians = async () => {
-    const result = await organization.listGuardians(receptionist, { patientId });
+    const result = await organization.listGuardians(editor, { patientId });
     if (!result.ok) {
       throw new Error(`listGuardians refused: ${result.reason}`);
     }
     return result.guardians;
   };
-  const contact = (guardianId: string | null, caller: typeof adminCaller = receptionist) =>
+  const contact = (guardianId: string | null, caller: typeof adminCaller = editor) =>
     organization.setMessageContact(caller, { patientId, guardianId });
   const contactName = async () =>
     (await guardians()).find((row) => row.messageContact)?.name ?? null;
@@ -68,8 +75,8 @@ async function patientWithGuardians() {
   };
   return {
     organization,
-    receptionist,
-    practitioner,
+    editor,
+    coEditor,
     patientId,
     add,
     guardians,
@@ -80,10 +87,10 @@ async function patientWithGuardians() {
 }
 
 describe("a patient's guardians", () => {
-  it("lets receptionists, admins and practitioners add guardians, the phone read as a patient's", async () => {
-    const { receptionist, practitioner, patientId, add, guardians } = await patientWithGuardians();
+  it("lets the patient's editors and admins add guardians, the phone read as a patient's", async () => {
+    const { editor, coEditor, patientId, add, guardians } = await patientWithGuardians();
 
-    const mother = await add(receptionist, {
+    const mother = await add(editor, {
       documentType: "dni",
       documentNumber: "28.123.456",
     });
@@ -92,7 +99,7 @@ describe("a patient's guardians", () => {
       relationship: "parent",
       phone: { country: "other", number: "+34612345678" },
     });
-    await add(practitioner, { name: "Ana Pérez", relationship: "other" });
+    await add(coEditor, { name: "Ana Pérez", relationship: "other" });
 
     expect(mother).toEqual({
       id: expect.any(String),
@@ -112,11 +119,11 @@ describe("a patient's guardians", () => {
   });
 
   it("refuses a phone that is not a number, or has no area code", async () => {
-    const { organization, receptionist, patientId } = await patientWithGuardians();
+    const { organization, editor, patientId } = await patientWithGuardians();
 
     for (const number of ["123", "4123456"]) {
       const phone = { country: "AR", number };
-      expect(await organization.addGuardian(receptionist, { ...laura, patientId, phone })).toEqual({
+      expect(await organization.addGuardian(editor, { ...laura, patientId, phone })).toEqual({
         ok: false,
         reason: "invalidInput",
       });
@@ -124,18 +131,18 @@ describe("a patient's guardians", () => {
   });
 
   it("refuses a relationship other than a parent, a tutor or other, on adding and on editing", async () => {
-    const { organization, receptionist, patientId, add, guardians, history } =
+    const { organization, editor, patientId, add, guardians, history } =
       await patientWithGuardians();
-    const added = await add(receptionist);
+    const added = await add(editor);
     const entriesBefore = await history("guardian");
 
-    const adding = await organization.addGuardian(receptionist, {
+    const adding = await organization.addGuardian(editor, {
       ...laura,
       patientId,
       // @ts-expect-error: a relationship the form never offers, as a request could send it.
       relationship: "Abuela",
     });
-    const editing = await organization.updateGuardian(receptionist, {
+    const editing = await organization.updateGuardian(editor, {
       ...laura,
       name: "Laura Gómez de Paz",
       guardianId: added.id,
@@ -152,10 +159,10 @@ describe("a patient's guardians", () => {
   });
 
   it("edits a guardian's fields", async () => {
-    const { organization, receptionist, practitioner, add } = await patientWithGuardians();
-    const added = await add(receptionist, { documentType: "dni", documentNumber: "28123456" });
+    const { organization, editor, coEditor, add } = await patientWithGuardians();
+    const added = await add(editor, { documentType: "dni", documentNumber: "28123456" });
 
-    const result = await organization.updateGuardian(practitioner, {
+    const result = await organization.updateGuardian(coEditor, {
       guardianId: added.id,
       name: "Laura Gómez",
       relationship: "tutor",
@@ -174,19 +181,19 @@ describe("a patient's guardians", () => {
   });
 
   it("removes a guardian", async () => {
-    const { organization, receptionist, add, guardians } = await patientWithGuardians();
-    const added = await add(receptionist);
-    const other = await add(receptionist, { name: "Pedro Pérez" });
+    const { organization, editor, add, guardians } = await patientWithGuardians();
+    const added = await add(editor);
+    const other = await add(editor, { name: "Pedro Pérez" });
 
-    expect(await organization.removeGuardian(receptionist, { guardianId: added.id })).toEqual({
+    expect(await organization.removeGuardian(editor, { guardianId: added.id })).toEqual({
       ok: true,
     });
     expect((await guardians()).map((row) => row.id)).toEqual([other.id]);
   });
 
   it("refuses guardian calls to a caller who is not a member", async () => {
-    const { organization, receptionist, patientId, add, contact } = await patientWithGuardians();
-    const added = await add(receptionist);
+    const { organization, editor, patientId, add, contact } = await patientWithGuardians();
+    const added = await add(editor);
     const stranger = { userId: "user-stranger" };
 
     for (const result of [
@@ -201,14 +208,14 @@ describe("a patient's guardians", () => {
   });
 
   it("answers notFound for a patient or a guardian that is not there", async () => {
-    const { organization, receptionist, contact } = await patientWithGuardians();
+    const { organization, editor, contact } = await patientWithGuardians();
 
     for (const result of [
-      await organization.listGuardians(receptionist, { patientId: missing }),
-      await organization.addGuardian(receptionist, { ...laura, patientId: missing }),
-      await organization.updateGuardian(receptionist, { ...laura, guardianId: missing }),
-      await organization.removeGuardian(receptionist, { guardianId: missing }),
-      await organization.setMessageContact(receptionist, { patientId: missing, guardianId: null }),
+      await organization.listGuardians(editor, { patientId: missing }),
+      await organization.addGuardian(editor, { ...laura, patientId: missing }),
+      await organization.updateGuardian(editor, { ...laura, guardianId: missing }),
+      await organization.removeGuardian(editor, { guardianId: missing }),
+      await organization.setMessageContact(editor, { patientId: missing, guardianId: null }),
       await contact(missing),
     ]) {
       expect(result).toEqual({ ok: false, reason: "notFound" });
@@ -218,16 +225,15 @@ describe("a patient's guardians", () => {
 
 describe("the message contact", () => {
   it("is the patient until a guardian is chosen, and is one guardian at most", async () => {
-    const { receptionist, practitioner, add, guardians, contact, contactName } =
-      await patientWithGuardians();
-    const mother = await add(receptionist);
-    const father = await add(receptionist, { name: "Pedro Pérez", relationship: "parent" });
+    const { editor, coEditor, add, guardians, contact, contactName } = await patientWithGuardians();
+    const mother = await add(editor);
+    const father = await add(editor, { name: "Pedro Pérez", relationship: "parent" });
     expect(await contactName()).toBeNull();
 
     expect(await contact(mother.id)).toEqual({ ok: true });
     expect(await contactName()).toBe("Laura Gómez");
 
-    expect(await contact(father.id, practitioner)).toEqual({ ok: true });
+    expect(await contact(father.id, coEditor)).toEqual({ ok: true });
     expect((await guardians()).filter((row) => row.messageContact).map((row) => row.id)).toEqual([
       father.id,
     ]);
@@ -236,9 +242,26 @@ describe("the message contact", () => {
     expect(await contactName()).toBeNull();
   });
 
+  it("stays on a guardian whose details are edited, as the form saves them with WhatsApp off", async () => {
+    const { organization, editor, add, contact, contactName } = await patientWithGuardians();
+    const mother = await add(editor);
+    expect(await contact(mother.id)).toEqual({ ok: true });
+
+    expect(
+      await organization.updateGuardian(editor, {
+        guardianId: mother.id,
+        name: "Laura Gómez de Pérez",
+        relationship: "parent",
+        phone: { country: "AR", number: "3514441111" },
+      }),
+    ).toMatchObject({ ok: true });
+
+    expect(await contactName()).toBe("Laura Gómez de Pérez");
+  });
+
   it("refuses another patient's guardian", async () => {
-    const { organization, receptionist, add, contact } = await patientWithGuardians();
-    const other = await organization.registerPatient(receptionist, {
+    const { organization, editor, add, contact } = await patientWithGuardians();
+    const other = await organization.registerPatient(editor, {
       firstName: "Lucía",
       lastName: "Paz",
       phone: { country: "AR", number: "3515559999" },
@@ -246,15 +269,15 @@ describe("the message contact", () => {
     if (!other.ok) {
       throw new Error("registerPatient refused");
     }
-    const theirs = await add(receptionist, { patientId: other.patient.id });
+    const theirs = await add(editor, { patientId: other.patient.id });
 
     expect(await contact(theirs.id)).toEqual({ ok: false, reason: "notFound" });
   });
 
   it("keeps at most one contact per patient in storage", async () => {
-    const { organization, receptionist, patientId, add, contact } = await patientWithGuardians();
-    await add(receptionist);
-    const second = await add(receptionist, { name: "Pedro Pérez" });
+    const { organization, editor, patientId, add, contact } = await patientWithGuardians();
+    await add(editor);
+    const second = await add(editor, { name: "Pedro Pérez" });
     await contact(second.id);
 
     // Past the object's methods, on its storage.
@@ -275,26 +298,26 @@ describe("the message contact", () => {
   });
 
   it("falls back to the patient when the guardian who is the contact is removed", async () => {
-    const { organization, receptionist, add, contact, contactName, history } =
+    const { organization, editor, add, contact, contactName, history } =
       await patientWithGuardians();
-    const mother = await add(receptionist);
-    await add(receptionist, { name: "Pedro Pérez" });
+    const mother = await add(editor);
+    await add(editor, { name: "Pedro Pérez" });
     await contact(mother.id);
 
-    await organization.removeGuardian(receptionist, { guardianId: mother.id });
+    await organization.removeGuardian(editor, { guardianId: mother.id });
 
     expect(await contactName()).toBeNull();
     expect((await history("patient")).at(-1)).toEqual({
       action: "update",
-      userId: receptionist.userId,
+      userId: editor.userId,
       before: { messageContact: "Laura Gómez" },
       after: { messageContact: null },
     });
   });
 
   it("writes nothing when the contact asked for is the one already set", async () => {
-    const { receptionist, add, contact, history } = await patientWithGuardians();
-    const mother = await add(receptionist);
+    const { editor, add, contact, history } = await patientWithGuardians();
+    const mother = await add(editor);
     await contact(mother.id);
     await contact(mother.id);
     await contact(null);
@@ -308,9 +331,9 @@ describe("the message contact", () => {
 
 describe("the audit log", () => {
   it("writes each guardian change to the patient's history", async () => {
-    const { organization, receptionist, practitioner, add, history } = await patientWithGuardians();
-    const mother = await add(receptionist, { documentType: "dni", documentNumber: "28123456" });
-    await organization.updateGuardian(practitioner, {
+    const { organization, editor, coEditor, add, history } = await patientWithGuardians();
+    const mother = await add(editor, { documentType: "dni", documentNumber: "28123456" });
+    await organization.updateGuardian(coEditor, {
       guardianId: mother.id,
       ...laura,
       relationship: "tutor",
@@ -328,13 +351,13 @@ describe("the audit log", () => {
     expect(await history("guardian")).toEqual([
       {
         action: "create",
-        userId: receptionist.userId,
+        userId: editor.userId,
         before: null,
         after: { ...fields, relationship: "parent" },
       },
       {
         action: "update",
-        userId: practitioner.userId,
+        userId: coEditor.userId,
         before: { relationship: "parent" },
         after: { relationship: "tutor" },
       },
@@ -348,11 +371,11 @@ describe("the audit log", () => {
   });
 
   it("writes each change of message contact on the patient, the guardian by name", async () => {
-    const { receptionist, practitioner, add, contact, history } = await patientWithGuardians();
-    const mother = await add(receptionist);
-    const father = await add(receptionist, { name: "Pedro Pérez" });
+    const { editor, coEditor, add, contact, history } = await patientWithGuardians();
+    const mother = await add(editor);
+    const father = await add(editor, { name: "Pedro Pérez" });
     await contact(mother.id);
-    await contact(father.id, practitioner);
+    await contact(father.id, coEditor);
     await contact(null, adminCaller);
 
     expect(
@@ -360,13 +383,13 @@ describe("the audit log", () => {
     ).toEqual([
       {
         action: "update",
-        userId: receptionist.userId,
+        userId: editor.userId,
         before: { messageContact: null },
         after: { messageContact: "Laura Gómez" },
       },
       {
         action: "update",
-        userId: practitioner.userId,
+        userId: coEditor.userId,
         before: { messageContact: "Laura Gómez" },
         after: { messageContact: "Pedro Pérez" },
       },
@@ -382,17 +405,17 @@ describe("the audit log", () => {
 
 describe("minors", () => {
   async function minorOn(instant: string, birthDate: string | null) {
-    const { organization, receptionist, patientId } = await patientWithGuardians();
+    const { organization, editor, patientId } = await patientWithGuardians();
     vi.useFakeTimers({ toFake: ["Date"] });
     vi.setSystemTime(new Date(instant));
-    const updated = await organization.updatePatient(receptionist, {
+    const updated = await organization.updatePatient(editor, {
       ...patientFields,
       patientId,
       birthDate,
     });
-    const found = await organization.getPatient(receptionist, { patientId });
+    const found = await organization.getPatient(editor, { patientId });
     vi.useRealTimers();
-    if (!updated.ok || !found.ok) {
+    if (!updated.ok || !found.ok || !found.inFull) {
       throw new Error("updatePatient or getPatient refused");
     }
     expect(updated.patient.minor).toBe(found.patient.minor);

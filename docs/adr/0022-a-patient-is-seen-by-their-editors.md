@@ -5,6 +5,12 @@ Date: 2026-12-18. Decided by the business owner. Not built yet. Amends
 [ADR-0005](./0005-versioned-clinical-notes.md)'s author edit and
 [ADR-0013](./0013-reception-reads-every-conversation.md)'s practitioner-only record.
 
+Amended 2026-12-20 (#654): "an admin … is on no list" means no admin is put on a list for
+being one. A member who also holds the practitioner role may be on lists as a practitioner,
+the backfill of existing patients included, and that entry counts once the admin role is
+removed. A receptionist sees and changes every patient's details, never their record, as
+[access.md](../domain/access.md) gives reception.
+
 The first version serves practitioners who work in the same room, as one organization on
 one calendar, each with their own patients. Until now every practitioner who keeps clinical
 records read every patient's record, since Ley 26.529 makes the institution the custodian,

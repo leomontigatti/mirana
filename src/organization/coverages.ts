@@ -8,12 +8,13 @@ import { present } from "#/lib/present.ts";
 import { recordAudit } from "#/organization/audit.ts";
 import type { Database, Writer } from "#/organization/database.ts";
 import type { Acting } from "#/organization/members.ts";
+import { seesInFull } from "#/organization/patient-editors.ts";
 import { findPatient } from "#/organization/patients.ts";
 import { coverage, insurer } from "#/organization/schema.ts";
 
-// A patient's coverage: they have one or none (`Particular`). Reception,
-// admins and practitioners add, edit and remove it; adding one to a patient who
-// has one is refused. A coverage is offered only active insurers, and keeps the
+// A patient's coverage: they have one or none (`Particular`). Whoever sees the
+// patient in full (ADR-0022) reads, adds, edits and removes it; adding one to a
+// patient who has one is refused. A coverage is offered only active insurers, and keeps the
 // one it has when that is deactivated. Every change is written to the audit log about
 // the patient, in its own transaction.
 
@@ -29,12 +30,13 @@ export interface Coverage {
   memberNumber: string;
 }
 
-type Refusal = "invalidInput" | "notFound" | "insurerInactive" | "hasCoverage";
+type Refusal = "invalidInput" | "notFound" | "forbidden" | "insurerInactive" | "hasCoverage";
 
 type Result<T> = ({ ok: true } & T) | { ok: false; reason: Refusal };
 
 const invalidInput = { ok: false, reason: "invalidInput" } as const;
 const notFound = { ok: false, reason: "notFound" } as const;
+const forbidden = { ok: false, reason: "forbidden" } as const;
 const insurerInactive = { ok: false, reason: "insurerInactive" } as const;
 const hasCoverage = { ok: false, reason: "hasCoverage" } as const;
 
@@ -89,11 +91,15 @@ function checkInsurer(writer: Writer, insurerId: string) {
 /** The patient's coverage, as a list of one, or none when they are private. */
 export function listCoverages(
   database: Database,
+  acting: Acting,
   input: { patientId: string },
 ): Result<{ coverages: Coverage[] }> {
   const parsed = coverageInputSchema.shape.patientId.safeParse(input.patientId);
   if (!parsed.success || !findPatient(database, parsed.data)) {
     return notFound;
+  }
+  if (!seesInFull(database, acting, parsed.data)) {
+    return forbidden;
   }
   const coverages = selectCoverages(database).where(eq(coverage.patientId, parsed.data)).all();
   return { ok: true, coverages };
@@ -112,6 +118,9 @@ export function addCoverage(
   return database.transaction((tx) => {
     if (!findPatient(tx, fields.patientId)) {
       return notFound;
+    }
+    if (!seesInFull(tx, acting, fields.patientId)) {
+      return forbidden;
     }
     const existing = tx
       .select({ id: coverage.id })
@@ -155,6 +164,9 @@ export function updateCoverage(
     if (!current) {
       return notFound;
     }
+    if (!seesInFull(tx, acting, current.patientId)) {
+      return forbidden;
+    }
     if (fields.insurerId !== current.insurerId) {
       const refusal = checkInsurer(tx, fields.insurerId);
       if (refusal) {
@@ -191,6 +203,9 @@ export function removeCoverage(
     const current = findCoverage(tx, parsed.data.coverageId);
     if (!current) {
       return notFound;
+    }
+    if (!seesInFull(tx, acting, current.patientId)) {
+      return forbidden;
     }
     tx.delete(coverage).where(eq(coverage.id, current.id)).run();
     recordAudit(tx, acting.userId, {

@@ -41,12 +41,13 @@ export const medicalServiceEditors = ["admin", "practitioner"] as const;
 // The same for schedules and time off; a receptionist only reads them.
 export const workingTimeEditors = medicalServiceEditors;
 
-// Every staff role registers and edits patients, their coverages and guardians.
-export const patientEditors = ["admin", "receptionist", "practitioner"] as const;
+// Every staff role calls the patient methods; what each sees of a patient is
+// decided per patient, by their editors list (`src/organization/patient-editors.ts`).
+export const staffRoles = ["admin", "receptionist", "practitioner"] as const;
 
 // Every staff role books; for whom is the area's to decide
 // (`src/organization/appointments.ts`).
-export const bookers = patientEditors;
+export const bookers = staffRoles;
 
 export type Refusal = "unauthenticated" | "forbidden" | "mustChangePassword";
 

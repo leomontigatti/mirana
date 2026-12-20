@@ -126,7 +126,11 @@ export async function seedDevOrganization(
   for (const patient of devPatients) {
     const registered = accepted(
       `registerPatient ${patient.lastName}`,
-      await organization.registerPatient(admin, patient),
+      // The admin names the practitioner as each one's first editor.
+      await organization.registerPatient(admin, {
+        ...patient,
+        editorId: devPeople.practitioner.userId,
+      }),
     );
     devPatientIds.push(registered.patient.id);
   }

@@ -57,6 +57,9 @@ export function renderEnvLocal(port: number): string {
     "# .env.example sets it: a worktree has no .env of its own.",
     'WHATSAPP_FAKE_CHANNEL="true"',
     "",
+    "# WhatsApp on, as .env.example sets it; `wrangler.jsonc` deploys it off.",
+    'WHATSAPP_ENABLED="true"',
+    "",
   ].join("\n");
 }
 

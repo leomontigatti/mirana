@@ -146,6 +146,13 @@ An adult responsible for a `patient`, usually a minor's parent. A guardian can b
 the patient's contact for messages and signs a minor's informed-consent forms.
 _Avoid_: tutor, parent, contact person
 
+**`editor`** — ui: "Editor"; the list, "Editores"
+A `practitioner` on a `patient`'s editors list, who sees and changes the patient in
+full. The practitioner who registers a patient is the first; any editor adds
+another, and only an `admin` removes one. One who is deactivated or loses the
+practitioner role stays on the list without counting. An admin is on no list.
+_Avoid_: owner, treating practitioner, `profesional a cargo`
+
 **`whatsappConsent`** — ui: "Acepta WhatsApp"; off, "Sin WhatsApp"
 Whether a `patient` may be messaged by WhatsApp. It is on from registration and is
 turned off only when the patient asks: `Dejar de enviar por WhatsApp`, and back on

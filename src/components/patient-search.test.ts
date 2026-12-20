@@ -10,7 +10,7 @@ import {
   patientSearchState,
 } from "#/components/patient-search.ts";
 
-const search = { query: "juan", includeInactive: false };
+const search = { query: "juan", includeInactive: false, withoutActiveEditor: false };
 
 describe("patientSearchKey", () => {
   it("keeps one viewer's results apart from another user's and another organization's", () => {
@@ -31,10 +31,13 @@ describe("patientSearchKey", () => {
 });
 
 describe("patientSearchRequest", () => {
-  it("asks for the trimmed text", () => {
-    expect(patientSearchRequest("  juan p ", true)).toEqual({
+  it("asks for the trimmed text, within the list's filters", () => {
+    expect(
+      patientSearchRequest("  juan p ", { includeInactive: true, withoutActiveEditor: true }),
+    ).toEqual({
       query: "juan p",
       includeInactive: true,
+      withoutActiveEditor: true,
     });
   });
 });

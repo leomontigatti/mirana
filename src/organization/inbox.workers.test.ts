@@ -435,7 +435,7 @@ describe("the patients a conversation's number stands for", () => {
     ).conversations;
 
     expectOk(
-      await world.organization.updatePatient(world.receptionist, {
+      await world.organization.updatePatient(adminCaller, {
         patientId: martinaId,
         firstName: "Martina",
         lastName: "Paz",
@@ -458,7 +458,7 @@ describe("the patients a conversation's number stands for", () => {
     await patientWrites("Hola");
     await patientWrites("Hola, soy la mamá", guardianPhone);
     const added = expectOk(
-      await world.organization.addGuardian(world.receptionist, {
+      await world.organization.addGuardian(adminCaller, {
         patientId: martinaId,
         name: "Laura Paz",
         relationship: "parent",
@@ -471,13 +471,13 @@ describe("the patients a conversation's number stands for", () => {
         .map((conversation) => [conversation.phone, conversation.patients.map(({ id }) => id)]);
 
     expectOk(
-      await world.organization.setMessageContact(world.receptionist, {
+      await world.organization.setMessageContact(adminCaller, {
         patientId: martinaId,
         guardianId: added.id,
       }),
     );
     const throughGuardian = await linkedPhones();
-    expectOk(await world.organization.removeGuardian(world.receptionist, { guardianId: added.id }));
+    expectOk(await world.organization.removeGuardian(adminCaller, { guardianId: added.id }));
     const backToPatient = await linkedPhones();
 
     expect(throughGuardian).toEqual([[guardianPhone, [martinaId]]]);
@@ -490,21 +490,21 @@ describe("the patients a conversation's number stands for", () => {
     await patientWrites("Hola, soy la mamá, desde mi número nuevo", newPhone);
     const laura = { name: "Laura Paz", relationship: "parent" as const };
     const added = expectOk(
-      await world.organization.addGuardian(world.receptionist, {
+      await world.organization.addGuardian(adminCaller, {
         ...laura,
         patientId: martinaId,
         phone: splitPhone(oldPhone),
       }),
     ).guardian;
     expectOk(
-      await world.organization.setMessageContact(world.receptionist, {
+      await world.organization.setMessageContact(adminCaller, {
         patientId: martinaId,
         guardianId: added.id,
       }),
     );
 
     expectOk(
-      await world.organization.updateGuardian(world.receptionist, {
+      await world.organization.updateGuardian(adminCaller, {
         ...laura,
         guardianId: added.id,
         phone: splitPhone(newPhone),

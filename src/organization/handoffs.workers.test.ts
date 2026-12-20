@@ -102,6 +102,7 @@ async function siblingOfMartina() {
       lastName: "Paz",
       phone: splitPhone(martinaPhone),
       confirmDuplicates: true,
+      editorId: world.juan.caller.userId,
     }),
   );
 }

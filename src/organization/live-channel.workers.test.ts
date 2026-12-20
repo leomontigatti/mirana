@@ -108,6 +108,20 @@ describe("a socket opened as an active member", () => {
     expect(await admin.next()).toEqual(expect.arrayContaining(["calendar", "toReschedule"]));
   });
 
+  it("hears patientPage when an admin removes them from a patient's editors", async () => {
+    const patient = await world.addPatient("Martina", "+5491155550000");
+    const juan = await openLiveSocket(world.organization, world.juan.caller);
+
+    expectOk(
+      await world.organization.removePatientEditor(adminCaller, {
+        patientId: patient.id,
+        editorId: world.juan.caller.userId,
+      }),
+    );
+
+    expect(await juan.next()).toEqual(["patientPage"]);
+  });
+
   it("hears inbox when another member takes a conversation over", async () => {
     expectOk(await patientWrites("Hola"));
     const [conversation] = expectOk(

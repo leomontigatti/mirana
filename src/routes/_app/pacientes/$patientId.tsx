@@ -1,5 +1,6 @@
-import { useQueryClient } from "@tanstack/react-query";
+import { useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
+import type { ReactNode } from "react";
 
 import {
   ActionsMenu,
@@ -20,20 +21,14 @@ import { patientSearchQueries } from "#/components/patient-search.ts";
 import { Badge } from "#/components/ui/badge.tsx";
 import { nextAppointment } from "#/lib/appointment-statuses.ts";
 import { patientBadges, patientName } from "#/lib/patients.ts";
-import { getPatientAppointments } from "#/server/appointments.functions.ts";
-import { getCoverages } from "#/server/coverages.functions.ts";
-import { getGuardians } from "#/server/guardians.functions.ts";
-import { getInsurers } from "#/server/insurers.functions.ts";
-import {
-  changePatientActive,
-  getPatientChanges,
-  getPatientDetails,
-  getPatientUpcomingCount,
-} from "#/server/patients.functions.ts";
-import type { Patient } from "#/organization/patients.ts";
+import { readOnVisit } from "#/lib/live-updates.ts";
+import { changePatientActive, getPatientUpcomingCount } from "#/server/patients.functions.ts";
+import type { Patient, PatientIdentity } from "#/organization/patients.ts";
 
 import { ActivityCard } from "#/routes/_app/pacientes/-patient-activity.tsx";
-import { PatientData } from "#/routes/_app/pacientes/-patient-data.tsx";
+import { IdentityData, PatientData } from "#/routes/_app/pacientes/-patient-data.tsx";
+import { EditorsCard } from "#/routes/_app/pacientes/-patient-editors.tsx";
+import { patientPageQuery } from "#/routes/_app/pacientes/-patient-page-query.ts";
 import {
   NewAppointmentButton,
   NextAppointment,
@@ -46,20 +41,9 @@ import {
 } from "#/routes/_app/pacientes/-patient-whatsapp.tsx";
 
 export const Route = createFileRoute("/_app/pacientes/$patientId")({
-  loader: async ({ params, context }) => {
-    const data = { patientId: params.patientId };
-    const [details, coverages, guardians, history, appointments, insurers] = await Promise.all([
-      getPatientDetails({ data }),
-      getCoverages({ data }),
-      getGuardians({ data }),
-      context.viewer.roles.includes("admin") ? getPatientChanges({ data }) : null,
-      getPatientAppointments({ data }),
-      getInsurers({ data: { includeInactive: false } }),
-    ]);
-    // When it was read, which says how far the next appointment is.
-    const readAt = new Date();
-    return { details, coverages, guardians, history, appointments, insurers, readAt };
-  },
+  // Read on each visit too, as a save or another member's change may have come since.
+  loader: ({ params, context }) =>
+    readOnVisit(context.queryClient, patientPageQuery(context.viewer, params.patientId)),
   head: ({ loaderData }) => ({
     meta: [
       {
@@ -73,17 +57,49 @@ export const Route = createFileRoute("/_app/pacientes/$patientId")({
   component: PatientScreen,
 });
 
+/** What the page shows of the patient, as last read. */
+function usePatientPage() {
+  const { viewer } = Route.useRouteContext();
+  const { patientId } = Route.useParams();
+  return useSuspenseQuery(patientPageQuery(viewer, patientId)).data;
+}
+
 function PatientScreen() {
-  const { details } = Route.useLoaderData();
+  const { details } = usePatientPage();
   if (!details.ok) {
     return <RefusalMessage message={patientRefusalMessages[details.reason]} />;
   }
   // Keyed by patient: a link to another patient stays on this route, and must
   // not carry one patient's dialogs or messages over.
-  return <PatientPage key={details.patient.id} {...details} />;
+  return details.inFull ? (
+    <PatientPage key={details.patient.id} {...details} />
+  ) : (
+    <IdentityPage key={details.patient.id} patient={details.patient} />
+  );
 }
 
-type PatientDetails = Extract<Awaited<ReturnType<typeof getPatientDetails>>, { ok: true }>;
+type PatientDetails = Extract<
+  ReturnType<typeof usePatientPage>["details"],
+  { ok: true; inFull: true }
+>;
+
+/**
+ * The page of a patient the viewer does not edit (docs/domain/patients.md §
+ * Editors): their name and document, `Nuevo turno`, the viewer's own
+ * appointments with them, and who edits them, to ask for the rest.
+ */
+function IdentityPage({ patient }: { patient: PatientIdentity }) {
+  const editors = usePatientEditors();
+  return (
+    <div className="flex flex-col gap-6">
+      <PageHeader actions={<NewAppointmentButton patient={patient} />} />
+      <CardsLayout>
+        <IdentityData patient={patient} />
+        <EditorsCard patientId={patient.id} editors={editors} />
+      </CardsLayout>
+    </div>
+  );
+}
 
 /**
  * The patient's page, to read: titled by their name with their states,
@@ -92,6 +108,7 @@ type PatientDetails = Extract<Awaited<ReturnType<typeof getPatientDetails>>, { o
  * admin archives one.
  */
 function PatientPage({ patient, conversationId, optOutPendingSince }: PatientDetails) {
+  const { whatsappOn } = Route.useRouteContext();
   const { guardians } = usePatientLists();
   const consent = useWhatsappConsent(patient.id);
   const record = usePatientRecord(patient, consent, conversationId);
@@ -111,11 +128,13 @@ function PatientPage({ patient, conversationId, optOutPendingSince }: PatientDet
         {record.alert}
         {patient.incompletePatient && <IncompleteAlert />}
         <MinorPrompt patient={patient} guardians={guardians} />
-        <WhatsappAlert
-          patient={patient}
-          optOutPendingSince={optOutPendingSince}
-          consent={consent}
-        />
+        {whatsappOn && (
+          <WhatsappAlert
+            patient={patient}
+            optOutPendingSince={optOutPendingSince}
+            consent={consent}
+          />
+        )}
       </AlertStack>
       <PatientCards patient={patient} />
     </div>
@@ -124,9 +143,15 @@ function PatientPage({ patient, conversationId, optOutPendingSince }: PatientDet
 
 const noAppointments = { upcoming: [], past: [] };
 
-/** What the loader read of the patient, a refused read as none. */
+/** The patient's editors as last read, a refused read as none. */
+function usePatientEditors() {
+  const { editors } = usePatientPage();
+  return editors.ok ? editors.editors : [];
+}
+
+/** What was last read of the patient, a refused read as none. */
 function usePatientLists() {
-  const { coverages, guardians, insurers, appointments, history, readAt } = Route.useLoaderData();
+  const { coverages, guardians, insurers, appointments, history, readAt } = usePatientPage();
   return {
     readAt,
     coverages: coverages.ok ? coverages.coverages : [],
@@ -139,24 +164,36 @@ function usePatientLists() {
 
 /**
  * On a phone one column, in the order it is read: the next appointment, the
- * patient's data, coverage and guardians, and the activity. From `lg` two, the
+ * patient's data, coverage, guardians and editors, and the activity. From `lg` two, the
  * data beside the other two, whose second row takes what height is left, so
  * neither column leaves a gap for the other's.
  */
 function PatientCards({ patient }: { patient: Patient }) {
-  const { coverages, guardians, insurers, appointments, history, readAt } = usePatientLists();
+  const { coverages, guardians, insurers } = usePatientLists();
+  const editors = usePatientEditors();
+  return (
+    <CardsLayout>
+      <PatientData
+        patient={patient}
+        toGuardian={guardians.some((guardian) => guardian.messageContact)}
+      />
+      <CoverageCard patientId={patient.id} coverage={coverages[0] ?? null} insurers={insurers} />
+      <GuardiansCard patient={patient} guardians={guardians} />
+      <EditorsCard patientId={patient.id} editors={editors} />
+    </CardsLayout>
+  );
+}
+
+/** The next appointment and the activity, with `children`, the patient's cards, beside them. */
+function CardsLayout({ children }: { children: ReactNode }) {
+  const { appointments, history, readAt } = usePatientLists();
   return (
     <div className="flex flex-col gap-4 lg:grid lg:grid-cols-3 lg:grid-rows-rest lg:items-start">
       <div className="lg:col-span-2">
         <NextAppointment appointment={nextAppointment(appointments.upcoming)} now={readAt} />
       </div>
       <div className="flex flex-col gap-4 lg:col-start-3 lg:row-span-2 lg:row-start-1">
-        <PatientData
-          patient={patient}
-          toGuardian={guardians.some((guardian) => guardian.messageContact)}
-        />
-        <CoverageCard patientId={patient.id} coverage={coverages[0] ?? null} insurers={insurers} />
-        <GuardiansCard patient={patient} guardians={guardians} />
+        {children}
       </div>
       <div className="lg:col-span-2">
         <ActivityCard appointments={appointments} history={history} />
@@ -167,8 +204,8 @@ function PatientCards({ patient }: { patient: Patient }) {
 
 /**
  * The patient's header: their state and what else to notice beside the name,
- * and `Acciones` with their conversation, their WhatsApp and, for an admin, the
- * archive; and, while they are archived, the alert that says so, with
+ * and `Acciones` with their conversation, their WhatsApp (while the deployment
+ * has it on) and, for an admin, the archive; and, while they are archived, the alert that says so, with
  * `Restaurar` for an admin only.
  */
 function usePatientRecord(
@@ -176,15 +213,16 @@ function usePatientRecord(
   consent: ReturnType<typeof useWhatsappConsent>,
   conversationId: string | null,
 ): RecordHeader {
-  const { viewer } = Route.useRouteContext();
+  const { viewer, whatsappOn } = Route.useRouteContext();
   const toggle = consent.action;
   const queryClient = useQueryClient();
-  const items = (
+  // With WhatsApp off (`src/lib/whatsapp-switch.ts`) its conversation and consent leave the menu.
+  const items = whatsappOn ? (
     <>
       {conversationId && <ConversationMenuItem conversationId={conversationId} />}
       <WhatsappMenuItem patient={patient} consent={consent} />
     </>
-  );
+  ) : undefined;
 
   async function changeActive(active: boolean) {
     const changed = await toggle.run(() =>
@@ -219,7 +257,7 @@ function usePatientRecord(
   }
   return {
     status,
-    actions: (busy) => <ActionsMenu disabled={busy}>{items}</ActionsMenu>,
+    actions: (busy) => items && <ActionsMenu disabled={busy}>{items}</ActionsMenu>,
     error: toggle.error,
     alert: patient.active ? undefined : <ArchivedAlert notice={archivedPatient} ending="o" />,
   };
@@ -240,6 +278,6 @@ function PatientBadges({ patient }: { patient: Patient }) {
 }
 
 function Crumbs() {
-  const { details } = Route.useLoaderData();
+  const { details } = usePatientPage();
   return <PageCrumbs items={[{ label: details.ok ? patientName(details.patient) : "Paciente" }]} />;
 }

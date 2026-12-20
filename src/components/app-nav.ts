@@ -31,6 +31,19 @@ export const notificationsPath = "/notificaciones";
 
 type Path = NonNullable<LinkProps["to"]>;
 
+/**
+ * Where the WhatsApp screens sit: the inbox and its conversations, WhatsApp's
+ * settings and templates, and the notifications, every kind of which is about
+ * WhatsApp. The app redirects away from them while the deployment has
+ * WhatsApp off (`src/lib/whatsapp-switch.ts`).
+ */
+const whatsappPaths = ["/conversaciones", "/whatsapp", notificationsPath] as const;
+
+/** Whether `pathname` is one of the WhatsApp screens, or under one. */
+export function isWhatsappPath(pathname: string) {
+  return whatsappPaths.some((path) => isCurrentPath(pathname, path));
+}
+
 /** A link's icon: lucide's, or a brand's mark lucide leaves out (`WhatsappIcon`). */
 type NavIcon = ComponentType<{ className?: string }>;
 
@@ -39,6 +52,8 @@ interface NavLink {
   to: Path;
   icon: NavIcon;
   adminOnly?: boolean;
+  /** A WhatsApp screen, gone while the deployment has WhatsApp off. */
+  whatsapp?: boolean;
 }
 
 /** A link that only opens its entries, each a page of its own. */
@@ -46,6 +61,7 @@ interface NavFolder {
   label: string;
   icon: NavIcon;
   adminOnly?: boolean;
+  whatsapp?: boolean;
   entries: { label: string; to: Path }[];
 }
 
@@ -56,7 +72,12 @@ const groups: { label: string; items: (NavLink | NavFolder)[] }[] = [
       { label: "Agenda", to: "/agenda", icon: CalendarDaysIcon },
       { label: "A reprogramar", to: toReschedulePath, icon: CalendarSyncIcon },
       { label: "Pacientes", to: "/pacientes", icon: UsersIcon },
-      { label: "Conversaciones", to: "/conversaciones", icon: MessagesSquareIcon },
+      {
+        label: "Conversaciones",
+        to: "/conversaciones",
+        icon: MessagesSquareIcon,
+        whatsapp: true,
+      },
       { label: "Disponibilidad", to: "/disponibilidad", icon: CalendarSearchIcon },
     ],
   },
@@ -79,6 +100,7 @@ const groups: { label: string; items: (NavLink | NavFolder)[] }[] = [
         label: "WhatsApp",
         icon: WhatsappIcon,
         adminOnly: true,
+        whatsapp: true,
         entries: [
           { label: "Configuración", to: "/whatsapp/configuracion" },
           { label: "Plantillas", to: "/whatsapp/plantillas" },
@@ -97,13 +119,18 @@ function countOf(item: NavLink | NavFolder, counts: NavCounts) {
   return "to" in item && item.to === toReschedulePath ? (counts.toReschedule ?? 0) : 0;
 }
 
-/** The links `roles` see, each with its count. */
-export function navFor(roles: readonly Role[], counts: NavCounts) {
+/** The links `roles` see, each with its count; no WhatsApp screen's unless the deployment has it on. */
+export function navFor(
+  roles: readonly Role[],
+  counts: NavCounts,
+  { whatsappOn }: { whatsappOn: boolean },
+) {
   const isAdmin = roles.includes("admin");
   return groups.map((group) => ({
     label: group.label,
     items: group.items
       .filter((item) => isAdmin || !item.adminOnly)
+      .filter((item) => whatsappOn || !item.whatsapp)
       .filter(
         (item) => !("to" in item) || item.to !== toReschedulePath || counts.toReschedule !== null,
       )

@@ -29,6 +29,8 @@ export function ConfirmDialog(props: {
   alternative?: { label: string; onSelect: () => void };
   /** Whether confirming loses something; `false` for an action that only moves work along. */
   destructive?: boolean;
+  /** Where the focus goes once it closed, as Base UI's `finalFocus`: what opened it by default. */
+  finalFocus?: () => HTMLElement | true | null;
 }) {
   const { alternative } = props;
   // In this order: closing first would read as a dismissal, and undo what confirming does.
@@ -40,7 +42,10 @@ export function ConfirmDialog(props: {
   return (
     <AlertDialog open={props.open} onOpenChange={props.onOpenChange}>
       {/* Wide enough at the design width for three buttons in a row. */}
-      <AlertDialogContent className={alternative && "data-[size=default]:sm:max-w-md"}>
+      <AlertDialogContent
+        finalFocus={props.finalFocus}
+        className={alternative && "data-[size=default]:sm:max-w-md"}
+      >
         <AlertDialogHeader>
           <AlertDialogTitle>{props.title}</AlertDialogTitle>
           <AlertDialogDescription>{props.description}</AlertDialogDescription>

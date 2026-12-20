@@ -611,13 +611,14 @@ describe("a patient's appointments", () => {
 
   async function patientWorld() {
     const w = await world();
-    const bookFor = async (who: "juan" | "lucia", start: Date) => {
+    const bookFor = async (who: "juan" | "lucia", start: Date, receptionNote?: string) => {
       const service = who === "juan" ? w.juanService : w.luciaService;
       const created = await w.book({
         ...w.bookingOf({
           practitionerId: w[who].practitionerId,
           medicalServiceId: service.id,
           start,
+          receptionNote,
         }),
         confirmWarnings: true,
       });
@@ -683,17 +684,44 @@ describe("a patient's appointments", () => {
     });
   });
 
-  it("shows a practitioner only the appointments with themselves", async () => {
+  it("shows a practitioner who does not edit the patient only the appointments with themselves", async () => {
+    const w = await patientWorld();
+    await w.bookFor("juan", at("12:00"));
+    const withLucia = await w.bookFor("lucia", at("13:00"));
+
+    const listed = await w.listOf(w.lucia.caller);
+
+    expect({ upcoming: ids(listed.upcoming), past: ids(listed.past) }).toEqual({
+      upcoming: [withLucia],
+      past: [],
+    });
+  });
+
+  it("shows the patient's editor every appointment, with service and status and no reception note, and only their own as theirs to change", async () => {
     const w = await patientWorld();
     const withJuan = await w.bookFor("juan", at("12:00"));
-    await w.bookFor("lucia", at("13:00"));
+    const withLucia = await w.bookFor("lucia", at("13:00"), "Viene con dolor");
 
     const listed = await w.listOf(w.juan.caller);
 
-    expect({ upcoming: ids(listed.upcoming), past: ids(listed.past) }).toEqual({
-      upcoming: [withJuan],
-      past: [],
+    expect(ids(listed.upcoming)).toEqual([withJuan, withLucia]);
+    expect(listed.upcoming[1]).toMatchObject({
+      practitionerName: "Lucía Díaz",
+      medicalServiceName: "Consulta",
+      status: "booked",
     });
+    expect(listed.upcoming[1]).not.toHaveProperty("receptionNote");
+    expect(listed.upcoming.map((row) => row.mayChange)).toEqual([true, false]);
+  });
+
+  it("gives reception every appointment of the patient to change", async () => {
+    const w = await patientWorld();
+    await w.bookFor("juan", at("12:00"));
+    await w.bookFor("lucia", at("13:00"));
+
+    const listed = await w.listOf(w.receptionist);
+
+    expect(listed.upcoming.map((row) => row.mayChange)).toEqual([true, true]);
   });
 
   describe("whether its reminder went out", () => {
@@ -832,6 +860,8 @@ describe("an appointment in the patient's change history", () => {
       [w.juan.practitionerId]: "Juan Gómez",
       [w.juanService.id]: "Consulta",
       [w.room.id]: "Consultorio 1",
+      // The patient's first editor, whom their registration's entry names.
+      [w.juan.caller.userId]: "Juan Gómez",
     });
   });
 

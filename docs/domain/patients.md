@@ -13,8 +13,11 @@ and after, so a patient can learn who changed their data (Ley 25.326).
 A patient's editors are the practitioners who see and change the patient's
 details and, keeping clinical records, read and write their record
 ([ADR-0022](../adr/0022-a-patient-is-seen-by-their-editors.md),
-[clinical-records.md](./clinical-records.md#who-writes)). Admins are on no
-list: they see every patient.
+[clinical-records.md](./clinical-records.md#who-writes)). An admin sees every
+patient, and is never put on a list for being an admin; a member who also holds
+the practitioner role may be on lists as a practitioner, and that entry counts if
+the admin role is later removed. A receptionist sees and changes every patient's
+details, never their record, and neither adds nor removes an editor.
 
 - **The practitioner who registers a patient is their first editor.** An admin who
   registers one names the first editor.

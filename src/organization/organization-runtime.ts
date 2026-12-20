@@ -29,6 +29,7 @@ import { transcriberFor } from "#/organization/transcription.ts";
 import type { Transcriber } from "#/organization/transcription.ts";
 import { channelFor } from "#/organization/whatsapp-channel.ts";
 import { WhatsappNumber } from "#/organization/whatsapp-connection.ts";
+import { recordWhatsappSwitch, whatsappOn } from "#/organization/whatsapp-switch.ts";
 
 /**
  * The object's jobs, in the order the alarm runs them. A new job is one entry
@@ -48,6 +49,18 @@ const jobs: readonly Job[] = [
   assistantSetupJob,
   rejectedWebhookEventsJob,
 ];
+
+/**
+ * The jobs that send to a patient: none runs while the deployment has WhatsApp
+ * off, so a message queued before it was switched off stays queued, and no
+ * assistant answers a number Meta still delivers to.
+ */
+const toPatients: readonly Job[] = [outboxJob, lateRepliesJob, assistantTurnsJob];
+
+/** The jobs of a deployment with WhatsApp on or off. */
+function jobsWith(whatsappOn: boolean) {
+  return whatsappOn ? jobs : jobs.filter((job) => !toPatients.includes(job));
+}
 
 /** The least the alarm waits after a job threw. */
 const afterFailureMs = 60_000;
@@ -83,6 +96,8 @@ export abstract class OrganizationRuntime extends DurableObject {
   protected readonly assistant: AssistantModel;
   /** What transcribes patients' voice notes (`src/organization/transcription.ts`). */
   protected readonly transcriber: Transcriber;
+  /** The jobs the alarm runs, by whether the deployment has WhatsApp on. */
+  readonly #jobs: readonly Job[];
   /** The organization's cipher (`src/organization/encryption.ts`), or `null` while the Worker has no key. */
   protected readonly cipher: (organizationId: string) => Promise<OrganizationCipher | null>;
 
@@ -96,6 +111,8 @@ export abstract class OrganizationRuntime extends DurableObject {
     this.accounts = accountsFor(env);
     this.assistant = fakesModel(env) ? fakeModel : assistantModelFor(env);
     this.transcriber = transcriberFor(env);
+    recordWhatsappSwitch(env);
+    this.#jobs = jobsWith(whatsappOn());
     this.cipher = (organizationId) =>
       organizationCipher(env.ORGANIZATION_ENCRYPTION_KEY, organizationId);
     const channel = channelFor(env);
@@ -152,7 +169,7 @@ export abstract class OrganizationRuntime extends DurableObject {
   async #runJobs() {
     const services = this.#jobServices();
     const failures: unknown[] = [];
-    for (const job of jobs) {
+    for (const job of this.#jobs) {
       try {
         await job.run(this.database, services);
       } catch (error) {
@@ -181,7 +198,7 @@ export abstract class OrganizationRuntime extends DurableObject {
       return;
     }
     const services = this.#jobServices();
-    const due = jobs.flatMap((job) => job.nextDue(this.database, services) ?? []);
+    const due = this.#jobs.flatMap((job) => job.nextDue(this.database, services) ?? []);
     const next = due.length > 0 ? Math.max(Math.min(...due), this.#failedUntil) : null;
     if (next === null) {
       await this.ctx.storage.deleteAlarm();

@@ -284,7 +284,13 @@ export function updateMedicalService(
   if (!parsed.success) {
     return invalidInput;
   }
-  const { medicalServiceId, templateIds, ...fields } = parsed.data;
+  const {
+    medicalServiceId,
+    templateIds: picked,
+    rescheduleCutoffHours,
+    whatsappBooking,
+    ...edited
+  } = parsed.data;
   return database.transaction((tx) => {
     const current = tx
       .select({ ...medicalServiceColumns, practitionerId: medicalService.practitionerId })
@@ -297,11 +303,17 @@ export function updateMedicalService(
     if (!findPractitioner(tx, acting, current.practitionerId)?.canEdit) {
       return forbidden;
     }
-    const refusal = picksRefusal(tx, templateIds);
+    const before = present(withPicks(tx, [current])[0], "withPicks returns a row for each row");
+    const templateIds = picked ?? before.templateIds;
+    const fields = {
+      ...edited,
+      rescheduleCutoffHours: rescheduleCutoffHours ?? current.rescheduleCutoffHours,
+      whatsappBooking: whatsappBooking ?? current.whatsappBooking,
+    };
+    const refusal = picked && picksRefusal(tx, picked);
     if (refusal) {
       return refusal;
     }
-    const before = present(withPicks(tx, [current])[0], "withPicks returns a row for each row");
     const updated = tx
       .update(medicalService)
       .set(fields)

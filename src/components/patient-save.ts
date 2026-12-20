@@ -1,4 +1,9 @@
-import type { DuplicateCandidate, DuplicateRefusal, Patient } from "#/organization/patients.ts";
+import type {
+  DuplicateCandidate,
+  DuplicateRefusal,
+  Patient,
+  PatientIdentity,
+} from "#/organization/patients.ts";
 
 // The submit step of the patient registration and edit forms, as state and
 // transitions: `usePatientSave` in patient-form.tsx dispatches them.
@@ -6,10 +11,11 @@ import type { DuplicateCandidate, DuplicateRefusal, Patient } from "#/organizati
 /** The copy for every refusal the patient server functions return. */
 export const patientRefusalMessages = {
   unauthenticated: "Tu sesión terminó. Ingresá de nuevo.",
-  forbidden: "Solo un administrador puede archivar pacientes y ver su historial de cambios.",
+  forbidden: "No tenés permiso para esto: lo hace un editor del paciente o un administrador.",
   mustChangePassword: "Elegí una contraseña nueva para continuar.",
   invalidInput: "Revisá los datos ingresados.",
   notFound: "No encontramos ese paciente.",
+  invalidEditor: "Ese profesional ya no está activo. Elegí otro como editor.",
 };
 
 type PatientRefusal = keyof typeof patientRefusalMessages;
@@ -23,7 +29,7 @@ export type SaveResult =
 /** What the form shows after a save was refused: one of the three at most. */
 export interface RefusalState {
   error: string | null;
-  holder: Patient | null;
+  holder: PatientIdentity | null;
   candidates: DuplicateCandidate[];
 }
 

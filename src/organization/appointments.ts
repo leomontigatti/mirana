@@ -21,6 +21,7 @@ import { recordAudit } from "#/organization/audit.ts";
 import type { Database, Writer } from "#/organization/database.ts";
 import type { Acting } from "#/organization/members.ts";
 import { queueOnBooking } from "#/organization/template-messages.ts";
+import { seesInFull } from "#/organization/patient-editors.ts";
 import { findPatient, patientIdSchema } from "#/organization/patients.ts";
 import { findPractitioner } from "#/organization/practitioners.ts";
 import {
@@ -347,6 +348,8 @@ export interface PatientAppointment {
   cancelledBy: "patient" | "business" | null;
   cancellationReason: string | null;
   reminder: ReminderState | null;
+  /** Whether the caller may cancel or move it: their own, or any for one who acts for everyone. */
+  mayChange: boolean;
 }
 
 /**
@@ -394,8 +397,10 @@ function remindersOf(writer: Writer, patientId: string) {
 /**
  * A patient's appointments (docs/domain/appointments.md § Patient history),
  * cancellations and no-shows included: upcoming ones soonest first, then past
- * ones latest first; one is past once it ends or is cancelled. Reception and
- * admins see all of them, a practitioner only those with themselves.
+ * ones latest first; one is past once it ends or is cancelled. Reception, and
+ * whoever sees the patient in full (an admin, their editors: ADR-0022), see all
+ * of them, any other practitioner only those with themselves. None carries its
+ * reception note.
  */
 export function listPatientAppointments(
   writer: Writer,
@@ -420,6 +425,7 @@ export function listPatientAppointments(
       roomName: room.name,
       cancelledBy: appointment.cancelledBy,
       cancellationReason: appointment.cancellationReason,
+      practitionerUserId: practitioner.memberId,
     })
     .from(appointment)
     .innerJoin(practitioner, eq(practitioner.id, appointment.practitionerId))
@@ -428,18 +434,21 @@ export function listPatientAppointments(
     .where(
       and(
         eq(appointment.patientId, patientId.data),
-        actsForEveryone(acting) ? undefined : eq(practitioner.memberId, acting.userId),
+        actsForEveryone(acting) || seesInFull(writer, acting, patientId.data)
+          ? undefined
+          : eq(practitioner.memberId, acting.userId),
       ),
     )
     .orderBy(asc(appointment.startsAt), asc(appointment.id))
     .all();
   const now = Date.now();
   const reminders = remindersOf(writer, patientId.data);
-  const appointments = rows.map(({ startsAt, endsAt, ...row }) => ({
+  const appointments = rows.map(({ startsAt, endsAt, practitionerUserId, ...row }) => ({
     ...row,
     start: new Date(startsAt),
     end: new Date(endsAt),
     reminder: reminders.get(row.id) ?? null,
+    mayChange: actsForEveryone(acting) || practitionerUserId === acting.userId,
   }));
   const isPast = (row: PatientAppointment) => row.status === "cancelled" || +row.end <= now;
   return {

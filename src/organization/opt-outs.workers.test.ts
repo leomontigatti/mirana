@@ -233,7 +233,7 @@ describe("a reply the model judges an opt-out", () => {
     const shown = expectOk(
       await world.organization.getPatient(adminCaller, { patientId: martina.id }),
     );
-    expect(shown.optOutPendingSince).toBeNull();
+    expect(shown).toMatchObject({ inFull: true, optOutPendingSince: null });
     // Nobody is left on the number to turn off: a person answers it.
     const [opened] = expectOk(await world.organization.listOpenHandoffs(adminCaller, {})).handoffs;
     expect(opened).toMatchObject({ reason: "unknownNumber" });
@@ -293,7 +293,7 @@ describe("a patient whose consent a person turned off", () => {
     const others = await bookAt(pedro.id, "12:30");
 
     expectOk(
-      await world.organization.setWhatsappConsent(world.receptionist, {
+      await world.organization.setWhatsappConsent(adminCaller, {
         patientId: martina.id,
         whatsappConsent: false,
       }),
@@ -322,7 +322,7 @@ describe("a patient whose consent a person turned off", () => {
     await world.pickTemplates(medicalServiceId, [reminderId]);
     const martina = await world.addPatient("Martina", martinaPhone);
     expectOk(
-      await world.organization.setWhatsappConsent(world.receptionist, {
+      await world.organization.setWhatsappConsent(adminCaller, {
         patientId: martina.id,
         whatsappConsent: false,
       }),
@@ -330,7 +330,7 @@ describe("a patient whose consent a person turned off", () => {
     const booked = await bookAt(martina.id, "12:00");
     expect(await scheduledAlarm()).toBeNull();
     expectOk(
-      await world.organization.setWhatsappConsent(world.receptionist, {
+      await world.organization.setWhatsappConsent(adminCaller, {
         patientId: martina.id,
         whatsappConsent: true,
       }),

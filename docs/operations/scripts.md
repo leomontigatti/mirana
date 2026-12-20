@@ -115,11 +115,12 @@ Scripts that call `scripts/*.ts` run under `tsx`.
 
 - `test`: `test:unit` then `test:workers`.
 - `test:unit`: `vp test --run --project unit`, the `*.test.ts(x)` files.
-- `test:workers`: `vp test --run --project workers --project workers-auth`, the
-  `*.workers.test.ts` files in the Workers runtime (Cloudflare's Vitest plugin): the
+- `test:workers`: `vp test --run --project workers --project workers-auth --project workers-whatsapp-off`,
+  the `*.workers.test.ts` files in the Workers runtime (Cloudflare's Vitest plugin): the
   organization object's methods on real SQLite storage, and the request-to-caller step.
   `workers-auth` runs the files `vite.config.ts` names with Better Auth's secret set, so
-  the object uses Better Auth's accounts. No service or account needed.
+  the object uses Better Auth's accounts; `workers-whatsapp-off` runs those it names with
+  WhatsApp switched off (`WHATSAPP_ENABLED`). No service or account needed.
 - `test:unit`, `test:workers` and the two test runs of `check:pre-push` run under
   `scripts/test-lock.sh`, one machine-wide lock, so test runs from several sessions queue
   ([validation.md](../agents/validation.md#before-committing)).
