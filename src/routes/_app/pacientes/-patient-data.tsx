@@ -63,15 +63,14 @@ export function PatientData({ patient, toGuardian }: { patient: Patient; toGuard
 }
 
 /**
- * `Datos` of a patient the viewer does not edit: their document and chosen
- * name, all they see, and who sees the rest.
+ * `Datos` of a patient the viewer does not edit: their name, in the page's
+ * heading, and document are all they see; and who sees the rest.
  */
 export function IdentityData({ patient }: { patient: PatientIdentity }) {
   return (
     <RecordCard title="Datos">
       <ul className="flex flex-col gap-3">
         <DataRow icon={IdCardIcon} value={documentLabel(patient)} missing="Sin documento" />
-        <DataRow icon={UserIcon} value={patient.chosenName} missing="Sin apodo" />
       </ul>
       <p className="text-muted-foreground mt-3 text-sm">
         Solo sus editores ven el resto de sus datos.
