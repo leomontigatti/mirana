@@ -1,6 +1,9 @@
 # ADR-0010: Each organization gets a new number on Meta's WhatsApp Cloud API
 
-**Status**: accepted; not built yet. Supersedes the channel decision of
+**Status**: accepted; built. Since 2026-12-11 mirana reaches Meta through underthing's
+channel ([ADR-0018](./0018-product-named-mirana-underthing-the-channel.md),
+[ADR-0019](./0019-the-channel-contract-between-mirana-and-underthing.md)), and a turn's
+retries run on the object's alarm, with no Cloudflare Workflow. Supersedes the channel decision of
 [ADR-0006](./0006-patient-assistant-on-whatsapp.md) (WAHA on the organization's own
 number) and its pg-boss worker. ADR-0006's sections on the model interpreting and
 Rubens deciding, proposals and TanStack AI stay in force. Amended

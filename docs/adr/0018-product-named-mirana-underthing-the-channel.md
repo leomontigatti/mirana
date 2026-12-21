@@ -1,7 +1,8 @@
 # ADR-0018: The product is named mirana; underthing becomes the WhatsApp channel
 
-**Status**: accepted. The rename is done; the channel's move to `underthing` is not built
-yet. Supersedes ADR-0011 (the product named underthing).
+**Status**: accepted; built. The rename is done, and the channel moved to `underthing` on
+2026-12-11 ([infrastructure.md](../operations/infrastructure.md#moving-to-the-worker-mirana)).
+Supersedes ADR-0011 (the product named underthing).
 
 Date: 2026-12-09. Decided with the business owner.
 

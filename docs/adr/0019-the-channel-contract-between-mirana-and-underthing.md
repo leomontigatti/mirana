@@ -1,6 +1,8 @@
 # ADR-0019: mirana and underthing talk over a service binding, in typed events delivered synchronously
 
-**Status**: accepted; not built yet. The contract of the split ADR-0018 decides.
+**Status**: accepted; built: mirana takes the channel's events through the contract
+(#571, contract 1.1 in #575) and reaches Meta only through the channel (#576). The
+contract of the split ADR-0018 decides.
 
 Date: 2026-12-10. Decided with the business owner (#562).
 
