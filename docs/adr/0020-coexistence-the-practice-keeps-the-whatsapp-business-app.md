@@ -1,6 +1,13 @@
 # ADR-0020: A practice may keep the WhatsApp Business app on its number; a reply typed on the phone holds the conversation
 
-**Status**: accepted; not built yet (#565). Amends [ADR-0010](./0010-whatsapp-cloud-api-number-per-organization.md),
+**Status**: accepted; built (#565): echoes holding the conversation, with its formal
+verification (#572), edits and deletions (#573), and conversations found by user id
+first (#578). Checked in production on 2026-12-21: the coexistence signup, a patient's
+message, an echo shown as from the phone, and an inbox reply mirrored onto it; the hold
+was not checked there. Two edge cases are left,
+parked in #574: an echo stored before the patient message it answers, in a separate
+delivery, never counts as answering it, and a reaction taken back on the phone still
+holds the conversation. Amends [ADR-0010](./0010-whatsapp-cloud-api-number-per-organization.md),
 which allowed only a new number.
 
 Date: 2026-12-10. Decided with the business owner.
