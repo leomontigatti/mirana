@@ -1,7 +1,6 @@
 import { describe, expect, test } from "vite-plus/test";
 
 import { checkLabels, findLabelReferencesInSource } from "./check-labels.ts";
-import { parseLabelFile } from "./labels.ts";
 
 const filePath = ".github/workflows/example.yml";
 
@@ -25,8 +24,8 @@ describe("label references", () => {
   });
 
   test("reads workflow conditions and jq equality", () => {
-    expect(labelsIn(`if: github.event.label.name == 'ready-for-agent'`)).toEqual([
-      "ready-for-agent",
+    expect(labelsIn(`if: github.event.label.name == 'allow-test-edits'`)).toEqual([
+      "allow-test-edits",
     ]);
     expect(labelsIn(`select(startswith("priority:") or . == "bug" or . == "chore")`)).toEqual([
       "bug",
@@ -35,9 +34,9 @@ describe("label references", () => {
   });
 
   test("reads a prefixed label anywhere, since those names are never prose", () => {
-    expect(labelsIn(`const queue = ["priority:next", "wayfinder:map"];`)).toEqual([
+    expect(labelsIn(`const kept = ["priority:next", "source:architecture-review"];`)).toEqual([
       "priority:next",
-      "wayfinder:map",
+      "source:architecture-review",
     ]);
   });
 
@@ -80,8 +79,8 @@ describe("label references", () => {
   // Each of these reads like a label to a naive grep and is not one.
   test("ignores variables, placeholders and families", () => {
     expect(labelsIn(`--add-label "$label"`)).toEqual([]);
-    expect(labelsIn(`--label wayfinder:<type> ...`)).toEqual([]);
-    expect(labelsIn(`the \`priority:*\` labels and \`wayfinder:\``)).toEqual([]);
+    expect(labelsIn(`--label priority:<p> ...`)).toEqual([]);
+    expect(labelsIn(`the \`priority:*\` labels and \`source:\``)).toEqual([]);
     expect(labelsIn(`with appropriate \`--label\` filters`)).toEqual([]);
   });
 });
@@ -99,80 +98,5 @@ describe("label check", () => {
     });
 
     expect(violations).toEqual([{ filePath, label: "priority:nxet", lineNumber: 1 }]);
-  });
-
-  test("passes on this repo: every label the automation uses is in the file", () => {
-    expect(checkLabels()).toEqual([]);
-  });
-});
-
-describe("label file", () => {
-  const valid = {
-    groups: {
-      type: [{ color: "d73a4a", description: "Wrong behaviour", name: "bug" }],
-    },
-  };
-
-  test("accepts a well-formed file", () => {
-    expect(parseLabelFile(valid)).toEqual({
-      labels: [{ color: "d73a4a", description: "Wrong behaviour", name: "bug" }],
-      problems: [],
-    });
-  });
-
-  test("rejects a missing description, a bad colour and a repeated name", () => {
-    const { problems } = parseLabelFile({
-      groups: {
-        a: [{ color: "#d73a4a", description: "", name: "bug" }],
-        b: [{ color: "d73a4a", description: "Again", name: "bug" }],
-      },
-    });
-
-    expect(problems).toEqual([
-      "bug: colour must be six hex digits without #, got #d73a4a",
-      "bug: description is empty",
-      "bug: listed more than once",
-    ]);
-  });
-
-  // The file is read by a script that then calls `gh` with whatever it holds,
-  // so a malformed entry has to come back as a problem, not as a crash or as a
-  // label named `undefined`.
-  test("rejects an entry that is not a label, or has no usable name", () => {
-    expect(parseLabelFile({ groups: { a: [null] } })).toEqual({
-      labels: [],
-      problems: ["entry 1: not a label object, got null"],
-    });
-    expect(
-      parseLabelFile({
-        groups: { a: [{ color: "d73a4a", description: "No name" }] },
-      }).problems,
-    ).toEqual(["entry 1: name must be a word of letters, digits, `-` and `:`, got undefined"]);
-  });
-
-  // `check-labels.ts` reads a label as one shell word, so a name holding a
-  // space could never be matched against the automation that uses it.
-  test("rejects a name the reference scanner could not read back", () => {
-    expect(
-      parseLabelFile({
-        groups: {
-          a: [
-            {
-              color: "7057ff",
-              description: "Good for newcomers",
-              name: "good first issue",
-            },
-          ],
-        },
-      }).problems,
-    ).toEqual([
-      'entry 1: name must be a word of letters, digits, `-` and `:`, got "good first issue"',
-    ]);
-  });
-
-  test("rejects a file without groups", () => {
-    expect(parseLabelFile({ labels: [] }).problems).toEqual([
-      "the file must hold a `groups` object of label arrays",
-    ]);
   });
 });

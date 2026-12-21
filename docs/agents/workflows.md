@@ -19,8 +19,9 @@ dev database and a human to ask. Three entry points, by how much is still unknow
   sub-issue at once in `implementer` subagents, merges each onto the thread's
   branch, and opens one draft PR for the chain. Details in
   [issue-tracker.md](./issue-tracker.md#prd-workflow).
-- **Foggy** (decisions nobody has made yet): `/wayfinder`. The map's tickets are
-  grilling, research, prototype or task. The map ends with one or more PRDs.
+- **Foggy** (decisions nobody has made yet): `/grilling` to settle them, research or
+  `/prototype` for what a conversation cannot, and an issue labelled `question` for a
+  decision Leo owes. It ends in one of the entries above.
 
 A request names the finish line and the allowed stops, so the session knows when
 it is done and when to ask:

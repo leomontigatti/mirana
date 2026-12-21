@@ -68,9 +68,11 @@ Scripts that call `scripts/*.ts` run under `tsx`.
 - `check:pr-title`: the conventional-commit prefix and English subject rule, over the
   `PR_TITLE` environment variable. CI runs it on PR events.
 - `check:labels`: fails when a workflow, a script or a doc under `docs/agents/` names
-  a label `.github/labels.json` does not hold. It reads a label in a `gh` `--label`
+  a label outside the shared set and the project's extras, as
+  `python3 -I ~/.agents/workflow/labels/sync.py --names` prints them (`AGENT_WORKFLOW_DIR`
+  points it at another checkout, as CI does). It reads a label in a `gh` `--label`
   flag (in a doc, inside code only), a workflow condition, a jq `==` and any
-  `priority:` or `wayfinder:` name; a bare `bug` or `question` is prose to it. CI
+  `priority:` or `source:` name; a bare `bug` or `question` is prose to it. CI
   runs it.
 - `check:verification-paths`: fails when a `Paths:` line of a feature map doc
   (`docs/agents/feature-map-*.md`) names a path that matches no file, read from the repo root or, for a route, from
@@ -103,13 +105,6 @@ Scripts that call `scripts/*.ts` run under `tsx`.
   sets, from the PR's `allow-test-edits` label
   ([coding-standards.md](../agents/coding-standards.md#tests-on-main)). The pre-commit hook
   runs it as a warning; CI's `test-edits` blocks.
-
-## Repository
-
-- `labels:sync` ⚠️ pushes `.github/labels.json` to the GitHub repo's labels with `gh`:
-  creates the missing ones and rewrites the colour and description of those that
-  differ. It never deletes: a live label the file does not hold is listed and left
-  alone. `--dry-run` (`pnpm labels:sync --dry-run`) prints the plan and changes nothing.
 
 ## Tests
 

@@ -4,8 +4,6 @@
   },
   "files": {
     "scripts/dev-stop.ts": 2,
-    "scripts/labels.ts": 5,
-    "scripts/sync-labels.ts": 1,
     "src/components/date-time-text.ts": 2,
     "src/components/form-problems.test.ts": 2,
     "src/components/patient-form.tsx": 3,
