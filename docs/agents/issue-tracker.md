@@ -1,6 +1,6 @@
 # Issue tracker: GitHub
 
-Issues, PRDs and wayfinding maps live as GitHub issues. Use the `gh` CLI for every
+Issues and PRDs live as GitHub issues. Use the `gh` CLI for every
 operation; the local `gh` auth is the source of truth.
 
 From #460 to December 2026 new issues went to Capy's tracker. Its open issues moved here, and
@@ -24,13 +24,13 @@ closed Capy issue, which is history only: link a GitHub issue, never a `LEO-N`.
 - **Comment**: `gh issue comment <n> --body-file <file>`. A comment opens with the agent note
   of the `pr` skill.
 - **Labels**: `gh issue edit <n> --add-label "..."` and `--remove-label "..."`.
-- **Start**, for a single issue and for a PRD alike:
-  `gh issue edit <n> --add-assignee @me --add-label status:in-progress`. Read
-  `gh issue view <n> --json assignees,labels` first: an issue that already carries
-  `status:in-progress` is another session's, so stop and say so. Every session runs as the same
-  GitHub user, so the label, not the assignee, is what marks an issue as taken.
+- **Start**, for a single issue and for a PRD alike: `gh issue edit <n> --add-assignee @me`.
+  Read `gh issue view <n> --json assignees,labels` first: an issue that already has an assignee
+  is taken, by another session or as Leo's hands-on work, so stop and say so. A session that
+  stops without finishing removes itself (`--remove-assignee @me`) and leaves a comment saying
+  where the work stands.
 - **Open the PR**: its body ends with the issue's closing line ([Closing an issue](#closing-an-issue)),
-  which links the PR on the issue. Leave `status:in-progress` on: the merge closes the issue.
+  which links the PR on the issue. Leave the assignee on: the merge closes the issue.
 - **Close**: see [Closing an issue](#closing-an-issue).
 
 Infer nothing from the title alone. Reading the body and its comments is the
@@ -38,65 +38,17 @@ first step of any issue work.
 
 ## Labels
 
-The list of labels (name, colour, description) is [`.github/labels.json`](../../.github/labels.json);
-this section says what they mean. Add or change a label in the JSON, run `pnpm labels:sync`,
-then describe it here. `pnpm check:labels` fails CI when a workflow, a script or a doc in this
-directory names a label the file does not hold in a `--label` flag or a `priority:` or
-`wayfinder:` name ([scripts.md](../operations/scripts.md)), so write label commands in full.
-
-The shared skills speak of a few triage roles; each maps to a label here:
-
-| Role                      | Label                          | Meaning                                                                               |
-| ------------------------- | ------------------------------ | ------------------------------------------------------------------------------------- |
-| needs triage              | `needs-triage`                 | Maintainer needs to evaluate this issue                                               |
-| needs information         | `question` + `ready-for-human` | Not specified enough to act on; a person has to decide first                          |
-| work an agent may pick up | `ready-for-agent`              | Says what to build and how to tell it is built: a triage state, **not** a trigger     |
-| work for a human          | `ready-for-human`              | Needs a human: a decision to settle or work an agent cannot do                        |
-| will not be done          | none: close it                 | Close `not planned` with a `Closure:` comment ([Closing an issue](#closing-an-issue)) |
-
-There is no `needs-info` or `wontfix` label. With one maintainer there is no reporter to wait
-on, so "needs more information" is a decision the maintainer owes, which is what `question` +
-`ready-for-human` already say. And a decision not to do something is made by closing: an open
-issue labelled "will not be actioned" is a closure that did not happen.
-
-`dependencies` and `javascript` are the labels Dependabot puts on its PRs. They stay in the
-file so a sync never finds them missing, and triage does not use them. `allow-test-edits` is a
-PR gate that only Leo adds ([coding-standards.md](./coding-standards.md#tests-on-main)).
-
-`source:architecture-review` marks a PRD the weekly architecture review filed. The review lists
-its earlier proposals by this label, so it stays on the issue after triage and after closing.
-
-### Status
-
-An open issue with no status label is planned and nobody has started it.
-
-| Status label         | Meaning                                                                |
-| -------------------- | ---------------------------------------------------------------------- |
-| `status:in-progress` | A session or a person is working on it now; the assignee says who      |
-| `status:backlog`     | Worth keeping, but nobody has planned it; pairs with `priority:parked` |
-
-A session removes `status:in-progress` when it stops without finishing, and leaves a comment
-saying where the work stands.
-
-### Priority and type
-
-The roles above say whether an issue can be picked up. They do not say how much it matters.
-Triage also gives every issue exactly one priority label and at least one type label, and removes
-`needs-triage` on the way out. An issue with no `priority:*` label has not been triaged.
-
-| Priority label    | Meaning                                                                             | Test                                   |
-| ----------------- | ----------------------------------------------------------------------------------- | -------------------------------------- |
-| `priority:urgent` | Breaks bookings, patient data or a clinic's day, or a clinic cannot work without it | Would I drop what I am doing for this? |
-| `priority:next`   | The short list to pull from next. Keep it to about 15                               | Will I start this within two weeks?    |
-| `priority:later`  | Worth doing, no blocker, not scheduled                                              | Would I be sad to close it?            |
-| `priority:parked` | Deliberately not now, and the issue names what wakes it                             | Is there a condition that reopens it?  |
+The label set, triage and the queue are shared: `~/.agents/workflow/labels/README.md`.
+**Triaged means ready.** A triaged issue (one `priority:*`, at least one type) without
+`question` is ready for an agent; a decision Leo owes adds `question`; hands-on work is assigned
+to Leo, not labelled. This project has no extra labels, so it has no `.github/labels.json`.
+`pnpm check:labels` fails CI when a workflow, a script or a doc in this directory names a label
+outside the set in a `--label` flag or a `priority:` or `source:` name
+([scripts.md](../operations/scripts.md)), so write label commands in full.
 
 `priority:urgent` is usually empty: it is for appointments that are lost, double-booked or
 shown at the wrong time, patient data that leaks across organizations or reaches someone it
-should not, and anything that stops a clinic from running its day. A parked issue carries a
-comment stating its wake-up trigger ("the first clinic asks for online payments"); without
-one it is `priority:later`. Deciding against is a different thing: parked will be done when
-the trigger fires, a rejected issue is closed.
+should not, and anything that stops a clinic from running its day.
 
 A race is weighed as the `implement` skill's step 2 says, with the actors from
 [review.md](review.md#hotspots). The usual recommendations here, which a measured frequency
@@ -109,37 +61,6 @@ or the fix's cost overrides:
 - a window that needs one person in two places at once, or opens a few times a year:
   `priority:parked` with what would widen it, or closed as not planned when the fix costs more
   than the hits.
-
-| Type label    | Meaning                                                                   |
-| ------------- | ------------------------------------------------------------------------- |
-| `bug`         | Wrong behaviour today                                                     |
-| `enhancement` | New capability or UX                                                      |
-| `refactor`    | Internal structure, no behaviour change                                   |
-| `chore`       | Dependencies, tooling, CI, docs or operations                             |
-| `question`    | A decision to settle rather than work to do; pairs with `ready-for-human` |
-
-### The dispatch queue
-
-The queue is `priority:next` plus `ready-for-agent`, without what a session has started:
-`gh issue list --label priority:next --label ready-for-agent --search "-label:status:in-progress"`. Skip an issue whose
-`gh issue view <n> --json blockedBy --jq '[.blockedBy.nodes[] | select(.state == "OPEN") | .number]'`
-still lists an open blocker: blocking is GitHub's native relation
-([Ticket operations](#ticket-operations)), and no label tracks it. `blockedBy` and `subIssues`
-are objects, `{nodes, totalCount}`, so a query reads `.nodes[]`.
-
-Sub-issues are not triaged on their own. `to-tickets` creates each slice with its PRD's priority
-and type ([Ticket operations](#ticket-operations)). That multiplies a PRD in any priority list,
-so add `no:parent-issue` for the PRD-level view:
-`gh issue list --label priority:next --search "no:parent-issue"`.
-
-`ready-for-agent` triggers nothing: a local session picks the issue up from the queue above,
-and no label starts a run.
-
-### Wayfinding labels
-
-`wayfinder:map`, `wayfinder:research`, `wayfinder:prototype`, `wayfinder:grilling` and
-`wayfinder:task` are the [wayfinding](#wayfinding-operations) labels. They are the only labels
-a map or its tickets carry: a map is not triaged, and the PRD it ends in is.
 
 ## Closing an issue
 
@@ -170,11 +91,11 @@ discussion before repeating the claim anywhere durable.
 
 The `to-spec` and `to-tickets` skills use this section.
 
-- **The PRD** is an issue: `gh issue create --title "..." --body-file <file> --label ready-for-agent --label priority:<p> --label <type>`,
+- **The PRD** is an issue: `gh issue create --title "..." --body-file <file> --label priority:<p> --label <type>`,
   with the body from the `to-spec` template.
 - **Tickets** are native sub-issues of the PRD, flat, created in the order they
   will be implemented: `gh issue create --parent <PRD> ...`, each with the PRD's
-  priority and type plus `ready-for-agent` ([Labels](#labels)). Check first that the PRD has no sub-issues yet
+  priority and type ([Labels](#labels)). Check first that the PRD has no sub-issues yet
   (`gh issue view <PRD> --json subIssues --jq '.subIssues.totalCount'` is `0`), and publish no slice before the user
   approves the slicing.
 - **Blocking** is GitHub's native relation: `gh issue edit <ticket> --add-blocked-by <other>`.
@@ -182,7 +103,7 @@ The `to-spec` and `to-tickets` skills use this section.
 - **Two slices that each add a migration** get a blocking edge between them. Run in
   parallel, they would take the same migration number.
 - **Test seams**: each ticket has a `## Test seams` section after its acceptance
-  criteria, taken from the PRD's Testing Decisions ([Test seams](#test-seams)).
+  criteria, taken from the PRD's Testing Decisions ([PRD workflow](#prd-workflow)).
 - **Do not close or edit the PRD** from a ticket session; the PRD PR closes it on merge.
 
 ## PRD workflow
@@ -192,39 +113,6 @@ The `to-spec` and `to-tickets` skills use this section.
   tested through (a server function, a route's loader or action, a pure module). The
   `tdd` skill tests only at seams agreed up front, and this is the point where a
   human agrees them.
-- Labels: `ready-for-agent`, one `priority:*` and at least one type label
-  ([Priority and type](#priority-and-type)). Ask the priority together with the seams when
-  the conversation has not settled it. No other triage state is needed.
-
-## Wayfinding operations
-
-The `wayfinder` skill uses this section.
-
-- **The map** is an issue labelled `wayfinder:map`. **Tickets** are native
-  sub-issues of it: `gh issue create --parent <map> --label wayfinder:<type> ...`.
-- **Blocking** is GitHub's native relation, as above.
-- **The frontier** is the open, unassigned, unblocked children. List the children
-  with `gh issue view <map> --json subIssues --jq '.subIssues.nodes[] | select(.state == "OPEN") | .number'`,
-  then keep those with no assignee and no open blocker
-  (`gh issue view <n> --json assignees,blockedBy --jq '{assignees: [.assignees[].login], blockers: [.blockedBy.nodes[] | select(.state == "OPEN") | .number]}'`).
-- **Claiming** is `gh issue edit <ticket> --add-assignee @me`, before any work.
-- **Exit shapes.** A map ends in one PRD with flat sub-issues when the slices touch
-  the same files or are merged together, which is the default. Independent issues
-  are only for slices that merge and revert alone. A chain of blocked standalone
-  issues is the shape to avoid.
-
-## Research tickets
-
-A research ticket is resolved by the shared `research` agent: spawn it with the
-ticket's question, in parallel for each research ticket, as
-[agent-configuration.md](./agent-configuration.md#delegating-to-subagents) says. The
-agent reports as text and leaves git and the tracker alone, so the session posts the
-findings as a comment on the ticket, which is its resolution. A durable primary
-source may be committed under `docs/research/<kebab-name>.md` on the session's own branch.
-
-### Test seams
-
-A ticket that settles how something is built records its test seams (the public
-interfaces the behaviour is tested through) in its resolution. They land in the
-PRD's Testing Decisions, which is where `to-tickets` and the implementing session
-read them.
+- Labels: one `priority:*` and at least one type label ([Labels](#labels)). Ask the
+  priority together with the seams when the conversation has not settled it. No other
+  triage state is needed.

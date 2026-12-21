@@ -129,10 +129,20 @@ jobs:
       # and the installed workerd, before the type check reads them.
       - run: pnpm check:worker-types
       - run: pnpm check
-      # Every label a workflow, script or agent doc names is in `.github/labels.json`.
+      # Every label a workflow, script or agent doc names is in the shared set or
+      # `.github/labels.json`'s extras, as the shared `labels/sync.py --names` prints them.
       # Labels match as exact strings, and a typo in an `--add-label` otherwise
-      # surfaces only as a refused edit when the command runs.
-      - run: pnpm check:labels
+      # surfaces only as a refused edit when the command runs. The shared workflow is
+      # read at the commit review-record.yml pins, so Dependabot's bump of that action
+      # moves this check with it.
+      - name: Check out the shared workflow at review-record's pin
+        run: |
+          set -euo pipefail
+          sha=$(grep -oE 'agent-workflow/actions/review-record@[0-9a-f]{40}' .github/workflows/review-record.yml | cut -d@ -f2)
+          git init -q "$RUNNER_TEMP/agent-workflow"
+          git -C "$RUNNER_TEMP/agent-workflow" fetch -q --depth 1 https://github.com/leomontigatti/agent-workflow "$sha"
+          git -C "$RUNNER_TEMP/agent-workflow" checkout -q FETCH_HEAD
+      - run: AGENT_WORKFLOW_DIR="$RUNNER_TEMP/agent-workflow" pnpm check:labels
       # Every path a `Paths:` line of docs/agents/feature-map-*.md names matches a file,
       # so a moved file fails here instead of leaving its section unread.
       - run: pnpm check:verification-paths

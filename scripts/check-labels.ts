@@ -1,11 +1,13 @@
+import { execFileSync } from "node:child_process";
 import { readdirSync, readFileSync } from "node:fs";
+import { homedir } from "node:os";
 import path from "node:path";
 import process from "node:process";
 import { fileURLToPath } from "node:url";
 
-import { labelFilePath, readLabelFile } from "./labels.ts";
-
-// Every label the automation names is in `.github/labels.json`.
+// Every label the automation names is a label the repo has: the shared set
+// plus this project's extras, as the shared `labels/sync.py --names` prints
+// them (~/.agents/workflow/labels/README.md).
 //
 // Labels are matched as exact strings. A typo in an `--add-label` does not
 // fail anything until the command that needs it: GitHub refuses the edit, or a
@@ -29,11 +31,27 @@ const scanned: { directory: string; keeps: RegExp }[] = [
   { directory: "docs/agents", keeps: /\.md$/ },
 ];
 
+// The shared workflow's checkout: `~/.agents/workflow` on a machine, the copy
+// CI checks out at review-record's pin (`AGENT_WORKFLOW_DIR`) in CI.
+const syncScript = path.join(
+  process.env.AGENT_WORKFLOW_DIR ?? path.join(homedir(), ".agents/workflow"),
+  "labels/sync.py",
+);
+
+function readKnownLabels(rootDirectory: string): string[] {
+  return execFileSync("python3", ["-I", syncScript, "--names"], {
+    cwd: rootDirectory,
+    encoding: "utf8",
+  })
+    .split("\n")
+    .filter(Boolean);
+}
+
 // Fixtures in tests hold misspelled labels on purpose.
 const testFilePattern = /\.test\.(ts|mts)$/;
 
 // A label value ends on a letter or digit and is not followed by anything that
-// makes it a placeholder (`wayfinder:<type>`), a family (`priority:*`) or longer.
+// makes it a placeholder (`priority:<p>`), a family (`priority:*`) or longer.
 const labelValue = String.raw`[A-Za-z0-9](?:[\w:,-]*[A-Za-z0-9])?(?![\w:<*,-])`;
 
 const referencePatterns: RegExp[] = [
@@ -46,7 +64,7 @@ const referencePatterns: RegExp[] = [
   // jq equality. `\0` is the start of a code span in markdown (`keepOnlyMarkdownCode`).
   new RegExp(String.raw`(?:^|[\s(\0])\.\s*==\s*"(${labelValue})"`, "dg"),
   // A prefixed family name is never prose, so it counts wherever it appears.
-  new RegExp(String.raw`\b((?:priority|wayfinder):${labelValue})`, "dg"),
+  new RegExp(String.raw`\b((?:priority|source):${labelValue})`, "dg"),
 ];
 
 type LabelReference = {
@@ -159,7 +177,7 @@ export function checkLabels(
   } = {},
 ): LabelReference[] {
   const rootDirectory = options.rootDirectory ?? process.cwd();
-  const known = new Set(options.known ?? readLabelFile(rootDirectory).map((label) => label.name));
+  const known = new Set(options.known ?? readKnownLabels(rootDirectory));
   const files = options.files ?? readScannedFiles(rootDirectory);
 
   return files
@@ -176,12 +194,13 @@ function runLabelsCheck(): void {
 
   throw new Error(
     [
-      `Labels referenced but not in ${labelFilePath}:`,
+      "Labels referenced but not in the shared set or .github/labels.json:",
       ...violations.map(
         (violation) => `- ${violation.filePath}:${violation.lineNumber} ${violation.label}`,
       ),
       "",
-      `Fix the spelling, or add the label to ${labelFilePath} and run \`pnpm labels:sync\`.`,
+      "Fix the spelling, or add the label to .github/labels.json as an extra and sync it",
+      "(~/.agents/workflow/labels/README.md § Syncing a repo).",
     ].join("\n"),
   );
 }

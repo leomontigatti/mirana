@@ -88,8 +88,10 @@ reports rather than fixing it on each.
    `worker-configuration.d.ts` is current with `cloudflare.config.ts` and the installed
    workerd, then format, lint and typecheck.
 6. **`pnpm check:labels`**: every label a workflow, script or agent doc names in a
-   `--label` flag, a workflow condition or a `priority:`/`wayfinder:` name is in
-   `.github/labels.json` ([issue-tracker.md](../agents/issue-tracker.md#labels)).
+   `--label` flag, a workflow condition or a `priority:`/`source:` name is a label the
+   shared `labels/sync.py --names` prints ([issue-tracker.md](../agents/issue-tracker.md#labels)).
+   The step before it checks out `leomontigatti/agent-workflow` at the commit
+   `review-record.yml` pins, so the label set moves with that action's Dependabot bump.
    Then **`pnpm check:verification-paths`**: every path the feature map
    ([verification.md](../agents/verification.md#feature-map)) names matches a file.
 7. **`pnpm check:comment-language`**: no Spanish engineering prose anywhere in the
