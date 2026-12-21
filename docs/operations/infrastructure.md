@@ -342,7 +342,11 @@ App Review passed on 2026-12-16; before the first real patient is registered, th
 data goes with a wipe, which needs the owner's go-ahead:
 
 1. Disconnect every test number from WhatsApp `Configuración`, so the channel's
-   directory keeps none of them.
+   directory keeps none of them. Do this before the deploy that turns WhatsApp off:
+   with `WHATSAPP_ENABLED` not `"true"` (§ Worker settings) the page redirects to the
+   calendar. Once that deploy is out, how to disconnect them is settled with the owner:
+   a deploy turning WhatsApp back on also restarts the object's WhatsApp jobs, which may
+   send what is due to a test number still connected.
 2. Empty `rubens`'s object: patients, appointments, conversations, notifications, the
    audit log and the rejected events all go. How it is emptied is settled with the
    owner when it runs; nothing in the app does it.
