@@ -41,9 +41,8 @@ work outside it, such as DNS or the rate-limiting rule below, they use the `cf` 
 Deployed as `mirana` at `app.rubenssalud.com.ar`, beside underthing's channel at
 `channel.underthing.dev`, with one organization, `rubens` ("Ruben's"), and no real
 patient data yet. The move (§ Moving to the Worker mirana) was done on 2026-12-11 and
-the old Worker `underthing` deleted; step 9's last two checks ran later: removing the app
-from the test business on 2026-12-16 (underthing#18), and coexistence on 2026-12-21, all
-of it but the phone's hold.
+the old Worker `underthing` deleted; step 9's last two checks passed later: removing the
+app from the test business on 2026-12-16 (underthing#18), and coexistence on 2026-12-21.
 Meta's App Review passed on 2026-12-16, so a number that meets Meta's requirements can
 connect in either mode.
 Still TBD:
@@ -317,14 +316,15 @@ patient data to carry over.
    App Review passed, § Worker secrets): check that a reply typed on that phone shows in
    its conversation and holds it. Step 10 does not wait for these checks.
 
-   What passed. The removal, on 2026-12-16 (underthing#18): removing the app from the test
+   All passed. The removal, on 2026-12-16 (underthing#18): removing the app from the test
    business's `Configuración del negocio` › `Integraciones` › `Apps conectadas` showed the
    number `Desconectado` in `Configuración`; removing it from a person's own Facebook
    settings does not, as Meta keeps the token working. Coexistence, on 2026-12-21: the
    signup completed in coexistence mode and Meta took both syncs; a patient's message
    reached `Conversaciones`; a reply typed on the phone arrived as an echo and showed as
    `Desde WhatsApp`; a reply sent from the inbox reached the patient and was mirrored onto
-   the phone. That the echo holds the conversation was not checked in production.
+   the phone; and the echo held the conversation, which showed `Respondida desde WhatsApp`
+   under `Quién responde`, with `Devolver al asistente`.
 
 10. **Retire the old Worker** once nothing reaches it: `pnpm exec wrangler delete --name
     underthing`, then check in the dashboard that the Worker and its Durable Object
