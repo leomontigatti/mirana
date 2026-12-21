@@ -238,7 +238,7 @@ describe("a socket opened as an active member", () => {
     expect(await admin.next()).toEqual(["notifications"]);
   });
 
-  it("hears notifications when a handoff's held reply is dropped, which writes no notification", async () => {
+  it("hears notifications when a member drops a handoff's held reply", async () => {
     expectOk(await patientWrites("Hola"));
     const [conversation] = expectOk(
       await world.organization.listConversations(world.receptionist, {}),

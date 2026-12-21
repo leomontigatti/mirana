@@ -180,7 +180,7 @@ describe("the assistant's pace", () => {
     expect(textsToMeta()).toHaveLength(1);
   });
 
-  it("waits 8 seconds after a greeting, which another message almost always follows", async () => {
+  it("waits 8 seconds after a short message that asks nothing, which another message almost always follows", async () => {
     await bookPatient("Martina", martinaPhone);
     await patientWrites("cuándo es mi turno?");
     wait(2_000);
@@ -408,13 +408,6 @@ describe("the assistant's pace", () => {
     expect(expectOk(await world.organization.listOpenHandoffs(adminCaller, {})).handoffs).toEqual([
       expect.objectContaining({ reason: "windowClosed", forPractitioner: false }),
     ]);
-  });
-
-  it("shows typing as soon as the patient's message queues a turn", async () => {
-    await bookPatient("Martina", martinaPhone);
-    const messageId = await patientWrites("hola");
-
-    expect(fakeMeta.sendsInOrder()).toEqual([{ typingAfter: messageId }]);
   });
 
   it("shows typing as soon as a message underthing's channel delivers queues a turn", async () => {

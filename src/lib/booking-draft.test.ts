@@ -200,7 +200,7 @@ describe("the week of free times a picker asks for", () => {
     }
   });
 
-  it("names a rescheduled appointment, whose own time does not block it", () => {
+  it("names the appointment being rescheduled", () => {
     expect(freeWeekQueryOf({ ...asked, appointmentId: "appointment-1" })).toMatchObject({
       appointmentId: "appointment-1",
     });
