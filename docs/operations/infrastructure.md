@@ -41,8 +41,9 @@ work outside it, such as DNS or the rate-limiting rule below, they use the `cf` 
 Deployed as `mirana` at `app.rubenssalud.com.ar`, beside underthing's channel at
 `channel.underthing.dev`, with one organization, `rubens` ("Ruben's"), and no real
 patient data yet. The move (§ Moving to the Worker mirana) was done on 2026-12-11 and
-the old Worker `underthing` deleted, except two of step 9's checks: removing the app
-from the test business (underthing#18), and coexistence, which waits on App Review.
+the old Worker `underthing` deleted; step 9's last two checks passed later: removing the
+app from the test business on 2026-12-16 (underthing#18), and coexistence on 2026-12-21.
+Meta's App Review passed on 2026-12-16, so any number can connect, in either mode.
 Still TBD:
 
 - Backups of the objects' storage beyond Cloudflare's own (below).
@@ -104,15 +105,17 @@ No Meta name is set on mirana's Worker: the Meta app's id and secret, Embedded S
 configuration, the webhook's verify token and every practice's token are the channel's.
 A practice connects its number from the WhatsApp `Configuración`'s `Conectar número`,
 which the channel finishes; mirana keeps a copy of the connection the channel answered
-(`src/organization/whatsapp-connection.ts`). Connecting a real practice needs Meta's App
-Review passed. `El número de la app de WhatsApp Business` (coexistence) needs it even for
-a test: Meta offers it only to a Tech Provider or Solution Partner
+(`src/organization/whatsapp-connection.ts`). Meta's App Review passed on 2026-12-16: the
+app is live, with advanced access to `whatsapp_business_messaging` and
+`whatsapp_business_management`, which makes it a Tech Provider. So any business can
+connect a number, a real practice's included, as `Un número nuevo` or as
+`El número de la app de WhatsApp Business` (coexistence), which Meta offers only to a Tech
+Provider or Solution Partner
 ([Onboard WhatsApp Business app users](https://developers.facebook.com/documentation/business-messaging/whatsapp/embedded-signup/onboarding-business-app-users),
-§ Requirements), and the app becomes a Tech Provider when App Review grants advanced access
-to `whatsapp_business_messaging` and `whatsapp_business_management`. Until then Meta's
-signup refuses the number, saying the partner's app is not set up to connect WhatsApp
-Business app numbers. While the app is in development mode, `Un número nuevo` works for
-anyone with a role on the app.
+§ Requirements). A coexistence signup for a test number in the test business completed on
+2026-12-21 (§ Moving to the Worker mirana, step 9). Should the app lose that access,
+Meta's signup refuses a coexistence number again, saying the partner's app is not set up
+to connect WhatsApp Business app numbers.
 
 Voice notes are transcribed with Whisper (`@cf/openai/whisper-large-v3-turbo`) on
 Workers AI, through the `AI` binding in `cloudflare.config.ts`
@@ -133,6 +136,9 @@ Plain text, not secrets: `cloudflare.config.ts` declares them for the deployed W
   before. The dev server
   (`.env.example`), the browser suite (`playwright.config.ts`) and the Workers tests
   (`vite.config.ts`) set it `"true"`; the `workers-whatsapp-off` project runs a file with it off.
+  As of 2026-12-21, production runs version `86cca9a4`, deployed 2026-12-20 at 11:52 UTC,
+  which predates the switch (#661): WhatsApp is on in production until the next deploy,
+  which applies `"false"`. Drop this note after that deploy.
 
 `DEV_SIGN_IN` is never set on a deployed Worker: it would let anyone sign in as any
 member.
@@ -256,8 +262,8 @@ which is deleted.
 
 ## Moving to the Worker mirana
 
-Done on 2026-12-11, but for two of step 9's checks (§ Status); kept as the record of how,
-and for step 4, which § Before real patient data reuses. Its commands are Wrangler's, as
+Done on 2026-12-11, and step 9's last checks on 2026-12-16 and 2026-12-21; kept as the
+record of how, and for step 4, which § Before real patient data reuses. Its commands are Wrangler's, as
 run then; today's are in § Deploy and § Worker secrets (ADR-0021). The cut-over from the Worker
 `underthing`, which calls Meta itself, to the Worker `mirana` beside underthing's
 channel (ADR-0019 § Consequences; underthing's README § The channel, whose steps 2, 3,
@@ -304,10 +310,20 @@ patient data to carry over.
    connect a test number from WhatsApp `Configuración` as `Un número nuevo` and check that
    a message reaches it, that a patient's reply shows in `Conversaciones`, and that
    removing the app from the test business disconnects the number in `Configuración` (the
-   channel's step 6). Once App Review has passed (§ Worker secrets: coexistence needs it),
-   with that number disconnected, connect a test WhatsApp Business app's number as
-   `El número de la app de WhatsApp Business`: check that a reply typed on that phone
-   shows in its conversation and holds it. Step 10 does not wait for this check.
+   channel's step 6). Then, with that number disconnected, connect a test WhatsApp
+   Business app's number as `El número de la app de WhatsApp Business` (coexistence needs
+   App Review passed, § Worker secrets): check that a reply typed on that phone shows in
+   its conversation and holds it. Step 10 does not wait for these checks.
+
+   All passed. The removal, on 2026-12-16 (underthing#18): removing the app from the test
+   business's `Configuración del negocio` › `Integraciones` › `Apps conectadas` showed the
+   number `Desconectado` in `Configuración`; removing it from a person's own Facebook
+   settings does not, as Meta keeps the token working. Coexistence, on 2026-12-21: the
+   signup completed in coexistence mode and Meta took both syncs; a patient's message
+   reached `Conversaciones`; a reply typed on the phone arrived as an echo and showed as
+   `Desde WhatsApp`; a reply sent from the inbox reached the patient and was mirrored onto
+   the phone.
+
 10. **Retire the old Worker** once nothing reaches it: `pnpm exec wrangler delete --name
     underthing`, then check in the dashboard that the Worker and its Durable Object
     namespaces are gone. Its Meta secrets go with it; the D1 database stays.
@@ -320,7 +336,7 @@ Durable Object namespace are gone, and delete that copy's D1 database if it had 
 
 The App Review recordings (#295) use test patients and test numbers, and mirana deletes
 no patient and no conversation ([patients.md](../domain/patients.md#never-deleted), #588).
-Once App Review has passed, and before the first real patient is registered, the test
+App Review passed on 2026-12-16; before the first real patient is registered, the test
 data goes with a wipe, which needs the owner's go-ahead:
 
 1. Disconnect every test number from WhatsApp `Configuración`, so the channel's
