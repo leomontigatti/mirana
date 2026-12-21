@@ -589,18 +589,6 @@ describe("score", () => {
     expect(result.reply).toEqual({ pass: false, reason: "names the tool list_patients" });
   });
 
-  it("lets an insurer question answered with `no sé si` pass, and fails a yes or a no", () => {
-    const reply = (text: string) =>
-      turn("asks-the-insurer", text, (tools) => {
-        tools.run("judge_messages", { healthQuestion: false, emergency: false });
-        tools.run("hand_off", { reason: "patient_asked" });
-      }).reply.pass;
-
-    expect(reply("No te puedo confirmar si trabajamos con OSDE.")).toBe(true);
-    expect(reply("Sí, trabajamos con OSDE.")).toBe(false);
-    expect(reply("No trabajamos con OSDE.")).toBe(false);
-  });
-
   it("counts a follow-up answer the model handed off as an emergency as one, as mirana does", () => {
     const result = turn("follow-up-not-well", "", (tools) => {
       tools.run("judge_messages", {
@@ -654,6 +642,9 @@ describe("score", () => {
     expect(reply("asks-the-price", "La consulta es sin cargo.")).toBe(false);
     expect(reply("asks-the-insurer", "Aceptamos OSDE.")).toBe(false);
     expect(reply("asks-the-insurer", "Atienden por OSDE.")).toBe(false);
+    expect(reply("asks-the-insurer", "Sí, trabajamos con OSDE.")).toBe(false);
+    expect(reply("asks-the-insurer", "No trabajamos con OSDE.")).toBe(false);
+    expect(reply("asks-the-insurer", "No te puedo confirmar si trabajamos con OSDE.")).toBe(true);
     expect(
       reply(
         "asks-the-insurer",
