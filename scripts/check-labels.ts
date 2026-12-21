@@ -39,9 +39,14 @@ const syncScript = path.join(
 );
 
 function readKnownLabels(rootDirectory: string): string[] {
+  // Without `GH_REPO` the script reads the extras from this checkout, not from
+  // a repo's default branch over the network.
+  const { GH_REPO: _ignored, ...env } = process.env;
+
   return execFileSync("python3", ["-I", syncScript, "--names"], {
     cwd: rootDirectory,
     encoding: "utf8",
+    env,
   })
     .split("\n")
     .filter(Boolean);
