@@ -180,7 +180,7 @@ describe("the assistant's pace", () => {
     expect(textsToMeta()).toHaveLength(1);
   });
 
-  it("waits 8 seconds after a short message that asks nothing, which another message almost always follows", async () => {
+  it("waits 8 seconds after a short message that asks nothing", async () => {
     await bookPatient("Martina", martinaPhone);
     await patientWrites("cuándo es mi turno?");
     wait(2_000);

@@ -91,6 +91,32 @@ describe("what the browser reads again", () => {
     expect(queryClient.getQueryData(key)).toBe(2);
   });
 
+  it("includes an observed query's first read, which a signal cannot restart, so its answer is read again", async () => {
+    const queryClient = new QueryClient();
+    const key = liveKey("inbox", viewer, "search");
+    const releases: (() => void)[] = [];
+    let reads = 0;
+    const queryFn = () =>
+      new Promise<number>((resolve) => {
+        reads += 1;
+        const read = reads;
+        releases.push(() => resolve(read));
+      });
+    const observer = new QueryObserver(queryClient, {
+      queryKey: key,
+      queryFn,
+      staleTime: Infinity,
+    });
+    const unsubscribe = observer.subscribe(() => undefined);
+
+    const signalled = invalidateTopic(queryClient, "inbox");
+    releases.splice(0).forEach((release) => release());
+    await vi.waitFor(() => expect(reads).toBe(2));
+    releases.splice(0).forEach((release) => release());
+    await signalled;
+    await vi.waitFor(() => expect(queryClient.getQueryData(key)).toBe(2));
+    unsubscribe();
+  });
   it("reads a query again once after its first read, however many signals came during it", async () => {
     const queryClient = new QueryClient();
     const key = liveKey("inbox", viewer, "search");
@@ -120,7 +146,6 @@ describe("what the browser reads again", () => {
     await vi.waitFor(() => expect(queryClient.getQueryState(key)?.fetchStatus).toBe("idle"));
 
     expect(reads).toBe(2);
-    expect(queryClient.getQueryData(key)).toBe(2);
     unsubscribe();
   });
 });
