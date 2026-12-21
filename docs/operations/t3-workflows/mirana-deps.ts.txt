@@ -46,15 +46,16 @@ const MajorPr = Schema.Struct({
   note: Schema.String,
 });
 
-// Local-time ISO week and whether the week's slot (Wednesday 09:00) has passed.
+// Local-time ISO week and whether the week's slot (Wednesday 09:00) has passed. The days are
+// counted in UTC, so a daylight-saving change cannot put two Mondays in one week.
 const weekOf = (iso: string) => {
   const at = new Date(iso);
   const day = at.getDay() === 0 ? 7 : at.getDay(); // Monday 1 … Sunday 7
-  const thursday = new Date(at.getFullYear(), at.getMonth(), at.getDate() + 4 - day);
-  const jan1 = new Date(thursday.getFullYear(), 0, 1);
-  const week = Math.ceil(((thursday.getTime() - jan1.getTime()) / 86_400_000 + 1) / 7);
+  const thursday = Date.UTC(at.getFullYear(), at.getMonth(), at.getDate() + 4 - day);
+  const year = new Date(thursday).getUTCFullYear();
+  const week = Math.ceil(((thursday - Date.UTC(year, 0, 1)) / 86_400_000 + 1) / 7);
   return {
-    week: `${thursday.getFullYear()}-W${String(week).padStart(2, "0")}`,
+    week: `${year}-W${String(week).padStart(2, "0")}`,
     due: day > 3 || (day === 3 && at.getHours() >= 9),
   };
 };
