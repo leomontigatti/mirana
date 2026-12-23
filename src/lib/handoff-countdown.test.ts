@@ -1,5 +1,5 @@
 import { TZDate } from "@date-fns/tz";
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { describe, expect, it } from "vite-plus/test";
 
 import { practiceTimeZone } from "#/lib/dates.ts";
@@ -57,8 +57,8 @@ describe("a handoff's countdown", () => {
   // Catches a reminder planned at the wrong hour, held past 08:00 or not held
   // at night, sent after the close, sent twice for one close, skipped though
   // it went only for an earlier close, or dropped while it still has time to go.
-  it("reminds recipients at the first reminder minute from 20 hours before the close, once per close, unless it fell before the handoff opened", () => {
-    fc.assert(
+  it("reminds recipients at the first reminder minute from 20 hours before the close, once per close, unless it fell before the handoff opened", async () => {
+    await fc.assert(
       fc.property(countingCase, ({ one, closesAt }) => {
         const planned = closesAt - 20 * hour;
         const goes =
@@ -73,8 +73,8 @@ describe("a handoff's countdown", () => {
 
   // The same faults for the others' reminder, and one dropped, not sent at
   // once, when its time fell before the handoff opened.
-  it("reminds the others at the first reminder minute from 4 hours before the close, or from the opening when that is later, once per close", () => {
-    fc.assert(
+  it("reminds the others at the first reminder minute from 4 hours before the close, or from the opening when that is later, once per close", async () => {
+    await fc.assert(
       fc.property(countingCase, ({ one, closesAt }) => {
         const planned = Math.max(closesAt - 4 * hour, one.createdAt);
         const goes = one.widelyRemindedFor === null || one.widelyRemindedFor < closesAt;
@@ -89,8 +89,8 @@ describe("a handoff's countdown", () => {
   // Catches recipients told again by the others' reminder after the opening
   // that just told them (at the 4-hour mark exactly too), and the others
   // reminded before the recipients are.
-  it("reminds only the others exactly when their reminder fell at or before the opening, and never the others first", () => {
-    fc.assert(
+  it("reminds only the others exactly when their reminder fell at or before the opening, and never the others first", async () => {
+    await fc.assert(
       fc.property(countingCase, ({ one, closesAt }) => {
         const countdown = countdownOf(one, closesAt);
         expect(countdown.othersOnly).toBe(closesAt - 4 * hour <= one.createdAt);

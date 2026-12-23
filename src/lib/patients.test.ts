@@ -1,6 +1,6 @@
 import { tz } from "@date-fns/tz";
 import { differenceInYears, parseISO } from "date-fns";
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 
 import { guardianInputSchema } from "#/lib/guardians.ts";
@@ -319,8 +319,8 @@ describe("isMinor", () => {
 
   // Catches an off-by-one on the 18th birthday, a year counted by days
   // (leap years drift it), and a birthday compared by month alone.
-  it("is a minor until the 18th birthday, as counted in whole years", () => {
-    fc.assert(
+  it("is a minor until the 18th birthday, as counted in whole years", async () => {
+    await fc.assert(
       fc.property(
         date,
         fc.option(fc.integer({ min: -1, max: 1 })),

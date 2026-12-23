@@ -1,4 +1,4 @@
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { describe, expect, it } from "vite-plus/test";
 
 import { retryAt } from "#/lib/turn-retries.ts";
@@ -18,8 +18,8 @@ describe("when a failed turn runs again", () => {
   // Catches a retry set after the hand-off time, so the messages reach
   // reception late or never; one at or before now, which spins the alarm; and
   // a wait past the hour's cap.
-  it("runs it within the hour, after now and no later than 6 hours before the window closes, until that time comes", () => {
-    fc.assert(
+  it("runs it within the hour, after now and no later than 6 hours before the window closes, until that time comes", async () => {
+    await fc.assert(
       fc.property(failedTurns, now, (failed, at) => {
         const retry = retryAt(failed, at, closesAt);
         if (at >= handOffAt) {

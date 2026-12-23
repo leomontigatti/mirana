@@ -1,4 +1,4 @@
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { describe, expect, it } from "vite-plus/test";
 
 import {
@@ -502,8 +502,8 @@ describe("free starts and working time on any input", () => {
   // order, a span that meets something blocking it (a room's busy range read
   // for the wrong room) or that a booking would refuse as outside working time,
   // and a start offered in a room no schedule there covers.
-  it("offers only starts on the grid, in the window, in order, in a covering schedule's room and free for the whole duration", () => {
-    fc.assert(
+  it("offers only starts on the grid, in the window, in order, in a covering schedule's room and free for the whole duration", async () => {
+    await fc.assert(
       fc.property(inputs, (input) => {
         const starts = findFreeStarts(input);
         starts.forEach((free, index) => {
@@ -527,8 +527,8 @@ describe("free starts and working time on any input", () => {
   // Catches a free grid start that is never offered: the first grid point of
   // an occurrence rounded the wrong way, a last start that still fits dropped,
   // or a date of the window skipped.
-  it("offers every grid start that fits a schedule and meets nothing", () => {
-    fc.assert(
+  it("offers every grid start that fits a schedule and meets nothing", async () => {
+    await fc.assert(
       fc.property(inputs, (input) => {
         const offered = new Set(
           findFreeStarts(input).map((free) => `${+free.start} ${free.officeId} ${free.roomId}`),
@@ -568,7 +568,7 @@ describe("free starts and working time on any input", () => {
   // Catches the fast path drifting from the one-span check: an occurrence
   // that ends with the span counted as not covering it, or a date of the
   // reach whose occurrences are left out.
-  it("judges every span inside the reach as the one-span check does", () => {
+  it("judges every span inside the reach as the one-span check does", async () => {
     const cases = inputs.chain(({ window, ...input }) => {
       const reached = days.filter(
         (date) =>
@@ -603,7 +603,7 @@ describe("free starts and working time on any input", () => {
         officeId: fc.constantFrom("office-a", "office-b"),
       });
     });
-    fc.assert(
+    await fc.assert(
       fc.property(cases, ({ workingTime, spans, officeId }) => {
         const within = outsideWorkingTimeWithin(workingTime, workingTime.window);
         for (const span of spans) {

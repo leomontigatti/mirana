@@ -1,4 +1,4 @@
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { describe, expect, it } from "vite-plus/test";
 
 import {
@@ -134,8 +134,8 @@ describe("filling any template", () => {
   // Catches a variable sent to Meta twice or out of the order it first
   // appears in, one left unfilled, dropped or filled with another's value in
   // the text, and an unknown one not kept as written.
-  it("sends each variable once, in the order it first appears, with the value it fills the text with", () => {
-    fc.assert(
+  it("sends each variable once, in the order it first appears, with the value it fills the text with", async () => {
+    await fc.assert(
       fc.property(fc.array(piece, { maxLength: 12 }), values, (pieces, filled) => {
         const body = pieces.map((each) => each.text).join("");
         const { text: filledText, parameters } = fillTemplate(body, filled);

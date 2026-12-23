@@ -1,4 +1,4 @@
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { describe, expect, it } from "vite-plus/test";
 
 import {
@@ -99,8 +99,8 @@ describe("the dates any two schedules share", () => {
   // Catches a swapped min or max (the earlier first date or the later last
   // date kept), an open end lost or taken from the other schedule, and a
   // range that ends before it starts returned instead of none.
-  it("are the dates both hold, in either order, open only when both are, and none when they hold no date together", () => {
-    fc.assert(
+  it("are the dates both hold, in either order, open only when both are, and none when they hold no date together", async () => {
+    await fc.assert(
       fc.property(weeklySlot, weeklySlot, (a, b) => {
         const shared = sharedDates(a, b);
         expect(sharedDates(b, a)).toEqual(shared);
@@ -144,8 +144,8 @@ describe("findCollision", () => {
   // Catches a corner shortcut that misses a shared moment (a first date or
   // start time left out of the corners), or that reports schedules that only
   // touch, or a collision on a weekday where the other does not apply.
-  it("finds a collision exactly when some moment is shared, and names a schedule that shares one", () => {
-    fc.assert(
+  it("finds a collision exactly when some moment is shared, and names a schedule that shares one", async () => {
+    await fc.assert(
       fc.property(weeklySlot, fc.array(weeklySlot, { maxLength: 4 }), (candidate, others) => {
         const found = findCollision(candidate, others);
         const exists = candidate.weekdays.some((weekday) =>

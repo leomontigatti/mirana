@@ -1,4 +1,4 @@
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { describe, expect, it } from "vite-plus/test";
 
 import { confirmPayload, readButtonPayload, reopenPayload } from "#/lib/button-payloads.ts";
@@ -34,8 +34,8 @@ describe("a quick-reply button's payload", () => {
 describe("any template button's payload", () => {
   // Catches an id or a start cut where the payload splits, and a start read
   // back as text or rounded.
-  it("reads back the appointment and start of any confirm button", () => {
-    fc.assert(
+  it("reads back the appointment and start of any confirm button", async () => {
+    await fc.assert(
       fc.property(
         fc.uuid(),
         fc.integer({ min: 0, max: Number.MAX_SAFE_INTEGER }),
@@ -56,14 +56,14 @@ describe("any template button's payload", () => {
   // Catches a reader that throws on a tap mirana did not send, which
   // would fail the whole webhook instead of passing the tap to the assistant,
   // and one that takes any text as the appointment's id.
-  it("reads any other text as no payload, without throwing", () => {
+  it("reads any other text as no payload, without throwing", async () => {
     const payload = fc.oneof(
       fc.string(),
       fc.string().map((rest) => `confirm:${rest}`),
       fc.tuple(fc.uuid(), fc.string()).map(([id, rest]) => `confirm:${id}:${rest}`),
       fc.tuple(fc.string(), fc.nat()).map(([id, startsAt]) => `confirm:${id}:${startsAt}`),
     );
-    fc.assert(
+    await fc.assert(
       fc.property(payload, (text) => {
         fc.pre(text !== reopenPayload() && !uuidConfirm.test(text));
         expect(readButtonPayload(text)).toBeNull();

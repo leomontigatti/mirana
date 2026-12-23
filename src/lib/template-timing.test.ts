@@ -1,4 +1,4 @@
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { describe, expect, it } from "vite-plus/test";
 
 import {
@@ -123,8 +123,8 @@ describe("any timing in the template's form", () => {
 
   // Catches whole days read back as hours or hours as days, and a timing
   // with no hours given hours when the form is saved unchanged.
-  it("saves back the timing it opened with", () => {
-    fc.assert(
+  it("saves back the timing it opened with", async () => {
+    await fc.assert(
       fc.property(timing, (opened) => {
         expect(timingFromEntry(timingEntry(opened))).toEqual(opened);
       }),

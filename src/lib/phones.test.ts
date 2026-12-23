@@ -1,4 +1,4 @@
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { describe, expect, it } from "vite-plus/test";
 
 import {
@@ -177,8 +177,8 @@ describe("phone round trips", () => {
 
   // Catches a number that reopens on the other option, and a split that keeps
   // or drops the wrong mobile 9.
-  it("reopens any phone the field saved and saves it back unchanged", () => {
-    fc.assert(
+  it("reopens any phone the field saved and saves it back unchanged", async () => {
+    await fc.assert(
       fc.property(savedPhone, (phone) => {
         expect(parsePhoneEntry(splitPhone(phone))).toEqual({ ok: true, phone });
       }),
@@ -188,8 +188,8 @@ describe("phone round trips", () => {
 
   // Catches a stored phone, which is how the app shows it, that search reads
   // as some other phone: the mobile's 9 or the area code lost in parsing.
-  it("finds an Argentine phone when searched as stored", () => {
-    fc.assert(
+  it("finds an Argentine phone when searched as stored", async () => {
+    await fc.assert(
       fc.property(argentinePhone, (phone) => {
         const searched = parsePhone(phone);
         expect(searched === null ? [] : phoneSpellings(searched)).toContain(phone);
@@ -199,8 +199,8 @@ describe("phone round trips", () => {
 
   // Catches a spelling list that swaps the phone for its other spelling, which
   // would hide a conversation stored as typed.
-  it("spells every phone at least as itself", () => {
-    fc.assert(
+  it("spells every phone at least as itself", async () => {
+    await fc.assert(
       fc.property(fc.oneof(savedPhone, argentinePhone, fc.string()), (phone) => {
         expect(phoneSpellings(phone)).toContain(phone);
       }),
