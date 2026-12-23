@@ -1,4 +1,4 @@
-import fc from "fast-check";
+import * as fc from "fast-check";
 
 import { shiftDate } from "#/lib/schedules.ts";
 import type { WeeklySlot } from "#/lib/schedules.ts";

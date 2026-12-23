@@ -1,4 +1,4 @@
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { describe, expect, it } from "vite-plus/test";
 
 import { shiftDate } from "#/lib/schedules.ts";
@@ -166,8 +166,8 @@ describe("time range round trips", () => {
   // would then refuse, such as a last day before the first.
   it.each([buenosAires, santiago])(
     "reads any range of local minutes in %s back as a valid entry for the same instants",
-    (timeZone) => {
-      fc.assert(
+    async (timeZone) => {
+      await fc.assert(
         fc.property(rangeIn(timeZone), (range) => {
           const entry = toRangeEntry(range, timeZone);
           expect(rangeEntrySchema.safeParse(entry).success).toBe(true);

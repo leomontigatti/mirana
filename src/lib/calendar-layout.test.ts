@@ -1,4 +1,4 @@
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { describe, expect, it } from "vite-plus/test";
 
 import {
@@ -278,8 +278,8 @@ describe("laying out any column", () => {
   // Catches a block inside the day left out, placed twice or clipped wrong, a
   // lane reused while its block still runs, a lane count below the lanes used,
   // and a chain of overlaps that splits into groups of different widths.
-  it("places every block in the day once, clipped to the day, on a lane of its own while it overlaps, with its whole chain's lane count", () => {
-    fc.assert(
+  it("places every block in the day once, clipped to the day, on a lane of its own while it overlaps, with its whole chain's lane count", async () => {
+    await fc.assert(
       fc.property(blocks, (spans) => {
         const placed = placedOf(spans);
         const inDay = spans.flatMap(({ start, end }, index) =>

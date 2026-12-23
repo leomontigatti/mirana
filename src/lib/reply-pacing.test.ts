@@ -1,4 +1,4 @@
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { describe, expect, it } from "vite-plus/test";
 
 import { splitReply, typingPauseOf } from "#/lib/reply-pacing.ts";
@@ -60,8 +60,8 @@ describe("splitting any reply with words", () => {
 
   // Catches a split past the cap, an empty message from a blank line, and
   // paragraphs dropped, repeated or sent out of order.
-  it("sends at most three messages, none empty, with the paragraphs in their order", () => {
-    fc.assert(
+  it("sends at most three messages, none empty, with the paragraphs in their order", async () => {
+    await fc.assert(
       fc.property(reply, ({ paragraphs, text }) => {
         const messages = splitReply(text, { whole: false });
         expect(messages.length).toBeLessThanOrEqual(3);
