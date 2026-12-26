@@ -25,3 +25,5 @@ updates:
     ignore:
       - dependency-name: "*"
         update-types: [version-update:semver-major]
+      # `pnpm stack:sync --to <release>` moves these pins with everything else they version.
+      - dependency-name: "leomontigatti/stack*"

@@ -38,6 +38,11 @@ Scripts that call `scripts/*.ts` run under `tsx`.
   assets and its configuration, to `.cloudflare/output`, which `cf deploy` uploads
   ([infrastructure.md](./infrastructure.md#deploy)).
 - `check`: `vp check`: format check, lint and typecheck. This is what CI runs.
+- `check:stack`: fails when a shared version or file differs from the release of
+  [stack](https://github.com/leomontigatti/stack) the workflows pin, or an exception in `stack.json`
+  no longer excepts anything. CI runs it.
+- `stack:sync` ⚠️ rewrites those versions and files; `--to <release>` moves the pin too. Then
+  `pnpm install`.
 - `check:worker-types`: generates the runtime types again and fails when
   `worker-configuration.d.ts` differs from them by a byte: stale against
   `cloudflare.config.ts` or the installed workerd, or edited by hand. `types:generate`

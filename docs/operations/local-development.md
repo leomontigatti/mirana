@@ -88,8 +88,8 @@ its own port, written to a gitignored `.env.local` by `scripts/worktree-port.ts`
 across runs; a port another worktree already claims is skipped. The browser suite
 serves on that port plus 10,000 (`tests/e2e/environment.ts`), so concurrent sessions'
 servers never collide. Each worktree keeps its own `.cloudflare/` state. A worktree starts
-with no `.env`, so the same `.env.local` turns the fake WhatsApp channel on, as
-`.env.example` does; a `.env.local` written before it lacks the line, which can be added by hand.
+with no `.env`, so the same `.env.local` starts with the settings of the committed `worktree.env`, which turns the
+fake WhatsApp channel on, as `.env.example` does; a `.env.local` written before it lacks the line, which can be added by hand.
 `pnpm dev:url` prints the checkout's dev URL, writing the port first the way `pnpm dev`
 does when none is written yet.
 

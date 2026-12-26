@@ -1,8 +1,9 @@
 # Continuous integration
 
 What gates a PR to `main`, what each gate runs, and how the pins behind it are
-bumped. Each job's reasoning lives in the comments of its workflow file; this page
-is the index.
+bumped. The jobs are the ones
+[leomontigatti/stack](https://github.com/leomontigatti/stack) holds for every sibling project, and
+each one's reasoning lives in the comments of its workflow file there; this page is the index.
 
 ## Required contexts
 
@@ -10,14 +11,14 @@ Five contexts should be required on `main` in branch protection. Required contex
 are a repo setting, not a file here: renaming or adding a job does not update
 protection, so changing the list is a human step in the repo settings.
 
-- `checks` (`ci.yml`): secrets scan over the PR's commits, `pnpm check:worker-types`, `pnpm check`,
+- `ci / checks` (`ci.yml`): secrets scan over the PR's commits, `pnpm check:stack`, `pnpm check:worker-types`, `pnpm check`,
   `pnpm check:labels`, `pnpm check:verification-paths`, `pnpm check:comment-language`, `pnpm check:file-tokens`,
   `pnpm check:type-assertions`, `pnpm check:migrations`, `pnpm check:dependency-audit`, `pnpm check:fallow`, `pnpm check:dupes`, `pnpm test:unit`, `pnpm test:workers`
   and `pnpm build`. No database service: `test:workers` runs the organization object in
   Miniflare.
-- `actions-gate` (`ci.yml`): zizmor and actionlint over `.github/workflows/`, and zizmor
+- `ci / actions-gate` (`ci.yml`): zizmor and actionlint over `.github/workflows/`, and zizmor
   over `.github/dependabot.yml`.
-- `pr-title` (`pr-title.yml`): the `check:pr-title` script over the PR title, under
+- `pr-title / pr-title` (`pr-title.yml`): the `check:pr-title` script over the PR title, under
   plain Node with no install. It lives in its own file because it needs the `edited`
   event, which fires on a body edit too; it runs then as well, since a skipped job
   would report the context as success over a failed title.
@@ -27,7 +28,7 @@ protection, so changing the list is a human step in the repo settings.
   `review-paths` block of [review.md](../agents/review.md)) and a code commit pushed
   after the reviewed one. Dependabot's PRs pass without one; a draft is skipped
   until it is marked ready. Its own file for the same `edited` reason as `pr-title`.
-- `test-edits` (`test-edits.yml`): the `check:test-edits` script, under plain Node with
+- `test-edits / test-edits` (`test-edits.yml`): the `check:test-edits` script, under plain Node with
   no install: no test file on `main` deleted, none with fewer test cases, and no skip,
   `only`, `todo`, expected failure or run condition added
   ([coding-standards.md](../agents/coding-standards.md#tests-on-main)). The PR's
@@ -36,7 +37,7 @@ protection, so changing the list is a human step in the repo settings.
 
 Not required yet:
 
-- `e2e` (`ci.yml`): `pnpm test:e2e`, the browser suite, on every PR in parallel with
+- `ci / e2e` (`ci.yml`): `pnpm test:e2e`, the browser suite, on every PR in parallel with
   `checks`. Make it a required context after about two weeks of PRs without a flaky
   run, counted from the PR that added it; a failure that a rerun turns green restarts
   the count. Until then a red `e2e` is read, not ignored: a real failure blocks the
@@ -136,46 +137,16 @@ non-zero when one failed. After a force-push, check the run id it reports agains
 
 ## Pins
 
-Every external tool is pinned to an exact version, and every action to a commit SHA
-with its tag in a comment. A weekly T3 Labs workflow bumps the npm packages, minor and
-patch within each package's major, with the `vite` and `vitest` overrides moved beside
-`vite-plus` and the dependency skills copied again, and gitleaks, actionlint, zizmor,
-Node and pnpm within their major, by § How to bump. It opens a PR for each npm package's
-major too, which the run merges when its § Merging a major allows and otherwise leaves for Leo
+Every external tool is pinned to an exact version, and every action to a commit SHA with its tag in a
+comment. One commit of stack, pinned in `ci.yml`, `pr-title.yml` and `test-edits.yml`, holds the rest:
+the actions of the shared jobs, gitleaks, actionlint and zizmor with their checksums, Node, pnpm and
+the shared packages. `pnpm check:stack` fails on a difference, and `pnpm stack:sync --to <release>`
+moves all of it. The weekly workflow does that, and bumps this project's own packages
 ([dependency-updates.md](../agents/dependency-updates.md)).
-Dependabot opens weekly PRs for minor and patch updates of the action pins only
-(`.github/dependabot.yml`). A major of an action or of a pin above stays a hand-written
-issue, bumped by hand.
 
-| Pin                                        | Where                                                          | Source of the value                                 |
-| ------------------------------------------ | -------------------------------------------------------------- | --------------------------------------------------- |
-| `setup-vp`                                 | `ci.yml`, `pr-title.yml`, `test-edits.yml` (SHA + `# v1.21.2`) | the release tag's commit, `gh api`                  |
-| `actions/checkout`                         | all jobs (SHA + `# v5`)                                        | the tag's commit                                    |
-| `agent-workflow/actions/review-record`     | `review-record.yml` (SHA + `# v1.1.0`)                         | the release tag's commit, `gh api`                  |
-| `GITLEAKS_VERSION` + `GITLEAKS_SHA256`     | `ci.yml`, `checks` job                                         | `gitleaks_<version>_checksums.txt` on the release   |
-| `ACTIONLINT_VERSION` + `ACTIONLINT_SHA256` | `ci.yml`, `actions-gate` job                                   | `actionlint_<version>_checksums.txt` on the release |
-| `zizmor==<version>`                        | `ci.yml`, `actions-gate` job (`pipx run`)                      | the PyPI release                                    |
-| `actions/upload-artifact`                  | `ci.yml`, `e2e` job (SHA + `# v7.0.2`)                         | the release tag's commit, `gh api`                  |
-| `@playwright/test`                         | `package.json` (exact version)                                 | npm; the Chromium it installs follows it            |
-| Node                                       | `.nvmrc` and `engines.node`                                    | both must match; see below                          |
-| pnpm                                       | `packageManager` in `package.json`                             | the pnpm release                                    |
-
-### How to bump
-
-1. Actions: run `pinact run --update` (from `suzuki-shunsuke/pinact`, not a repo
-   dependency) over `.github/workflows/`. It rewrites each `uses:` to the newest
-   release's SHA with the tag comment. For `setup-vp` specifically, the Vite+ docs
-   say to use an exact release, never the `v1` tag.
-2. gitleaks, actionlint: change the version and the checksum **together**, taking the
-   checksum from the release's `*_checksums.txt`. A checksum that does not match fails
-   the job before anything is scanned.
-3. zizmor: change `zizmor==<version>` in `ci.yml`.
-4. Node: change `.nvmrc` and `engines.node` in `package.json`. Both must name the same
-   version. CI reads `.nvmrc`.
-   pnpm: change `packageManager` in `package.json`, then run `pnpm install`.
-5. Push, and read the `actions-gate` result: its online audits (`impostor-commit`,
-   `ref-version-mismatch`, `known-vulnerable-actions`) are the only check that a
-   rewritten pin points at the tag its comment names.
+`review-record.yml` pins its own actions, `actions/checkout` and
+`agent-workflow/actions/review-record`, which Dependabot bumps weekly within their major
+(`.github/dependabot.yml`). A major of one stays a hand-written issue.
 
 ## Running the gates locally
 
@@ -188,7 +159,7 @@ fallow and the audit compare against `origin/main`; fetch it first
 Required on every machine that commits. The pre-commit hook only warns and skips when the
 binary is absent, and the repo is public, so CI catches a leak only after it is pushed.
 Use the
-version `GITLEAKS_VERSION` names in `ci.yml`:
+version `GITLEAKS_VERSION` names in stack's `project-ci.yml`:
 
 ```sh
 curl -fsSL -o /tmp/gitleaks.tar.gz \

@@ -5,7 +5,7 @@ import { parseEnv } from "node:util";
 
 import { describe, expect, it } from "vite-plus/test";
 
-import { choosePort, devPort, parseEnvPort, renderEnvLocal } from "./worktree-port.ts";
+import { choosePort, devPort, parseEnvPort, renderEnvLocal, withPort } from "./worktree-port.ts";
 
 describe("choosePort", () => {
   it("is stable for the same worktree", () => {
@@ -28,12 +28,28 @@ describe("renderEnvLocal / parseEnvPort", () => {
     expect(parseEnvPort(renderEnvLocal(5321))).toBe(5321);
   });
 
-  it("turns the fake WhatsApp channel on, so a new worktree's server sends with no .env", () => {
-    expect(parseEnv(renderEnvLocal(5321)).WHATSAPP_FAKE_CHANNEL).toBe("true");
+  it("adds the port to a file that sets other variables, keeping them", () => {
+    const content = withPort('OTHER="x"', 5321);
+
+    expect(content.split("\n")[0]).toBe('OTHER="x"');
+    expect(parseEnvPort(content)).toBe(5321);
   });
 
-  it("reads no port from a file without one", () => {
-    expect(parseEnvPort('OTHER="x"\n')).toBeUndefined();
+  it("puts the project's worktree settings under those the file has, which win", () => {
+    const content = withPort('MINE="kept"', 5321, 'MINE="default"\nFAKE="true"');
+
+    expect(parseEnv(content)).toEqual({ MINE: "kept", FAKE: "true", PORT: "5321" });
+  });
+
+  it.each(["PORT=5331", "PORT = 5331 # mine", "PORT='5331'", "export PORT=5331"])(
+    "reads a port written by hand as %s",
+    (line) => {
+      expect(parseEnvPort(`${line}\n`)).toBe(5331);
+    },
+  );
+
+  it.each(['OTHER="x"\n', 'NOTE="one\nPORT=5331\ntwo"\n'])("reads no port from %j", (content) => {
+    expect(parseEnvPort(content)).toBeUndefined();
   });
 });
 

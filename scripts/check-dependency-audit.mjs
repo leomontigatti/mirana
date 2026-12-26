@@ -65,12 +65,16 @@ function audit(cwd, label) {
 
 /**
  * The base ref's three files, written to a temp directory `pnpm audit` can run
- * in. `undefined` when the ref cannot be resolved, which every caller reads as
- * "nothing to compare against".
+ * in. `undefined` when the ref cannot be resolved, so there is nothing to compare
+ * against; `null` when it holds no package, so every advisory here is introduced.
  *
- * @returns {string | undefined}
+ * @returns {string | null | undefined}
  */
 function checkoutBaseFiles() {
+  if (spawnSync("git", ["rev-parse", "--verify", "--quiet", `${baseRef}^{commit}`]).status !== 0) {
+    return undefined;
+  }
+
   /** @type {[string, string][]} */
   const files = [];
 
@@ -80,8 +84,9 @@ function checkoutBaseFiles() {
       maxBuffer: 32 * 1024 * 1024,
     });
 
+    // The base has no package yet, as before the first one landed: nothing to inherit.
     if (result.status !== 0) {
-      return undefined;
+      return null;
     }
 
     files.push([file, result.stdout]);
@@ -122,11 +127,11 @@ if (baseDirectory === undefined) {
 // on a registry failure. The exit event fires for every ending, and `rmSync` is
 // synchronous, which is all a handler there is allowed to be.
 process.on("exit", () => {
-  rmSync(baseDirectory, { recursive: true, force: true });
+  if (baseDirectory !== null) rmSync(baseDirectory, { recursive: true, force: true });
 });
 
 const headAdvisories = audit(process.cwd(), "this branch");
-const baseAdvisories = audit(baseDirectory, baseRef);
+const baseAdvisories = baseDirectory === null ? [] : audit(baseDirectory, baseRef);
 
 const { introduced, inherited } = compareAdvisories(headAdvisories, baseAdvisories);
 
