@@ -2,9 +2,8 @@
 # and again on each push to `main`: two PRs green on their own can still break it
 # together. The jobs are the ones leomontigatti/stack holds for every sibling project, and
 # say there what each step is for. They report as `ci / checks`, `ci / e2e` and
-# `ci / actions-gate`, all meant to be required on `main` beside `pr-title / pr-title`,
-# `test-edits / test-edits` and `review-record`, each in its own workflow file. Branch
-# protection is a repo setting, so renaming a job does not update it.
+# `ci / actions-gate`; which ones `main` requires: docs/operations/ci.md § Required
+# contexts. Branch protection is a repo setting, so renaming a job does not update it.
 #
 # The commit these files pin is also the one `pnpm check:stack` compares this project with:
 # `pnpm stack:sync --to <release>` moves both. Dependabot leaves it alone.

@@ -115,7 +115,7 @@ Each agent of the workflow runs its steps in its own worktree. None calls the `i
    `## Review` names the package, its path (`pnpm why <package>`) and whether it reaches the
    Worker or only the dev tooling, and one that reaches the Worker also gets an issue. The run adds
    no `overrides` or `audit.ignore` entry for an advisory: a person decides those.
-10. **List the majors waiting.** Steps 1, 2 and 6 never cross a major, so nothing else shows one.
+10. **List the majors waiting.** Steps 1 and 2 never cross a major, so nothing else shows one.
     After them, `pnpm outdated --format json` gives each direct dependency's `current` and
     `latest`; a major is waiting when `latest` has a higher major, or, on `0.x`, a higher minor.
     A shared package's major is stack's to move: leave it out. Each one no open issue tracks yet gets
@@ -187,6 +187,7 @@ The root `AGENTS.md` lets the agent merge a major's PR from step 12 when all of 
    check passed, the review left no open finding or **ask**, and the branch merges clean
    (`gh pr merge <n> --squash --match-head-commit <head sha>`).
 3. **The package is not kept for Leo** (the list below).
+4. **It changes no check**: no check script, workflow or check's settings, as the root `AGENTS.md` says.
 
 A major that fails any of them is left ready for Leo, and the run's result says which one it
 failed.
