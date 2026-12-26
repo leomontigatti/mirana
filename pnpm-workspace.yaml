@@ -35,15 +35,6 @@ overrides:
   cross-spawn@>=7.0.0 <7.1.1: ^7.1.1
   ws@>=8.0.0 <8.23.0: ^8.23.0
 
-# Packages `pnpm update` leaves where they are. Each entry says what breaks and
-# the issue that tracks the fix before it moves again.
-update:
-  ignoreDeps:
-    # 1.13.0 (miniflare 5.20261216.0, workerd 1.20261216.1) fails the concurrent
-    # reply test in src/organization/conversation-holds.workers.test.ts: the second
-    # reply is no longer refused with `replySending`. #672 tracks the fix.
-    - "@cloudflare/vitest-plugin"
-
 # The agent skills these packages ship stay unlinked: a package's skills are
 # approved all or none, most are of no use here, and the ones that are get
 # installed one by one (docs/agents/agent-configuration.md).

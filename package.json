@@ -82,7 +82,7 @@
   },
   "devDependencies": {
     "@cloudflare/vite-plugin": "2.2.3",
-    "@cloudflare/vitest-plugin": "1.12.0",
+    "@cloudflare/vitest-plugin": "1.13.2",
     "@cloudflare/workers-types": "5.20261217.1",
     "@nkzw/oxlint-config": "4.2.1",
     "@playwright/cli": "0.1.27",

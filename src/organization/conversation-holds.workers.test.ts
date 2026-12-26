@@ -209,12 +209,13 @@ describe("a reply that takes the conversation over", () => {
   });
 
   it("is refused while another reply to the conversation is still sending, sending nothing more", async () => {
-    const [first, second] = await Promise.all([
-      reply(world.receptionist, "Hola"),
-      reply(adminCaller, "Buen día", true),
-    ]);
+    const releaseSend = fakeMeta.holdNext();
+    const replying = reply(world.receptionist, "Hola");
+    await fakeMeta.received(world.organization, 1);
+    const second = await reply(adminCaller, "Buen día", true);
+    releaseSend();
 
-    expectOk(first);
+    expectOk(await replying);
     expect(second).toEqual({ ok: false, reason: "replySending" });
     expect(fakeMeta.textsSent()).toEqual([{ to: "5491155550000", text: "Hola" }]);
   });
