@@ -127,7 +127,8 @@ Each agent of the workflow runs its steps in its own worktree. None calls the `i
     held back, the audit's findings and the majors waiting, each with its issue. The
     review tier is the one `review.py tier` prints. Then the PR is babysat by the `babysit-pr`
     skill until it is ready to merge, and merged under the shared merge grant the root
-    `AGENTS.md` names. In the workflow, the
+    `AGENTS.md` names. One that changes a check's settings is Leo's to merge, but for the
+    exceptions in `stack.json` step 6 retries. In the workflow, the
     `update` agent stops once the PR is open, and the `babysit` step does this in the same thread.
 12. **Bump each major in its own PR**, once step 11's PR has merged or when there is none, so
     each branches from the week's `main`. One PR per package, so a bad major reverts alone and
