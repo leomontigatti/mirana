@@ -1,0 +1,5 @@
+{
+  "versions": {
+    "@cloudflare/vitest-plugin": "1.13 breaks tests here: https://github.com/leomontigatti/mirana/issues/672"
+  }
+}

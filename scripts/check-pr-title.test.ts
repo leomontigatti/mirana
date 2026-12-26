@@ -14,7 +14,7 @@ describe("PR-title gate", () => {
   });
 
   test("passes a breaking change without a scope", () => {
-    expect(rulesBrokenBy("refactor!: drop the legacy tenant header")).toEqual([]);
+    expect(rulesBrokenBy("refactor!: drop the legacy session header")).toEqual([]);
   });
 
   test("fails a title with no conventional prefix", () => {
@@ -26,14 +26,14 @@ describe("PR-title gate", () => {
   });
 
   test("fails a Spanish subject, and checks it even without a prefix", () => {
-    expect(rulesBrokenBy("feat(agenda): agregar la vista del calendario")).toEqual([
+    expect(rulesBrokenBy("feat(bandeja): agregar la vista del cliente")).toEqual([
       "english subject",
     ]);
     expect(rulesBrokenBy("Agregar la vista")).toEqual(["conventional prefix", "english subject"]);
   });
 
   test("does not check the scope, which is free-form", () => {
-    expect(rulesBrokenBy("feat(agenda de clases): show the weekly view")).toEqual([]);
+    expect(rulesBrokenBy("feat(bandeja de entrada): show the unread count")).toEqual([]);
   });
 
   test("accepts a Spanish term quoted in backticks", () => {

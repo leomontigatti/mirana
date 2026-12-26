@@ -35,7 +35,9 @@ and follow it in full, whatever the harness: `~/.agents/skills/X/` for a shared 
   run opens and that meets its § [Merging a major](docs/agents/dependency-updates.md#merging-a-major)
   (never a package on its kept-for-Leo list), once every
   check passed, the review left no open finding or **ask**, and the branch merges clean
-  (`gh pr merge <n> --squash --match-head-commit <head sha>`). This grant is the ask the
+  (`gh pr merge <n> --squash --match-head-commit <head sha>`). One that changes a check script, a
+  workflow or a check's settings is Leo's, but for the two changes to stack's pin and exceptions the
+  update's steps 3 and 6 make. This grant is the ask the
   `babysit-pr` skill and `THREADS.md` wait for. Every other PR's merge stays Leo's.
 - **Concurrency protocols** (a change to the outbox's send, turn claims, late replies, or holds
   and handoffs against the assistant's reply): say in the plan whether it needs a formal

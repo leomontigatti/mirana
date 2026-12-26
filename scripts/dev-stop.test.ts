@@ -2,7 +2,7 @@ import { describe, expect, it } from "vite-plus/test";
 
 import { planStop } from "./dev-stop.ts";
 
-const ROOT = "/home/dev/worktrees/rubens/feat-aaaa";
+const ROOT = "/home/dev/worktrees/example/feat-aaaa";
 
 describe("planStop", () => {
   it("stops the listener that runs from this worktree", () => {

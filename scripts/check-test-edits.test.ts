@@ -4,22 +4,22 @@ import { countTests, testEditProblems } from "./check-test-edits.ts";
 
 const file = (path: string, source: string) => ({ path, source });
 
-const twoCases = `describe("booking", () => {
-  it("books a free time", () => {});
-  describe("when taken", () => {
-    it("refuses the time", () => {});
+const twoCases = `describe("replying", () => {
+  it("sends a reply", () => {});
+  describe("when closed", () => {
+    it("refuses the reply", () => {});
   });
 });
 `;
 
 describe("test-protection gate", () => {
   test("passes an added test, an edited body and a new test file", () => {
-    const path = "src/booking.test.ts";
+    const path = "src/reply.test.ts";
     const edited = twoCases.replace("{});", "{ expect(1).toBe(1); });");
     expect(
       testEditProblems([
         { before: file(path, twoCases), after: file(path, `${edited}it("c", () => {});`) },
-        { after: file("src/agenda.test.tsx", 'test("shows the week", () => {});') },
+        { after: file("src/inbox.test.tsx", 'test("shows the inbox", () => {});') },
       ]),
     ).toEqual([]);
   });
@@ -32,7 +32,7 @@ describe("test-protection gate", () => {
         "tests/e2e/smoke.spec.ts",
         "tests/e2e/auth.setup.ts",
         "src/organization/organization.test-support.ts",
-        "src/booking.ts",
+        "src/reply.ts",
       ].map((path) => ({ before: file(path, twoCases) })),
     );
     expect(problems).toEqual([
@@ -44,10 +44,10 @@ describe("test-protection gate", () => {
   });
 
   test("reports a file with fewer cases, counting the ones nested in describe", () => {
-    const path = "src/booking.test.ts";
+    const path = "src/reply.test.ts";
     const fewer = twoCases.replace(/\s*it\("refuses[^\n]*/, "");
     expect(testEditProblems([{ before: file(path, twoCases), after: file(path, fewer) }])).toEqual([
-      "src/booking.test.ts: 2 test cases on origin/main, 1 here.",
+      "src/reply.test.ts: 2 test cases on origin/main, 1 here.",
     ]);
   });
 
@@ -71,7 +71,7 @@ describe("test-protection gate", () => {
   });
 
   test("reports each skip, only, todo, expected failure or run condition the branch adds", () => {
-    const path = "tests/e2e/booking.spec.ts";
+    const path = "tests/e2e/reply.spec.ts";
     const declarations: [string, string][] = [
       ["skip", 'it.skip("a", () => {});'],
       ["only", 'describe.only("a", () => {});'],
@@ -88,15 +88,15 @@ describe("test-protection gate", () => {
         { after: file("src/new.test.ts", declaration) },
       ]);
       expect(problems).toEqual([
-        `tests/e2e/booking.spec.ts: adds \`.${weakener}\` (0 on origin/main, 1 here).`,
+        `tests/e2e/reply.spec.ts: adds \`.${weakener}\` (0 on origin/main, 1 here).`,
         `src/new.test.ts: adds \`.${weakener}\` (0 on origin/main, 1 here).`,
       ]);
     }
   });
 
   test("passes a skip that was already on main", () => {
-    const path = "src/booking.test.ts";
-    const skipped = twoCases.replace('it("books', 'it.skip("books');
+    const path = "src/reply.test.ts";
+    const skipped = twoCases.replace('it("sends', 'it.skip("sends');
     expect(testEditProblems([{ before: file(path, skipped), after: file(path, skipped) }])).toEqual(
       [],
     );

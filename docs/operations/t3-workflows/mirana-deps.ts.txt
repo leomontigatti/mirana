@@ -33,12 +33,16 @@ const Major = Schema.Struct({
 const Update = Schema.Struct({
   prUrl: Schema.NullOr(Schema.String),
   movedCount: Schema.Number,
+  stackRelease: Schema.NullOr(Schema.String),
   heldBack: Schema.Array(Schema.String),
   auditFindings: Schema.Array(Schema.String),
   majors: Schema.Array(Major),
 });
 
 const Babysat = Schema.Struct({ merged: Schema.Boolean, note: Schema.String });
+
+const StackPr = Schema.Struct({ prUrl: Schema.NullOr(Schema.String), note: Schema.String });
+const StackReady = Schema.Struct({ note: Schema.String });
 
 const MajorPr = Schema.Struct({
   package: Schema.String,
@@ -101,10 +105,11 @@ workflow(
       returns: Update,
       brief:
         `Update the npm dependencies by ${DOC} § The run, steps 0 to 11, but stop once the ` +
-        `step 11 PR is open: do not babysit or merge it, and do not start step 12; later ` +
+        `step 11 PR is open: do not babysit or merge it, and do not start § stack's PR or step 12; later ` +
         `steps of this workflow do that. Open the step 10 issues as the doc says. ` +
-        `Return prUrl (null when steps 1 to 6 changed nothing), movedCount, heldBack ` +
-        `(packages and hand pins held back, each with why), auditFindings, and majors: every ` +
+        `Return prUrl (null when steps 1 to 6 changed nothing), movedCount, stackRelease ` +
+        `(the release of stack step 3 left waiting for its own PR, or null, also when an open ` +
+        `PR moves to it), heldBack (each with why, and that open PR's URL), auditFindings, and majors: every ` +
         `npm package major step 10 found, with its issue URL and whether that issue already ` +
         `links an open PR. ${UNATTENDED}`,
     });
@@ -137,7 +142,45 @@ workflow(
       }
     }
 
-    // 4. Step 12: one PR per major, one at a time (`pnpm test:workers` shares one limit,
+    // 4. § stack's PR: it can change the checks themselves, so its merge is always Leo's.
+    let stackForLeo: { prUrl: string | null; note: string } | null = null;
+    if (update.value.stackRelease !== null) {
+      const release = update.value.stackRelease;
+      const opened = yield* agent.try("stack", {
+        project: PROJECT,
+        workspace: { type: "worktree", baseRef: "origin/main", startFromOrigin: true },
+        runtimeMode: "full-access",
+        title: `deps stack ${release}`,
+        timeout: "3 hours",
+        returns: StackPr,
+        brief:
+          `Move stack to ${release} by ${DOC} § stack's PR, steps 1 to 4: open its PR, or, when ` +
+          `the tree cannot pass, leave the issue it asks for and open none. Do not babysit it ` +
+          `yet: a later step does. Return { prUrl (null if none), note: one line on what it ` +
+          `changed, or why there is no PR }. ${UNATTENDED}`,
+      });
+      stackForLeo =
+        opened.outcome === "done"
+          ? opened.value
+          : { prUrl: null, note: `agent failed: ${opened.reason}` };
+      if (opened.outcome === "done" && opened.value.prUrl !== null) {
+        const ready = yield* agent.try("stack-babysit", {
+          thread: opened.thread,
+          timeout: "4 hours",
+          quiet: "45 minutes",
+          returns: StackReady,
+          brief:
+            `See ${opened.value.prUrl} through CI and review by the babysit-pr skill until it is ` +
+            `ready to merge, and leave it there: this merge is Leo's, always. While you wait on ` +
+            `checks or review, end your turn without submitting a result. Submit { note }: that ` +
+            `it is ready, or what blocks it. ${UNATTENDED}`,
+        });
+        const state = ready.outcome === "done" ? ready.value.note : `babysit failed: ${ready.reason}`;
+        stackForLeo = { prUrl: opened.value.prUrl, note: `${opened.value.note} · ${state}` };
+      }
+    }
+
+    // 5. Step 12: one PR per major, one at a time (`pnpm test:workers` shares one limit,
     // and a merged major must be on main before the next one branches).
     const majors = update.value.majors.filter((m) => !m.hasOpenPr);
     const mergedMajors: Array<typeof MajorPr.Type> = [];
@@ -219,6 +262,7 @@ workflow(
       weekPr: update.value.prUrl,
       heldBack: update.value.heldBack,
       auditFindings: update.value.auditFindings,
+      stackForLeo,
       majorsMerged: mergedMajors,
       majorsForLeo: forLeo,
     };

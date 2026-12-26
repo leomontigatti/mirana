@@ -25,7 +25,7 @@ Run `pnpm typecheck` and `pnpm build` one after the other, never in parallel.
 
 Test runs queue across the laptop. `pnpm test:unit`, `pnpm test:workers` and the two test
 runs of `pnpm check:pre-push` each take one machine-wide lock (`scripts/test-lock.sh`,
-`/tmp/mirana-vitest.lock`): a run that finds another session's tests holding it prints that it
+`/tmp/stack-vitest.lock`, shared with the sibling projects): a run that finds another session's tests holding it prints that it
 is waiting, and gives up after 15 minutes with exit code 75 and no tests run. Each run starts
 about one Vitest worker per core, each Workers worker its own workerd, and several sessions'
 runs side by side pushed Workers tests past Vitest's 5 s timeout. Run Vitest through those

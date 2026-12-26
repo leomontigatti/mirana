@@ -57,6 +57,12 @@ is proven in the browser suite ([Keyboard](#keyboard)).
 A regression test for a real bug stays even when its assertion looks like markup:
 the bug is why it exists, and its name should say so.
 
+### Shared files
+
+The files under `files/` in [stack](https://github.com/leomontigatti/stack) are copies, tests among
+them, and `pnpm check:stack` fails on one edited here. Change one in stack. A test audit leaves them
+out.
+
 ### Tests on main
 
 A PR never deletes or weakens a test that is on `main` to get green.

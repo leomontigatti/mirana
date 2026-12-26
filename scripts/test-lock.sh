@@ -4,7 +4,7 @@
 # one worker per core, each Workers worker its own workerd, and side by side they
 # pushed the Workers tests past their timeout.
 # Usage: sh scripts/test-lock.sh vp test --run --project unit ...
-lock=/tmp/mirana-vitest.lock
+lock=/tmp/stack-vitest.lock
 wait_seconds=900
 
 exec 9>>"$lock"

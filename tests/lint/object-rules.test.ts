@@ -220,7 +220,7 @@ describe("Organization object lint rules", { timeout: 30_000 }, () => {
 
     expect(found.map(line)).toEqual(markedLines(awaitedTransactions));
     expect(markedLines(awaitedTransactions)).toHaveLength(7);
-    expect(found.map(text).join()).toContain("double booking");
+    expect(found.map(text).join()).toContain("the check no longer holds");
   });
 
   const passedProbe = probes.probe("passed.ts", passedCallbacks);

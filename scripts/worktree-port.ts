@@ -3,20 +3,21 @@ import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import process from "node:process";
 import { fileURLToPath } from "node:url";
+import { parseEnv } from "node:util";
 
 import { loadEnv } from "vite-plus";
 
-// A worktree's own dev server port, so concurrent sessions' dev servers and
-// browser suites (`tests/e2e/environment.ts`, the port plus 10,000) never take
-// each other's. It lands in a gitignored `.env.local`, which `vp dev` loads
-// over the `.env`, beside the fake WhatsApp channel `.env.example` turns on,
-// since a worktree starts with no `.env`. `ensure` (run ahead of `pnpm dev`) writes it on first use;
+// A worktree's own dev server port, so concurrent sessions' dev servers
+// never take each other's. It lands in a gitignored `.env.local`, which `vp dev` loads
+// over the `.env`. `ensure` (run ahead of `pnpm dev`) writes it on first use;
 // the main checkout keeps port 3000. `--print` (`pnpm dev:url`) prints the URL,
-// so nobody has to open `.env.local`, which agents are denied.
+// so nobody has to open `.env.local`, which agents are denied. A project whose worktrees need
+// more than a port, such as a fake service turned on, commits it as `worktree.env`: no secrets.
 
 const PORT_MIN = 5200;
 const PORT_SPAN = 800;
 const ENV_LOCAL = ".env.local";
+const WORKTREE_ENV = "worktree.env";
 
 // A hash of the worktree's directory name picks the starting port, so a
 // worktree keeps its port across re-runs; a port another worktree's
@@ -53,19 +54,11 @@ export function renderEnvLocal(port: number): string {
     "# port, loaded over the shared .env.",
     `PORT="${port}"`,
     "",
-    "# underthing's channel answered inside the Worker (src/dev/fake-channel.ts), as",
-    "# .env.example sets it: a worktree has no .env of its own.",
-    'WHATSAPP_FAKE_CHANNEL="true"',
-    "",
-    "# WhatsApp on, as .env.example sets it; `wrangler.jsonc` deploys it off.",
-    'WHATSAPP_ENABLED="true"',
-    "",
   ].join("\n");
 }
 
 export function parseEnvPort(content: string): number | undefined {
-  const match = /^PORT="?(\d+)"?$/m.exec(content);
-  return match ? Number(match[1]) : undefined;
+  return Number(parseEnv(content).PORT) || undefined;
 }
 
 export function git(args: string[]): string {
@@ -89,12 +82,24 @@ function isMainCheckout(root: string): boolean {
   );
 }
 
-// Writes the worktree's `.env.local` when it has none; returns the port it wrote.
+const endLine = (text: string) => (text === "" || text.endsWith("\n") ? text : `${text}\n`);
+
+/**
+ * An `.env.local` with `port` added below what it has, and the project's worktree `settings`
+ * above it: the last value of a name wins, so what the file already sets stands.
+ */
+export function withPort(content: string, port: number, settings = ""): string {
+  return endLine(settings) + endLine(content) + renderEnvLocal(port);
+}
+
+// Writes the worktree's port to its `.env.local` when that sets none; returns the port it wrote.
 function ensure(): number | undefined {
   const root = git(["rev-parse", "--show-toplevel"]);
   const envLocalPath = path.join(root, ENV_LOCAL);
 
-  if (isMainCheckout(root) || existsSync(envLocalPath)) {
+  const content = existsSync(envLocalPath) ? readFileSync(envLocalPath, "utf8") : "";
+
+  if (isMainCheckout(root) || parseEnvPort(content) !== undefined) {
     return undefined;
   }
 
@@ -108,7 +113,10 @@ function ensure(): number | undefined {
   );
   const port = choosePort(path.basename(root), claimed);
 
-  writeFileSync(envLocalPath, renderEnvLocal(port));
+  const settingsPath = path.join(root, WORKTREE_ENV);
+  const settings = existsSync(settingsPath) ? readFileSync(settingsPath, "utf8") : "";
+
+  writeFileSync(envLocalPath, withPort(content, port, settings));
   return port;
 }
 

@@ -8,13 +8,13 @@
 # would re-run the whole suite on every description change. Every run checks the
 # title, body edits included. A skipped job would report the required context as
 # success over a failed title, and a skipped job under another name leaves the
-# newest run without `pr-title`: the merge box reads only that run, so the context
+# newest run without its check: the merge box reads only that run, so the context
 # reads "Expected" and blocks the merge. Instead the job is cheap: no install, Node
 # alone runs the script.
 #
-# Branch protection: `pr-title` is a required context on `main`, alongside `checks`
-# and `actions-gate` from `ci.yml`. That is a repo setting outside this repo; this
-# file only produces the check.
+# The job itself is shared (leomontigatti/stack). Branch protection: `pr-title / pr-title`
+# is meant to be a required context on `main`. That is a repo setting outside this repo;
+# this file only produces the check.
 name: PR title
 
 on:
@@ -35,25 +35,4 @@ permissions:
 
 jobs:
   pr-title:
-    name: pr-title
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
-        with:
-          persist-credentials: false
-          fetch-depth: 1
-      # No install: the script imports only `node:` builtins, and the Node in
-      # `.nvmrc` strips its TypeScript types natively. `pnpm check:pr-title` runs it
-      # under `tsx` locally; this is the same file.
-      - uses: voidzero-dev/setup-vp@cab1ab9eaff52d4857875f4f2c016e36af8f2c76 # v1.22.0
-        with:
-          node-version-file: .nvmrc
-          cache: false
-          run-install: false
-      - name: check:pr-title (conventional prefix, English subject)
-        env:
-          # Through the environment, never interpolated into `run:`: the title is
-          # attacker-controlled text, and `${{ … }}` inside a shell script is the
-          # `template-injection` zizmor fails on.
-          PR_TITLE: ${{ github.event.pull_request.title }}
-        run: node scripts/check-pr-title.ts
+    uses: leomontigatti/stack/.github/workflows/project-pr-title.yml@db51dd8aceb4ffc93822511fe4f7947d12d13c9c # v0.2.0

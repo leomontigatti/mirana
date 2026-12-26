@@ -12,12 +12,12 @@ import { fileURLToPath } from "node:url";
 // whether it runs. Renames are followed, so a moved file is judged against its old
 // path. What a test asserts is not read: a weakened assertion passes, which is accepted.
 //
-// The override is the `allow-test-edits` label on the PR, which only Leo adds; the
+// The override is the `allow-test-edits` label on the PR, which only the owner adds; the
 // workflow passes it as `ALLOW_TEST_EDITS` (docs/agents/coding-standards.md § Tests on
 // main). Node's builtins only, so CI runs it with no install.
 
-// The test files of vite.config.ts's `unit` and `workers` projects and of
-// playwright.config.ts's `setup` and `chromium` projects. Test-support helpers declare
+// The test files of vite.config.ts's `unit` and `workers` projects, and a browser
+// suite's once there is one. Test-support helpers declare
 // no test cases and are left out.
 const testFilePatterns = [
   /^src\/.*\.test\.tsx?$/,
@@ -242,8 +242,8 @@ function skipGroup(texts: string[], at: number): number {
 
 export type TestCount = { cases: number; weakeners: Record<string, number> };
 
-// The names `it` and `test` go by in this file, with `import { test as setup }`, as
-// playwright's setup project writes it.
+// The names `it` and `test` go by in this file, aliases such as
+// `import { test as setup }` included.
 function caseNames(tokens: Token[]): Set<string> {
   const names = new Set(caseRoots);
   tokens.forEach((token, index) => {
@@ -403,7 +403,7 @@ function main(): void {
   console.error(
     [
       ...report,
-      "Restore them. When the change is meant, ask Leo to add the `allow-test-edits` label to the PR: an agent never adds it (docs/agents/coding-standards.md § Tests on main).",
+      "Restore them. When the change is meant, ask the owner to add the `allow-test-edits` label to the PR: an agent never adds it (docs/agents/coding-standards.md § Tests on main).",
     ].join("\n"),
   );
   process.exitCode = 1;
