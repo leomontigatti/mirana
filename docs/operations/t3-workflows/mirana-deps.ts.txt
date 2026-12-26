@@ -42,7 +42,7 @@ const Update = Schema.Struct({
 const Babysat = Schema.Struct({ merged: Schema.Boolean, note: Schema.String });
 
 const StackPr = Schema.Struct({ prUrl: Schema.NullOr(Schema.String), note: Schema.String });
-const StackReady = Schema.Struct({ note: Schema.String });
+const Ready = Schema.Struct({ note: Schema.String });
 
 const MajorPr = Schema.Struct({
   package: Schema.String,
@@ -114,7 +114,7 @@ workflow(
         `links an open PR. ${UNATTENDED}`,
     });
 
-    // 3. See the week's PR to its merge under the standing permission in AGENTS.md.
+    // 3. See the week's PR to its merge under the shared merge grant AGENTS.md names.
     if (update.value.prUrl !== null) {
       const pr = { project: PROJECT, url: update.value.prUrl };
       yield* subject(update.value.prUrl);
@@ -126,7 +126,7 @@ workflow(
         returns: Babysat,
         brief:
           `See ${update.value.prUrl} through CI and review by the babysit-pr skill, and merge ` +
-          `it under the standing merge permission in AGENTS.md once it qualifies. While you ` +
+          `it under the shared merge grant AGENTS.md names once it qualifies. While you ` +
           `wait on checks or review, end your turn without submitting a result. Submit ` +
           `{ merged, note } when it is merged, or when it is blocked on something only Leo ` +
           `can decide (note says what). ${UNATTENDED}`,
@@ -168,7 +168,7 @@ workflow(
           thread: opened.thread,
           timeout: "4 hours",
           quiet: "45 minutes",
-          returns: StackReady,
+          returns: Ready,
           brief:
             `See ${opened.value.prUrl} through CI and review by the babysit-pr skill until it is ` +
             `ready to merge, and leave it there: this merge is Leo's, always. While you wait on ` +
@@ -180,10 +180,8 @@ workflow(
       }
     }
 
-    // 5. Step 12: one PR per major, one at a time (`pnpm test:workers` shares one limit,
-    // and a merged major must be on main before the next one branches).
+    // 5. Step 12: one PR per major, one at a time (`pnpm test:workers` shares one limit).
     const majors = update.value.majors.filter((m) => !m.hasOpenPr);
-    const mergedMajors: Array<typeof MajorPr.Type> = [];
     const forLeo: Array<typeof MajorPr.Type> = [];
     for (const major of majors) {
       const name = `major-${major.package.replace(/[^A-Za-z0-9]+/g, "-")}`;
@@ -214,47 +212,22 @@ workflow(
         continue;
       }
 
-      // The doc's step 12 babysits each major's PR to ready, and merges it only when
-      // § Merging a major allows; otherwise it waits for Leo.
+      // The doc's step 12 babysits each major's PR to ready, and leaves the merge to Leo.
       const babysat = yield* agent.try(`${name}-babysit`, {
         thread: result.thread,
         timeout: "4 hours",
         quiet: "45 minutes",
-        returns: Babysat,
+        returns: Ready,
         brief:
           `See ${result.value.prUrl} through CI and review by the babysit-pr skill until it ` +
-          `is ready to merge. Then merge it only when ${DOC} § Merging a major allows it for ` +
-          `${major.package}: read that section and check each condition, the kept-for-Leo ` +
-          `list included. Otherwise do not merge: leave it ready for Leo. While you wait on ` +
-          `checks or review, end your turn without submitting a result. Submit { merged, ` +
-          `note }: merged true only once the PR shows as merged; note says which condition ` +
-          `kept it for Leo, or what blocks it. ${UNATTENDED}`,
+          `is ready to merge, and leave it there: a major's merge is Leo's, always. While you ` +
+          `wait on checks or review, end your turn without submitting a result. Submit { note }: ` +
+          `that it is ready, or what blocks it. ${UNATTENDED}`,
       });
-      const entry = {
+      forLeo.push({
         ...result.value,
         note: `${result.value.note} · ${babysat.outcome === "done" ? babysat.value.note : `babysit failed: ${babysat.reason}`}`,
-      };
-      const reported = babysat.outcome === "done" && babysat.value.merged;
-      if (babysat.outcome === "done" && !reported) {
-        forLeo.push(entry);
-        continue;
-      }
-      // GitHub decides: a reported merge must show there, and a failed babysit may have merged.
-      const shown = yield* pullRequests.wait(
-        `${name}-merged`,
-        { project: PROJECT, url: result.value.prUrl },
-        { until: "merged", timeout: reported ? "15 minutes" : "2 minutes" },
-      );
-      if (Option.isSome(shown) && shown.value.state === "merged") {
-        mergedMajors.push(entry);
-        continue;
-      }
-      if (reported) {
-        // The next major must branch after this merge, so stop rather than branch early.
-        const done = mergedMajors.map((m) => m.prUrl).join(", ") || "none";
-        return yield* stop(`${result.value.prUrl} reported merged, but GitHub does not show it (majors merged: ${done})`);
-      }
-      forLeo.push(entry);
+      });
     }
 
     return {
@@ -263,7 +236,6 @@ workflow(
       heldBack: update.value.heldBack,
       auditFindings: update.value.auditFindings,
       stackForLeo,
-      majorsMerged: mergedMajors,
       majorsForLeo: forLeo,
     };
   }),
