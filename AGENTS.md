@@ -29,16 +29,8 @@ and follow it in full, whatever the harness: `~/.agents/skills/X/` for a shared 
   before editing. Where work starts: [workflows.md](docs/agents/workflows.md);
   investigating before editing, and the thread's branch and worktree: the `implement`
   skill's `THREADS.md`.
-- **Merging, standing permission from Leo**: you may merge a PR you opened without
-  asking when it changes only files under `docs/`, is the weekly dependency update PR
-  [dependency-updates.md](docs/agents/dependency-updates.md) describes, or is a major's PR that
-  run opens and that meets its § [Merging a major](docs/agents/dependency-updates.md#merging-a-major)
-  (never a package on its kept-for-Leo list), once every
-  check passed, the review left no open finding or **ask**, and the branch merges clean
-  (`gh pr merge <n> --squash --match-head-commit <head sha>`). One that changes a check script, a
-  workflow or a check's settings is Leo's, but for the two changes to stack's pin and exceptions the
-  update's steps 3 and 6 make. This grant is the ask the
-  `babysit-pr` skill and `THREADS.md` wait for. Every other PR's merge stays Leo's.
+- **Merging** follows the shared merge grant, `~/.agents/workflow/skills/babysit-pr/MERGE-GRANT.md`;
+  every other merge is the owner's.
 - **Concurrency protocols** (a change to the outbox's send, turn claims, late replies, or holds
   and handoffs against the assistant's reply): say in the plan whether it needs a formal
   verification, as [review.md](docs/agents/review.md#formal-verification) says.
