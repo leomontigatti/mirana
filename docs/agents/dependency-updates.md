@@ -100,10 +100,10 @@ Each agent of the workflow runs its steps in its own worktree. None calls the `i
 8. **Fix what breaks, or hold the package back.** A fix is code like any other, held to
    [coding-standards.md](./coding-standards.md). A package whose fix needs a change to a check script,
    a workflow or a check's settings is held back: that change is Leo's to merge. When a shared package
-   breaks, the release of stack step 3 moved to goes back whole, with
-   `pnpm stack:sync --to <the old one>` and `pnpm install`, then `pnpm types:generate`, and each
-   exception step 6 dropped comes back. It waits for § stack's PR like one step 3 left. Any other
-   package the run cannot fix goes back to its old
+   breaks, in step 3's install or later, the release of stack step 3 moved to goes back whole: each
+   exception step 6 dropped comes back first, with the version or file it held, then
+   `pnpm stack:sync --to <the old one>`, `pnpm install` and `pnpm types:generate`. The release waits
+   for § stack's PR like one step 3 left. Any other package the run cannot fix goes back to its old
    version and into `update.ignoreDeps` in `pnpm-workspace.yaml`, which `pnpm update`
    skips, with a comment above it: what breaks, and the issue the run opens for the fix. Step 2
    skips the packages listed there too.
