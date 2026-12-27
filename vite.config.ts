@@ -6,6 +6,7 @@ import viteReact from "@vitejs/plugin-react";
 import { defineConfig } from "vite-plus";
 import type { Plugin } from "vite-plus";
 
+import { productionBuild } from "./scripts/production-build.ts";
 import typeAssertionAllowlist from "./scripts/type-assertion-allowlist.json" with { type: "json" };
 import {
   copiedUiFiles,
@@ -187,6 +188,7 @@ export default defineConfig({
   plugins: process.env.VITEST
     ? []
     : [
+        productionBuild(),
         sqlAsText,
         // Workers AI is remote only, and the dev server runs offline: a voice
         // note there is not transcribed, and waits as one Workers AI could not hear.
