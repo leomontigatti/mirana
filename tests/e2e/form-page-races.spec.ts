@@ -1,7 +1,8 @@
 import { expect, test } from "@playwright/test";
 import type { Page, Request } from "@playwright/test";
 
-import { holdServerFunctions, visit } from "./steps.test-support.ts";
+import { holdServerFunctions } from "./steps.test-support.ts";
+import { visit } from "./visit.test-support.ts";
 import { storageStateOf } from "./world.test-support.ts";
 
 // A save that ends while the user is already somewhere else moves nobody

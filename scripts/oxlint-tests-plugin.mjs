@@ -1,12 +1,12 @@
 // The `tests` oxlint JS plugin: the testing rules of docs/agents/coding-standards.md
-// that a machine can judge. `vite.config.ts` turns them on for test code only; its
-// tests are tests/lint/test-rules.test.ts.
+// that a machine can judge. `vite.config.ts` turns them on for test code only
+// (`testRules` in scripts/lint-rules.ts); its tests are tests/lint/test-rules.test.ts.
 //
 // - `no-sleep-poll`: a timer awaited in a loop, polling a state the test could await.
 // - `mock-only-boundaries`: `vi.mock` or `vi.doMock` of a module its `modules` option
 //   does not list as a system boundary.
 // - `no-bare-goto`: a browser spec's `page.goto`, which returns before React has
-//   hydrated the page (`visit` in tests/e2e/steps.test-support.ts waits for it).
+//   hydrated the page (`visit` in tests/e2e/visit.test-support.ts waits for it).
 
 const TIMER_MODULES = new Set(["node:timers/promises", "timers/promises"]);
 
@@ -77,7 +77,7 @@ const noSleepPoll = {
       description: "A test awaits what the code under test does, not a timer in a loop.",
     },
     messages: {
-      poll: "Do not poll by awaiting a timer in a loop: it races the code under test, and a slow run reads a state that has not arrived yet. Await a signal the code or its fake emits instead, a promise resolved when the event happens (a fake's method that resolves once its record reaches a count, as `scriptedModel.turnsStarted` and `fakeMeta.received` do).",
+      poll: "Do not poll by awaiting a timer in a loop: it races the code under test, and a slow run reads a state that has not arrived yet. Await a signal the code or its fake emits instead, a promise resolved when the event happens (a fake's method that resolves once its record reaches a count).",
     },
     schema: [],
   },
@@ -129,12 +129,22 @@ const noSleepPoll = {
   },
 };
 
-const MOCKS = new Set(["mock", "doMock"]);
+const MOCKS = ["mock", "doMock"];
+
+const literalOf = (node) => (node?.type === "Literal" ? node.value : undefined);
 
 // The module a mock names: `"…"` or `import("…")`, else undefined.
-function mockedModule(node) {
-  const target = node?.type === "ImportExpression" ? node.source : node;
-  return target?.type === "Literal" && typeof target.value === "string" ? target.value : undefined;
+const mockedModule = (node) => literalOf(node?.type === "ImportExpression" ? node.source : node);
+
+// `vi.mock` or `vi.doMock`.
+const isMock = (callee) =>
+  !callee.computed && MOCKS.some((method) => isMember(callee, "vi", method));
+
+// Any receiver's `goto`: a page's and a frame's both return before hydration.
+function isGoto(callee) {
+  if (callee.type !== "MemberExpression") return false;
+  const { computed, property } = callee;
+  return computed ? literalOf(property) === "goto" : isNamed(property, "goto");
 }
 
 const mockOnlyBoundaries = {
@@ -159,16 +169,7 @@ const mockOnlyBoundaries = {
     const boundaries = new Set(context.options[0]?.modules ?? []);
     return {
       CallExpression(node) {
-        const { callee } = node;
-        if (
-          callee.type !== "MemberExpression" ||
-          !isNamed(callee.object, "vi") ||
-          callee.computed ||
-          !MOCKS.has(callee.property.name)
-        ) {
-          return;
-        }
-        if (!boundaries.has(mockedModule(node.arguments[0]))) {
+        if (isMock(node.callee) && !boundaries.has(mockedModule(node.arguments[0]))) {
           context.report({ node, messageId: "internal" });
         }
       },
@@ -183,23 +184,14 @@ const noBareGoto = {
       description: "A browser spec loads a page through `visit`, which waits for hydration.",
     },
     messages: {
-      goto: "Load the page with `visit(page, url)` from tests/e2e/steps.test-support.ts. `goto` returns once the server's HTML has loaded, before React hydrates it: a click there is lost or leaves for a full page load, and typed text is dropped, so the spec flakes (#545).",
+      goto: "Load the page with `visit(page, url)` from tests/e2e/visit.test-support.ts. `goto` returns once the server's HTML has loaded, before React hydrates it: a click there is lost or leaves for a full page load, and typed text is dropped, so the spec flakes.",
     },
     schema: [],
   },
   create(context) {
     return {
       CallExpression(node) {
-        const { callee } = node;
-        // Any receiver: a page's and a frame's `goto` both return before hydration.
-        if (callee.type !== "MemberExpression") return;
-        const { property } = callee;
-        const goto = callee.computed
-          ? property.type === "Literal" && property.value === "goto"
-          : isNamed(property, "goto");
-        if (goto) {
-          context.report({ node, messageId: "goto" });
-        }
+        if (isGoto(node.callee)) context.report({ node, messageId: "goto" });
       },
     };
   },

@@ -1,6 +1,7 @@
 import { expect, test } from "@playwright/test";
 
-import { expectSignedInAs, pickOption, visit } from "./steps.test-support.ts";
+import { expectSignedInAs, pickOption } from "./steps.test-support.ts";
+import { visit } from "./visit.test-support.ts";
 import { fullName, people, roles, seededPatients, storageStateOf } from "./world.test-support.ts";
 
 // The app serves, each role is signed in and reaches the agenda, and what only

@@ -1,6 +1,7 @@
 import { expect, test } from "@playwright/test";
 
-import { fillBooking, openBooking, pageAs, pickOption, visit } from "./steps.test-support.ts";
+import { fillBooking, openBooking, pageAs, pickOption } from "./steps.test-support.ts";
+import { visit } from "./visit.test-support.ts";
 import { formatLocalDate } from "#/lib/dates.ts";
 import {
   fullName,

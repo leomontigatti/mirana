@@ -1,6 +1,7 @@
 import { expect, test } from "@playwright/test";
 
-import { pageAs, visit } from "./steps.test-support.ts";
+import { pageAs } from "./steps.test-support.ts";
+import { visit } from "./visit.test-support.ts";
 import { people, storageStateOf } from "./world.test-support.ts";
 
 // A patient's page follows its editors list (docs/adr/0016-live-updates-by-signal.md):

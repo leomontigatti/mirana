@@ -1,6 +1,10 @@
+import type { UserConfig } from "vite-plus";
+
 // The lint rules the sibling projects share, for each `vite.config.ts` to spread into its
-// `lint.rules`. A rule with options, or one that names a project's own files, stays in the
-// project's config.
+// `lint`: `sharedRules` over the whole tree, `testRules` over `testFiles`, and `untypedRules`
+// over `untypedFiles`. A rule that names a project's own files stays in the project's config.
+
+type RuleSettings = NonNullable<NonNullable<UserConfig["lint"]>["rules"]>;
 
 // Oxlint's correctness category, pinned rule by rule as errors: an Oxlint upgrade
 // adds a rule only through this list, and no rule sits as a warning nobody reads.
@@ -225,6 +229,54 @@ const strict = [
   "jsx-a11y/alt-text",
 ];
 
-export const sharedRules = Object.fromEntries(
-  [...correctness, ...strict].map((rule) => [rule, "error" as const]),
-);
+export const sharedRules = {
+  ...Object.fromEntries([...correctness, ...strict].map((rule) => [rule, "error" as const])),
+  "typescript/consistent-type-assertions": ["error", { assertionStyle: "never" }],
+  "typescript/no-floating-promises": ["error", { checkThenables: true }],
+  "typescript/no-misused-promises": ["error", { checksVoidReturn: { attributes: false } }],
+  // TanStack Router's redirect and not-found are thrown, as its loaders expect.
+  "typescript/only-throw-error": [
+    "error",
+    {
+      allow: [
+        {
+          from: "package",
+          package: "@tanstack/router-core",
+          name: ["Redirect", "NotFoundError"],
+        },
+      ],
+    },
+  ],
+  "typescript/switch-exhaustiveness-check": [
+    "error",
+    { allowDefaultCaseForExhaustiveSwitch: true, considerDefaultExhaustiveForUnions: false },
+  ],
+  "typescript/return-await": ["error", "error-handling-correctness-only"],
+} satisfies RuleSettings;
+
+// Test code: the tests, their support files and the browser suite. The project adds
+// `tests/mock-only-boundaries` with the modules that own its system boundaries, which it
+// also turns on for `src/test-support/`, and `tests/no-bare-goto` for its browser suite.
+export const testFiles = ["**/*.test.{ts,tsx}", "**/*.test-support.ts", "tests/e2e/**"];
+
+export const testRules = {
+  "tests/no-sleep-poll": "error",
+  "vitest/require-awaited-expect-poll": "error",
+  "object/authorized-methods": "off",
+  // Matchers such as `expect.any` are typed `any`.
+  "typescript/no-unsafe-argument": "off",
+  "typescript/no-unsafe-assignment": "off",
+  "typescript/no-unsafe-member-access": "off",
+  "typescript/no-non-null-assertion": "off",
+} satisfies RuleSettings;
+
+// JavaScript declares no types, so the type-aware checks read each value as `any`.
+export const untypedFiles = ["**/*.{js,jsx,mjs,cjs}"];
+
+export const untypedRules = {
+  "typescript/no-unsafe-argument": "off",
+  "typescript/no-unsafe-assignment": "off",
+  "typescript/no-unsafe-call": "off",
+  "typescript/no-unsafe-member-access": "off",
+  "typescript/no-unsafe-return": "off",
+} satisfies RuleSettings;

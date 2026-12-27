@@ -320,10 +320,9 @@ function writeAllowlist(allowlist: Allowlist, counts: Record<string, number>): v
 
 function main(): void {
   const allowlist = readAllowlist(readFileSync(allowlistPath, "utf8"));
-  const { migrations, typeAssertions } = readCheckSettings();
+  const { typeAssertions } = readCheckSettings();
   const exemptDirectories = Object.keys(typeAssertions.exemptDirectories);
-  const generated = migrations.map(({ directory }) => directory);
-  const files = trackedSourceFiles([...exemptDirectories, ...generated]);
+  const files = trackedSourceFiles(exemptDirectories);
   const counts = countAssertions(files);
 
   if (process.argv.includes("--write")) {

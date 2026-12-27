@@ -7,8 +7,8 @@ import {
   openBooking,
   pickOption,
   selectMedicalService,
-  visit,
 } from "./steps.test-support.ts";
+import { visit } from "./visit.test-support.ts";
 import {
   fullName,
   nextWeek,

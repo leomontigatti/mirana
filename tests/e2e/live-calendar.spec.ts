@@ -6,8 +6,8 @@ import {
   freeCell,
   openBooking,
   pageAs,
-  visit,
 } from "./steps.test-support.ts";
+import { visit } from "./visit.test-support.ts";
 import { fullName, nextWeek, seededPatients, storageStateOf } from "./world.test-support.ts";
 
 // The calendar's week updates by itself (docs/adr/0016-live-updates-by-signal.md): the

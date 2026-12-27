@@ -1,7 +1,8 @@
 import { expect, test } from "@playwright/test";
 import type { APIRequestContext } from "@playwright/test";
 
-import { pageAs, visit } from "./steps.test-support.ts";
+import { pageAs } from "./steps.test-support.ts";
+import { visit } from "./visit.test-support.ts";
 import { people, storageStateOf } from "./world.test-support.ts";
 
 // The inbox updates by itself (docs/adr/0016-live-updates-by-signal.md): a patient's message
