@@ -1,8 +1,8 @@
 import type { UserConfig } from "vite-plus";
 
 // The lint rules the sibling projects share, for each `vite.config.ts` to spread into its
-// `lint`: `sharedRules` over the whole tree, `testRules` over `testFiles`, and `untypedRules`
-// over `untypedFiles`. A rule that names a project's own files stays in the project's config.
+// `lint`: `sharedRules` and `uiRules` over the whole tree, and each other `…Rules` over the
+// `…Files` beside it. A rule that names a project's own files stays in the project's config.
 
 type RuleSettings = NonNullable<NonNullable<UserConfig["lint"]>["rules"]>;
 
@@ -279,4 +279,39 @@ export const untypedRules = {
   "typescript/no-unsafe-call": "off",
   "typescript/no-unsafe-member-access": "off",
   "typescript/no-unsafe-return": "off",
+} satisfies RuleSettings;
+
+// What every screen keeps (`oxlint-ui-rules.mjs`). The project lifts `ui/no-raw-date-format` for
+// its `src/lib/dates.ts`, and `ui/no-uncontrolled-input` where the browser submits the form.
+export const uiRules = {
+  "ui/focus-visible": "error",
+  "ui/no-conditional-exit-content": "error",
+  "ui/no-conditional-overlay": "error",
+  "ui/no-em-dash": "error",
+  "ui/no-key-handler": "error",
+  "ui/no-native-date-input": "error",
+  "ui/no-raw-date-format": "error",
+  "ui/no-uncontrolled-input": "error",
+  "ui/require-no-validate": "error",
+  "ui/require-post-method": "error",
+} satisfies RuleSettings;
+
+// Components copied in whole, which style their own focus, handle their own keys and pass a
+// default value through.
+export const copiedUiFiles = ["src/components/ui/**"];
+
+export const copiedUiRules = {
+  "ui/focus-visible": "off",
+  "ui/no-key-handler": "off",
+  "ui/no-raw-date-format": "off",
+  "ui/no-uncontrolled-input": "off",
+} satisfies RuleSettings;
+
+// A rule's own source and tests name what it rejects. The probes they lint sit in a folder
+// of their own, where the rules stay on.
+export const ruleSourceFiles = ["scripts/**", "tests/lint/*.ts"];
+
+export const ruleSourceRules = {
+  "ui/focus-visible": "off",
+  "ui/no-em-dash": "off",
 } satisfies RuleSettings;

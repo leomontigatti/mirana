@@ -1,20 +1,15 @@
 // The `ui` oxlint JS plugin: the clauses of docs/agents/style-guide.md that a
 // machine can judge and `@shadcn/lint` does not. `vite.config.ts` decides which
-// files it runs on; its tests are tests/lint/ui-rules.test.ts.
+// files it runs on; its tests are tests/lint/ui-rules.test.ts. The rules every sibling
+// project keeps are `sharedUiRules`, from the copy in oxlint-ui-rules.mjs.
 //
 // - `no-raw-form-element`: a raw form element where a ui component exists.
-// - `no-native-date-input`: an input the browser draws as a date or a time.
-// - `no-em-dash`: an em dash in copy.
-// - `require-no-validate`: a `<form>` without `noValidate`.
-// - `require-post-method`: a `<form>` without `method="post"`.
 // - `alert-structure`: an `Alert` without its title and description.
 // - `no-raw-page-title`: an `<h1>`, where the breadcrumbs name the page.
 // - `no-bare-label`: `Label` where `FieldLabel` belongs.
 // - `no-raw-table`: a `<table>` or the ui `Table` where `DataTable` belongs.
 // - `no-raw-empty`: the ui `Empty` where `EmptyState` belongs.
 // - `no-raw-form`: a `<form>` where `FormPage`, or for an exception `FormDialog`, belongs.
-// - `no-uncontrolled-input`: a default value where `useAppForm` holds the field.
-// - `no-raw-date-format`: a date or a time written for a person outside `src/lib/dates.ts`.
 // - `no-status-column`: a list column headed `Estado`.
 // - `use-archived-badge`: a `Badge` hand-written as a record's state (`Archivado`, `Activo`…).
 // - `create-names-thing`: a create's submit button labelled with a bare verb.
@@ -24,12 +19,19 @@
 // - `no-icon-stroke`: an icon that sets its own stroke.
 // - `no-cursor-class`: a pointer or default cursor set by a screen.
 // - `state-colours`: a state's tint or its text on the tint drawn by a screen.
-// - `no-key-handler`: a key handler or a key listener of our own (coding-standards.md § Keyboard).
-// - `focus-visible`: a focus style drawn on every click, where the keyboard's belongs.
 // - `hit-slop`: a control smaller than 24 px a side (WCAG 2.5.8).
-// - `no-conditional-exit-content`: an overlay's content gone the moment it starts closing.
-// - `no-conditional-overlay`: an overlay mounted on a condition instead of opened with `open`.
 // - `no-tabular-nums`: digits all one width, where numbers are proportional.
+
+import {
+  NATIVE_DATE_TYPES,
+  attributeValue,
+  classRule,
+  classWords,
+  hasAttribute,
+  patternsOf,
+  sharedUiRules,
+  stringAttribute,
+} from "./oxlint-ui-rules.mjs";
 
 const REPLACEMENTS = new Map([
   ["button", "Button"],
@@ -44,18 +46,6 @@ const INPUT_REPLACEMENTS = new Map([
   ["checkbox", "Checkbox"],
   ["radio", "RadioGroup"],
 ]);
-
-// An attribute's value is a literal or `{literal}`; the container holds it in `expression`.
-const unwrap = (value) => value?.expression ?? value;
-
-function stringAttribute(openingElement, name) {
-  const value = openingElement.attributes.find((item) => item.name?.name === name)?.value;
-  const literal = unwrap(value);
-  return literal?.type === "Literal" ? literal.value : undefined;
-}
-
-// The input types the browser draws in its own language and clock.
-const NATIVE_DATE_TYPES = new Set(["date", "time", "datetime-local", "month", "week"]);
 
 // The ui component to use instead of the element, or none when it is not a form
 // element, is a hidden input, which has no look, or is `no-native-date-input`'s to report.
@@ -129,109 +119,6 @@ const noRawFormElement = {
         if (!replacement || isExempt(node)) return;
         const data = { element: node.name.name, replacement };
         context.report({ node, messageId: "raw", data });
-      },
-    };
-  },
-};
-
-const noNativeDateInput = {
-  meta: {
-    type: "suggestion",
-    docs: { description: "A date is a DateField and a time a TimeField." },
-    messages: {
-      native:
-        'Use `DateField` for a date and `TimeField` for a time (the form kit; `DateInput` and `TimeInput` in src/components/date-time-input.tsx outside a form) instead of `type="{{type}}"`: the browser draws that input in its own language and clock (style guide, Forms).',
-    },
-    schema: [],
-  },
-  create(context) {
-    return {
-      JSXOpeningElement(node) {
-        if (!/^input$|Input$/.test(node.name.name)) return;
-        const type = stringAttribute(node, "type");
-        if (!NATIVE_DATE_TYPES.has(type)) return;
-        context.report({ node, messageId: "native", data: { type } });
-      },
-    };
-  },
-};
-
-const EM_DASH = /\u2014|&mdash;|&#8212;|&#x2014;/i;
-
-const noEmDash = {
-  meta: {
-    type: "suggestion",
-    docs: { description: "No em dash in copy." },
-    messages: {
-      emDash:
-        "An em dash in copy: write a period or a comma in a sentence, and show nothing for an empty value unless the screen's rule names what stands for it (docs/agents/style-guide.md, Copy).",
-    },
-    schema: [],
-  },
-  create(context) {
-    const check = (node, text) => {
-      if (typeof text === "string" && EM_DASH.test(text)) {
-        context.report({ node, messageId: "emDash" });
-      }
-    };
-    return {
-      Literal: (node) => check(node, node.value),
-      TemplateElement: (node) => check(node, node.value.cooked),
-      JSXText: (node) => check(node, node.raw ?? node.value),
-    };
-  },
-};
-
-// `noValidate` alone is `true`; any value other than a literal `false` counts as set.
-function setsNoValidate(openingElement) {
-  const attribute = openingElement.attributes.find((item) => item.name?.name === "noValidate");
-  if (!attribute) return false;
-  const literal = unwrap(attribute.value);
-  return !(literal?.type === "Literal" && literal.value === false);
-}
-
-const requireNoValidate = {
-  meta: {
-    type: "problem",
-    docs: {
-      description: "A <form> turns off the browser's validation with noValidate.",
-    },
-    messages: {
-      missing:
-        "Add noValidate to the <form>: the form validates on submit with its own Spanish messages under each field, and without it the browser's native popup runs first, in the browser's language and style, so the two fight (GOV.UK's validation pattern turns HTML5 validation off too).",
-    },
-    schema: [],
-  },
-  create(context) {
-    return {
-      JSXOpeningElement(node) {
-        if (node.name.type !== "JSXIdentifier" || node.name.name !== "form") return;
-        if (!setsNoValidate(node)) context.report({ node, messageId: "missing" });
-      },
-    };
-  },
-};
-
-const requirePostMethod = {
-  meta: {
-    type: "problem",
-    docs: {
-      description:
-        'A <form> takes method="post", so a native submit keeps its fields out of the URL.',
-    },
-    messages: {
-      missing:
-        'Add method="post" to the <form>: submitted before the page hydrates, the browser sends it on its own, and without it as a GET, which puts every field, a password included, in the URL, the history and any access log.',
-    },
-    schema: [],
-  },
-  create(context) {
-    return {
-      JSXOpeningElement(node) {
-        if (node.name.type !== "JSXIdentifier" || node.name.name !== "form") return;
-        if (stringAttribute(node, "method")?.toLowerCase() !== "post") {
-          context.report({ node, messageId: "missing" });
-        }
       },
     };
   },
@@ -417,142 +304,6 @@ const noRawForm = {
   },
 };
 
-const noUncontrolledInput = {
-  meta: {
-    type: "problem",
-    docs: {
-      description: "A form's values live in useAppForm.",
-    },
-    messages: {
-      input:
-        "Use a field from useAppForm in #/components/app-form.tsx: the form then knows what changed, so Descartar cambios and the question before leaving work (style guide, Forms).",
-    },
-    schema: [],
-  },
-  create(context) {
-    return {
-      JSXAttribute(node) {
-        if (node.name.name === "defaultValue" || node.name.name === "defaultChecked") {
-          context.report({ node, messageId: "input" });
-        }
-      },
-    };
-  },
-};
-
-// date-fns' functions that write a date by a pattern.
-const PATTERN_FORMATS = new Set(["format", "formatDate", "lightFormat"]);
-
-// A pattern a date is stored or compared in, never shown: ISO from the year on
-// (`yyyy-MM-dd`, `yyyy-MM-dd'T'HH:mm`), or one number alone (`m`).
-const isMachinePattern = (pattern) =>
-  pattern.startsWith("yyyy-MM") || /^(yyyy|MM?|dd?|HH?|mm?|ss?)$/.test(pattern);
-
-// The patterns a call's argument can be, each as its node and text: a string,
-// a template without expressions, or either branch of a condition. Anything
-// else is not judged.
-function patternsOf(node) {
-  if (node?.type === "ConditionalExpression") {
-    return [...patternsOf(node.consequent), ...patternsOf(node.alternate)];
-  }
-  if (node?.type === "Literal" && typeof node.value === "string") {
-    return [{ node, text: node.value }];
-  }
-  const plainTemplate = node?.type === "TemplateLiteral" && node.expressions.length === 0;
-  return plainTemplate ? [{ node, text: node.quasis[0].value.cooked }] : [];
-}
-
-// An object property's key, written as a name or as a string.
-const keyOf = (property) => property.key?.name ?? property.key?.value;
-
-// `Intl.DateTimeFormat(locale, { timeZone })` writes nothing a person reads
-// itself: it is how a zone's name is checked.
-function asksOnlyZone(options) {
-  return (
-    options?.type === "ObjectExpression" &&
-    options.properties.length > 0 &&
-    options.properties.every(
-      (property) => property.type === "Property" && keyOf(property) === "timeZone",
-    )
-  );
-}
-
-const isIntlDateTimeFormat = (callee) =>
-  callee?.type === "MemberExpression" &&
-  callee.object?.name === "Intl" &&
-  callee.property?.name === "DateTimeFormat";
-
-const LOCALE_STRINGS = new Set(["toLocaleDateString", "toLocaleTimeString"]);
-
-// The options only a date takes: a number's `toLocaleString` takes none of them,
-// so they tell a date's apart without its type.
-const DATE_OPTIONS = new Set([
-  "dateStyle",
-  "timeStyle",
-  "weekday",
-  "era",
-  "year",
-  "month",
-  "day",
-  "hour",
-  "minute",
-  "second",
-  "hour12",
-  "hourCycle",
-]);
-
-const asksDateParts = (options) =>
-  options?.type === "ObjectExpression" &&
-  options.properties.some((property) => DATE_OPTIONS.has(keyOf(property)));
-
-// `date.toLocaleDateString()`, or `toLocaleString` asked for a date's parts.
-function writesLocaleString(node) {
-  const method = node.callee?.property?.name;
-  return (
-    LOCALE_STRINGS.has(method) || (method === "toLocaleString" && asksDateParts(node.arguments[1]))
-  );
-}
-
-const noRawDateFormat = {
-  meta: {
-    type: "problem",
-    docs: {
-      description: "A date or a time a person reads is written by src/lib/dates.ts.",
-    },
-    messages: {
-      format:
-        "Write a date or a time a person reads with src/lib/dates.ts (formatDate, formatTime, formatDateTime, formatDay, formatShortDay, formatDayHeading, formatDayHeadingWithYear, formatLocalDate, formatMonth, formatPromptNow): every screen then writes it the same way, in the zone passed. A pattern a date is stored in, such as yyyy-MM-dd, is fine here.",
-    },
-    schema: [],
-  },
-  create(context) {
-    // Local names of date-fns' pattern functions, as this file imports them.
-    const formats = new Set();
-    const report = (node) => context.report({ node, messageId: "format" });
-    const shownPatterns = (node) =>
-      node.callee?.type === "Identifier" && formats.has(node.callee.name)
-        ? patternsOf(node.arguments[1]).filter((pattern) => !isMachinePattern(pattern.text))
-        : [];
-    const writesForPerson = (node) =>
-      (isIntlDateTimeFormat(node.callee) && !asksOnlyZone(node.arguments[1])) ||
-      writesLocaleString(node);
-    const check = (node) => {
-      shownPatterns(node).forEach((pattern) => report(pattern.node));
-      if (writesForPerson(node)) report(node);
-    };
-    return {
-      ImportDeclaration(node) {
-        if (node.source.value !== "date-fns") return;
-        node.specifiers
-          .filter((one) => one.type === "ImportSpecifier" && PATTERN_FORMATS.has(one.imported.name))
-          .forEach((one) => formats.add(one.local.name));
-      },
-      CallExpression: check,
-      NewExpression: check,
-    };
-  },
-};
-
 const noStatusColumn = {
   meta: {
     type: "suggestion",
@@ -665,57 +416,6 @@ const useOptionSelect = {
 // `ArchiveIcon`, `Lucide…`: what lucide-react names its icons.
 const isIconName = (name) => typeof name === "string" && /^[A-Z]\w*Icon$/.test(name);
 
-// A class list's words, each split into its variants (`hover:`, `data-open:`…) and
-// its base: the colon of a variant sits outside brackets, a colon inside them is the value's.
-function classWords(text) {
-  return text.split(/\s+/).flatMap((word) => {
-    let depth = 0;
-    let start = 0;
-    const variants = [];
-    for (let index = 0; index < word.length; index++) {
-      const char = word[index];
-      if (char === "[" || char === "(") depth++;
-      else if (char === "]" || char === ")") depth--;
-      else if (char === ":" && depth === 0) {
-        variants.push(word.slice(start, index));
-        start = index + 1;
-      }
-    }
-    const base = word.slice(start).replace(/^!|!$/g, "");
-    return base ? [{ word, variants, base }] : [];
-  });
-}
-
-// Reports each class word of the file's strings that `offends` names, by its base
-// (`{{base}}` in the message) or, given its variants, as the whole word (`{{word}}`).
-function classRule({ description, message, offends }) {
-  return {
-    meta: {
-      type: "suggestion",
-      docs: { description },
-      messages: { offending: message },
-      schema: [],
-    },
-    create(context) {
-      function check(node, text) {
-        for (const { word, variants, base } of classWords(text)) {
-          if (offends(base, variants)) {
-            context.report({ node, messageId: "offending", data: { base, word } });
-          }
-        }
-      }
-      return {
-        Literal(node) {
-          if (typeof node.value === "string") check(node, node.value);
-        },
-        TemplateElement(node) {
-          check(node, node.value.cooked ?? node.value.raw);
-        },
-      };
-    },
-  };
-}
-
 const MOTION_DURATIONS = new Set(["100", "150", "200"]);
 const MOTION_EASINGS = new Set(["ease-linear", "ease-in", "ease-out", "ease-in-out"]);
 
@@ -792,53 +492,6 @@ const noIconStroke = {
   },
 };
 
-const KEY_EVENTS = /^key(down|up|press)$/;
-const KEY_PROPS = /^onKey(Down|Up|Press)(Capture)?$/;
-
-const noKeyHandler = {
-  meta: {
-    type: "problem",
-    docs: { description: "The keyboard is Tab and what the browser and Base UI give a control." },
-    messages: {
-      key: "`{{name}}` is a key handler of our own: the keyboard is Tab and what the browser and Base UI give a control, and a shortcut is Leo's decision, not part of another change (docs/agents/coding-standards.md § Keyboard).",
-    },
-    schema: [],
-  },
-  create(context) {
-    return {
-      JSXAttribute(node) {
-        const name = node.name?.name;
-        if (typeof name !== "string" || !KEY_PROPS.test(name)) return;
-        context.report({ node, messageId: "key", data: { name } });
-      },
-      // Props built as an object and spread onto an element.
-      Property(node) {
-        if (node.computed || node.parent.type !== "ObjectExpression") return;
-        const name = node.key.name ?? node.key.value;
-        if (typeof name !== "string" || !KEY_PROPS.test(name)) return;
-        context.report({ node, messageId: "key", data: { name } });
-      },
-      CallExpression(node) {
-        if ((node.callee.property ?? node.callee).name !== "addEventListener") return;
-        const event = node.arguments[0];
-        if (event?.type !== "Literal" || !KEY_EVENTS.test(event.value)) return;
-        context.report({ node, messageId: "key", data: { name: event.value } });
-      },
-    };
-  },
-};
-
-// `focus:`, `group-focus:`, `peer-focus/name:`: drawn whenever the element has
-// focus, a click included. `focus-visible:` and `focus-within:` are other variants.
-const CLICK_FOCUS = /^(group-|peer-)?focus(\/.+)?$/;
-
-const focusVisible = classRule({
-  description: "A focus style shows for the keyboard only.",
-  message:
-    "`{{word}}` draws on every click, since a click focuses too: style the keyboard's focus with `focus-visible:` (style guide, focus is a grey ring).",
-  offends: (_base, variants) => variants.some((variant) => CLICK_FOCUS.test(variant)),
-});
-
 // The smallest target, a side in px (WCAG 2.5.8), and Tailwind's spacing step.
 const MIN_TARGET = 24;
 const SPACING = 4;
@@ -847,12 +500,6 @@ const SPACING = 4;
 // click handler or a control's role.
 const CONTROLS = new Set(["button", "a", "Button", "Link"]);
 const CONTROL_ROLES = new Set(["button", "link", "checkbox", "radio", "switch", "tab", "menuitem"]);
-
-const hasAttribute = (openingElement, name) =>
-  openingElement.attributes.some((item) => item.name?.name === name);
-
-const attributeValue = (openingElement, name) =>
-  unwrap(openingElement.attributes.find((item) => item.name?.name === name)?.value);
 
 function isControl(openingElement) {
   if (openingElement.name.type !== "JSXIdentifier") return false;
@@ -958,174 +605,6 @@ const hitSlop = {
   },
 };
 
-// What closes with an exit animation, by the name its component has.
-const OVERLAY = /(Dialog|Sheet|Popover|Drawer|Collapsible)$/;
-
-const isNode = (value) => typeof value?.type === "string";
-
-// A node's children, without its parent, nor a call's callee, which is not a value read.
-const SKIPPED_KEYS = new Set(["parent", "callee"]);
-
-const childNodes = (node) =>
-  Object.entries(node).flatMap(([key, child]) =>
-    SKIPPED_KEYS.has(key) ? [] : [child].flat().filter(isNode),
-  );
-
-// The values an expression reads, each as its path (`picked`, `props.picked`):
-// a name or a chain of plain properties, taken whole.
-function readPaths(node, paths = new Set()) {
-  const path = pathOf(node);
-  if (path) paths.add(path);
-  // A path's run-time keys are values read too: `flags[picked]` reads `picked`.
-  (path ? keysRead(node) : childNodes(node)).forEach((child) => readPaths(child, paths));
-  return paths;
-}
-
-function keysRead(node) {
-  if (node.type !== "MemberExpression") return [];
-  const key = node.computed && node.property.type !== "Literal" ? [node.property] : [];
-  return [...keysRead(node.object), ...key];
-}
-
-const nameOf = (identifier) => (identifier.name === "undefined" ? undefined : identifier.name);
-
-function pathOf(node) {
-  if (node.type === "Identifier") return nameOf(node);
-  return node.type === "MemberExpression" ? memberPath(node) : undefined;
-}
-
-function memberPath(node) {
-  const object = pathOf(node.object);
-  return object && `${object}.${propertyName(node)}`;
-}
-
-// `flags.help`, `flags["help"]`, or `flags[]` for a key known only at run time.
-function propertyName(member) {
-  if (!member.computed) return member.property.name;
-  return member.property.type === "Literal" ? String(member.property.value) : "[]";
-}
-
-// The values an overlay's `open` reads.
-function openPaths(element) {
-  const open = attributeValue(element.openingElement, "open");
-  return open ? readPaths(open) : new Set();
-}
-
-// The condition a child of JSX is shown on: `{x && …}` or `{x ? … : …}`.
-const CONDITIONS = new Map([
-  ["LogicalExpression", (node) => (node.operator === "&&" ? node.left : undefined)],
-  ["ConditionalExpression", (node) => node.test],
-]);
-
-const JSX_PARENTS = new Set(["JSXElement", "JSXFragment"]);
-
-const shownOn = (container) =>
-  JSX_PARENTS.has(container.parent?.type)
-    ? CONDITIONS.get(container.expression.type)?.(container.expression)
-    : undefined;
-
-// `picked` and `picked.id` are the same value: clearing `picked` clears both.
-const within = (path, other) => path === other || path.startsWith(`${other}.`);
-
-const readsSame = (path, shown) => [...shown].some((one) => within(path, one) || within(one, path));
-
-const isOverlay = (node) =>
-  node.type === "JSXElement" && OVERLAY.test(node.openingElement.name.name ?? "");
-
-// The overlay around `node` whose `open` reads a value of `shown`, and that value.
-function overlayOpenedBy(node, shown) {
-  for (let at = node.parent; at; at = at.parent) {
-    const path = isOverlay(at)
-      ? [...openPaths(at)].find((one) => readsSame(one, shown))
-      : undefined;
-    if (path) return { path, overlay: at.openingElement.name.name };
-  }
-  return undefined;
-}
-
-const noConditionalExitContent = {
-  meta: {
-    type: "problem",
-    docs: { description: "An overlay keeps its content while it closes." },
-    messages: {
-      content:
-        "`{{path}}` both opens this {{overlay}} and shows its content, so clearing it to close empties the box on the first frame of its exit animation: keep the last value until it has closed, in state kept while the new one is unset, or cleared in `onOpenChangeComplete` (style guide, Motion).",
-    },
-    schema: [],
-  },
-  create(context) {
-    return {
-      JSXExpressionContainer(node) {
-        const condition = shownOn(node);
-        const found = condition && overlayOpenedBy(node, readPaths(condition));
-        if (found) context.report({ node, messageId: "content", data: found });
-      },
-    };
-  },
-};
-
-const unparenthesized = (node) =>
-  node?.type === "ParenthesizedExpression" ? unparenthesized(node.expression) : node;
-
-// What a JSX child shows only on a condition: `{x && …}`, or each branch of `{x ? … : …}`.
-const BRANCHES = new Map([
-  ["LogicalExpression", (node) => (node.operator === "&&" ? [node.right] : [])],
-  ["ConditionalExpression", (node) => [node.consequent, node.alternate]],
-]);
-
-const isJsxChild = (container) => JSX_PARENTS.has(container.parent?.type);
-
-const branchesOfExpression = (expression) =>
-  (BRANCHES.get(expression.type)?.(expression) ?? []).map(unparenthesized);
-
-const branchesOf = (container) =>
-  isJsxChild(container) ? branchesOfExpression(container.expression) : [];
-
-// An overlay whose opening is driven from outside. One without `open` keeps its own
-// trigger inside, so mounting it on a condition only gates the trigger.
-const isDrivenOverlay = (node) =>
-  node?.type === "JSXElement" &&
-  isOverlay(node) &&
-  ["open", "defaultOpen"].some((name) => hasAttribute(node.openingElement, name));
-
-// What a branch holds that shows on its condition too: a fragment's children, and
-// each branch of a condition nested in it (`ready && (canEdit ? <Dialog open /> : null)`).
-const innerBranches = (node) =>
-  node?.type === "JSXFragment" ? node.children : branchesOfExpression(node ?? {});
-
-// The driven overlays a branch shows, through fragments and nested conditions.
-const overlaysIn = (node) => {
-  const inner = innerBranches(node);
-  return inner.length > 0 ? inner.flatMap(overlaysIn) : [node].filter(isDrivenOverlay);
-};
-
-// `isMobile ? <Drawer open … /> : <Dialog open … />` swaps one overlay for another.
-const swapsOverlays = (shown) => shown.length === 2 && shown.every((one) => one.length > 0);
-
-const noConditionalOverlay = {
-  meta: {
-    type: "problem",
-    docs: { description: "An overlay stays mounted and opens through `open`." },
-    messages: {
-      mounted:
-        "Keep this {{overlay}} mounted and open it with `open`: mounted on a condition, it is gone the moment the condition clears, so it never plays its exit animation nor gives the focus back to what opened it.",
-    },
-    schema: [],
-  },
-  create(context) {
-    return {
-      JSXExpressionContainer(node) {
-        const shown = branchesOf(node).map(overlaysIn);
-        if (swapsOverlays(shown)) return;
-        for (const { openingElement } of shown.flat()) {
-          const data = { overlay: openingElement.name.name };
-          context.report({ node: openingElement, messageId: "mounted", data });
-        }
-      },
-    };
-  },
-};
-
 const noTabularNums = classRule({
   description: "Numbers keep the font's own proportional digits.",
   message:
@@ -1136,22 +615,16 @@ const noTabularNums = classRule({
 export default {
   meta: { name: "ui" },
   rules: {
+    ...sharedUiRules,
     "alert-structure": alertStructure,
     "create-names-thing": createNamesThing,
     "edge-tokens": edgeTokens,
-    "focus-visible": focusVisible,
     "hit-slop": hitSlop,
     "motion-tokens": motionTokens,
     "no-cursor-class": noCursorClass,
     "no-icon-stroke": noIconStroke,
-    "no-key-handler": noKeyHandler,
     "no-bare-label": noBareLabel,
-    "no-conditional-overlay": noConditionalOverlay,
     "no-tabular-nums": noTabularNums,
-    "no-conditional-exit-content": noConditionalExitContent,
-    "no-em-dash": noEmDash,
-    "no-native-date-input": noNativeDateInput,
-    "no-raw-date-format": noRawDateFormat,
     "no-raw-form": noRawForm,
     "no-raw-empty": noRawEmpty,
     "no-raw-form-element": noRawFormElement,
@@ -1159,9 +632,6 @@ export default {
     "no-raw-table": noRawTable,
     "no-status-column": noStatusColumn,
     "state-colours": stateColours,
-    "no-uncontrolled-input": noUncontrolledInput,
-    "require-no-validate": requireNoValidate,
-    "require-post-method": requirePostMethod,
     "use-archived-badge": useArchivedBadge,
     "use-option-select": useOptionSelect,
   },
