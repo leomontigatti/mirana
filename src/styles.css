@@ -2,6 +2,10 @@
 @import "tw-animate-css";
 @import "@fontsource-variable/inter";
 
+/* Agent guides: the classes in their examples are not the app's. */
+@source not "../.agents/skills";
+@source not "../.claude/skills";
+
 @custom-variant dark (&:is(.dark *));
 
 /*

@@ -63,6 +63,9 @@ and follow it in full, whatever the harness: `~/.agents/skills/X/` for a shared 
 - **Housekeeping** (per-worktree databases): [housekeeping.md](docs/agents/housekeeping.md).
 - **Agent configuration** (skills, hooks, subagent wiring):
   [agent-configuration.md](docs/agents/agent-configuration.md).
+- **Guides copied from dependencies** (`fallow`, `formal-verification`, `react-router`, `react-start`,
+  `router-query` in `.agents/skills/`, refreshed by
+  [dependency-updates.md](docs/agents/dependency-updates.md#the-run)): this repository's docs win over them.
 - **Local dev server, sign-in and the object's schema**: [local-development.md](docs/operations/local-development.md).
 - **Production infrastructure**: [infrastructure.md](docs/operations/infrastructure.md).
 - **T3 Code dependencies** (what this project assumes about T3 beyond the shared
