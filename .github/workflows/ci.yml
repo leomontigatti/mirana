@@ -30,6 +30,6 @@ concurrency:
 
 jobs:
   ci:
-    uses: leomontigatti/stack/.github/workflows/project-ci.yml@9c932cb95631065427db7b7d2c48349cfe3e4172 # v0.2.1
+    uses: leomontigatti/stack/.github/workflows/project-ci.yml@d758b26f02bfb82b85fbba87129e9feedd1c7a5d # v0.3.0
     with:
-      extra-checks: check:labels check:verification-paths check:comment-language check:file-tokens check:type-assertions
+      extra-checks: check:verification-paths

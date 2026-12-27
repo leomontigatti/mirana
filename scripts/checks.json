@@ -1,0 +1,21 @@
+{
+  "migrations": [
+    { "directory": "src/organization/migrations", "generate": "pnpm organization:generate" },
+    { "directory": "src/server/auth-migrations", "generate": "pnpm auth:generate" }
+  ],
+  "commentLanguage": {
+    "exemptDocs": {
+      "docs/research": "cites sources by their own titles",
+      "docs/operations/whatsapp-templates.md": "the Spanish patients receive, verbatim"
+    },
+    "notSpanish": {
+      "social": "from \"Obra social\": an English word spelled the same",
+      "editor": "an English word spelled the same",
+      "whatsapp": "from \"Acepta WhatsApp\": a proper noun"
+    }
+  },
+  "fileTokens": {
+    "exemptSources": { "src/components/ui": "shadcn's own components, whose size is shadcn's" },
+    "docAllowances": { "docs/agents/style-guide.md": 48569 }
+  }
+}

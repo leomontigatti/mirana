@@ -7,9 +7,9 @@ import { fileURLToPath } from "node:url";
 //
 // A PR must not get green by deleting or weakening the tests main already has. This
 // check compares what is staged (in CI, the checkout) with its merge base on
-// `origin/main` and fails when a test file there is gone, holds fewer test cases,
-// or gained a skip, an `only`, a `todo`, an expected failure or a condition on
-// whether it runs. Renames are followed, so a moved file is judged against its old
+// `origin/main` and fails when a test file there is gone, holds fewer test cases
+// (each row of a table written inside `it.each(…)` is one), or gained a skip, an `only`, a
+// `todo`, an expected failure or a condition on whether it runs. Renames are followed, so a moved file is judged against its old
 // path. What a test asserts is not read: a weakened assertion passes, which is accepted.
 //
 // The override is the `allow-test-edits` label on the PR, which only the owner adds; the
@@ -49,7 +49,8 @@ const chainMembers = new Set([
   "parallel",
 ]);
 // Members that take arguments of their own before the declaration's call.
-const calledMembers = new Set(["skipIf", "runIf", "each", "for"]);
+const tableMembers = new Set(["each", "for"]);
+const calledMembers = new Set(["skipIf", "runIf", ...tableMembers]);
 
 type Token = { kind: "name" | "value" | "punct"; text: string };
 
@@ -240,7 +241,40 @@ function skipGroup(texts: string[], at: number): number {
   return index;
 }
 
-export type TestCount = { cases: number; weakeners: Record<string, number> };
+export type TestCount = {
+  cases: number;
+  /** For each table written as an array inside `each(…)` or `for(…)`, its rows after the first. */
+  tableCases: number[];
+  /** The tables given by name or as a template, whose rows are not counted. */
+  uncountedTables: number;
+  weakeners: Record<string, number>;
+};
+
+const nestingSteps = new Map([
+  ...["(", "[", "{"].map((open): [string, number] => [open, 1]),
+  ...[")", "]", "}"].map((close): [string, number] => [close, -1]),
+]);
+
+// The array that is the argument of the call opening at `at`, as the tokens of its own
+// level, each nested group left as the bracket that opens it; undefined when the table is
+// anything else: a name, or a tagged template.
+function tableAt(texts: string[], at: number): string[] | undefined {
+  if (texts[at] !== "(" || texts[at + 1] !== "[") return undefined;
+  const level: string[] = [];
+  let nesting = 0;
+  for (const text of texts.slice(at + 2)) {
+    const outside = nesting;
+    nesting += nestingSteps.get(text) ?? 0;
+    if (nesting < 0) break;
+    if (outside === 0) level.push(text);
+  }
+  return level;
+}
+
+// A row starts at the table's first token and at each one after a comma, so a trailing
+// comma starts none.
+const rowsOf = (table: string[]) =>
+  table.filter((text, index) => text !== "," && (index === 0 || table[index - 1] === ",")).length;
 
 // The names `it` and `test` go by in this file, aliases such as
 // `import { test as setup }` included.
@@ -263,21 +297,35 @@ function isRootAt(tokens: Token[], start: number, names: Set<string>): boolean {
   return roots.has(root.text) || names.has(root.text);
 }
 
-// The members of the declaration chain starting at `start`, or undefined when the
-// tokens there are no declaration call.
-function declarationAt(tokens: Token[], start: number, names: Set<string>): string[] | undefined {
+type Declaration = { members: string[]; table: string[] | undefined };
+
+const skipTypes = (texts: string[], at: number) => (texts[at] === "<" ? skipGroup(texts, at) : at);
+
+// The index after a chain member's type arguments and, when it takes some, its own.
+function afterMember(texts: string[], member: string, at: number): number {
+  const typed = skipTypes(texts, at);
+  return calledMembers.has(member) ? skipGroup(texts, typed) : typed;
+}
+
+// The declaration chain starting at `start`: its members and its table, or undefined when
+// the tokens there are no declaration call.
+function declarationAt(
+  tokens: Token[],
+  start: number,
+  names: Set<string>,
+): Declaration | undefined {
   if (!isRootAt(tokens, start, names)) return undefined;
   const texts = tokens.map((token) => token.text);
   const members: string[] = [];
+  let table: string[] | undefined;
   let at = start + 1;
   while (texts[at] === "." && chainMembers.has(texts[at + 1] ?? "")) {
     const member = texts[at + 1] ?? "";
     members.push(member);
-    at += 2;
-    if (texts[at] === "<") at = skipGroup(texts, at);
-    if (calledMembers.has(member)) at = skipGroup(texts, at);
+    if (tableMembers.has(member)) table = tableAt(texts, skipTypes(texts, at + 2));
+    at = afterMember(texts, member, at + 2);
   }
-  return texts[at] === "(" ? members : undefined;
+  return texts[at] === "(" ? { members, table } : undefined;
 }
 
 /** The test cases a file declares, nested ones included, and its weakeners. */
@@ -286,12 +334,17 @@ export function countTests(source: string): TestCount {
   const names = caseNames(tokens);
   const count: TestCount = {
     cases: 0,
+    tableCases: [],
+    uncountedTables: 0,
     weakeners: Object.fromEntries(weakeners.map((weakener) => [weakener, 0])),
   };
   tokens.forEach((token, start) => {
-    const members = declarationAt(tokens, start, names);
-    if (!members) return;
+    const declaration = declarationAt(tokens, start, names);
+    if (!declaration) return;
+    const { members, table } = declaration;
     if (names.has(token.text) && !members.includes("describe")) count.cases += 1;
+    if (table) count.tableCases.push(rowsOf(table) - 1);
+    else if (members.some((member) => tableMembers.has(member))) count.uncountedTables += 1;
     for (const member of members.filter((name) => name in count.weakeners)) {
       count.weakeners[member] = (count.weakeners[member] ?? 0) + 1;
     }
@@ -304,7 +357,7 @@ type Version = { path: string; source: string };
 /** One file this branch changed: its version at the merge base and its version here. */
 export type TestFileChange = { before?: Version; after?: Version };
 
-const noTests: TestCount = { cases: 0, weakeners: {} };
+const noTests: TestCount = { cases: 0, tableCases: [], uncountedTables: 0, weakeners: {} };
 
 function weakenerProblems(where: string, base: TestCount, head: TestCount): string[] {
   return weakeners.flatMap((weakener) => {
@@ -320,14 +373,30 @@ function lostFileProblem(before: Version, after: Version | undefined): string {
     : `${before.path}: on origin/main, deleted here.`;
 }
 
+const sum = (numbers: number[]) => numbers.reduce((total, number) => total + number, 0);
+
+// The cases compared: a file's declarations, and one more for each further row of a table,
+// a suite's too, however many tests the suite holds.
+const casesIn = ({ cases, tableCases }: TestCount) => cases + sum(tableCases);
+
+// The cases that may only have gone out of sight: a table on main given a name here stops
+// being counted, and which one it was is not known, so it is taken to be the largest.
+function casesOutOfSight(base: TestCount, head: TestCount): number {
+  const named = Math.min(
+    head.uncountedTables - base.uncountedTables,
+    base.tableCases.length - head.tableCases.length,
+  );
+  return sum(base.tableCases.toSorted((left, right) => right - left).slice(0, Math.max(0, named)));
+}
+
 function countProblems(before: Version | undefined, after: Version): string[] {
   const renamed = before !== undefined && before.path !== after.path;
   const where = renamed ? `${after.path} (was ${before.path})` : after.path;
   const base = before ? countTests(before.source) : noTests;
   const head = countTests(after.source);
   const fewer =
-    head.cases < base.cases
-      ? [`${where}: ${base.cases} test cases on origin/main, ${head.cases} here.`]
+    casesIn(head) + casesOutOfSight(base, head) < casesIn(base)
+      ? [`${where}: ${casesIn(base)} test cases on origin/main, ${casesIn(head)} here.`]
       : [];
   return [...fewer, ...weakenerProblems(where, base, head)];
 }

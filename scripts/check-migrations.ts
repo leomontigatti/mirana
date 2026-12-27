@@ -6,25 +6,36 @@ import { isDeepStrictEqual } from "node:util";
 
 import { z } from "zod";
 
+import { readCheckSettings, settingsPath } from "./check-settings.ts";
+import type { CheckSettings } from "./check-settings.ts";
+
 // Migrations on main are frozen.
 //
-// A migration on `main` has run in deployed organization objects, which record the
-// `when` of the newest one applied and run only the entries later than it
-// (docs/agents/coding-standards.md#mirana-rules). So an edit to one, or a journal
-// that does anything but append, leaves deployed objects on a schema the code no
-// longer describes. This check compares what is staged with the commit where the branch
-// left `origin/main`: every `.sql` there is unchanged here, the journal's entries there
-// are the first of its entries here, and each entry after them names the next migration,
-// later than the one before, as drizzle reads them.
+// A migration on `main` has run in deployed databases, which record the `when` of the
+// newest one applied and run only the entries later than it
+// (docs/agents/coding-standards.md). So an edit to one, or a journal that does anything
+// but append, leaves a deployed database on a schema the code no longer describes. This
+// check compares what is staged with the commit where the branch left `origin/main`: every
+// `.sql` there is unchanged here, the journal's entries there are the first of its entries
+// here, and each entry after them names the next migration, later than the one before, as
+// drizzle reads them. Each new migration has its SQL and its journal entry, and where the
+// project bundles them, `migrations.js` imports and exports every one.
 
-export const migrationsDirectory = "src/organization/migrations";
+type Source = CheckSettings["migrations"][number];
+
 const journalPath = "meta/_journal.json";
-const fix = "a schema change adds a new migration (`pnpm organization:generate`)";
+const bundlePath = "migrations.js";
+const fixFor = (source: Source) => `a schema change adds a new migration (\`${source.generate}\`)`;
 
-/** The migrations' SQL by file name, and the journal's text. */
-export type Migrations = { sql: Record<string, string>; journal: string | undefined };
+/** The migrations' SQL by file name, the journal's text, and the bundle's where there is one. */
+export type Migrations = {
+  sql: Record<string, string>;
+  journal: string | undefined;
+  bundle?: string | undefined;
+};
 
 const journalSchema = z.looseObject({ entries: z.unknown() });
+const taggedSchema = z.object({ entries: z.array(z.looseObject({ tag: z.string() })) });
 // An entry drizzle runs: the SQL it reads by `idx`, run when `when` is newer than
 // the last one an object applied.
 const entrySchema = z.looseObject({ idx: z.number(), when: z.number() });
@@ -49,8 +60,8 @@ function appendsInOrder(entries: unknown[], from: number): boolean {
   );
 }
 
-function journalProblem(base: Migrations, current: Migrations): string | undefined {
-  const where = `${migrationsDirectory}/${journalPath}`;
+function journalProblem(source: Source, base: Migrations, current: Migrations): string | undefined {
+  const where = `${source.directory}/${journalPath}`;
   const before = parsed(base.journal);
   if (!before) return undefined;
   const after = parsed(current.journal);
@@ -63,19 +74,76 @@ function journalProblem(base: Migrations, current: Migrations): string | undefin
     isDeepStrictEqual(entriesAfter.slice(0, entriesBefore.length), entriesBefore) &&
     isDeepStrictEqual(restAfter, restBefore);
   if (!appended) {
-    return `${where}: changed beyond appending entries to origin/main's. Restore its entries and fields from origin/main; ${fix}.`;
+    return `${where}: changed beyond appending entries to origin/main's. Restore its entries and fields from origin/main; ${fixFor(source)}.`;
   }
   if (!appendsInOrder(entriesAfter, entriesBefore.length)) {
-    return `${where}: an appended entry does not name the next migration, later than the last: deployed objects would rerun a frozen one or skip it. Regenerate it with \`pnpm organization:generate\`.`;
+    return `${where}: an appended entry does not name the next migration, later than the last: deployed objects would rerun a frozen one or skip it. Regenerate it with \`${source.generate}\`.`;
   }
   return undefined;
 }
 
-export function migrationProblems(base: Migrations, current: Migrations): string[] {
+const tagsOf = ({ journal }: Migrations) => {
+  const read = taggedSchema.safeParse(parsed(journal));
+  return read.success ? read.data.entries.map(({ tag }) => tag) : [];
+};
+
+// Drizzle runs a bundled migration by its key, `m0003`, and throws when the exported map has
+// none: a merge can keep the import and drop the key, so each is there twice.
+function isBundled(bundle: string, tag: string): boolean {
+  const key = new RegExp(`\\bm${tag.slice(0, 4)}\\b`, "g");
+  return bundle.includes(`/${tag}.sql`) && (bundle.match(key) ?? []).length > 1;
+}
+
+function bundleProblems(source: Source, base: Migrations, current: Migrations): string[] {
+  const { bundle } = current;
+  const where = `${source.directory}/${bundlePath}`;
+  if (bundle === undefined) {
+    return base.bundle === undefined
+      ? []
+      : [`${where}: on origin/main, deleted here. Write it again with \`${source.generate}\`.`];
+  }
+  const left = tagsOf(current).filter((tag) => !isBundled(bundle, tag));
+  return left.length === 0
+    ? []
+    : [
+        `${where}: does not import and export ${left.join(", ")}. Write it again with \`${source.generate}\`.`,
+      ];
+}
+
+// A migration this branch adds is its SQL and its journal entry: drizzle
+// skips SQL the journal does not name, and fails on an entry with no SQL behind it.
+function newMigrationProblems(source: Source, base: Migrations, current: Migrations): string[] {
+  const onMain = new Set([...tagsOf(base), ...tagsWithSql(base)]);
+  const inJournal = new Set(tagsOf(current));
+  const withSql = new Set(tagsWithSql(current));
+  return [...new Set([...inJournal, ...withSql])]
+    .filter((tag) => !onMain.has(tag))
+    .sort((left, right) => left.localeCompare(right))
+    .flatMap((tag) => {
+      const missing = [
+        ...(withSql.has(tag) ? [] : [`its SQL, ${tag}.sql`]),
+        ...(inJournal.has(tag) ? [] : [`its entry in ${journalPath}`]),
+      ];
+      return missing.length === 0
+        ? []
+        : [
+            `${source.directory}: the new migration ${tag} is missing ${missing.join(" and ")}. Generate it whole with \`${source.generate}\`, and commit every file it writes.`,
+          ];
+    });
+}
+
+const tagsWithSql = ({ sql }: Migrations) => Object.keys(sql).map((file) => file.slice(0, -4));
+
+export function migrationProblems(source: Source, base: Migrations, current: Migrations): string[] {
+  const fix = fixFor(source);
+  const isEmpty = [base, current].every(
+    ({ sql, journal }) => journal === undefined && Object.keys(sql).length === 0,
+  );
+  if (isEmpty) return [`${source.directory}: holds no migrations. Correct it in ${settingsPath}.`];
   const sqlProblems = Object.keys(base.sql)
     .sort((left, right) => left.localeCompare(right))
     .flatMap((file) => {
-      const where = `${migrationsDirectory}/${file}`;
+      const where = `${source.directory}/${file}`;
       const now = current.sql[file];
       if (now === undefined) return `${where}: on origin/main, deleted here. Restore it; ${fix}.`;
       if (now !== base.sql[file]) {
@@ -83,40 +151,52 @@ export function migrationProblems(base: Migrations, current: Migrations): string
       }
       return [];
     });
-  const journal = journalProblem(base, current);
-  return journal ? [...sqlProblems, journal] : sqlProblems;
+  const journal = journalProblem(source, base, current);
+  // A journal already wrong says nothing sure about what is new.
+  return journal
+    ? [...sqlProblems, journal]
+    : [
+        ...sqlProblems,
+        ...newMigrationProblems(source, base, current),
+        ...bundleProblems(source, base, current),
+      ];
 }
 
 const git = (args: string[]) => execFileSync("git", args, { encoding: "utf8" });
 
-function migrationsAt(commit: string): Migrations {
-  const files = git(["ls-tree", "-r", "--name-only", commit, "--", migrationsDirectory])
+const textAt = (object: string) =>
+  spawnSync("git", ["cat-file", "-e", object]).status === 0 ? git(["show", object]) : undefined;
+
+function migrationsAt(commit: string, { directory }: Source): Migrations {
+  const files = git(["ls-tree", "-r", "--name-only", commit, "--", directory])
     .split("\n")
     .filter((file) => file.endsWith(".sql"));
-  const journal = `${migrationsDirectory}/${journalPath}`;
-  const hasJournal = spawnSync("git", ["cat-file", "-e", `${commit}:${journal}`]).status === 0;
+  const read = (file: string) => textAt(`${commit}:${directory}/${file}`);
   return {
     sql: Object.fromEntries(
       files.map((file) => [path.basename(file), git(["show", `${commit}:${file}`])]),
     ),
-    journal: hasJournal ? git(["show", `${commit}:${journal}`]) : undefined,
+    journal: read(journalPath),
+    bundle: read(bundlePath),
   };
 }
 
 // The staged version, which is what a commit takes; in CI it is the checkout.
-function stagedMigrations(base: Migrations): Migrations {
-  const read = (file: string) => {
-    const at = `:${migrationsDirectory}/${file}`;
-    return spawnSync("git", ["cat-file", "-e", at]).status === 0 ? git(["show", at]) : undefined;
-  };
+function stagedMigrations({ directory }: Source): Migrations {
+  const files = git(["ls-files", "--", directory])
+    .split("\n")
+    .filter((file) => file.endsWith(".sql"))
+    .map((file) => path.basename(file));
+  const read = (file: string) => textAt(`:${directory}/${file}`);
   return {
     sql: Object.fromEntries(
-      Object.keys(base.sql).flatMap((file) => {
+      files.flatMap((file) => {
         const text = read(file);
         return text === undefined ? [] : [[file, text]];
       }),
     ),
     journal: read(journalPath),
+    bundle: read(bundlePath),
   };
 }
 
@@ -129,11 +209,16 @@ function main(): void {
     return;
   }
   // Main as this branch left it: a migration merged there since is not one deleted here.
-  const base = migrationsAt(git(["merge-base", "origin/main", "HEAD"]).trim());
-  const problems = migrationProblems(base, stagedMigrations(base));
+  const left = git(["merge-base", "origin/main", "HEAD"]).trim();
+  const problems = readCheckSettings().migrations.flatMap((source) => {
+    const base = migrationsAt(left, source);
+    return migrationProblems(source, base, stagedMigrations(source));
+  });
   if (problems.length === 0) return;
   console.error(
-    ["Migrations on origin/main changed:", ...problems.map((p) => `- ${p}`)].join("\n"),
+    ["The migrations here do not follow origin/main's:", ...problems.map((p) => `- ${p}`)].join(
+      "\n",
+    ),
   );
   process.exitCode = 1;
 }

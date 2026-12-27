@@ -205,7 +205,8 @@ in code, double-quote UI copy and backtick a name; in markdown, backtick both.
 `docs/adr/`, `docs/research/` and the WhatsApp templates are records and exempt.
 
 A source file under `src/` stays below about 5,500 tokens (22 KB), the size an
-agent reads whole; `pnpm check:file-tokens` fails one above it. Split at a module
+agent reads whole; `pnpm check:file-tokens` fails one above it. What the shared checks
+leave out here is in `scripts/checks.json`, with the reason. Split at a module
 boundary, not by moving half the functions to a `-2` file. The shadcn components in
 `src/components/ui/` are exempt: their size is shadcn's.
 
@@ -287,7 +288,7 @@ These come from [ADR-0008](../adr/0008-cloudflare-workers-one-object-per-organiz
   which every object applies on start. A migration on `main` has run in deployed
   objects: it is never edited, and a schema change adds a new one.
   `pnpm check:migrations` (pre-commit and CI) fails when a `.sql` on `origin/main`
-  changes or the journal does more than append.
+  changes, the journal does more than append, or a new migration lacks one of its files.
 
 ## React
 

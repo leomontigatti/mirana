@@ -3,14 +3,16 @@ import path from "node:path";
 import process from "node:process";
 import { fileURLToPath } from "node:url";
 
+import { isUnder, readCheckSettings } from "./check-settings.ts";
+import type { CheckSettings } from "./check-settings.ts";
 import { collectSourceFiles } from "./source-files.ts";
 
 // Engineering prose stays English.
 //
-// Ported from en-escena, a sibling project, where the rule lived only in
+// It comes from a project where the rule lived only in
 // the coding standards until a sweep took 2,198 lines of Spanish comments back to
 // zero and reviews kept finding new ones defended with "the file around it is
-// already Spanish". mirana starts at zero, so this runs over the whole tree
+// already Spanish". A project starts at zero, so this runs over the whole tree
 // expecting zero, with no diff scoping and no allowlist for old debt.
 //
 // It reads prose through three instruments, because none of them reaches what
@@ -18,7 +20,7 @@ import { collectSourceFiles } from "./source-files.ts";
 // only shows up when the whole sentence is Spanish. Accents are *morphology* — a
 // mark on one word, whatever the sentence is doing. Glossary nouns are
 // *vocabulary* — a term the repo has already agreed an English identifier for.
-// Measured over en-escena's tree, each instrument found hundreds of passages the
+// Measured over that project's tree, each instrument found hundreds of passages the
 // other two missed.
 //
 // The glossary grants no exemption: prose is governed like an identifier
@@ -46,14 +48,13 @@ export const scannedDocDirectories = [".agents", ".claude", ".github", "docs", "
 const docFilePattern = /\.md$/;
 
 // Records of something external, which a sweep may not rewrite. An ADR is the
-// decision as it was taken, `docs/research` cites sources by their own titles,
-// the WhatsApp fixed texts are the Spanish patients receive, verbatim, and
-// `.agents/skills` holds skills copied from dependencies as published.
-export const excludedDocDirectories = [
-  ".agents/skills",
-  "docs/adr",
-  "docs/research",
-  "docs/operations/whatsapp-templates.md",
+// decision as it was taken, and `.agents/skills` holds skills copied from
+// dependencies as published. A project's own go in `exemptDocs` (check-settings.ts).
+const sharedExemptDocs = [".agents/skills", "docs/adr"];
+
+export const exemptDocsIn = (settings: CheckSettings) => [
+  ...sharedExemptDocs,
+  ...Object.keys(settings.commentLanguage.exemptDocs),
 ];
 
 // YAML is on the same rule: a `#` comment is trivially extractable and the word
@@ -84,9 +85,7 @@ export const hashCommentRootFiles = [".env.example"];
 // Git hooks carry no extension, so every file in these directories is shell.
 export const gitHookDirectories = [".vite-hooks"];
 
-// SQL `--` comments: the organization object's and Better Auth's migrations, which a hand edit
-// can annotate before they ship.
-export const scannedSqlDirectories = ["src/organization/migrations", "src/server/auth-migrations"];
+// SQL `--` comments: the migrations, which a hand edit can annotate before they ship.
 const sqlFilePattern = /\.sql$/;
 
 // Spanish function words with no English homograph. Deliberately absent:
@@ -188,7 +187,7 @@ const spanishFunctionWords = [
 // reliably produces: translating a word out of the middle of a Spanish label,
 // which leaves `type de appointment` or `copy de clinical record` behind. Nothing
 // else sees those — both halves are English and `de` is the only Spanish left.
-// In en-escena 22 of its 27 findings were exactly that. Known false
+// In that project 22 of its 27 findings were exactly that. Known false
 // positive: `de facto`, and a name like `Robert de Niro`; the hyphen guard
 // already keeps `de-allocation` out.
 const shortSpanishWords = ["al", "de", "el", "es", "la", "lo", "ni", "se", "su", "un", "sí"];
@@ -216,7 +215,7 @@ function isAcronym(match: string): boolean {
 // Spanish, whatever the sentence around it is doing.
 //
 // It exists because the function-word list has a shape of blind spot it can
-// never cover on its own. `// Meta respondió y no aprobó.` is a whole Spanish
+// never cover on its own. `// Clerk respondió y no aprobó.` is a whole Spanish
 // sentence built from a proper noun and two conjugated verbs, and no list of
 // function words will ever hold `respondió`.
 const accentedWordPattern = /(?<![\p{L}-])[\p{L}-]*[áéíóúñü][\p{L}-]*/giu;
@@ -237,16 +236,9 @@ const glossaryTermPattern = /—\s*ui:\s*"([^"]+)"/g;
 // The third instrument: vocabulary. Every Spanish noun the glossary names is a
 // term the codebase has already agreed an English identifier for, so writing it
 // bare in a comment is the same choice the identifier rule forbids — and it is
-// where the volume is: `turno`, `sede` and `consultorio` carry neither a
+// where the volume is: `persona` and `empleado` carry neither a
 // function word nor an accent. A glossary noun is backticked or quoted if it must
 // be named.
-
-// Glossary words that are not evidence of Spanish. Each is here for one of two
-// reasons, and a word without one of them does not belong:
-//
-//   - an English word spelled the same: `social` (from "Obra social"), `editor`;
-//   - a proper noun: `whatsapp` (from "Acepta WhatsApp").
-const glossaryNounExceptions = new Set(["social", "editor", "whatsapp"]);
 
 const testFunctionNames = new Set(["describe", "it", "test"]);
 const quoteCharacters = new Set(['"', "'", "`"]);
@@ -264,10 +256,8 @@ type SourceSpan = {
   text: string;
 };
 
-/** The glossary's `ui:` values, read from `GLOSSARY.md` so the two cannot drift. */
-export function readGlossaryTerms(rootDirectory: string): string[] {
-  const contents = readFileSync(path.join(rootDirectory, "GLOSSARY.md"), "utf8");
-
+/** The `ui:` values of a glossary's rows. */
+function glossaryTermsIn(contents: string): string[] {
   return Array.from(contents.matchAll(glossaryTermPattern)).flatMap(([, term]) =>
     term === undefined ? [] : [term],
   );
@@ -280,19 +270,20 @@ function withoutAccents(word: string): string {
 
 /**
  * The Spanish nouns the glossary names, one word at a time. Multi-word `ui:`
- * values are split because prose borrows the noun, not the label: `Tipo de
- * turno` is where `turno` comes from. Words of three letters or fewer are
+ * values are split because prose borrows the noun, not the label: `Nueva
+ * persona` is where `persona` comes from. Words of three letters or fewer are
  * dropped — they are `de`, `que`, `se`, and the grammar rule already holds
- * the ones that matter.
+ * the ones that matter. `notSpanish` holds the ones that are no evidence of
+ * Spanish: an English word spelled the same, or a proper noun.
  */
-export function readGlossaryNouns(rootDirectory: string): string[] {
+export function glossaryNounsIn(contents: string, notSpanish: string[]): string[] {
   const nouns = new Set<string>();
 
-  for (const term of readGlossaryTerms(rootDirectory)) {
+  for (const term of glossaryTermsIn(contents)) {
     for (const word of term.split(/[^\p{L}]+/u)) {
       const noun = word.toLowerCase();
 
-      if (noun.length > 3 && !glossaryNounExceptions.has(noun)) {
+      if (noun.length > 3 && !notSpanish.includes(noun)) {
         nouns.add(noun);
 
         // A Spanish plural in `-ón`/`-ín` drops the accent: `asignación` becomes
@@ -315,14 +306,14 @@ export function readGlossaryNouns(rootDirectory: string): string[] {
     }
   }
 
-  // Longest first, so `turnos` is matched whole rather than `turno` leaving a
+  // Longest first, so `personas` is matched whole rather than `persona` leaving a
   // bare `s` behind.
   return [...nouns].sort((left, right) => right.length - left.length);
 }
 
 /**
- * The tail catches the inflection the glossary does not list — `profesionales`
- * for `profesional`, `sedes` for `sede` — but it is a closed set of Spanish
+ * The tail catches the inflection the glossary does not list — `empleados`
+ * for `empleado`, `personas` for `persona` — but it is a closed set of Spanish
  * endings and not `\p{L}*`. An open tail reads the English `notable` and
  * `notation` as inflections of `nota`. The trailing boundary is what makes the
  * closed set bite: without it `nota` matches the first four letters of
@@ -600,7 +591,7 @@ function findTestTitles(contents: string, strings: SourceSpan[]): SourceSpan[] {
  *
  * The `new` is load-bearing, not decoration. A refusal builder named for what it
  * refuses, `updateError("Ingresá el nombre visible.")`, carries the copy a user
- * reads; in en-escena, matching any `…Error(` call reported 22 such correct
+ * reads; in one project, matching any `…Error(` call reported 22 such correct
  * Spanish findings. Requiring `new` separates the two.
  */
 const errorConstructorPattern = /(?<![\p{L}\d$_.])new\s+[\p{L}\d$_]*Error\s*\(/gu;
@@ -613,7 +604,7 @@ const errorConstructorPattern = /(?<![\p{L}\d$_.])new\s+[\p{L}\d$_]*Error\s*\(/g
  * would be wrong. The gap that leaves is that a Spanish `throw new Error("…")`
  * passes, even though it is engineering prose by the standard's own definition —
  * a user-facing refusal in this codebase is a structured result, never a thrown
- * `Error`. In en-escena eleven such messages outlived a sweep that reported zero.
+ * `Error`. In one project eleven such messages outlived a sweep that reported zero.
  *
  * `new Error` is the whole predicate because it is the one call whose argument
  * is engineering prose by construction. Any other literal may be user copy, and
@@ -747,7 +738,7 @@ export function findSpanishProseInMarkdown(input: {
 /**
  * Fenced blocks are code whatever language they carry, link targets are
  * addresses, and a backticked run is the name of something. The glossary row is
- * the one shape whose double-quoted value is data by definition: `ui: "Sede"` is
+ * the one shape whose double-quoted value is data by definition: `ui: "Persona"` is
  * the UI term this very file parses out of `GLOSSARY.md`, so it is blanked here
  * rather than rewritten into backticks that `readGlossaryTerms` would then have
  * to learn.
@@ -1043,13 +1034,16 @@ type Scanner = (input: {
 }) => CommentLanguageViolation[];
 
 /** Every file the guardrail reads, repo-relative, with the scanner it reads it by. */
-export function scannedFilesIn(rootDirectory: string): { filePath: string; scan: Scanner }[] {
+export function scannedFilesIn(
+  rootDirectory: string,
+  settings: CheckSettings,
+): { filePath: string; scan: Scanner }[] {
   const byScanner: [string[], Scanner][] = [
     [collectScannedFiles(rootDirectory), findSpanishProseInSource],
-    [collectScannedDocs(rootDirectory), findSpanishProseInMarkdown],
+    [collectScannedDocs(rootDirectory, exemptDocsIn(settings)), findSpanishProseInMarkdown],
     [collectScannedShell(rootDirectory), findSpanishProseInShell],
     [collectScannedYaml(rootDirectory), findSpanishProseInYaml],
-    [collectScannedSql(rootDirectory), findSpanishProseInSql],
+    [collectScannedSql(rootDirectory, settings), findSpanishProseInSql],
   ];
 
   return byScanner.flatMap(([files, scan]) =>
@@ -1060,9 +1054,13 @@ export function scannedFilesIn(rootDirectory: string): { filePath: string; scan:
 export async function checkCommentLanguage(
   rootDirectory = process.cwd(),
 ): Promise<CommentLanguageViolation[]> {
-  const glossaryNouns = readGlossaryNouns(rootDirectory);
+  const settings = readCheckSettings(rootDirectory);
+  const glossaryNouns = glossaryNounsIn(
+    readFileSync(path.join(rootDirectory, "GLOSSARY.md"), "utf8"),
+    Object.keys(settings.commentLanguage.notSpanish),
+  );
 
-  return scannedFilesIn(rootDirectory).flatMap(({ filePath, scan }) =>
+  return scannedFilesIn(rootDirectory, settings).flatMap(({ filePath, scan }) =>
     scan({
       contents: readFileSync(path.join(rootDirectory, filePath), "utf8"),
       filePath,
@@ -1073,10 +1071,10 @@ export async function checkCommentLanguage(
 
 /**
  * The documented directories plus the markdown sitting at the repo root, minus
- * the records `excludedDocDirectories` exempts. The exclusion is by path prefix rather than
+ * the records `exemptDocs` names. The exclusion is by path prefix rather than
  * by a list of files, so a new ADR is covered the day it is written.
  */
-function collectScannedDocs(rootDirectory: string): string[] {
+function collectScannedDocs(rootDirectory: string, exemptDocs: string[]): string[] {
   const rootDocs = readdirSync(rootDirectory, { withFileTypes: true })
     .filter((entry) => entry.isFile() && docFilePattern.test(entry.name))
     .map((entry) => path.join(rootDirectory, entry.name));
@@ -1089,13 +1087,7 @@ function collectScannedDocs(rootDirectory: string): string[] {
         keeps: (fileName) => docFilePattern.test(fileName),
       }),
     ),
-  ].filter((filePath) => {
-    const relativePath = path.relative(rootDirectory, filePath);
-
-    return !excludedDocDirectories.some(
-      (excluded) => relativePath === excluded || relativePath.startsWith(`${excluded}/`),
-    );
-  });
+  ].filter((filePath) => !isUnder(path.relative(rootDirectory, filePath), exemptDocs));
 }
 
 /**
@@ -1148,8 +1140,8 @@ function collectScannedYaml(rootDirectory: string): string[] {
   ];
 }
 
-function collectScannedSql(rootDirectory: string): string[] {
-  return scannedSqlDirectories.flatMap((directory) =>
+function collectScannedSql(rootDirectory: string, settings: CheckSettings): string[] {
+  return settings.migrations.flatMap(({ directory }) =>
     collectSourceFiles({
       directoryPath: path.join(rootDirectory, directory),
       keeps: (fileName) => sqlFilePattern.test(fileName),

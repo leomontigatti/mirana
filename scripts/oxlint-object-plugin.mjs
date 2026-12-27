@@ -21,11 +21,18 @@ function transactionCallback(node) {
   return FUNCTIONS.has(work?.type) ? work : undefined;
 }
 
+const contains = (outer, node) => outer.start <= node.start && node.end <= outer.end;
+
+// Whether `call` is a transaction whose callback holds `node`.
+function runsInside(call, node) {
+  const work = call.type === "CallExpression" ? transactionCallback(call) : undefined;
+  return work !== undefined && contains(work, node);
+}
+
 // Whether `node` sits inside a transaction's callback, at any depth.
 function inTransaction(node) {
   for (let at = node.parent; at; at = at.parent) {
-    const work = at.type === "CallExpression" ? transactionCallback(at) : undefined;
-    if (work && work.start <= node.start && node.end <= work.end) return true;
+    if (runsInside(at, node)) return true;
   }
   return false;
 }
@@ -67,25 +74,40 @@ const noAwaitInTransaction = {
 
 // What `as` may take before its callback: a name, a literal or a list of them,
 // never a call, so nothing runs before the caller is authorized.
+const PLAIN = new Set(["Identifier", "Literal"]);
 const isPlain = (node) =>
-  node?.type === "Identifier" ||
-  node?.type === "Literal" ||
-  (node?.type === "ArrayExpression" && node.elements.every(isPlain));
+  node?.type === "ArrayExpression" ? node.elements.every(isPlain) : PLAIN.has(node?.type);
+
+// `this.as`, by that name and no computed one.
+const isThisAs = (callee) =>
+  callee.type === "MemberExpression" &&
+  callee.object.type === "ThisExpression" &&
+  !callee.computed &&
+  callee.property.name === "as";
+
+const takesInlineWork = ([caller, requirement, work, ...rest]) =>
+  [caller, requirement].every(isPlain) && FUNCTIONS.has(work?.type) && rest.length === 0;
+
+const withoutAwait = (node) => (node?.type === "AwaitExpression" ? node.argument : node);
 
 // `this.as(caller, requirement, (acting) => …)`, or awaited: the work inline.
 function isAs(node) {
-  const call = node?.type === "AwaitExpression" ? node.argument : node;
-  if (
-    call?.type !== "CallExpression" ||
-    call.callee.type !== "MemberExpression" ||
-    call.callee.object.type !== "ThisExpression" ||
-    call.callee.computed ||
-    call.callee.property.name !== "as"
-  ) {
-    return false;
-  }
-  const [caller, requirement, work, ...rest] = call.arguments;
-  return isPlain(caller) && isPlain(requirement) && FUNCTIONS.has(work?.type) && rest.length === 0;
+  const call = withoutAwait(node);
+  return (
+    call?.type === "CallExpression" && isThisAs(call.callee) && takesInlineWork(call.arguments)
+  );
+}
+
+// A method whose whole body is `return this.as(…)`, and whose parameters run nothing: a
+// default or a destructured one runs before `as` authorizes.
+function isOneAs({ body, params }) {
+  const [only, ...rest] = body.body;
+  return (
+    rest.length === 0 &&
+    only?.type === "ReturnStatement" &&
+    isAs(only.argument) &&
+    params.every((param) => param.type === "Identifier")
+  );
 }
 
 // A member RPC reaches: not `#private`, `protected`, `private` nor `static`.
@@ -116,11 +138,6 @@ const authorizedMethods = {
     const names = new Set(context.options[0]?.unauthorized ?? []);
     // A computed key's runtime name is not its source text, so the list never exempts it.
     const isExempt = (member) => !member.computed && names.has(member.key.name);
-    const isOneAs = (body) =>
-      body?.type === "BlockStatement" &&
-      body.body.length === 1 &&
-      body.body[0].type === "ReturnStatement" &&
-      isAs(body.body[0].argument);
     // `constructor(public field)` declares a public field too.
     const checkParameterProperties = (params) => {
       for (const param of params) {
@@ -129,28 +146,24 @@ const authorizedMethods = {
         context.report({ node: param, messageId: "unauthorized" });
       }
     };
+    const checkMethod = (node) => {
+      if (isExempt(node) || isOneAs(node.value)) return;
+      context.report({ node: node.key, messageId: "unauthorized" });
+    };
+    const checkField = (node) => {
+      if (!isPublic(node) || isExempt(node)) return;
+      context.report({ node: node.key, messageId: "unauthorized" });
+    };
     return {
       "ClassBody > MethodDefinition"(node) {
         // An overload signature has no body: its implementation is checked.
         if (!isPublic(node) || !node.value.body) return;
-        if (node.kind === "constructor") {
-          checkParameterProperties(node.value.params);
-          return;
-        }
-        // A default or a destructured parameter runs before `as` authorizes.
-        const plainParameters = node.value.params.every((param) => param.type === "Identifier");
-        if (isExempt(node) || (plainParameters && isOneAs(node.value.body))) return;
-        context.report({ node: node.key, messageId: "unauthorized" });
+        if (node.kind === "constructor") checkParameterProperties(node.value.params);
+        else checkMethod(node);
       },
       // A public field RPC can reach holds no state of the object's and no work.
-      "ClassBody > PropertyDefinition"(node) {
-        if (!isPublic(node) || isExempt(node)) return;
-        context.report({ node: node.key, messageId: "unauthorized" });
-      },
-      "ClassBody > AccessorProperty"(node) {
-        if (!isPublic(node) || isExempt(node)) return;
-        context.report({ node: node.key, messageId: "unauthorized" });
-      },
+      "ClassBody > PropertyDefinition": checkField,
+      "ClassBody > AccessorProperty": checkField,
     };
   },
 };

@@ -64,47 +64,48 @@ function logTail(file: string): string {
   return readFileSync(file, "utf8").split("\n").slice(-30).join("\n");
 }
 
-async function main() {
-  const root = git(["rev-parse", "--show-toplevel"]);
-  // `--print` writes the worktree's port first when none is written yet.
-  const url = execFileSync(
+// This worktree's address; `--print` writes its port first when none is written yet.
+const worktreeUrl = (root: string) =>
+  execFileSync(
     process.execPath,
     ["--import", "tsx", path.join(root, "scripts/worktree-port.ts"), "--print"],
     { cwd: root, encoding: "utf8" },
   ).trim();
-  const port = Number(new URL(url).port);
 
-  const { stop, foreign } = planStop({
-    root,
-    listeners: listeningPids(port).map((pid) => ({ pid, cwd: workingDirectory(pid) })),
+const describeForeign = (port: number, { pid, cwd }: { pid: number; cwd: string | null }) =>
+  `port ${port} is held by pid ${pid} outside this worktree (${cwd ?? "unknown directory"})`;
+
+/** Waits for a server already listening: it may still be starting, or be stalled. */
+async function waitForRunning(url: string, pids: string): Promise<boolean> {
+  const outcome = await waitForServer({
+    answers: () => answers(url),
+    exited: () => false,
+    timeoutMs: WAIT_MS,
+    intervalMs: POLL_MS,
   });
-  if (foreign.length > 0) {
-    for (const listener of foreign) {
-      console.error(
-        `port ${port} is held by pid ${listener.pid} outside this worktree (${listener.cwd ?? "unknown directory"})`,
-      );
-    }
-    process.exitCode = 1;
-    return;
+  if (outcome === "up") {
+    console.log(`already running: ${url} (pid ${pids})`);
+    return true;
   }
-  if (stop.length > 0) {
-    // Listening is not answering: a server still starting, or a stalled one.
-    const running = await waitForServer({
-      answers: () => answers(url),
-      exited: () => false,
-      timeoutMs: WAIT_MS,
-      intervalMs: POLL_MS,
-    });
-    if (running === "up") console.log(`already running: ${url} (pid ${stop.join(", ")})`);
-    else {
-      console.error(
-        `pid ${stop.join(", ")} listens on ${port} but ${url} did not answer within ${WAIT_MS / 1000} s; pnpm dev:stop stops it`,
-      );
-      process.exitCode = 1;
-    }
-    return;
-  }
+  console.error(
+    `pid ${pids} listens on ${new URL(url).port} but ${url} did not answer within ${WAIT_MS / 1000} s; pnpm dev:stop stops it`,
+  );
+  return false;
+}
 
+/** Ends a server's whole process group, by force when a stalled startup also stalls its shutdown. */
+async function endGroup(group: number): Promise<void> {
+  signalGroup(group, "SIGTERM");
+  const stopped = await waitForServer({
+    answers: async () => !signalGroup(group, 0),
+    exited: () => false,
+    timeoutMs: KILL_GRACE_MS,
+    intervalMs: 100,
+  });
+  if (stopped === "timeout") signalGroup(group, "SIGKILL");
+}
+
+async function startServer(root: string, url: string): Promise<boolean> {
   const log = path.join(root, LOG);
   mkdirSync(path.dirname(log), { recursive: true });
   const output = openSync(log, "w");
@@ -127,31 +128,36 @@ async function main() {
   });
   if (outcome === "up") {
     console.log(`dev server: ${url} (pid ${child.pid}, log ${LOG}; pnpm dev:stop stops it)`);
-    return;
+    return true;
   }
-  if (outcome === "timeout" && child.pid !== undefined) {
-    // A server that never bound the port is out of `pnpm dev:stop`'s reach,
-    // which finds it by port: end the whole group it started here, by force
-    // when a stalled startup also stalls its shutdown.
-    const group = -child.pid;
-    signalGroup(group, "SIGTERM");
-    const stopped = await waitForServer({
-      answers: async () => !signalGroup(group, 0),
-      exited: () => false,
-      timeoutMs: KILL_GRACE_MS,
-      intervalMs: 100,
-    });
-    if (stopped === "timeout") signalGroup(group, "SIGKILL");
+  if (outcome === "exited") console.error(`the dev server exited before answering; ${LOG}:`);
+  else {
+    // A server that never bound the port is out of `pnpm dev:stop`'s reach, which finds it by port.
+    if (child.pid !== undefined) await endGroup(-child.pid);
+    console.error(
+      `${url} did not answer within ${WAIT_MS / 1000} s, so the server was stopped; ${LOG}:`,
+    );
   }
-  console.error(
-    outcome === "exited"
-      ? `the dev server exited before answering; ${LOG}:`
-      : `${url} did not answer within ${WAIT_MS / 1000} s, so the server was stopped; ${LOG}:`,
-  );
   console.error(logTail(log));
-  process.exitCode = 1;
+  return false;
+}
+
+/** Whether this worktree's server answers, started here when none was running. */
+async function ensureServer(): Promise<boolean> {
+  const root = git(["rev-parse", "--show-toplevel"]);
+  const url = worktreeUrl(root);
+  const port = Number(new URL(url).port);
+  const { stop, foreign } = planStop({
+    root,
+    listeners: listeningPids(port).map((pid) => ({ pid, cwd: workingDirectory(pid) })),
+  });
+  if (foreign.length > 0) {
+    foreign.forEach((listener) => console.error(describeForeign(port, listener)));
+    return false;
+  }
+  return stop.length > 0 ? waitForRunning(url, stop.join(", ")) : startServer(root, url);
 }
 
 if (fileURLToPath(import.meta.url) === path.resolve(process.argv[1] ?? "")) {
-  await main();
+  if (!(await ensureServer())) process.exitCode = 1;
 }

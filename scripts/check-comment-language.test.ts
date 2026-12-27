@@ -7,7 +7,7 @@ import { describe, expect, test } from "vite-plus/test";
 
 import {
   checkCommentLanguage,
-  excludedDocDirectories,
+  exemptDocsIn,
   excludedSourceFiles,
   excludedYamlFiles,
   findSpanishProseInMarkdown,
@@ -17,17 +17,30 @@ import {
   findSpanishProseInYaml,
   gitHookDirectories,
   hashCommentRootFiles,
-  readGlossaryNouns,
+  glossaryNounsIn,
   scannedDirectories,
   scannedFilesIn,
   scannedDocDirectories,
   scannedShellDirectories,
-  scannedSqlDirectories,
   scannedYamlDirectories,
 } from "./check-comment-language.ts";
+import { isUnder, readCheckSettings } from "./check-settings.ts";
 
 const filePath = "src/routes/_app/example.tsx";
-const glossaryNouns = readGlossaryNouns(process.cwd());
+// A glossary of the tests' own, so that no project's words decide whether they pass.
+const glossary = [
+  "Persona",
+  "Nueva persona",
+  "Empleado",
+  "Administrador",
+  "Organización",
+  "Contraseña",
+  "Nota",
+  "Personal",
+]
+  .map((term) => `**\`term\`** — ui: "${term}"\n`)
+  .join("");
+const glossaryNouns = glossaryNounsIn(glossary, ["personal"]);
 
 function violationsIn(contents: string) {
   return findSpanishProseInSource({ contents, filePath, glossaryNouns });
@@ -39,7 +52,7 @@ function kindsIn(contents: string): string[] {
 
 describe("comment-language guardrail", () => {
   test("fires on a Spanish line comment and on a Spanish block comment", () => {
-    expect(kindsIn(`// La alerta no se suprime para el profesional.`)).toEqual(["comment"]);
+    expect(kindsIn(`// La alerta no se suprime para el empleado.`)).toEqual(["comment"]);
     expect(kindsIn(`/* Esto queda sin nivel porque la fila es vieja. */`)).toEqual(["comment"]);
     expect(kindsIn(`const value = 1; // Se calcula una vez por turno.`)).toEqual(["comment"]);
   });
@@ -57,7 +70,7 @@ describe("comment-language guardrail", () => {
 
   test("stays quiet on English prose", () => {
     expect(
-      kindsIn(`// The alert is not suppressed for the practitioner.\n// TODO: revisit`),
+      kindsIn(`// The alert is not suppressed for the staff member.\n// TODO: revisit`),
     ).toEqual([]);
   });
 
@@ -73,7 +86,7 @@ describe("comment-language guardrail", () => {
   // noun and two conjugated verbs carries no function word at all, so no list of
   // them can ever reach it.
   test("catches Spanish carried only by accented verbs", () => {
-    expect(kindsIn(`// Meta respondió y no aprobó.`)).toEqual(["comment"]);
+    expect(kindsIn(`// Clerk respondió y no aprobó.`)).toEqual(["comment"]);
   });
 
   // The other half of that disjointness: `Nota de crédito` has no `GLOSSARY.md`
@@ -110,10 +123,10 @@ describe("comment-language guardrail", () => {
   // to pair up and blank everything between them, so this comment was silently
   // clean — and it hid real Spanish in five files.
   test("does not let an apostrophe blank the prose between two of them", () => {
-    expect(kindsIn(`// It's fine; the consultorio isn't.`)).toEqual(["comment"]);
-    expect(violationsIn(`/* The user's sede, the patient's cobertura. */`)[0]!.markers).toEqual([
-      "sede",
-      "cobertura",
+    expect(kindsIn(`// It's fine; the empleado isn't.`)).toEqual(["comment"]);
+    expect(violationsIn(`/* The user's persona, the admin's empleado. */`)[0]!.markers).toEqual([
+      "persona",
+      "empleado",
     ]);
   });
 
@@ -124,13 +137,13 @@ describe("comment-language guardrail", () => {
   });
 
   // The inflection the glossary does not list is the same violation as the
-  // headword it comes from: `profesional` has a row in GLOSSARY.md,
-  // `profesionales` does not, and nobody writing the second means anything different.
+  // headword it comes from: `empleado` has a row in GLOSSARY.md,
+  // `empleados` does not, and nobody writing the second means anything different.
   test("catches a glossary noun in an inflection the glossary never lists", () => {
-    expect(kindsIn(`// Shows the empty state when there are no profesionales.`)).toEqual([
-      "comment",
+    expect(kindsIn(`// Shows the empty state when there are no empleados.`)).toEqual(["comment"]);
+    expect(kindsIn(`test("creates administradores and empleados", () => {});`)).toEqual([
+      "test name",
     ]);
-    expect(kindsIn(`test("creates sedes and consultorios", () => {});`)).toEqual(["test name"]);
   });
 
   // That tail is a closed set of Spanish endings and not `\p{L}*`, because an
@@ -143,7 +156,9 @@ describe("comment-language guardrail", () => {
   // reached it before: no accent for morphology to find, and not the spelling
   // the glossary lists.
   test("catches a glossary noun spelled without its accent", () => {
-    expect(kindsIn(`// Recalculates the linked prestaciones on correction.`)).toEqual(["comment"]);
+    expect(kindsIn(`// Recalculates the linked organizaciones on correction.`)).toEqual([
+      "comment",
+    ]);
     expect(kindsIn(`test("loads Organizacion detail data", () => {});`)).toEqual(["test name"]);
   });
 
@@ -160,7 +175,7 @@ describe("comment-language guardrail", () => {
   test("catches the Spanish domain nouns the glossary names", () => {
     expect(
       kindsIn(
-        `// The sede does not close the field: it only rejects a correction\n// that would move the consultorio of the evolución.`,
+        `// The persona does not close the field: it only rejects a correction\n// that would move the empleado of the organización.`,
       ),
     ).toEqual(["comment"]);
   });
@@ -168,16 +183,16 @@ describe("comment-language guardrail", () => {
   // Naming the Spanish term is still allowed. It just has to be marked as the
   // data it is, which is what the identifier rule has always asked for.
   test("allows a glossary term marked as the data it is", () => {
-    expect(kindsIn(`// Shared across the \`Tipo de turno\` routes.`)).toEqual([]);
-    expect(kindsIn(`// The button reads "Confirmar el turno que falta" once it is due.`)).toEqual(
-      [],
-    );
+    expect(kindsIn(`// Shared across the \`Nueva persona\` routes.`)).toEqual([]);
+    expect(
+      kindsIn(`// The button reads "Asignar la contraseña que falta" once it is due.`),
+    ).toEqual([]);
   });
 
-  // Glossary words that are ordinary English: "Obra social" is what puts
-  // `social` in the list, and `// the social contract` is not Spanish.
+  // Glossary words that are ordinary English: "Personal" is what puts
+  // `personal` in the list, and `// a personal note` is not Spanish.
   test("does not read an English homograph of a glossary word as Spanish", () => {
-    expect(kindsIn(`// The social contract holds; WhatsApp is a channel.`)).toEqual([]);
+    expect(kindsIn(`// A personal note holds; Clerk is a provider.`)).toEqual([]);
   });
 
   // Without the glossary the vocabulary rule has nothing to match on, which is
@@ -185,24 +200,24 @@ describe("comment-language guardrail", () => {
   test("the glossary is what makes a domain noun a violation", () => {
     expect(
       findSpanishProseInSource({
-        contents: `// The consultorio is fixed at registration.`,
+        contents: `// The empleado is fixed at registration.`,
         filePath,
         glossaryNouns: [],
       }),
     ).toEqual([]);
-    expect(kindsIn(`// The consultorio is fixed at registration.`)).toEqual(["comment"]);
+    expect(kindsIn(`// The empleado is fixed at registration.`)).toEqual(["comment"]);
   });
 
   test("treats quoted copy, backticks, routes and URLs as the data they are", () => {
     expect(kindsIn(`// Mirrors \`estado=todos&incompletos=si\`.`)).toEqual([]);
-    expect(kindsIn(`// Redirects to /obras-sociales/nueva/cobertura.`)).toEqual([]);
+    expect(kindsIn(`// Redirects to /personal/nueva/persona.`)).toEqual([]);
   });
 
   // A line match read the `//` of a URL as the start of a comment, and split a
   // backticked term across a comment run into halves that stopped looking like
   // data. Both were live false positives before the scanner replaced it.
   test("does not read a comment out of a string literal", () => {
-    expect(kindsIn(`const requestUrl = \`http://localhost/pacientes?estado=todos\`;`)).toEqual([]);
+    expect(kindsIn(`const requestUrl = \`http://localhost/personal?estado=todos\`;`)).toEqual([]);
   });
 
   test("reads a run of line comments as one passage, so data can wrap", () => {
@@ -213,7 +228,7 @@ describe("comment-language guardrail", () => {
 
   test("fires on a Spanish test name, in every form the suite uses", () => {
     expect(kindsIn(`test("no emite cuando falta el número", () => {});`)).toEqual(["test name"]);
-    expect(kindsIn(`describe("rutas de turnos, para el profesional", () => {});`)).toEqual([
+    expect(kindsIn(`describe("rutas de personal, para el empleado", () => {});`)).toEqual([
       "test name",
     ]);
     expect(
@@ -224,8 +239,8 @@ describe("comment-language guardrail", () => {
   });
 
   test("leaves an English test name alone", () => {
-    expect(kindsIn(`test("refuses to move an appointment into a closure", () => {});`)).toEqual([]);
-    expect(kindsIn(`test("collects \`Tipo de turno\` breadcrumbs", () => {});`)).toEqual([]);
+    expect(kindsIn(`test("refuses to archive the last admin", () => {});`)).toEqual([]);
+    expect(kindsIn(`test("collects \`Nueva persona\` breadcrumbs", () => {});`)).toEqual([]);
   });
 
   // Fixtures are why the callee is resolved instead of pattern-matched: this
@@ -251,11 +266,14 @@ describe("comment-language guardrail", () => {
     },
   );
 
-  // A clean run says nothing about a file the walk never reached: in en-escena the
+  // A clean run says nothing about a file the walk never reached: on one project the
   // gate twice passed because a new directory was not a scan root. Every tracked
   // file of a kind some scanner reads is read, or is a record exempt on purpose.
   test("every tracked file of a scannable kind is read, unless exempt", () => {
-    const scanned = new Set(scannedFilesIn(process.cwd()).map(({ filePath }) => filePath));
+    const settings = readCheckSettings();
+    const scanned = new Set(
+      scannedFilesIn(process.cwd(), settings).map(({ filePath }) => filePath),
+    );
     const tracked = execFileSync(
       "git",
       ["ls-files", "*.ts", "*.tsx", "*.mts", "*.mjs", "*.md", "*.sh", "*.yml", "*.yaml", "*.sql"],
@@ -266,9 +284,7 @@ describe("comment-language guardrail", () => {
     const exempt = (filePath: string) =>
       excludedYamlFiles.includes(filePath) ||
       excludedSourceFiles.includes(filePath) ||
-      excludedDocDirectories.some(
-        (excluded) => filePath === excluded || filePath.startsWith(`${excluded}/`),
-      );
+      isUnder(filePath, exemptDocsIn(settings));
 
     expect(tracked.filter((filePath) => !scanned.has(filePath) && !exempt(filePath))).toEqual([]);
   });
@@ -316,9 +332,9 @@ describe("comment-language guardrail, thrown error messages", () => {
   });
 
   test("catches Spanish thrown from an error subclass", () => {
-    expect(
-      violationsIn(`throw new WhatsAppTimeoutError("El servicio no respondió.");`),
-    ).toMatchObject([{ kind: "error message" }]);
+    expect(violationsIn(`throw new ClerkTimeoutError("El servicio no respondió.");`)).toMatchObject(
+      [{ kind: "error message" }],
+    );
   });
 
   // The distinction the whole rule rests on. A refusal builder such as
@@ -332,7 +348,7 @@ describe("comment-language guardrail, thrown error messages", () => {
   // A thrown `Response`'s body is user copy.
   test("leaves a thrown `Response` in Spanish alone", () => {
     expect(
-      violationsIn(`throw new Response("No encontramos ese Paciente.", {
+      violationsIn(`throw new Response("No encontramos esa Persona.", {
          status: 404,
        });`),
     ).toEqual([]);
@@ -380,13 +396,13 @@ describe("comment-language guardrail, markdown", () => {
   // The backtick, because the coding standards name it and it renders as the
   // name it is.
   test("a backticked term is the name of something, not prose", () => {
-    expect(docKindsIn(`Rules for locks and \`Tipo de turno\`.\n`)).toEqual([]);
+    expect(docKindsIn(`Rules for locks and \`Nueva persona\`.\n`)).toEqual([]);
   });
 
   // The deliberate difference from a source file: in markdown a double quote is
   // ordinary punctuation around ordinary prose, so it grants nothing.
   test("a double quote grants nothing in markdown", () => {
-    expect(docKindsIn(`The badge reads "Datos incompletos" once due.\n`)).toEqual(["prose"]);
+    expect(docKindsIn(`The badge reads "Datos de la persona" once due.\n`)).toEqual(["prose"]);
   });
 
   // The docs hard-wrap at 80 columns, so a backticked term wraps. The source
@@ -405,13 +421,13 @@ describe("comment-language guardrail, markdown", () => {
   });
 
   test("a link target is an address", () => {
-    expect(docKindsIn(`See [the rules](./obras-sociales/coberturas.md).\n`)).toEqual([]);
+    expect(docKindsIn(`See [the rules](./personal/roles.md).\n`)).toEqual([]);
   });
 
   // The one shape whose double-quoted value is data by definition: it is the
   // term this very script parses out of `GLOSSARY.md`.
   test("the glossary row's own `ui:` value is data", () => {
-    expect(docKindsIn(`**\`appointmentType\`** — ui: "Tipo de turno"\n`)).toEqual([]);
+    expect(docKindsIn(`**\`member\`** — ui: "Nueva persona"\n`)).toEqual([]);
   });
 
   // What `de` is in the list for: a term-by-term sweep translates a word out of
@@ -580,25 +596,22 @@ describe("comment-language guardrail, files without a scannable extension", () =
       ...scannedDocDirectories,
       ...scannedShellDirectories,
       ...scannedYamlDirectories,
-      ...scannedSqlDirectories,
       ...gitHookDirectories,
     ];
 
     for (const directory of roots) mkdirSync(path.join(root, directory), { recursive: true });
     write("GLOSSARY.md", "");
+    const migrations = [{ directory: "src/data/migrations", generate: "pnpm generate" }];
+    write("scripts/checks.json", JSON.stringify({ migrations }));
     write(`${gitHookDirectories[0]}/pre-commit`, "# Corre la suite antes del commit.\n");
     for (const fileName of hashCommentRootFiles) write(fileName, "# Se copia la app.\n");
-    write("src/organization/migrations/0001_example.sql", "-- Una fila por cada tenant.\n");
+    write("src/data/migrations/0001_example.sql", "-- Una fila por cada tenant.\n");
 
     try {
       const reported = (await checkCommentLanguage(root)).map((violation) => violation.filePath);
 
       expect(reported.sort()).toEqual(
-        [
-          ".env.example",
-          ".vite-hooks/pre-commit",
-          "src/organization/migrations/0001_example.sql",
-        ].sort(),
+        [".env.example", ".vite-hooks/pre-commit", "src/data/migrations/0001_example.sql"].sort(),
       );
     } finally {
       rmSync(root, { force: true, recursive: true });

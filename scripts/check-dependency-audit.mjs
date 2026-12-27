@@ -63,6 +63,9 @@ function audit(cwd, label) {
   }
 }
 
+/** @param {...string} args */
+const git = (...args) => spawnSync("git", args, { encoding: "utf8", maxBuffer: 32 * 1024 * 1024 });
+
 /**
  * The base ref's three files, written to a temp directory `pnpm audit` can run
  * in. `undefined` when the ref cannot be resolved, so there is nothing to compare
@@ -71,32 +74,15 @@ function audit(cwd, label) {
  * @returns {string | null | undefined}
  */
 function checkoutBaseFiles() {
-  if (spawnSync("git", ["rev-parse", "--verify", "--quiet", `${baseRef}^{commit}`]).status !== 0) {
-    return undefined;
-  }
+  if (git("rev-parse", "--verify", "--quiet", `${baseRef}^{commit}`).status !== 0) return undefined;
 
-  /** @type {[string, string][]} */
-  const files = [];
+  const files = auditedFiles.map((file) => ({ file, shown: git("show", `${baseRef}:${file}`) }));
 
-  for (const file of auditedFiles) {
-    const result = spawnSync("git", ["show", `${baseRef}:${file}`], {
-      encoding: "utf8",
-      maxBuffer: 32 * 1024 * 1024,
-    });
-
-    // The base has no package yet, as before the first one landed: nothing to inherit.
-    if (result.status !== 0) {
-      return null;
-    }
-
-    files.push([file, result.stdout]);
-  }
+  // The base has no package yet, as before the first one landed: nothing to inherit.
+  if (files.some(({ shown }) => shown.status !== 0)) return null;
 
   const directory = mkdtempSync(join(tmpdir(), "dependency-audit-"));
-
-  for (const [file, contents] of files) {
-    writeFileSync(join(directory, file), contents);
-  }
+  files.forEach(({ file, shown }) => writeFileSync(join(directory, file), shown.stdout));
 
   return directory;
 }
