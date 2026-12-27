@@ -12,10 +12,10 @@ import { z } from "zod";
 // `when` of the newest one applied and run only the entries later than it
 // (docs/agents/coding-standards.md#mirana-rules). So an edit to one, or a journal
 // that does anything but append, leaves deployed objects on a schema the code no
-// longer describes. This check compares what is staged with `origin/main`: every
-// `.sql` there is unchanged here, the journal's entries there are the first of its
-// entries here, and each entry after them names the next migration, later than the
-// one before, as drizzle reads them.
+// longer describes. This check compares what is staged with the commit where the branch
+// left `origin/main`: every `.sql` there is unchanged here, the journal's entries there
+// are the first of its entries here, and each entry after them names the next migration,
+// later than the one before, as drizzle reads them.
 
 export const migrationsDirectory = "src/organization/migrations";
 const journalPath = "meta/_journal.json";
@@ -89,17 +89,17 @@ export function migrationProblems(base: Migrations, current: Migrations): string
 
 const git = (args: string[]) => execFileSync("git", args, { encoding: "utf8" });
 
-function mainMigrations(): Migrations {
-  const files = git(["ls-tree", "-r", "--name-only", "origin/main", "--", migrationsDirectory])
+function migrationsAt(commit: string): Migrations {
+  const files = git(["ls-tree", "-r", "--name-only", commit, "--", migrationsDirectory])
     .split("\n")
     .filter((file) => file.endsWith(".sql"));
   const journal = `${migrationsDirectory}/${journalPath}`;
-  const journalOnMain = spawnSync("git", ["cat-file", "-e", `origin/main:${journal}`]).status === 0;
+  const hasJournal = spawnSync("git", ["cat-file", "-e", `${commit}:${journal}`]).status === 0;
   return {
     sql: Object.fromEntries(
-      files.map((file) => [path.basename(file), git(["show", `origin/main:${file}`])]),
+      files.map((file) => [path.basename(file), git(["show", `${commit}:${file}`])]),
     ),
-    journal: journalOnMain ? git(["show", `origin/main:${journal}`]) : undefined,
+    journal: hasJournal ? git(["show", `${commit}:${journal}`]) : undefined,
   };
 }
 
@@ -128,7 +128,8 @@ function main(): void {
     process.exitCode = 1;
     return;
   }
-  const base = mainMigrations();
+  // Main as this branch left it: a migration merged there since is not one deleted here.
+  const base = migrationsAt(git(["merge-base", "origin/main", "HEAD"]).trim());
   const problems = migrationProblems(base, stagedMigrations(base));
   if (problems.length === 0) return;
   console.error(

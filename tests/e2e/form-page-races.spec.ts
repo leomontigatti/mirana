@@ -77,9 +77,14 @@ function addressesFrom(page: Page) {
   return shown;
 }
 
-/** Waits until every held call has ended, and a little after, for a late move. */
+/**
+ * Waits until every held call has ended, and a little after, for a late move. Then the
+ * holding stops: the specs running beside this one change data, and each live update
+ * reads it again, so with every read held the network might never go quiet.
+ */
 async function settle(page: Page) {
   await page.waitForTimeout(held * 2);
+  await page.unrouteAll({ behavior: "wait" });
   await page.waitForLoadState("networkidle");
 }
 

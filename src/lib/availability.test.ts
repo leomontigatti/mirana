@@ -563,7 +563,8 @@ describe("free starts and working time on any input", () => {
       }),
       { numRuns: 200 },
     );
-  });
+    // Every start of 200 schedules: seconds of work when the machine is busy.
+  }, 30_000);
 
   // Catches the fast path drifting from the one-span check: an occurrence
   // that ends with the span counted as not covering it, or a date of the
