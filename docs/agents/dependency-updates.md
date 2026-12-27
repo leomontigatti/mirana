@@ -196,6 +196,8 @@ major. They run in production, or are the stack this project chose, so a green t
 - **The rest of the stack**: `vite-plus`, `vite` and `vitest` (the toolchain); `@tanstack/react-query`,
   `@tanstack/react-form`, `@tanstack/react-table` (client data); `zod`; `date-fns`, `@date-fns/tz`;
   `@base-ui/react`, `shadcn`, `@shadcn/react`, `tailwindcss`, `@tailwindcss/vite` (the UI).
+- **The assistant**: `@tanstack/ai` and every `@tanstack/ai-*` package
+  ([ADR-0006](../adr/0006-patient-assistant-on-whatsapp.md)).
 
 A package added to `package.json` that an ADR names as a stack choice joins the list in the same PR.
 
