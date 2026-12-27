@@ -42,12 +42,16 @@ at its old version as an exception in `stack.json`, with what breaks and the iss
   5. `major-<package>`: one agent per npm major whose issue links no open PR yet, one at a time in
      the pool `mirana-validate`, each in its own worktree, runs step 12 for that package: it opens
      the PR, or, when the tree cannot pass, comments on the issue and opens none. Then
-     `major-<package>-babysit`, in the same thread, brings the PR to ready and leaves it for Leo,
-     or reports what blocks it. A failed agent or babysit does not stop the run: the next major
-     goes on.
+     `major-<package>-babysit`, in the same thread, babysits the PR and merges it when the shared
+     merge grant allows, or leaves it ready for Leo and says which line of the grant it fails, or
+     reports what blocks it. `major-<package>-merged` then checks on GitHub a merge the babysit
+     reports, or a babysit that failed, before the next major branches from `main`. One major's
+     failure, a reported merge GitHub does not show included, does not stop the run: the next
+     major goes on.
   6. The run's result lists the week's PR, what was held back, the audit's findings, stack's PR,
-     and `majorsForLeo`, each major's PR, or why it has none, with what its breaking changes
-     touched and whether it is ready.
+     `majorsMerged`, each major GitHub shows as merged, with what its breaking changes touched, and
+     `majorsForLeo`, each other major's PR, or why it has none, with what its breaking changes
+     touched and why it was not merged.
 - **Following a run:** Open workflows in T3's command palette, or `t3 workflow list` and
   `t3 workflow show <run>`. A run paused on a failed step goes on with `t3 workflow resume <run>`,
   which runs that step again; `t3 workflow cancel <run>` stops it. A run the week's PR stops
@@ -158,11 +162,12 @@ Each agent of the workflow runs its steps in its own worktree. None calls the `i
       issue's closing line (`Closes #N`), which links the PR on the issue.
     - When the run cannot make the tree pass, it opens no PR: it comments on the issue with what
       breaks and where, and leaves the issue open.
+    - Babysit it, and merge it when the shared merge grant allows; otherwise leave it ready for
+      Leo, and say which line of the grant it fails. In the workflow, the
+      `major-<package>-babysit` step does this, in that package's thread.
 
-    Each PR is babysat by the `babysit-pr` skill until it is ready (in the workflow, the
-    `major-<package>-babysit` step, in that package's thread), and waits for
-    Leo (§ What stays by hand). The run's result has a line per PR: what its breaking changes
-    touched.
+    The next package's major branches once this one has merged or waits for Leo. The run's result
+    has a line per PR: what its breaking changes touched, and that it merged or why it waits.
 
 ## stack's PR
 
@@ -178,13 +183,29 @@ For a release of stack step 3 or 8 left waiting, once step 11's PR has merged or
    the tree cannot pass, open no PR: leave an issue with what breaks and where.
 5. Babysit it to ready, and leave the merge to Leo: it can change what decides a merge.
 
+## Kept for the owner
+
+The shared merge grant lets an agent merge a major's PR, but never one that moves these by a
+major. They run in production, or are the stack this project chose, so a green tree says too little.
+
+- **Every shared version** (§ Shared versions), which moves only by a release of stack.
+- **The runtime stack**: `@tanstack/react-start`, `@tanstack/react-router`,
+  `@tanstack/react-router-ssr-query`, `@tanstack/router-cli`; `react`, `react-dom`,
+  `@types/react`, `@types/react-dom`; `cf` and every `@cloudflare/*` package; `drizzle-orm`,
+  `drizzle-kit`; `better-auth`.
+- **The rest of the stack**: `vite-plus`, `vite` and `vitest` (the toolchain); `@tanstack/react-query`,
+  `@tanstack/react-form`, `@tanstack/react-table` (client data); `zod`; `date-fns`, `@date-fns/tz`;
+  `@base-ui/react`, `shadcn`, `@shadcn/react`, `tailwindcss`, `@tailwindcss/vite` (the UI).
+- **The assistant**: `@tanstack/ai` and every `@tanstack/ai-*` package
+  ([ADR-0006](../adr/0006-patient-assistant-on-whatsapp.md)).
+
+A package added to `package.json` that an ADR names as a stack choice joins the list in the same PR.
+
 ## What stays by hand
 
-- **The merge of a major**, every one; on `0.x`, a higher minor is a major. The run opens
-  its issue (step 10) and its PR (step 12), brings the PR to ready, and Leo merges it, because a
-  green tree does not show that a major is safe: its release notes are read against this repo
-  ([ADR-0001](../adr/0001-stack.md)), and the PR's `## Release notes` is that reading. A
-  transitive dependency's major comes with its parent's.
+- **The merge of a major the shared merge grant does not allow**; on `0.x`, a higher minor is a
+  major. The run opens its issue (step 10) and its PR (step 12), brings the PR to ready, and Leo
+  merges it. A transitive dependency's major comes with its parent's.
 - **A release of stack** that changes more than `versions.json`, or moves a shared version by a
   major: the run opens its PR (§ stack's PR), and Leo merges it.
 - **A package in `update.ignoreDeps`**: its comment says what has to happen before it
