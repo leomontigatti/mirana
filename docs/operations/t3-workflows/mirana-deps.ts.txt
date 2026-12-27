@@ -180,8 +180,10 @@ workflow(
       }
     }
 
-    // 5. Step 12: one PR per major, one at a time (`pnpm test:workers` shares one limit).
+    // 5. Step 12: one PR per major, one at a time (`pnpm test:workers` shares one limit,
+    // and a merged major should be on main before the next one branches).
     const majors = update.value.majors.filter((m) => !m.hasOpenPr);
+    const mergedMajors: Array<typeof MajorPr.Type> = [];
     const forLeo: Array<typeof MajorPr.Type> = [];
     for (const major of majors) {
       const name = `major-${major.package.replace(/[^A-Za-z0-9]+/g, "-")}`;
@@ -212,22 +214,43 @@ workflow(
         continue;
       }
 
-      // The doc's step 12 babysits each major's PR to ready, and leaves the merge to Leo.
+      // The doc's step 12 merges a major's PR when the shared merge grant allows; else it waits for Leo.
       const babysat = yield* agent.try(`${name}-babysit`, {
         thread: result.thread,
         timeout: "4 hours",
         quiet: "45 minutes",
-        returns: Ready,
+        returns: Babysat,
         brief:
           `See ${result.value.prUrl} through CI and review by the babysit-pr skill until it ` +
-          `is ready to merge, and leave it there: a major's merge is Leo's, always. While you ` +
-          `wait on checks or review, end your turn without submitting a result. Submit { note }: ` +
-          `that it is ready, or what blocks it. ${UNATTENDED}`,
+          `is ready to merge. Then merge it when the shared merge grant AGENTS.md names allows ` +
+          `it for ${major.package}: read its lines on a major's own PR and its conditions, and ` +
+          `${DOC} § Kept for the owner, and check each one. Otherwise do not merge: leave it ` +
+          `ready for Leo. While you wait on checks or review, end your turn without submitting ` +
+          `a result. Submit { merged, note }: merged is true only once the PR shows as merged; ` +
+          `otherwise note says which line of the grant it fails, or what blocks it. ${UNATTENDED}`,
       });
-      forLeo.push({
+      const entry = {
         ...result.value,
         note: `${result.value.note} · ${babysat.outcome === "done" ? babysat.value.note : `babysit failed: ${babysat.reason}`}`,
-      });
+      };
+      const reported = babysat.outcome === "done" && babysat.value.merged;
+      if (babysat.outcome === "done" && !reported) {
+        forLeo.push(entry);
+        continue;
+      }
+      // GitHub decides: a reported merge must show there, and a failed babysit may have merged.
+      const shown = yield* pullRequests.wait(
+        `${name}-merged`,
+        { project: PROJECT, url: result.value.prUrl },
+        { until: "merged", timeout: reported ? "15 minutes" : "2 minutes" },
+      );
+      if (Option.isSome(shown) && shown.value.state === "merged") {
+        mergedMajors.push(entry);
+      } else if (reported) {
+        forLeo.push({ ...entry, note: `${entry.note} · reported merged, but GitHub does not show it` });
+      } else {
+        forLeo.push(entry);
+      }
     }
 
     return {
@@ -236,6 +259,7 @@ workflow(
       heldBack: update.value.heldBack,
       auditFindings: update.value.auditFindings,
       stackForLeo,
+      majorsMerged: mergedMajors,
       majorsForLeo: forLeo,
     };
   }),
