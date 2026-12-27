@@ -81,6 +81,9 @@ const args = process.argv.slice(2);
 const to = args.indexOf("--to");
 const release = to === -1 ? undefined : args.splice(to, 2)[1];
 if (to !== -1 && !release) throw new Error("--to needs a release, such as v1.2.0.");
+if (release && args.includes("--check")) {
+  throw new Error("--check compares with the commit the workflows pin: it takes no --to.");
+}
 const local = process.env.STACK_DIR;
 const directory = local || mkdtempSync(path.join(tmpdir(), "stack-"));
 try {

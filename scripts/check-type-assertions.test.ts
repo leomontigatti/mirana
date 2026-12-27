@@ -29,6 +29,7 @@ const matching: RatchetInput = {
     exempting(["src/dev/accepted.ts"]),
     exempting(["src/a.ts", "src/b.ts"]),
   ],
+  exemptDirectories: [],
   disableComments: [],
 };
 
@@ -129,6 +130,18 @@ describe("the type assertion ratchet", () => {
     expect(found).toHaveLength(2);
     expect(found[0]).toContain("src/c.ts");
     expect(found[1]).toContain("tests/**");
+  });
+
+  test("lets an override cover a directory the project copies, and no part or parent of it", () => {
+    const over = (files: string) =>
+      problems({
+        overrides: [...matching.overrides, exempting([files])],
+        exemptDirectories: ["src/components/ui"],
+      });
+
+    expect(over("src/components/ui/**")).toEqual([]);
+    expect(over("src/components/ui/button.tsx")).toHaveLength(1);
+    expect(over("src/components/**")).toHaveLength(1);
   });
 
   test("fails an allowlisted file the override does not exempt", () => {

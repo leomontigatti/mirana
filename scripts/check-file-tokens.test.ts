@@ -5,7 +5,6 @@ import {
   findOversizedFiles,
   maxDocBytes,
   maxEstimatedTokens,
-  oversizedDocAllowance,
 } from "./check-file-tokens.ts";
 
 const overCeiling = maxEstimatedTokens * 4 + 1;
@@ -13,8 +12,8 @@ const overCeiling = maxEstimatedTokens * 4 + 1;
 describe("file-token ceiling", () => {
   test("reports a source file over the ceiling, with its estimate", () => {
     expect(
-      findOversizedFiles([{ byteLength: overCeiling, filePath: "src/server/patients.ts" }]),
-    ).toEqual([{ estimatedTokens: maxEstimatedTokens + 1, filePath: "src/server/patients.ts" }]);
+      findOversizedFiles([{ byteLength: overCeiling, filePath: "src/server/members.ts" }]),
+    ).toEqual([{ estimatedTokens: maxEstimatedTokens + 1, filePath: "src/server/members.ts" }]);
   });
 
   test("passes a file exactly at the ceiling", () => {
@@ -27,10 +26,9 @@ describe("file-token ceiling", () => {
     expect(
       findOversizedFiles(
         [
-          "src/server/patients.test.ts",
-          "src/organization/patients.workers.test.ts",
+          "src/server/members.test.ts",
+          "src/organization/members.workers.test.ts",
           "src/routeTree.gen.ts",
-          "src/components/ui/sidebar.tsx",
           "src/env.d.ts",
           "scripts/check-comment-language.ts",
           "src/organization/migrations/meta/0000_snapshot.json",
@@ -47,18 +45,22 @@ describe("file-token ceiling", () => {
       ]).map((violation) => violation.filePath),
     ).toEqual(["src/b.tsx", "src/a.tsx"]);
   });
+
+  test("leaves out the paths the project exempts, and nothing named like one", () => {
+    const files = ["src/components/ui/a.tsx", "src/components/ui-kit.tsx"].map((filePath) => ({
+      byteLength: overCeiling,
+      filePath,
+    }));
+    expect(
+      findOversizedFiles(files, ["src/components/ui"]).map(({ filePath }) => filePath),
+    ).toEqual(["src/components/ui-kit.tsx"]);
+  });
 });
 
 describe("agent-doc size ceiling", () => {
-  const allowed = [...oversizedDocAllowance].map(([filePath, byteLength]) => ({
-    byteLength,
-    filePath,
-  }));
-
   test("reports validation.md as it was when it outgrew a read, at 32,660 bytes", () => {
     expect(
-      findOversizedDocs([...allowed, { byteLength: 32_660, filePath: "docs/agents/validation.md" }])
-        .oversized,
+      findOversizedDocs([{ byteLength: 32_660, filePath: "docs/agents/validation.md" }]).oversized,
     ).toEqual([
       { allowedBytes: maxDocBytes, byteLength: 32_660, filePath: "docs/agents/validation.md" },
     ]);
@@ -67,7 +69,6 @@ describe("agent-doc size ceiling", () => {
   test("checks AGENTS.md and GLOSSARY.md, and passes a doc exactly at the ceiling", () => {
     expect(
       findOversizedDocs([
-        ...allowed,
         { byteLength: maxDocBytes + 1, filePath: "AGENTS.md" },
         { byteLength: maxDocBytes + 1, filePath: "GLOSSARY.md" },
         { byteLength: maxDocBytes, filePath: "docs/agents/review.md" },
@@ -78,17 +79,13 @@ describe("agent-doc size ceiling", () => {
   test("leaves docs outside the agent docs alone", () => {
     expect(
       findOversizedDocs([
-        ...allowed,
         { byteLength: maxDocBytes * 2, filePath: "docs/domain/assistant.md" },
         { byteLength: maxDocBytes * 2, filePath: "docs/agents/notes/long.md" },
       ]).oversized,
     ).toEqual([]);
   });
 
-  const fixtureAllowance = new Map([
-    ["docs/agents/a.md", 30_000],
-    ["docs/agents/b.md", 40_000],
-  ]);
+  const fixtureAllowance = { "docs/agents/a.md": 30_000, "docs/agents/b.md": 40_000 };
 
   test("holds an allowed doc at its allowance", () => {
     expect(

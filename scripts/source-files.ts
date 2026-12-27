@@ -29,11 +29,16 @@ function isNestedCheckout(directoryPath: string): boolean {
  * (tests/lint/lint.test-support.ts): their probe folders, and the probes they
  * place in the tree, whose names carry `lint-probe`. A scan running beside them
  * would list one and fail reading it once it is gone.
+ *
+ * @public A project's lint tests check the names they choose against it.
  */
 export const isLintProbe = (name: string) =>
   name.startsWith(".probes-") || name.includes("lint-probe");
 
 export function collectSourceFiles(options: CollectSourceFilesOptions): string[] {
+  // A project without one of the places a check reads has nothing there to check.
+  if (!existsSync(options.directoryPath)) return [];
+
   return readdirSync(options.directoryPath, { withFileTypes: true }).flatMap((entry) => {
     const entryPath = path.join(options.directoryPath, entry.name);
     if (isLintProbe(entry.name)) return [];

@@ -9,6 +9,8 @@ import { fileURLToPath } from "node:url";
 import { parseSync } from "oxc-parser";
 import { z } from "zod";
 
+import { readCheckSettings, settingsPath } from "./check-settings.ts";
+
 // The ban on type assertions, held by a ratchet.
 //
 // Lint rejects `as T` and `<T>x` (`typescript/consistent-type-assertions`, never;
@@ -17,8 +19,10 @@ import { z } from "zod";
 // builds the override that turns the rule off for them from that list, the shared
 // utilities that exist to hold a cast included. Oxlint has
 // no baseline, so this check keeps the list honest: each entry is the file's
-// count, no entry rises above origin/main's, the override names exactly the
-// listed files, and no comment disables the rule.
+// count, no entry rises above origin/main's, the overrides name exactly the
+// listed files, and no comment disables the rule. A directory the project copies from
+// elsewhere (`typeAssertions` in scripts/checks.json) is out of all of it, and an
+// override may turn the rule off for the whole of it.
 
 export const ruleName = "typescript/consistent-type-assertions";
 export const allowlistPath = "scripts/type-assertion-allowlist.json";
@@ -53,6 +57,8 @@ export type RatchetInput = {
   base: BaseAllowlist;
   /** The resolved lint overrides (`vp lint --print-config`). */
   overrides: LintOverride[];
+  /** The directories copied from elsewhere, which the count leaves out. */
+  exemptDirectories: string[];
   disableComments: { file: string; line: number }[];
 };
 
@@ -103,7 +109,8 @@ function exempts(setting: z.infer<typeof ruleSettingSchema> | undefined): boolea
   return severity !== "deny" && severity !== "error" && severity !== 2;
 }
 
-function overrideProblems({ allowlist, overrides }: RatchetInput): string[] {
+function overrideProblems({ allowlist, overrides, exemptDirectories }: RatchetInput): string[] {
+  const copied = new Set(exemptDirectories.map((directory) => `${directory}/**`));
   const listed = new Set(Object.keys(entriesOf(allowlist)));
   const exempted = new Set(
     overrides
@@ -111,11 +118,11 @@ function overrideProblems({ allowlist, overrides }: RatchetInput): string[] {
       .flatMap((override) => override.files),
   );
   const extra = [...exempted]
-    .filter((file) => !listed.has(file))
+    .filter((file) => !listed.has(file) && !copied.has(file))
     .sort(byName)
     .map(
       (file) =>
-        `The lint config turns ${ruleName} off for ${file}, which ${allowlistPath} does not list. Only vite.config.ts's override built from that list may exempt a file.`,
+        `The lint config turns ${ruleName} off for ${file}, which ${allowlistPath} does not list. Only vite.config.ts's override built from that list may exempt a file, and one over a directory ${settingsPath} names.`,
     );
   const missing = [...listed]
     .filter((file) => !exempted.has(file))
@@ -215,7 +222,6 @@ const notCounted = [
   ".agents/skills/**",
   ".claude/skills/**",
   "src/routeTree.gen.ts",
-  "src/organization/migrations/**",
   "worker-configuration.d.ts",
 ];
 
@@ -232,9 +238,9 @@ const reportSchema = z.object({
   diagnostics: z.array(z.object({ code: z.string().optional(), filename: z.string() })),
 });
 
-// Every tracked source file but those in `notCounted`. Tracked, not what lint
+// Every tracked source file but those in `notCounted` and the directories left out. Tracked, not what lint
 // walks: lint skips a path `.gitignore` names even when its file is committed.
-function trackedSourceFiles(): string[] {
+function trackedSourceFiles(leftOut: string[]): string[] {
   const extensions = ["ts", "tsx", "mts", "cts", "js", "jsx", "mjs", "cjs"];
   return execFileSync(
     "git",
@@ -243,7 +249,9 @@ function trackedSourceFiles(): string[] {
       "-z",
       "--",
       ...extensions.map((extension) => `*.${extension}`),
-      ...notCounted.map((pattern) => `:(exclude,glob)${pattern}`),
+      ...[...notCounted, ...leftOut.map((directory) => `${directory}/**`)].map(
+        (pattern) => `:(exclude,glob)${pattern}`,
+      ),
     ],
     { encoding: "utf8" },
   )
@@ -312,7 +320,10 @@ function writeAllowlist(allowlist: Allowlist, counts: Record<string, number>): v
 
 function main(): void {
   const allowlist = readAllowlist(readFileSync(allowlistPath, "utf8"));
-  const files = trackedSourceFiles();
+  const { migrations, typeAssertions } = readCheckSettings();
+  const exemptDirectories = Object.keys(typeAssertions.exemptDirectories);
+  const generated = migrations.map(({ directory }) => directory);
+  const files = trackedSourceFiles([...exemptDirectories, ...generated]);
   const counts = countAssertions(files);
 
   if (process.argv.includes("--write")) {
@@ -325,6 +336,7 @@ function main(): void {
     allowlist,
     base: readBase(),
     overrides: resolvedLintConfig().overrides,
+    exemptDirectories,
     disableComments: findAllDisableComments(files),
   });
   if (problems.length === 0) return;
