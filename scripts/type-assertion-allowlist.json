@@ -37,7 +37,6 @@
     "tests/evals/assistant/score.ts": 4,
     "tests/evals/assistant/tools.ts": 1,
     "tests/evals/assistant/voice/run.ts": 4,
-    "tests/evals/assistant/voice/transcribers.ts": 1,
-    "tests/lint/lint.test-support.ts": 1
+    "tests/evals/assistant/voice/transcribers.ts": 1
   }
 }

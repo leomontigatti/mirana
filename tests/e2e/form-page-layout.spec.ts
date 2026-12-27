@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 import type { Locator, Page } from "@playwright/test";
 
-import { visit } from "./steps.test-support.ts";
+import { visit } from "./visit.test-support.ts";
 import { storageStateOf } from "./world.test-support.ts";
 
 // `FormPage`'s action bar fits a phone with every button it can show: an edited

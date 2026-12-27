@@ -1,3 +1,5 @@
+import { spawnSync } from "node:child_process";
+
 import { describe, expect, it } from "vite-plus/test";
 
 import { lintProbes, text } from "./lint.test-support.ts";
@@ -20,21 +22,39 @@ const internalMocks = (...files: string[]) =>
 const bareGotos = (...files: string[]) =>
   probes.lint(...files).filter((d) => d.code === "tests(no-bare-goto)");
 
+// The project's own test code that mocks a module. `git grep` exits 1 when there is none.
+function filesThatMock(): string[] {
+  const found = spawnSync(
+    "git",
+    [
+      "grep",
+      "-lE",
+      "vi\\.(mock|doMock)\\(",
+      "--",
+      "src/*.test.ts",
+      "src/*.test.tsx",
+      "src/*.test-support.ts",
+    ],
+    { encoding: "utf8" },
+  );
+  if (found.status !== 0 && found.status !== 1) throw new Error(found.stderr);
+  return found.stdout.split("\n").filter(Boolean);
+}
+
 // Each finding's line is the line its marker comment ends.
 const markedLines = (source: string) =>
   source.split("\n").flatMap((line, index) => (line.endsWith("// found") ? [index + 1] : []));
 
+// `vite.config.ts` lists the project's boundary modules: never a rule's own source.
 const mocks = `import { vi } from "vite-plus/test";
 
-const target = "#/organization/whatsapp-channel.ts";
+const target = "node:crypto";
 
-vi.mock(import("#/organization/whatsapp-channel.ts"));
-vi.mock("#/organization/assistant-model.ts");
-vi.doMock(import("#/organization/accounts.ts"));
-vi.mock(import("#/organization/appointments.ts")); // found
-vi.mock("#/lib/dates.ts"); // found
-vi.doMock(import("#/organization/members.ts")); // found
+vi.mock(import("../../scripts/lint-rules.ts")); // found
+vi.mock("../../scripts/lint-rules.ts"); // found
+vi.doMock(import("../../scripts/lint-rules.ts")); // found
 vi.mock(target); // found
+vi.fn();
 `;
 
 const gotos = `import type { Page } from "@playwright/test";
@@ -154,10 +174,7 @@ describe("Test lint rules", { timeout: 30_000 }, () => {
     expect(markedLines(mocks)).toHaveLength(4);
   });
 
-  const mockingTests = [
-    "src/server/message-media.workers.test.ts",
-    "src/server/organization-setup.workers.test.ts",
-  ].map((file) => probes.existing(file));
+  const mockingTests = filesThatMock().map((file) => probes.existing(file));
 
   it("accept the tests' own mocks of the boundary modules", () => {
     expect(internalMocks(...mockingTests)).toEqual([]);

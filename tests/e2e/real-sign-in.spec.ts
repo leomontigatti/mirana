@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 
 import { e2e } from "./environment.ts";
-import { visit, waitForHydration } from "./steps.test-support.ts";
+import { visit, waitForHydration } from "./visit.test-support.ts";
 
 // The one spec on Better Auth (`playwright.config.ts`, project
 // `real-sign-in`): an organization created through the setup endpoint, as the

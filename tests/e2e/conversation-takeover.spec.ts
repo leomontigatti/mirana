@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 
-import { visit } from "./steps.test-support.ts";
+import { visit } from "./visit.test-support.ts";
 import { people, seededIncomingMessages, storageStateOf } from "./world.test-support.ts";
 
 // Replying from the inbox as reception walks it: the unknown number's

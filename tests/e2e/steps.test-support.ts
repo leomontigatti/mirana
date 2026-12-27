@@ -5,31 +5,10 @@ import { formatLocalDate } from "#/lib/dates.ts";
 
 import { medicalServiceName, organizationName, storageStateOf } from "./world.test-support.ts";
 import type { E2eRole } from "./world.test-support.ts";
+import { visit, waitForHydration } from "./visit.test-support.ts";
 
 // Browser steps more than one spec takes. Locators go by role and accessible
 // name; a date or a time in a name is the data the spec chose, never copy.
-
-/**
- * Waits until React has hydrated the page the browser loaded (the
- * `data-hydrated` mark of src/components/hydration-mark.tsx). The server's HTML shows the page before
- * its handlers answer: a click there does nothing or leaves the app for a full
- * page load, and text typed there is lost when React hydrates. A spec waits for
- * this after every full page load: `visit`, and a sign-in or sign-out, which
- * load the app afresh (src/lib/session-change.ts).
- */
-export async function waitForHydration(page: Page) {
-  await expect(page.locator("[data-hydrated]")).toBeAttached();
-}
-
-/**
- * Loads `url`, ready to use. Specs load a page only through this (the
- * `tests/no-bare-goto` lint rule).
- */
-export async function visit(page: Page, url: string) {
-  // oxlint-disable-next-line tests/no-bare-goto -- the one load the rule points to
-  await page.goto(url);
-  await waitForHydration(page);
-}
 
 /**
  * Opens the account menu from the sidebar's organization and checks that it

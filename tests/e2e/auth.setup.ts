@@ -1,6 +1,7 @@
 import { expect, test as setup } from "@playwright/test";
 
-import { expectSignedInAs, pickOption, visit } from "./steps.test-support.ts";
+import { expectSignedInAs, pickOption } from "./steps.test-support.ts";
+import { visit } from "./visit.test-support.ts";
 import { people, roles, storageStateOf } from "./world.test-support.ts";
 
 // Signs each role in once, through the dev sign-in on `/ingresar`, and saves

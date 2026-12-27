@@ -56,7 +56,7 @@ No spec queries the database or calls the auth server.
 - Locate by role and accessible name or label. Assert on structure and on the data the
   spec chose (a name, a date, a time), never on a sentence the app shows
   ([coding-standards.md](../../docs/agents/coding-standards.md#testing)).
-- Load a page with `visit(page, url)` (`steps.test-support.ts`), never `page.goto`
+- Load a page with `visit(page, url)` (`visit.test-support.ts`), never `page.goto`
   (the `tests/no-bare-goto` lint rule): `visit` waits until React has hydrated the
   page, marked by `HydrationMark` (`src/components/hydration-mark.tsx`). The server's HTML shows a page before
   its handlers answer, so a click there is lost or leaves for a full page load, and
