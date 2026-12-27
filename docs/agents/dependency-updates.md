@@ -37,7 +37,7 @@ at its old version as an exception in `stack.json`, with what breaks and the iss
   2. `babysit`: the same thread babysits that PR and merges it under the shared merge
      grant (step 11).
   3. `week-merged`: the workflow waits until the PR shows as merged, so step 12 branches after it.
-  4. `stack`: an agent opens § stack's PR when step 3 left a release waiting, and `stack-babysit`
+  4. `stack`: an agent opens § stack's PR when step 3 or 8 left a release waiting, and `stack-babysit`
      brings it to ready for Leo.
   5. `major-<package>`: one agent per npm major whose issue links no open PR yet, one at a time in
      the pool `mirana-validate`, each in its own worktree, runs step 12 for that package: it opens
@@ -91,13 +91,19 @@ Each agent of the workflow runs its steps in its own worktree. None calls the `i
    `skills: false` entry for it and name the package in the PR, so a person decides whether one of
    its skills is worth copying. The run approves no package.
 6. **Retry each exception** in `stack.json`: remove it, sync, and run what its reason says broke. One
-   that still breaks goes back.
+   that still breaks goes back, and so does one whose removal moves what it excepts (a package, an
+   override, a tool) by a major, or by a minor on `0.x`: name it in the result, since that move is
+   Leo's.
 7. **Validate the whole tree**, since a bump reaches every suite: `pnpm check:stack`, `pnpm check`, `pnpm test:unit`
    and `pnpm test:workers` with no paths, then `pnpm build`, `pnpm check:dependency-audit` and
    `pnpm check:fallow`. `pnpm test:e2e` runs in CI ([validation.md](./validation.md#heavy)).
 8. **Fix what breaks, or hold the package back.** A fix is code like any other, held to
    [coding-standards.md](./coding-standards.md). A package whose fix needs a change to a check script,
-   a workflow or a check's settings is held back: that change is Leo's to merge. A package the run cannot fix goes back to its old
+   a workflow or a check's settings is held back: that change is Leo's to merge. When a shared package
+   breaks, the release of stack step 3 moved to goes back whole, with
+   `pnpm stack:sync --to <the old one>` and `pnpm install`, then `pnpm types:generate`, and each
+   exception step 6 dropped comes back. It waits for § stack's PR like one step 3 left. Any other
+   package the run cannot fix goes back to its old
    version and into `update.ignoreDeps` in `pnpm-workspace.yaml`, which `pnpm update`
    skips, with a comment above it: what breaks, and the issue the run opens for the fix. Step 2
    skips the packages listed there too.
@@ -117,7 +123,7 @@ Each agent of the workflow runs its steps in its own worktree. None calls the `i
     an issue ([issue-tracker.md](./issue-tracker.md)) titled `Update <package> to <version>`,
     linking its release notes. Step 12 bumps it. A package in `update.ignoreDeps` is skipped: its own
     issue tracks it.
-11. **Open the PR**, or go on to step 12 without one when steps 1 to 6 changed nothing; the
+11. **Open the PR**, or go on to step 12 without one when `git diff origin/main` is empty after step 10; the
     run's result then carries the audit's findings, what was held back and the majors
     waiting, since there is no PR to hold them. One PR titled
     `build(deps): update the npm dependencies for the week of <date>`,
@@ -128,7 +134,9 @@ Each agent of the workflow runs its steps in its own worktree. None calls the `i
     review tier is the one `review.py tier` prints. Then the PR is babysat by the `babysit-pr`
     skill until it is ready to merge, and merged under the shared merge grant the root
     `AGENTS.md` names. One that changes a check's settings is Leo's to merge, but for the
-    exceptions in `stack.json` step 6 retries. In the workflow, the
+    exceptions in `stack.json` step 6 retries. So is one that moves any version by a major (on `0.x`,
+    a minor), read in `git diff origin/main...HEAD` on the head you merge: a dependency of
+    `package.json`, an override in `pnpm-workspace.yaml`, Node or pnpm. In the workflow, the
     `update` agent stops once the PR is open, and the `babysit` step does this in the same thread.
 12. **Bump each major in its own PR**, once step 11's PR has merged or when there is none, so
     each branches from the week's `main`. One PR per package, so a bad major reverts alone and
@@ -158,7 +166,7 @@ Each agent of the workflow runs its steps in its own worktree. None calls the `i
 
 ## stack's PR
 
-For a release of stack step 3 left waiting, once step 11's PR has merged or when there is none:
+For a release of stack step 3 or 8 left waiting, once step 11's PR has merged or when there is none:
 
 1. Branch from `origin/main`, then `pnpm stack:sync --to <release>` and `pnpm install`.
 2. Read the release's notes and what changed in between, and fix what breaks here. A shared file is
