@@ -13,6 +13,7 @@ const SCARCE_KB = 1_000_000;
 
 let directory = "";
 let meminfo = "";
+let groups: number[] = [];
 
 const setAvailable = (kb: number) =>
   writeFileSync(meminfo, `MemTotal: 16000000 kB\nMemAvailable: ${kb} kB\n`);
@@ -20,6 +21,8 @@ const setAvailable = (kb: number) =>
 /** Runs a command under a throwaway lock and a made-up memory reading, never the machine's own. */
 function locked(command: string[], env: Record<string, string> = {}) {
   const child = spawn("sh", [script, ...command], {
+    // A process group of its own, so the teardown can end the script and all it started.
+    detached: true,
     // Only these: the suite itself runs under the lock, and in CI, and both mark the environment.
     env: {
       PATH: process.env.PATH ?? "",
@@ -29,6 +32,7 @@ function locked(command: string[], env: Record<string, string> = {}) {
       ...env,
     },
   });
+  if (child.pid !== undefined) groups.push(child.pid);
   let output = "";
   const read = (chunk: Buffer) => (output += chunk.toString());
   child.stdout.on("data", read);
@@ -42,6 +46,11 @@ function locked(command: string[], env: Record<string, string> = {}) {
     says: (text: string | RegExp) => expect.poll(() => output, { timeout: 8000 }).toMatch(text),
     /** Ends a command that reads its input. */
     finish: () => child.stdin.end(),
+    /** Signals the script's own process alone, not its group. */
+    signal: (name: NodeJS.Signals) => child.kill(name),
+    /** Signals the script and all it started, as `timeout` does. */
+    signalGroup: (name: NodeJS.Signals) =>
+      child.pid !== undefined && process.kill(-child.pid, name),
   };
 }
 
@@ -57,7 +66,17 @@ beforeEach(() => {
   meminfo = path.join(directory, "meminfo");
   setAvailable(PLENTY_KB);
 });
-afterEach(() => rmSync(directory, { recursive: true, force: true }));
+afterEach(() => {
+  for (const group of groups) {
+    try {
+      process.kill(-group, "SIGKILL");
+    } catch {
+      // Every process of the group has ended.
+    }
+  }
+  groups = [];
+  rmSync(directory, { recursive: true, force: true });
+});
 
 describe("test-lock.sh", { timeout: 20_000 }, () => {
   it("queues a command behind the run that holds the lock, and says so", async () => {
@@ -93,6 +112,53 @@ describe("test-lock.sh", { timeout: 20_000 }, () => {
 
     holder.finish();
     await holder.ended;
+  });
+
+  it.each(["SIGTERM", "SIGINT"] as const)(
+    "passes a %s sent to it alone on to what the command started, and keeps the lock until that ends",
+    async (signal) => {
+      const log = path.join(directory, "log");
+      writeFileSync(log, "");
+      // As `vp` does: a command that ends at once on a signal and leaves its child to clean up.
+      const child = `trap 'sleep 1; echo cleaned >>"${log}"; exit' TERM INT; echo up; while :; do sleep 0.1; done`;
+      const parent =
+        'const { spawn } = require("node:child_process"); spawn("sh", ["-c", process.argv[1]], { stdio: "inherit" });';
+      const first = locked([process.execPath, "-e", parent, child]);
+      await first.says("up");
+      const second = locked(["cat", log]);
+      await second.says(/waiting up to/);
+
+      first.signal(signal);
+      expect(await second.ended).toBe(0);
+      expect(second.output()).toContain("cleaned");
+    },
+  );
+
+  it.each(["signal", "signalGroup"] as const)(
+    "passes on the exit code of a command that handles a %s",
+    async (send) => {
+      const run = locked(["sh", "-c", "trap 'exit 4' TERM; echo up; while :; do sleep 0.01; done"]);
+      await run.says("up");
+      run[send]("SIGTERM");
+      expect(await run.ended).toBe(4);
+    },
+  );
+
+  it("frees the lock when the command ends, whatever it leaves running", async () => {
+    const first = locked(["sh", "-c", "sleep 30 >/dev/null 2>&1 &"]);
+    expect(await first.ended).toBe(0);
+    const second = locked(["echo", "built"], { TEST_LOCK_WAIT_SECONDS: "1" });
+    expect(await second.ended).toBe(0);
+  });
+
+  it.each([
+    ["has no MemAvailable line", () => writeFileSync(meminfo, "MemTotal: 16000000 kB\n")],
+    ["cannot be read", () => rmSync(meminfo)],
+  ])("runs the command and says the memory went unchecked when meminfo %s", async (_, breakIt) => {
+    breakIt();
+    const run = locked(["echo", "built"]);
+    expect(await run.ended).toBe(0);
+    expect(run.output()).toMatch(/^test-lock: .*without the memory check\nbuilt\n$/);
   });
 
   it("holds the command until memory frees up, and says what it waits for", async () => {

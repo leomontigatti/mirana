@@ -39,21 +39,81 @@ if [ "$status" -ne 0 ]; then
   exit "$status"
 fi
 
-available_kb() { awk '/^MemAvailable:/ { print $2 }' "$meminfo"; }
 short_of_memory=
-while [ "$(available_kb)" -lt "$min_available_kb" ]; do
+while :; do
+  available_kb=$(awk '/^MemAvailable:/ { print $2 }' "$meminfo" 2>/dev/null)
+  if [ -z "$available_kb" ]; then
+    echo "test-lock: $meminfo gives no MemAvailable, so this command starts without the memory check" >&2
+    break
+  fi
+  if [ "$available_kb" -ge "$min_available_kb" ]; then
+    [ -n "$short_of_memory" ] && echo "test-lock: enough memory after $(waited)s" >&2
+    break
+  fi
   if [ "$(waited)" -ge "$wait_seconds" ]; then
     echo "test-lock: gave up after ${wait_seconds}s: under $((min_available_kb / 1000)) MB of memory is available, and this command did not run. Stop what uses it (a dev server, another session's browser), then rerun." >&2
     exit 75
   fi
   if [ -z "$short_of_memory" ]; then
     short_of_memory=1
-    echo "test-lock: $(($(available_kb) / 1000)) MB of memory is available; waiting for $((min_available_kb / 1000)) MB, up to ${wait_seconds}s in all" >&2
+    echo "test-lock: $((available_kb / 1000)) MB of memory is available; waiting for $((min_available_kb / 1000)) MB, up to ${wait_seconds}s in all" >&2
   fi
   sleep 2 9>&-
 done
-[ -n "$short_of_memory" ] && echo "test-lock: enough memory after $(waited)s" >&2
 
-# The command runs without the lock's descriptor, so a process it leaves behind
-# cannot keep the lock once this script exits.
-STACK_LOCK_HELD=$$ "$@" 9>&-
+# The given processes and all that descend from them, each once, on one line.
+with_descendants() {
+  ps -eo pid=,ppid= | awk -v roots="$*" '
+    function visit(pid, list, count, i) {
+      if (seen[pid]++) return
+      printf "%s%s", separator, pid
+      separator = " "
+      count = split(children[pid], list, " ")
+      for (i = 1; i <= count; i++) visit(list[i])
+    }
+    { children[$2] = children[$2] " " $1 }
+    END { count = split(roots, root, " "); for (i = 1; i <= count; i++) visit(root[i]) }'
+}
+
+# Passes a signal on to all the command started, since ending the command alone is not
+# enough: `vp` runs its work in a child, which outlives it.
+signalled=
+pass_on() {
+  [ -n "$!" ] || exit 75
+  signalled=$(with_descendants $! $signalled)
+  kill -s "$1" $signalled 2>/dev/null
+}
+# A terminal sends its Ctrl-C to the command as well, and many tools take a second one
+# as an order to quit without cleaning up. A `kill -INT` of this script alone looks the same
+# from here, so in a terminal's foreground it ends nothing: use TERM.
+in_terminal_foreground() {
+  set -- $(ps -o pgid=,tpgid= -p $$)
+  [ "$1" = "$2" ]
+}
+trap 'interrupted=1; pass_on HUP' HUP
+trap 'interrupted=1; pass_on TERM' TERM
+trap 'interrupted=1; in_terminal_foreground || pass_on INT' INT
+trap 'interrupted=1; in_terminal_foreground || pass_on QUIT' QUIT
+
+# The command runs without the lock's descriptor, so a process it leaves behind cannot
+# keep the lock once this script exits. It runs in the background, since a shell handles
+# no signal while it waits for a foreground command. There a shell would give it an empty
+# input and have it ignore Ctrl-C, which descriptor 8 and `env` undo.
+# SIGKILL cannot be passed on: it frees the lock at once while the command goes on, so
+# end the command too.
+exec 8<&0
+env --default-signal=INT,QUIT STACK_LOCK_HELD=$$ "$@" <&8 8<&- 9>&- &
+exec 8<&-
+
+# A signal interrupts `wait`, whose status is then the signal's: the next one has the command's.
+while :; do
+  interrupted=
+  wait $!
+  status=$?
+  [ -n "$interrupted" ] && [ "$status" -gt 128 ] || break
+done
+# What was signalled may still be cleaning up. A zombie has ended.
+while [ -n "$signalled" ] && ps -o stat= -p "$signalled" | grep -q '^[^Z]'; do
+  sleep 0.1
+done
+exit "$status"
