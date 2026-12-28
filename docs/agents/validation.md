@@ -20,19 +20,16 @@ the test files by vitest's import graph, or runs them all on the changes
 `pnpm test:unit <path>` or `pnpm test:workers <path>` (§ As you go). Do not run `pnpm test` in a session: it runs
 both suites in series, and CI runs them again. `pnpm check` prints only the
 failures, each at its file and line; fix them and rerun it. Never pipe its output
-into `tail` or `head`, which hides the failure.
+into `tail` or `head`, which cuts what a failure printed.
 
-Run `pnpm build` alone, after `pnpm check:pre-push` and `pnpm typecheck` have ended: the build and
-the worker-types check write the same `.cloudflare/types/index.d.ts`, so side by side a sound check
-fails.
-
-Test runs queue across the laptop. `pnpm test:unit`, `pnpm test:workers` and the two test
-runs of `pnpm check:pre-push` each take one machine-wide lock (`scripts/test-lock.sh`,
-`/tmp/stack-vitest.lock`, shared with the sibling projects): a run that finds another session's tests holding it prints that it
-is waiting, and gives up after 15 minutes with exit code 75 and no tests run. Each run starts
+Test runs, builds and the browser suite queue across the laptop. `pnpm test:unit`,
+`pnpm test:workers`, the two test runs of `pnpm check:pre-push`, `pnpm build` and `pnpm test:e2e`
+each take one machine-wide lock (`scripts/test-lock.sh`, `/tmp/stack-vitest.lock`, shared with the
+sibling projects), then wait until enough memory is free. A run that waits says so, and after 15
+minutes in all gives up with exit code 75 and nothing run: run it again. Each run starts
 about one Vitest worker per core, each Workers worker its own workerd, and several sessions'
-runs side by side pushed Workers tests past Vitest's 5 s timeout. Run Vitest through those
-scripts, never `vp test` directly, so the run joins the queue. The Workers projects time out at
+runs side by side pushed Workers tests past Vitest's 5 s timeout. Run all three through those
+scripts, never `vp test`, `vp build` or `playwright test` directly, so the run joins the queue. The Workers projects time out at
 15 s (`workersTestTimeout` in `vite.config.ts`), about four times their slowest test.
 
 The pre-commit hook (`.vite-hooks/pre-commit`: `vp staged`, a whole-project `pnpm typecheck`,

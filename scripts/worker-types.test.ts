@@ -1,6 +1,10 @@
-import { describe, expect, test } from "vite-plus/test";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
 
-import { runtimeTypesOf } from "./worker-types.ts";
+import { describe, expect, onTestFinished, test } from "vite-plus/test";
+
+import { generateRuntimeTypes, runtimeTypesOf } from "./worker-types.ts";
 
 const generated = [
   "/* eslint-disable */",
@@ -32,4 +36,34 @@ describe("the committed Workers runtime types", () => {
   test("reject generated output without the runtime types", () => {
     expect(() => runtimeTypesOf("interface Env {}\n")).toThrow(/Runtime types generated/);
   });
+});
+
+/** A project whose `cf` writes `generated` where the real one does: `--output`, else the default path. */
+function projectWithCf() {
+  const root = mkdtempSync(path.join(tmpdir(), "worker-types-test-"));
+  onTestFinished(() => rmSync(root, { recursive: true, force: true }));
+  mkdirSync(path.join(root, "node_modules/.bin"), { recursive: true });
+  mkdirSync(path.join(root, ".cloudflare/types"), { recursive: true });
+  writeFileSync(
+    path.join(root, "node_modules/.bin/cf"),
+    `#!/usr/bin/env node
+const { writeFileSync } = require("node:fs");
+const output = process.argv.indexOf("--output");
+writeFileSync(
+  output === -1 ? ".cloudflare/types/index.d.ts" : process.argv[output + 1],
+  ${JSON.stringify(generated)},
+);
+`,
+    { mode: 0o755 },
+  );
+  return root;
+}
+
+test("generating neither reads nor changes the types file a build writes", () => {
+  const root = projectWithCf();
+  const buildFile = path.join(root, ".cloudflare/types/index.d.ts");
+  writeFileSync(buildFile, "what a build wrote");
+
+  expect(generateRuntimeTypes(root)).toBe(runtimeTypesOf(generated));
+  expect(readFileSync(buildFile, "utf8")).toBe("what a build wrote");
 });

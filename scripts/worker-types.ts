@@ -1,5 +1,6 @@
 import { execFileSync } from "node:child_process";
-import { readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import path from "node:path";
 import process from "node:process";
 import { fileURLToPath } from "node:url";
@@ -12,32 +13,41 @@ import { fileURLToPath } from "node:url";
 // writes the file; `pnpm check:worker-types` (`--check`) fails when it is stale.
 
 export const TYPES_FILE = "worker-configuration.d.ts";
-const GENERATED = ".cloudflare/types/index.d.ts";
 const RUNTIME_MARKER = "// Runtime types generated";
 
 /** The runtime part of what `cf workers types` writes, under the header the committed file keeps. */
 export function runtimeTypesOf(generated: string): string {
   const start = generated.indexOf(`\n${RUNTIME_MARKER}`);
   if (start === -1) {
-    throw new Error(`${GENERATED} has no "${RUNTIME_MARKER}" line: did cf change its output?`);
+    throw new Error(
+      `cf workers types wrote no "${RUNTIME_MARKER}" line: did cf change its output?`,
+    );
   }
   return `/* eslint-disable */\n${generated.slice(start + 1)}`;
 }
 
-function generate(root: string): string {
-  // From scratch: a file left by the Vite plugin or an earlier run, with a matching
-  // header, could otherwise be kept as it is.
-  rmSync(path.join(root, GENERATED), { force: true });
-  execFileSync(path.join(root, "node_modules/.bin/cf"), ["workers", "types"], {
-    cwd: root,
-    stdio: ["ignore", "ignore", "inherit"],
-  });
-  return runtimeTypesOf(readFileSync(path.join(root, GENERATED), "utf8"));
+/** The runtime types `cf workers types` writes for the project at `root`. */
+export function generateRuntimeTypes(root: string): string {
+  // Not cf's default path, `.cloudflare/types/index.d.ts`: the Vite plugin writes that one
+  // in every build, so a build beside this could leave it half written. A new folder also
+  // holds no earlier output for cf to reuse.
+  const folder = mkdtempSync(path.join(tmpdir(), "worker-types-"));
+  try {
+    const output = path.join(folder, "index.d.ts");
+    execFileSync(
+      path.join(root, "node_modules/.bin/cf"),
+      ["workers", "types", "--output", output],
+      { cwd: root, stdio: ["ignore", "ignore", "inherit"] },
+    );
+    return runtimeTypesOf(readFileSync(output, "utf8"));
+  } finally {
+    rmSync(folder, { recursive: true, force: true });
+  }
 }
 
 function main() {
   const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
-  const types = generate(root);
+  const types = generateRuntimeTypes(root);
   const committed = path.join(root, TYPES_FILE);
 
   if (!process.argv.includes("--check")) {

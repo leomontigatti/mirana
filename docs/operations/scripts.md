@@ -122,10 +122,12 @@ Scripts that call `scripts/*.ts` run under `tsx`.
   `workers-auth` runs the files `vite.config.ts` names with Better Auth's secret set, so
   the object uses Better Auth's accounts; `workers-whatsapp-off` runs those it names with
   WhatsApp switched off (`WHATSAPP_ENABLED`). No service or account needed.
-- `test:unit`, `test:workers` and the two test runs of `check:pre-push` run under
-  `scripts/test-lock.sh`, one machine-wide lock, so test runs from several sessions queue
+- `test:unit`, `test:workers`, the two test runs of `check:pre-push`, `build` and `test:e2e` run
+  under `scripts/test-lock.sh`, one machine-wide lock, so runs from several sessions queue, and
+  each waits for free memory
   ([validation.md](../agents/validation.md#before-committing)).
-- `test:e2e` ⚠️ `vp build --mode e2e`, then `tests/e2e/prepare.ts`, which deletes the suite's
+- `test:e2e` ⚠️ installs Chromium, then runs `test:e2e:run` under that lock, held once over all of
+  it: `vp build --mode e2e`, then `tests/e2e/prepare.ts`, which deletes the suite's
   own object storage (`.cloudflare/e2e-state`), then `playwright test`: the browser suite
   against the built Worker, served by `vp preview` with the dev sign-in on `PORT` plus 10000.
   The `e2e` mode builds the production Worker with the local names declared
