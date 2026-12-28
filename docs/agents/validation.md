@@ -9,6 +9,7 @@ reproduce CI.
 ```sh
 pnpm check                      # formatting check, lint and type check (`vp check`)
 pnpm check:pre-push             # CI's fast check:* steps, and the unit and Workers tests a change since origin/main reaches
+pnpm build                      # catches a server-only module the browser loads, which `pnpm check` passes
 pnpm test:e2e                   # the whole browser suite: CI's `e2e` job runs it (§ Heavy)
 python3 -I ~/.agents/workflow/skills/domain-modeling/scripts/anchors.py   # every ADR anchor and glossary term is still in the code
 ```
@@ -21,7 +22,9 @@ both suites in series, and CI runs them again. `pnpm check` prints only the
 failures, each at its file and line; fix them and rerun it. Never pipe its output
 into `tail` or `head`, which hides the failure.
 
-Run `pnpm typecheck` and `pnpm build` one after the other, never in parallel.
+Run `pnpm build` alone, after `pnpm check:pre-push` and `pnpm typecheck` have ended: the build and
+the worker-types check write the same `.cloudflare/types/index.d.ts`, so side by side a sound check
+fails.
 
 Test runs queue across the laptop. `pnpm test:unit`, `pnpm test:workers` and the two test
 runs of `pnpm check:pre-push` each take one machine-wide lock (`scripts/test-lock.sh`,
