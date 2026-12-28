@@ -204,12 +204,22 @@ From a clean checkout of the commit to deploy, with `pnpm install` done:
      `BETTER_AUTH_URL` and `ORGANIZATION_ENCRYPTION_KEY`, which `cloudflare.config.ts`
      requires. One missing is set with `cf workers secrets update` (above), or the
      deploy fails.
-   - `pnpm exec cf deploy --dry-run` builds and checks the upload without sending it; it
-     cannot show what Cloudflare does with the objects.
-3. **Build and deploy**: `pnpm exec cf deploy`, which builds in the `production` mode and
-   uploads and deploys the Build Output (`.cloudflare/output`). Afterwards the
-   `Organization` namespace keeps the id noted in step 2. A different id means the objects
-   were not carried over: stop, deploy nothing more, and take it to the owner; a rollback
+3. **Build, check, then deploy that build** (`.cloudflare/output`):
+
+   ```sh
+   sh scripts/test-lock.sh sh -c 'pnpm build &&
+     pnpm exec cf deploy --prebuilt --mode production --dry-run &&
+     pnpm exec cf deploy --prebuilt --mode production'
+   ```
+
+   A browser run in the same checkout replaces the build. The lock keeps one out until the
+   upload ends, and with the mode `cf` refuses a build made for another: never leave either
+   out. The build is a step of its own because `cf deploy --mode` cannot run `vp build`
+   itself, and `&&` keeps a failed one from uploading an older build. The dry run checks the
+   upload without sending it; it cannot show what Cloudflare does with the objects.
+
+   Afterwards the `Organization` namespace keeps the id noted in step 2. A different id
+   means the objects were not carried over: stop, deploy nothing more, and take it to the owner; a rollback
    serves old code but does not bring a namespace back. A new Worker's first deploy
    creates the Worker, the `ORGANIZATION` binding and the object class (`exports` in
    `cloudflare.config.ts`), and needs the three required secrets with it, since none
@@ -218,10 +228,18 @@ From a clean checkout of the commit to deploy, with `pnpm install` done:
    `BETTER_AUTH_URL` the app's address, `ORGANIZATION_ENCRYPTION_KEY` from
    `openssl rand -base64 32`), and deploy with none of the three in the shell, since a
    value there overrides the file's:
-   `env -u BETTER_AUTH_SECRET -u BETTER_AUTH_URL -u ORGANIZATION_ENCRYPTION_KEY pnpm exec cf deploy --secrets-file <path>`.
+
+   ```sh
+   env -u BETTER_AUTH_SECRET -u BETTER_AUTH_URL -u ORGANIZATION_ENCRYPTION_KEY \
+     sh scripts/test-lock.sh sh -c 'pnpm build &&
+     pnpm exec cf deploy --prebuilt --mode production --dry-run --secrets-file "$1" &&
+     pnpm exec cf deploy --prebuilt --mode production --secrets-file "$1"' sh <path>
+   ```
+
    Delete the file after.
    A deploy needs underthing's channel deployed, which the `CHANNEL` binding names; the
    one deploy before the channel existed was the move's (below).
+
 4. **Set the optional secrets** (above) when needed, with `cf workers secrets update`:
    `SETUP_SECRET` when an organization is to be created, `ANTHROPIC_API_KEY` for the
    assistant. `ORGANIZATION_ENCRYPTION_KEY` is never replaced (§ Worker secrets).
