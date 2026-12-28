@@ -54,7 +54,7 @@ and follow it in full, whatever the harness: `~/.agents/skills/X/` for a shared 
 - **Style** (frontend/UI): [style-guide.md](docs/agents/style-guide.md).
 - **shadcn/ui** (before adding or re-syncing a component): [shadcn.md](docs/agents/shadcn.md).
 - **Pull requests**: [pull-requests.md](docs/agents/pull-requests.md).
-- **Issues**, **PRDs**, **wayfinding maps**: [issue-tracker.md](docs/agents/issue-tracker.md).
+- **Issues**, **PRDs**: [issue-tracker.md](docs/agents/issue-tracker.md).
 - **Domain**: [domain.md](docs/agents/domain.md); the rules in [docs/domain/](docs/domain/README.md);
   decisions in [docs/adr/](docs/adr/README.md).
 - **CI**, **dependencies**: [ci.md](docs/operations/ci.md); the weekly npm bump:
