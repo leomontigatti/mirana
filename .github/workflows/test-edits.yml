@@ -31,4 +31,4 @@ permissions:
 
 jobs:
   test-edits:
-    uses: leomontigatti/stack/.github/workflows/project-test-edits.yml@10414908549e1fda4df7fcbd99fef75dad9a4410 # v0.6.1
+    uses: leomontigatti/stack/.github/workflows/project-test-edits.yml@e767665790ad11bfc845698197b0fc25dfb0252c # v0.7.0

@@ -144,14 +144,14 @@ blocking.
 ## Running the production build locally
 
 ```sh
-pnpm exec vp build --mode e2e
+pnpm build --mode e2e
 DEV_SIGN_IN=true pnpm exec vp preview   # the built Worker, with the dev sign-in
 ```
 
 A build has no dev server, so without an auth secret it refuses to serve unless
 `DEV_SIGN_IN` is `true`; the browser suite runs it that way. Only a local mode such as
 `e2e` declares `DEV_SIGN_IN` (`cloudflare.config.ts`): the `production` build that
-`pnpm build` writes cannot take it. A deployed Worker never
+`pnpm build` writes without `--mode` cannot take it. A deployed Worker never
 sets it ([infrastructure.md](./infrastructure.md)).
 
 ## Stopping

@@ -55,11 +55,11 @@ No agent of the run calls the `implement` skill as a whole: the steps below take
 
 - **Start from `origin/main`**: `git fetch origin && git merge --ff-only origin/main`, then
   `pnpm install --frozen-lockfile`. The worktree T3 makes can start a commit behind.
-- **Validate the whole tree**, since a bump reaches every suite, one command at a time (the build
-  and the worker-types check write the same generated file): `pnpm check:stack`, `pnpm check`,
-  `pnpm check:worker-types`, `pnpm test:unit` and `pnpm test:workers` with no paths, `pnpm build`,
-  `pnpm check:dependency-audit`, `pnpm check:fallow`, `pnpm check:dupes`, and `pnpm test:e2e`, which
-  may be read from the PR's `e2e` job where [validation.md](validation.md) leaves it to CI.
+- **Validate the whole tree**, since a bump reaches every suite, one command at a time:
+  `pnpm check:stack`, `pnpm check`, `pnpm check:worker-types`, `pnpm test:unit` and
+  `pnpm test:workers` with no paths, `pnpm build`, `pnpm check:dependency-audit`,
+  `pnpm check:fallow`, `pnpm check:dupes`, and `pnpm test:e2e`, which may be read from the PR's
+  `e2e` job where [validation.md](validation.md) leaves it to CI.
 - **A fix is code like any other**, held to [coding-standards.md](coding-standards.md). One that
   edits or deletes a test on `main` needs the owner's label, so in the week's PR it is a reason to
   hold the package back.
