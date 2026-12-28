@@ -220,6 +220,8 @@ describe("Organization object lint rules", { timeout: 30_000 }, () => {
 
     expect(found.map(line)).toEqual(markedLines(awaitedTransactions));
     expect(markedLines(awaitedTransactions)).toHaveLength(7);
+    // The rule's other finding, whose advice would be wrong here.
+    expect(inlines(awaitedProbe)).toEqual([]);
   });
 
   const passedProbe = probes.probe("passed.ts", passedCallbacks);
