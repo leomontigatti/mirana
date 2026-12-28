@@ -35,4 +35,4 @@ permissions:
 
 jobs:
   pr-title:
-    uses: leomontigatti/stack/.github/workflows/project-pr-title.yml@e767665790ad11bfc845698197b0fc25dfb0252c # v0.7.0
+    uses: leomontigatti/stack/.github/workflows/project-pr-title.yml@97b64f963e8a4bc5b55dbf7c2ebce63e99438ddf # v0.8.1
