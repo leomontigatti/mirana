@@ -74,7 +74,8 @@ export function AppFrame(props: {
     [isFolded],
   );
 
-  // Ctrl+B, or Cmd+B on a Mac, does what the menu's button does.
+  // Ctrl+B, or Cmd+B on a Mac, does what the menu's button does. Under a dialog the button is out of
+  // reach, and so is the shortcut: the menu's `Cerrar sesión` would drop what a form there holds.
   useEffect(() => {
     const press = (event: KeyboardEvent) => {
       const isModified = (event.ctrlKey || event.metaKey) && !event.altKey && !event.shiftKey;
@@ -82,7 +83,9 @@ export function AppFrame(props: {
         return;
       }
       event.preventDefault();
-      if (event.repeat) {
+      const isCovered =
+        !isMenuOpen && document.querySelector("[role=dialog], [role=alertdialog]") !== null;
+      if (event.repeat || isCovered) {
         return;
       }
       if (window.matchMedia("(width >= 48rem)").matches) {
@@ -93,7 +96,7 @@ export function AppFrame(props: {
     };
     window.addEventListener("keydown", press);
     return () => window.removeEventListener("keydown", press);
-  }, [frame]);
+  }, [frame, isMenuOpen]);
 
   // A link of the phone's menu closes it before its page loads: a page with unsaved changes asks
   // first, and its question would open behind the menu.

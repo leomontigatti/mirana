@@ -109,6 +109,22 @@ test("Ctrl+B and Cmd+B fold the menu and unfold it, held down once", async () =>
   expect(sidebarStartsFolded()).toBe(false);
 });
 
+test.each(["dialog", "alertdialog"])("Ctrl+B leaves the menu alone under a %s", async (role) => {
+  await open(
+    <>
+      <TopBar title="Inicio" />
+      <div role={role} aria-label="Nuevo cliente" />
+    </>,
+  );
+  // The menu on a phone's width, which has the way out of the session, and beside the page.
+  for (const matches of [false, true]) {
+    vi.spyOn(window, "matchMedia").mockReturnValue({ matches } as never);
+    fireEvent.keyDown(document.body, { key: "b", ctrlKey: true });
+  }
+  expect(screen.queryByRole("dialog", { name: "Menú" })).toBeNull();
+  expect(sidebarStartsFolded()).toBe(false);
+});
+
 test("the menu's groups are named only past five pages", async () => {
   const names = ["Uno", "Dos", "Tres", "Cuatro", "Cinco", "Seis"].map(page);
   const groups = (count: number) => [
