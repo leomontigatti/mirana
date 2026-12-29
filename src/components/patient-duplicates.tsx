@@ -1,7 +1,7 @@
 import { Link } from "@tanstack/react-router";
 
 import { Alert, AlertAction, AlertDescription, AlertTitle } from "#/components/shadcn/alert.tsx";
-import { ArchivedBadge } from "#/components/admin-form.tsx";
+import { ArchivedBadge } from "#/components/archived.tsx";
 import { Button } from "#/components/shadcn/button.tsx";
 import {
   Dialog,

@@ -90,9 +90,11 @@ test("a variable's chip leaves focus in the template's text", async ({ page }) =
   await expect(text).toBeFocused();
 });
 
+const toneRules = "/whatsapp/configuracion/reglas";
+
 async function openEdit(page: Page) {
-  await visit(page, "/consultorios/sede");
-  await expect(page.getByLabel("Domicilio")).toBeEditable();
+  await visit(page, toneRules);
+  await expect(page.getByLabel("Tono")).toBeEditable();
 }
 
 test.describe("a form page", () => {
@@ -100,48 +102,85 @@ test.describe("a form page", () => {
     page,
   }) => {
     await openEdit(page);
-    const address = page.getByLabel("Domicilio");
+    const tone = page.getByLabel("Tono");
     const discard = page.getByRole("button", { name: "Descartar cambios" });
-    const saved = await address.inputValue();
+    const saved = await tone.inputValue();
     await expect(discard).toHaveCount(0);
 
-    await address.fill(`${saved} 2`);
+    await tone.fill(`${saved} 2`);
     await expect(discard).toBeVisible();
-    await address.fill(saved);
+    await tone.fill(saved);
     await expect(discard).toHaveCount(0);
 
-    await address.fill(`${saved} 3`);
+    await tone.fill(`${saved} 3`);
     await page
       .getByRole("navigation", { name: "Menú principal" })
       .getByRole("link", { name: "Consultorios" })
       .click();
     const question = page.getByRole("alertdialog");
     await question.getByRole("button", { name: "Seguir editando" }).click();
-    await expect(address).toHaveValue(`${saved} 3`);
-    await expect(page).toHaveURL(/\/consultorios\/sede$/);
+    await expect(tone).toHaveValue(`${saved} 3`);
+    await expect(page).toHaveURL(new RegExp(`${toneRules}$`));
   });
 
   test("in a narrow window, asks over the page once its menu is gone", async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await openEdit(page);
-    const address = page.getByLabel("Domicilio");
-    const typed = `${await address.inputValue()} 4`;
-    await address.fill(typed);
+    const tone = page.getByLabel("Tono");
+    const typed = `${await tone.inputValue()} 4`;
+    await tone.fill(typed);
     await page.keyboard.press("Control+b");
     const menu = page.getByRole("dialog", { name: "Menú" });
     await menu.getByRole("link", { name: "Agenda" }).click();
     await expect(menu).toHaveCount(0);
     await page.getByRole("alertdialog").getByRole("button", { name: "Seguir editando" }).click();
-    await expect(address).toHaveValue(typed);
+    await expect(tone).toHaveValue(typed);
   });
 
-  test("focuses the first refused field", async ({ page }) => {
+  test("focuses the refused field", async ({ page }) => {
     await openEdit(page);
-    await page.getByLabel("Nombre", { exact: true }).fill("");
-    await page.getByLabel("Domicilio").focus();
+    const tone = page.getByLabel("Tono");
+    await tone.fill("a".repeat(301));
+    await page.getByLabel("Teléfono para urgencias").focus();
     await page.getByRole("button", { name: "Guardar" }).click();
-    await expect(page.getByLabel("Nombre", { exact: true })).toBeFocused();
+    await expect(tone).toBeFocused();
   });
+});
+
+test("a closure's dialog asks in its place before deleting it or losing what was typed, and goes back to it", async ({
+  page,
+}) => {
+  await visit(page, "/cierres");
+  await page.getByRole("button", { name: "Nuevo cierre" }).first().click();
+  const creating = page.getByRole("dialog", { name: "Nuevo cierre" });
+  // Both dates are missing: the first one takes the focus.
+  await creating.getByRole("button", { name: "Crear cierre" }).click();
+  await expect(creating.getByLabel("Desde", { exact: true })).toBeFocused();
+  for (const date of ["Desde", "Hasta (inclusive)"]) {
+    await creating.getByLabel(date, { exact: true }).fill("02/01/2031");
+  }
+  await creating.getByRole("button", { name: "Crear cierre" }).click();
+  await expect(creating).toHaveCount(0);
+
+  const row = page.getByRole("button", { name: "02/01/2031" });
+  await row.click();
+  const dialog = page.getByRole("dialog");
+  const until = dialog.getByLabel("Hasta (inclusive)", { exact: true });
+  await until.fill("03/01/2031");
+  const remove = dialog.getByRole("button", { name: "Eliminar" });
+  await remove.click();
+  await expect(page.getByRole("dialog")).toHaveCount(1);
+  await dialog.getByRole("button", { name: "Cancelar" }).click();
+  await expect(until).toHaveValue("03/01/2031");
+  await expect(remove).toBeFocused();
+
+  await page.keyboard.press("Escape");
+  await dialog.getByRole("button", { name: "Seguir editando" }).click();
+  await expect(until).toHaveValue("03/01/2031");
+  await remove.click();
+  await dialog.getByRole("button", { name: "Eliminar" }).click();
+  await expect(dialog).toHaveCount(0);
+  await expect(row).toHaveCount(0);
 });
 
 test("the password's page focuses the first refused box", async ({ page }) => {

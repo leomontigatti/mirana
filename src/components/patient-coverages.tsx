@@ -1,6 +1,7 @@
 import { useRef, useState } from "react";
 
-import { ArchivedBadge, useFormAction } from "#/components/admin-form.tsx";
+import { useFormAction } from "#/components/admin-form.tsx";
+import { ArchivedBadge } from "#/components/archived.tsx";
 import { useAppForm } from "#/components/app-form.tsx";
 import { FormDialog, useFormDialog } from "#/components/form-dialog.tsx";
 import type { FormDialogControl } from "#/components/form-dialog.tsx";

@@ -17,6 +17,7 @@ import {
   passwordLengthText,
   samePasswordText,
 } from "#/lib/password-change.ts";
+import { commonRefusals } from "#/lib/refusal-text.ts";
 import { changePassword } from "#/server/account.functions.ts";
 
 export const Route = createFileRoute("/_app/cambiar-contrasena")({
@@ -31,10 +32,8 @@ function ChangePassword() {
   const refresh = useRefresh();
   const [values, setValues] = useState({ current: "", next: "", repeated: "" });
   const { problems, setProblems, isSaving, save } = useSave("password-change", {
-    unauthenticated: { text: "Tu sesión terminó. Ingresá de nuevo." },
+    ...commonRefusals,
     forbidden: { text: "No tenés permiso para hacer esto." },
-    mustChangePassword: { text: "Elegí una contraseña nueva para continuar." },
-    invalidInput: { text: "Revisá los datos." },
     wrongPassword: { field: "current", text: "No es la contraseña actual." },
     passwordTooShort: { field: "next", text: passwordLengthText.short },
     passwordTooLong: { field: "next", text: passwordLengthText.long },

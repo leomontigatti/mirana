@@ -1,7 +1,8 @@
 import { StethoscopeIcon } from "lucide-react";
 import { Link, createFileRoute } from "@tanstack/react-router";
 
-import { ArchivedBadge, RefusalMessage } from "#/components/admin-form.tsx";
+import { RefusalMessage } from "#/components/admin-form.tsx";
+import { ArchivedBadge } from "#/components/archived.tsx";
 import { DataTable, NoMatches, RowName, useClientDataTable } from "#/components/data-table.tsx";
 import type { DataTableColumn } from "#/components/data-table.tsx";
 import { EmptyState } from "#/components/empty-state.tsx";

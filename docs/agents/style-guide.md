@@ -15,6 +15,8 @@ What is settled already:
   ([ui-guide.md](./ui-guide.md), [ui-forms.md](./ui-forms.md)), which the screens move to an area at a time
   ([ADR-0001](../adr/0001-stack.md)). A screen that has moved follows the shared guide; this page holds
   what is mirana's, and the rules of the screens still on shadcn/ui ([shadcn.md](./shadcn.md)).
+  Moved so far: the frame, sign-in, the password, `Consultorios`, `Cierres`, `Obras sociales` and
+  `Personal` ([Screens on the shared components](#screens-on-the-shared-components)).
 - **The palette is neutral greys with a near-black `primary`** (`src/theme.css`). Colour carries a
   meaning and nothing else: focus is a grey ring (`ring`), for the keyboard only, since a
   click focuses too (`ui/focus-visible`), and the semantic tokens (`destructive`, `warning`,
@@ -58,6 +60,28 @@ What is settled already:
   implementation detail: stop and ask the user before building it, with what you would do and
   why. Once decided, it goes in the same PR as a component, a lint rule where a machine can judge
   it, and a line here, so the next screen finds it.
+
+## Screens on the shared components
+
+What mirana adds to the shared parts, for the screens that have moved:
+
+- **A small record that nothing else shows opens in its dialog from the list**, with no page of its
+  own: a room, a closure, an insurer. Its name in the list is `RecordName`, `useRecordDialog`
+  (`src/hooks/use-record-dialog.ts`) says which one is open, and `Archivar`, `Restaurar` (`ArchiveButton`) or
+  `Eliminar` is at the start of the dialog's footer. The office has no page either: `Acciones` >
+  `Datos de la sede` in `Consultorios` opens its dialog. A person has a page, `/personal/$memberId`.
+- **A form is `SaveForm` with `useSave`**, in a dialog with `useDialogForm`. A question asked from it is
+  `DialogQuestion` (`src/components/dialog-question.tsx`), in the form's place.
+- **The form's texts come from the server's schema** (`schemaProblems`, `src/components/form-problems.ts`),
+  and an edit of a record others may be editing sends only what changed (`withEdits`, `src/lib/with-edits.ts`).
+  One opened from a list's row is refused when it changed since (`changedMeanwhile`, `src/lib/changed-meanwhile.ts`).
+- **`Archivar`, `Restaurar` and `Eliminar` tell a refusal in a toast** (`useToastAction`), and the first
+  two ask before losing what was typed (`useArchivableForm`).
+- **A list of records that are archived is `useArchivableList`**, which adds the `Archivados` filter,
+  and its empty state `EmptyRecords` (`src/components/archived.tsx`), which offers `Ver archivados` when
+  every record is.
+- **A loader's refusal is a page that failed to load** (`loaded`, `src/lib/loaded.ts`), unless the screen
+  has something better to say, as `Personal` does to whoever is no admin.
 
 ## Copy
 
@@ -177,8 +201,8 @@ duration is a step of shadcn's scale, on Tailwind's easings and `tw-animate-css`
   so with `NoMatches`.
 - **A list that hides archived records says none exist only when that is true.** Its loader
   answers `onlyInactive` when the default list is empty because every record is archived; then
-  the empty state says `No hay consultorios activos` and offers `Ver archivados`: `/consultorios`,
-  `/obras-sociales` and `/pacientes` once every record is archived.
+  the empty state says `No hay pacientes activos` and offers `Ver archivados`: `/pacientes` once every
+  record is archived.
 
 ## Tables
 
@@ -244,8 +268,8 @@ duration is a step of shadcn's scale, on Tailwind's easings and `tw-animate-css`
   only the page names linked, underlined, turning `primary` on hover, as shadcn's `item` links
   its description. The number's details and its button sit in the number's item, and the handoff
   contacts have no section of their own: their item links to their page.
-- **A record's page is its edit form**, the model being an insurer's
-  (`/obras-sociales/$insurerId`); the patient's, to read, is the exception (below). The list's name opens it: no `Editar`. Its fields are
+- **A record's page is its edit form**, the model being a medical service's
+  (`/prestaciones/$practitionerId/$medicalServiceId`); the patient's, to read, is the exception (below). The list's name opens it: no `Editar`. Its fields are
   the create's, in the same order, so a create and an edit look alike.
 - **The breadcrumbs name the record, with its state badge after them** when there is one
   (`ArchivedBadge`, which shows none on an active record),
@@ -270,11 +294,6 @@ duration is a step of shadcn's scale, on Tailwind's easings and `tw-animate-css`
   phone.
 - **Who can't edit the record sees its badge and its lists**, with no form. Its
   list's name cell links only for someone who may open the page, and is plain text otherwise.
-- **The office has no page of its own**: its form page, `Datos de la sede`
-  (`/consultorios/sede`), opens from its rooms' list, whose top bar has an `Acciones` menu with
-  that one item beside `Nuevo consultorio`; its save goes back to the list. It is the one list
-  page with an `Acciones` menu, and the one whose item opens another record's form page
-  (the winner comment on LEO-6 of 2026-11-26).
 - **A page that is only its form stays as it is**: `/ingresar`, `/cambiar-contrasena`, and
   `/disponibilidad`, which asks and answers.
 
@@ -287,8 +306,7 @@ here take one; a new one is a product decision, added to this list first.
 - **A record qualifies when it is small and lives only in its parent's list**: a few short fields,
   no list of its own, no history worth a page, nothing that links to it. Anything bigger stays a page:
   a dialog cannot hold tabs, a long form, or a list, and a page can be linked and gone back to.
-- **Today: the rooms** (`/consultorios`), created from the header's `Nuevo consultorio` and
-  edited from the room's name, and **an appointment's forms** (`Nuevo turno`, `Sobreturno`,
+- **Today: an appointment's forms** (`Nuevo turno`, `Sobreturno`,
   `Editar`, `Reprogramar`, `Cancelar turno`) over `/agenda` and `/a-reprogramar`, whose
   descriptions name the appointment, and **a patient's** data, coverage and guardians.
 - **A long one goes in steps** (`advance`), as booking: an answered one folds into its answer with
@@ -330,7 +348,7 @@ carried over from en-escena.
   never a disabled input or plain text: it keeps the field's place and label, on the sidebar's
   background (`bg-sidebar`), its label and value muted, with a small lock (`size-3`) at its end;
   a read-only select (`SelectField`'s `readOnly`) or combobox shows the lock in place of its
-  chevron. `/personal/<member>`'s `Nombre` and `Correo` are read-only. The lock says only that
+  chevron. The lock says only that
   it is locked; why, and what unlocks it, is an `Alert` above the form (Alerts), never the
   field's hint.
 - **A rule the user needs while typing is a hint under the field**: a `FieldDescription`, with

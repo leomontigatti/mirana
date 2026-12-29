@@ -4,11 +4,11 @@ import { ArchiveIcon, ArchiveRestoreIcon, EllipsisIcon } from "lucide-react";
 import { useState } from "react";
 import type { ReactNode } from "react";
 
+import { ArchivedBadge } from "#/components/archived.tsx";
 import { useDeactivation } from "#/components/confirm-dialog.tsx";
 import type { Deactivation } from "#/components/confirm-dialog.tsx";
 import type { RecordHeader } from "#/components/form-page.tsx";
 import { serverAnswer, shownPath } from "#/components/save-failure.ts";
-import { Badge } from "#/components/shadcn/badge.tsx";
 import { useRefresh } from "#/hooks/use-refresh.ts";
 import { invalidateLiveQueries } from "#/lib/live-updates.ts";
 import { Alert, AlertAction, AlertDescription, AlertTitle } from "#/components/shadcn/alert.tsx";
@@ -260,14 +260,4 @@ export function activeRecord(props: {
     ),
     error: toggle.error,
   };
-}
-
-/**
- * An archived record's state, `Archivada` or `Archivado` by the noun's ending:
- * beside its name in a list and on its page. An active record shows none, as
- * a badge only shows a state out of the ordinary. `info`, like the archived
- * alert on its page.
- */
-export function ArchivedBadge({ active, ending }: { active: boolean; ending: "a" | "o" }) {
-  return active ? null : <Badge variant="info">{`Archivad${ending}`}</Badge>;
 }

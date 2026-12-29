@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vite-plus/test";
 import * as z from "zod";
 
-import { fieldProblems } from "#/components/form-problems.ts";
+import { fieldProblems, requiredMessage, schemaProblems } from "#/components/form-problems.ts";
+import { officeInputSchema } from "#/lib/offices.ts";
+import { staffInputSchema } from "#/lib/staff.ts";
 
 const schema = z.object({
   name: z.string().min(1),
@@ -63,4 +65,23 @@ describe("fieldProblems", () => {
       { field: "", message: "whole" },
     ]);
   });
+});
+
+it("a form's texts come from the server's schema, whitespace counting as empty", () => {
+  expect([...schemaProblems(officeInputSchema, { name: "  ", address: "a".repeat(501) })]).toEqual([
+    ["name", requiredMessage],
+    ["address", "Hasta 500 caracteres."],
+  ]);
+  expect(
+    schemaProblems(
+      staffInputSchema,
+      { name: "Ana", email: "ana", password: "x", roles: [] },
+      { email: "Revisá el correo." },
+    ),
+  ).toEqual(
+    new Map([
+      ["email", "Revisá el correo."],
+      ["roles", requiredMessage],
+    ]),
+  );
 });
