@@ -10,17 +10,24 @@ import { Field } from "#/components/ui/field.tsx";
 import { Input } from "#/components/ui/input.tsx";
 import { Select } from "#/components/ui/select.tsx";
 import { useArchivableForm } from "#/hooks/use-archivable-form.ts";
+import { changedMeanwhile } from "#/lib/changed-meanwhile.ts";
 import { insurerInputSchema, insurerKindLabels, insurerKinds } from "#/lib/coverages.ts";
 import type { InsurerInput } from "#/lib/coverages.ts";
 import { isOneOf } from "#/lib/is-one-of.ts";
 import { commonRefusals } from "#/lib/refusal-text.ts";
 import type { Insurer } from "#/organization/insurers.ts";
-import { addInsurer, changeInsurerActive, editInsurer } from "#/server/insurers.functions.ts";
+import {
+  addInsurer,
+  changeInsurerActive,
+  editInsurer,
+  getInsurers,
+} from "#/server/insurers.functions.ts";
 
 const refusals = {
   ...commonRefusals,
   forbidden: { text: "Solo un administrador puede cambiar las obras sociales y prepagas." },
   notFound: { text: "Ya no encontramos esta obra social o prepaga." },
+  changed: { text: "Alguien la cambió mientras tanto. Cerrá y volvé a abrirla." },
   nameTaken: { field: "name", text: "Ya hay una con ese nombre." },
 };
 
@@ -43,8 +50,19 @@ export const InsurerDialog = (props: {
   </Dialog>
 );
 
-const saveInsurer = (insurer: Insurer | null, data: InsurerInput) =>
-  insurer ? editInsurer({ data: { ...data, insurerId: insurer.id } }) : addInsurer({ data });
+async function saveInsurer(insurer: Insurer | null, data: InsurerInput) {
+  if (!insurer) {
+    return addInsurer({ data });
+  }
+  const now = await getInsurers({ data: { includeInactive: true } });
+  if (!now.ok) {
+    return now;
+  }
+  return (
+    changedMeanwhile(insurer, now.insurers) ??
+    editInsurer({ data: { ...data, insurerId: insurer.id } })
+  );
+}
 
 const ArchivedAlert = () => (
   <Alert variant="info" role="status">

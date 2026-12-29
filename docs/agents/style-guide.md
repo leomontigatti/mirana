@@ -74,6 +74,7 @@ What mirana adds to the shared parts, for the screens that have moved:
   `DialogQuestion` (`src/components/dialog-question.tsx`), in the form's place.
 - **The form's texts come from the server's schema** (`schemaProblems`, `src/components/form-problems.ts`),
   and an edit of a record others may be editing sends only what changed (`withEdits`, `src/lib/with-edits.ts`).
+  One opened from a list's row is refused when it changed since (`changedMeanwhile`, `src/lib/changed-meanwhile.ts`).
 - **`Archivar`, `Restaurar` and `Eliminar` tell a refusal in a toast** (`useToastAction`), and the first
   two ask before losing what was typed (`useArchivableForm`).
 - **A list of records that are archived is `useArchivableList`**, which adds the `Archivados` filter,

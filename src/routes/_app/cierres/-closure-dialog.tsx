@@ -15,11 +15,17 @@ import { Select } from "#/components/ui/select.tsx";
 import { useRefresh } from "#/hooks/use-refresh.ts";
 import { useSave } from "#/hooks/use-save.ts";
 import { useToastAction } from "#/hooks/use-toast-action.ts";
+import { changedMeanwhile } from "#/lib/changed-meanwhile.ts";
 import { commonRefusals } from "#/lib/refusal-text.ts";
 import { rangeEntryLabel, rangeEntrySchema } from "#/lib/time-ranges.ts";
-import type { Notice } from "#/lib/time-ranges.ts";
+import type { ClosureInput, Notice } from "#/lib/time-ranges.ts";
 import type { Closure } from "#/organization/closures.ts";
-import { addClosure, editClosure, removeClosure } from "#/server/closures.functions.ts";
+import {
+  addClosure,
+  editClosure,
+  getClosures,
+  removeClosure,
+} from "#/server/closures.functions.ts";
 
 import { closureFields, closureProblems } from "#/routes/_app/cierres/-closure-problems.ts";
 
@@ -27,6 +33,7 @@ const refusals = {
   ...commonRefusals,
   forbidden: { text: "Solo un administrador puede cambiar cierres." },
   notFound: { text: "Ya no encontramos este cierre." },
+  changed: { text: "Alguien lo cambió mientras tanto. Cerrá y volvé a abrirlo." },
 };
 
 const kinds = [
@@ -42,6 +49,20 @@ const labels = {
   endDate: "Fecha de fin",
   endTime: "Hora de fin",
 };
+
+async function saveClosure(closure: Closure | null, data: ClosureInput) {
+  if (!closure) {
+    return addClosure({ data });
+  }
+  const now = await getClosures();
+  if (!now.ok) {
+    return now;
+  }
+  return (
+    changedMeanwhile(closure, now.closures) ??
+    editClosure({ data: { ...data, closureId: closure.id } })
+  );
+}
 
 /** A closure, new (`null`) or as listed: when it is, and `Eliminar`. */
 export const ClosureDialog = (props: {
@@ -62,7 +83,8 @@ export const ClosureDialog = (props: {
 
 function ClosureForm({ closure, onClose }: { closure: Closure | null; onClose: () => void }) {
   const refresh = useRefresh();
-  const [values, setValues] = useState(() => entryValues(closure?.entry ?? null, ""));
+  const [opened] = useState(() => entryValues(closure?.entry ?? null, ""));
+  const [values, setValues] = useState(opened);
   const saving = useSave("closure-save", refusals);
   const removing = useToastAction("closure-remove", refusals);
   const { question, ask, drop } = useDialogQuestion();
@@ -86,14 +108,16 @@ function ClosureForm({ closure, onClose }: { closure: Closure | null; onClose: (
     await saving.save(
       async () => {
         try {
-          const answer = await (closure
-            ? editClosure({ data: { ...data, closureId: closure.id } })
-            : addClosure({ data }));
+          const answer = await saveClosure(closure, data);
           if (answer.ok) {
             return { ok: true as const, affected: 0 };
           }
           if (answer.reason === "affectsAppointments") {
             return { ok: true as const, affected: answer.affected };
+          }
+          if (answer.reason === "changed") {
+            // The list shows it as it is now, to open it again.
+            await refresh();
           }
           // Back to the form before it says what is wrong, which takes the focus.
           drop();
@@ -124,6 +148,10 @@ function ClosureForm({ closure, onClose }: { closure: Closure | null; onClose: (
     const wrong = closureProblems(values);
     if (wrong.size > 0) {
       saving.setProblems(wrong);
+      return;
+    }
+    if (JSON.stringify(values) === JSON.stringify(opened)) {
+      onClose();
       return;
     }
     void saveWith({});

@@ -42,13 +42,24 @@ export function useArchivableForm<Reason extends string>(form: {
     /** `DialogQuestion`'s, around the form. */
     question,
     drop,
-    /** Saves with `call`, unless a field is `wrong`. */
+    /** Saves with `call`, unless a field is `wrong` or nothing changed. */
     submit: (wrong: Problems, call: () => Promise<{ ok: true } | Refused<Reason>>) => {
       if (wrong.size > 0) {
         setProblems(wrong);
         return;
       }
-      void save(call, done);
+      if (values === opened) {
+        form.onClose();
+        return;
+      }
+      void save(async () => {
+        const answer = await call();
+        if (!answer.ok && answer.reason === "changed") {
+          // The list shows it as it is now, to open it again.
+          await refresh();
+        }
+        return answer;
+      }, done);
     },
     /** Archives or restores. Asks first when it leaves appointments behind or loses what was typed. */
     setActive: async (next: {

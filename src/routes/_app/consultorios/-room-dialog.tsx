@@ -8,16 +8,29 @@ import { Dialog, DialogContent, DialogHeader } from "#/components/ui/dialog.tsx"
 import { Field } from "#/components/ui/field.tsx";
 import { Input } from "#/components/ui/input.tsx";
 import { useArchivableForm } from "#/hooks/use-archivable-form.ts";
+import { changedMeanwhile } from "#/lib/changed-meanwhile.ts";
 import { roomInputSchema } from "#/lib/offices.ts";
 import type { Room } from "#/organization/offices.ts";
 import {
   addRoom,
   changeRoomActive,
   editRoom,
+  getOfficeWithRooms,
   getRoomUpcomingCount,
 } from "#/server/offices.functions.ts";
 
 import { officeRefusals } from "#/routes/_app/consultorios/-refusals.ts";
+
+async function saveRoom({ officeId, room }: Edited, name: string) {
+  if (!room) {
+    return addRoom({ data: { officeId, name } });
+  }
+  const now = await getOfficeWithRooms({ data: { includeInactive: true } });
+  if (!now.ok) {
+    return now;
+  }
+  return changedMeanwhile(room, now.rooms) ?? editRoom({ data: { roomId: room.id, name } });
+}
 
 interface Edited {
   officeId: string;
@@ -49,7 +62,7 @@ function RoomForm({ officeId, room, onClose }: Edited & { onClose: () => void })
 
   const submit = () =>
     form.submit(schemaProblems(roomInputSchema.pick({ name: true }), { name }), () =>
-      room ? editRoom({ data: { roomId: room.id, name } }) : addRoom({ data: { officeId, name } }),
+      saveRoom({ officeId, room }, name),
     );
 
   const setActive = ({ id, name: named }: Room, active: boolean) =>
