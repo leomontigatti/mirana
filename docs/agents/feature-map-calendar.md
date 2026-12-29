@@ -17,7 +17,7 @@ As a receptionist with booked appointments next week: add time off over one on `
 
 ### Fields
 
-Paths: `src/components/ui/field.tsx`, `src/components/ui/input-group.tsx`, `src/components/ui/select.tsx`, `src/components/ui/combobox.tsx`, `src/components/form-fields.tsx`, `src/components/form-problems.ts`, `src/components/field-problem.tsx`, `src/components/password-input.tsx`, `src/components/phone-field.tsx`, `src/components/date-time-input.tsx`, `src/components/date-time-text.ts`, `src/lib/dates.ts`.
+Paths: `src/components/shadcn/field.tsx`, `src/components/shadcn/input-group.tsx`, `src/components/shadcn/select.tsx`, `src/components/shadcn/combobox.tsx`, `src/components/form-fields.tsx`, `src/components/form-problems.ts`, `src/components/field-problem.tsx`, `src/components/password-input.tsx`, `src/components/phone-field.tsx`, `src/components/date-time-input.tsx`, `src/components/date-time-text.ts`, `src/lib/dates.ts`.
 
 On `/pacientes/nuevo`, `Agregar más datos`, then `Registrar paciente` empty: `Este campo es obligatorio.` after an alert mark under `Nombre`, `Apellido` and `Teléfono`, the phone's country button red with the number, and `Opcional` on the rest; `/cambiar-contrasena`'s three passwords each show and hide with their eye. `/personal/<member>`'s `Nombre` and `Correo` are read-only: muted on the sidebar's grey, a lock at the end. A form with fields in a `flex` row keeps them on one line: `/horarios/<practitioner>` `Nuevo horario`, `/licencias` `Nueva licencia`, the filters on `/agenda`.
 
@@ -41,6 +41,6 @@ As an admin, change a field in `/personal/nueva` or an office's page: `Descartar
 
 ### A UI component
 
-Paths: `src/components/ui/`.
+Paths: `src/components/shadcn/`.
 
 Every screen that uses it, in each state the change touches.

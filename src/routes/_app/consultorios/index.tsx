@@ -9,7 +9,7 @@ import { EmptyState, EmptyStateLink } from "#/components/empty-state.tsx";
 import { archivedFilter, includesArchivedPick } from "#/components/filter-groups.ts";
 import { CreateButton } from "#/components/form-page.tsx";
 import { PageHeader } from "#/components/page-header.tsx";
-import { DropdownMenuItem } from "#/components/ui/dropdown-menu.tsx";
+import { DropdownMenuItem } from "#/components/shadcn/dropdown-menu.tsx";
 import { getOfficeWithRooms } from "#/server/offices.functions.ts";
 import type { Office, Room } from "#/organization/offices.ts";
 

@@ -1,14 +1,14 @@
 import { Link } from "@tanstack/react-router";
 import { useState } from "react";
 
-import { Button } from "#/components/ui/button.tsx";
+import { Button } from "#/components/shadcn/button.tsx";
 import {
   Dialog,
   DialogContent,
   DialogDescription,
   DialogHeader,
   DialogTitle,
-} from "#/components/ui/dialog.tsx";
+} from "#/components/shadcn/dialog.tsx";
 import type { DayAppointment } from "#/organization/appointments.ts";
 
 import { StatusSection } from "#/routes/_app/agenda/-appointment-status.tsx";

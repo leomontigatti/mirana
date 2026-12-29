@@ -8,7 +8,7 @@ import { useDeactivation } from "#/components/confirm-dialog.tsx";
 import { FormDialog, useFormDialog } from "#/components/form-dialog.tsx";
 import type { FormDialogControl } from "#/components/form-dialog.tsx";
 import { fieldProblems, messageIn } from "#/components/form-problems.ts";
-import { Button } from "#/components/ui/button.tsx";
+import { Button } from "#/components/shadcn/button.tsx";
 import { roomUpdateSchema } from "#/lib/offices.ts";
 import {
   addRoom,

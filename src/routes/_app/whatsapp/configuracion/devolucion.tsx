@@ -8,7 +8,7 @@ import { returnTimeSchema } from "#/lib/conversation-holds.ts";
 import { returnTimeChoices } from "#/lib/hour-choices.ts";
 import { getWhatsappSettings, saveReturnTime } from "#/server/whatsapp.functions.ts";
 
-import { fixedCrumbs } from "#/components/app-breadcrumbs.tsx";
+import { fixedCrumbs } from "#/components/app-top-bar.tsx";
 
 export const Route = createFileRoute("/_app/whatsapp/configuracion/devolucion")({
   head: () => ({ meta: [{ title: "Devolución al asistente · mirana" }] }),

@@ -4,7 +4,7 @@ import { cn } from "cn";
 
 import { EmptyState } from "#/components/empty-state.tsx";
 import { RefusalMessage } from "#/components/admin-form.tsx";
-import { Button } from "#/components/ui/button.tsx";
+import { Button } from "#/components/shadcn/button.tsx";
 import { useFormDialog } from "#/components/form-dialog.tsx";
 import { useRefresh } from "#/hooks/use-refresh.ts";
 import { CancelDialog } from "#/routes/_app/agenda/-cancel.tsx";

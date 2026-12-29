@@ -8,7 +8,9 @@ import {
 import type { ReactNode } from "react";
 
 import { SignInProvider } from "#/components/sign-in-provider.tsx";
-import { Toaster } from "#/components/ui/toast.tsx";
+import type { SignInConfig } from "#/components/sign-in-provider.tsx";
+import { MissingPage } from "#/components/ui/page-notice.tsx";
+import { Toaster } from "#/components/ui/toaster.tsx";
 import { getSignInConfig } from "#/server/sign-in.functions.ts";
 
 import appCss from "../styles.css?url";
@@ -30,18 +32,20 @@ export const Route = createRootRouteWithContext<RouterContext>()({
   loader: () => getSignInConfig(),
   shouldReload: false,
   shellComponent: RootDocument,
+  notFoundComponent: MissingPage,
 });
 
 function RootDocument({ children }: { children: ReactNode }) {
+  // Typed as always there, but the document is also drawn when the loader failed, around the error.
+  const config: SignInConfig | undefined = useLoaderData({ from: "__root__" });
   return (
     <html lang="es-AR">
       <head>
         <HeadContent />
       </head>
       <body>
-        <SignInProvider config={useLoaderData({ from: "__root__" })}>
-          <Toaster>{children}</Toaster>
-        </SignInProvider>
+        <SignInProvider config={config}>{children}</SignInProvider>
+        <Toaster />
         <Scripts />
       </body>
     </html>

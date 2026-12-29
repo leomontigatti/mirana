@@ -27,12 +27,12 @@ async function addInsurer(page: Page, name: string) {
 
 async function openEdit(page: Page, insurer: string) {
   await page.getByRole("link", { name: insurer }).click();
-  await expect(page.getByLabel("Ubicación").getByText(insurer, { exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: insurer, exact: true })).toBeVisible();
   await expect(page.getByLabel("Nombre", { exact: true })).toBeEditable();
 }
 
 function sidebarLink(page: Page, name: string) {
-  return page.locator("[data-sidebar=menu-button]").and(page.getByRole("link", { name }));
+  return page.getByRole("navigation", { name: "Menú principal" }).getByRole("link", { name });
 }
 
 /**
@@ -95,7 +95,7 @@ async function settle(page: Page) {
 test("#106: a sidebar link clicked during a save opens its page, and stays", async ({ page }) => {
   await visit(page, "/consultorios/sede");
   await expect(
-    page.getByLabel("Ubicación").getByText("Datos de la sede", { exact: true }),
+    page.getByRole("heading", { level: 1, name: "Datos de la sede", exact: true }),
   ).toBeVisible();
   await expect(page.getByLabel("Domicilio")).toBeEditable();
   const save = await startHeldSave(page, "Domicilio", "Calle Sidebar 106");
@@ -108,7 +108,7 @@ test("#106: a sidebar link clicked during a save opens its page, and stays", asy
   // Never back to the form or the rooms on the way: only the agenda.
   expect(shown.filter((pathname) => pathname !== "/agenda")).toEqual([]);
   await expect(page).toHaveURL(/\/agenda/);
-  await expect(page.getByLabel("Ubicación").getByText("Agenda", { exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "Agenda", exact: true })).toBeVisible();
   await expect(page.getByRole("button", { name: "Guardar" })).toHaveCount(0);
 });
 

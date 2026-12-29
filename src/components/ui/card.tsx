@@ -1,21 +1,17 @@
-// Local edits: no `overflow-hidden` on `Card`, which would keep a form page's
-// sticky footer from sticking to the window (no card here holds an image to clip),
-// and the footer is the card's own solid background, not shadcn's see-through
-// `bg-muted/50`, so a form scrolling under a stuck footer stays hidden.
-import * as React from "react";
+import { mergeProps, renderElement, type RenderProp } from "@ui-sdk/react/primitive";
 import { cn } from "cn";
+import type { ComponentProps } from "react";
 
-function Card({
-  className,
-  size = "default",
-  ...props
-}: React.ComponentProps<"div"> & { size?: "default" | "sm" }) {
+// Look: shadcn/ui's card (MIT, LICENSE-shadcn-ui.txt). It does not clip what overflows, which
+// would keep a form page's footer from sticking to the window, and the footer is solid, so the
+// form that scrolls under it stays hidden.
+
+export function Card({ className, ...props }: ComponentProps<"div">) {
   return (
     <div
       data-slot="card"
-      data-size={size}
       className={cn(
-        "group/card flex flex-col gap-(--card-spacing) rounded-xl bg-card py-(--card-spacing) text-sm text-card-foreground ring-1 ring-foreground/10 [--card-spacing:--spacing(4)] has-data-[slot=card-footer]:pb-0 has-[>img:first-child]:pt-0 data-[size=sm]:[--card-spacing:--spacing(3)] data-[size=sm]:has-data-[slot=card-footer]:pb-0 *:[img:first-child]:rounded-t-xl *:[img:last-child]:rounded-b-xl",
+        "flex flex-col gap-(--card-spacing) rounded-xl bg-card py-(--card-spacing) text-sm text-card-foreground ring-1 ring-foreground/10 [--card-spacing:--spacing(4)] has-data-[slot=card-footer]:pb-0",
         className,
       )}
       {...props}
@@ -23,12 +19,12 @@ function Card({
   );
 }
 
-function CardHeader({ className, ...props }: React.ComponentProps<"div">) {
+export function CardHeader({ className, ...props }: ComponentProps<"div">) {
   return (
     <div
       data-slot="card-header"
       className={cn(
-        "group/card-header @container/card-header grid auto-rows-min items-start gap-1 rounded-t-xl px-(--card-spacing) has-data-[slot=card-action]:grid-cols-[1fr_auto] has-data-[slot=card-description]:grid-rows-[auto_auto] [.border-b]:pb-(--card-spacing)",
+        "grid auto-rows-min items-start gap-1 px-(--card-spacing) has-data-[slot=card-action]:grid-cols-[1fr_auto] has-data-[slot=card-description]:grid-rows-[auto_auto]",
         className,
       )}
       {...props}
@@ -36,22 +32,27 @@ function CardHeader({ className, ...props }: React.ComponentProps<"div">) {
   );
 }
 
-function CardTitle({ className, ...props }: React.ComponentProps<"div">) {
-  return (
-    <div
-      data-slot="card-title"
-      className={cn(
-        "text-base leading-snug font-medium group-data-[size=sm]/card:text-sm",
-        className,
-      )}
-      {...props}
-    />
+/** A heading: `h2`, or `render={<h1 />}` when the card is the whole page and its title names it. */
+export function CardTitle({
+  className,
+  render,
+  ...props
+}: ComponentProps<"h2"> & { render?: RenderProp<{ slot: "card-title" }> }) {
+  return renderElement(
+    "h2",
+    mergeProps(
+      { "data-slot": "card-title" },
+      { className: cn("text-base leading-snug font-medium", className) },
+      props,
+    ),
+    render,
+    { slot: "card-title" },
   );
 }
 
-function CardDescription({ className, ...props }: React.ComponentProps<"div">) {
+export function CardDescription({ className, ...props }: ComponentProps<"p">) {
   return (
-    <div
+    <p
       data-slot="card-description"
       className={cn("text-sm text-muted-foreground", className)}
       {...props}
@@ -59,7 +60,8 @@ function CardDescription({ className, ...props }: React.ComponentProps<"div">) {
   );
 }
 
-function CardAction({ className, ...props }: React.ComponentProps<"div">) {
+/** The card's one action, at the title's right. */
+export function CardAction({ className, ...props }: ComponentProps<"div">) {
   return (
     <div
       data-slot="card-action"
@@ -69,13 +71,13 @@ function CardAction({ className, ...props }: React.ComponentProps<"div">) {
   );
 }
 
-function CardContent({ className, ...props }: React.ComponentProps<"div">) {
+export function CardContent({ className, ...props }: ComponentProps<"div">) {
   return (
     <div data-slot="card-content" className={cn("px-(--card-spacing)", className)} {...props} />
   );
 }
 
-function CardFooter({ className, ...props }: React.ComponentProps<"div">) {
+export function CardFooter({ className, ...props }: ComponentProps<"div">) {
   return (
     <div
       data-slot="card-footer"
@@ -87,5 +89,3 @@ function CardFooter({ className, ...props }: React.ComponentProps<"div">) {
     />
   );
 }
-
-export { Card, CardHeader, CardFooter, CardTitle, CardAction, CardDescription, CardContent };

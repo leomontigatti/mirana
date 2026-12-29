@@ -5,7 +5,7 @@ import type { InsurerInput } from "#/lib/coverages.ts";
 import { addInsurer } from "#/server/insurers.functions.ts";
 
 import { InsurerForm, refusalMessages } from "#/routes/_app/obras-sociales/-insurer-form.tsx";
-import { fixedCrumbs } from "#/components/app-breadcrumbs.tsx";
+import { fixedCrumbs } from "#/components/app-top-bar.tsx";
 
 export const Route = createFileRoute("/_app/obras-sociales/nueva")({
   head: () => ({ meta: [{ title: "Nueva obra social o prepaga · mirana" }] }),

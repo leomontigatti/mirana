@@ -2,8 +2,8 @@ import { BanIcon } from "lucide-react";
 import { useCallback, useRef, useState } from "react";
 import type { ReactNode } from "react";
 
-import { Card, CardFooter } from "#/components/ui/card.tsx";
-import { Marker, MarkerContent } from "#/components/ui/marker.tsx";
+import { Card, CardFooter } from "#/components/shadcn/card.tsx";
+import { Marker, MarkerContent } from "#/components/shadcn/marker.tsx";
 import {
   MessageScroller,
   MessageScrollerButton,
@@ -13,8 +13,8 @@ import {
   MessageScrollerViewport,
   useMessageScroller,
   useMessageScrollerScrollable,
-} from "#/components/ui/message-scroller.tsx";
-import { MessageGroup } from "#/components/ui/message.tsx";
+} from "#/components/shadcn/message-scroller.tsx";
+import { MessageGroup } from "#/components/shadcn/message.tsx";
 import type { ConversationSummary, InboxMessage } from "#/organization/inbox.ts";
 import type { QueuedReopen } from "#/organization/late-replies.ts";
 import type { ShownLateReply, WithdrawnReply } from "#/organization/late-replies-shown.ts";

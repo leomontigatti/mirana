@@ -1,132 +1,104 @@
 import { createFileRoute, useRouter } from "@tanstack/react-router";
 import { useState } from "react";
-import type { FormEvent } from "react";
 
-import { ErrorAlert } from "#/components/admin-form.tsx";
-import { PasswordInput } from "#/components/password-input.tsx";
-import { serverAnswer, shownPath } from "#/components/save-failure.ts";
-import { Button } from "#/components/ui/button.tsx";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "#/components/ui/card.tsx";
-import { Field, FieldLabel } from "#/components/ui/field.tsx";
+import { SaveForm } from "#/components/save-form.tsx";
+import { Alert, AlertDescription, AlertTitle } from "#/components/ui/alert.tsx";
+import { Card, CardContent } from "#/components/ui/card.tsx";
+import { Field } from "#/components/ui/field.tsx";
+import { PasswordInput } from "#/components/ui/password-input.tsx";
+import { TopBar } from "#/components/ui/top-bar.tsx";
 import { useRefresh } from "#/hooks/use-refresh.ts";
+import { useSave } from "#/hooks/use-save.ts";
 import { liveReconnectEvent } from "#/lib/live-updates.ts";
-import { hasPlainCharacters, passwordChangeSchema } from "#/lib/password-change.ts";
+import {
+  passwordChangeProblems,
+  passwordCharactersText,
+  passwordHint,
+  passwordLengthText,
+  samePasswordText,
+} from "#/lib/password-change.ts";
 import { changePassword } from "#/server/account.functions.ts";
 
 export const Route = createFileRoute("/_app/cambiar-contrasena")({
   head: () => ({ meta: [{ title: "Cambiar contraseña · mirana" }] }),
+  staticData: { hasOwnTopBar: true },
   component: ChangePassword,
 });
-
-const messages = {
-  invalid: "La contraseña nueva debe tener entre 8 y 72 caracteres.",
-  invalidCharacters: "Usá solo letras sin tilde ni eñe, números y signos, sin espacios.",
-  mismatch: "Las contraseñas nuevas no coinciden.",
-  passwordTooShort: "La contraseña nueva debe tener entre 8 y 72 caracteres.",
-  passwordTooLong: "La contraseña nueva debe tener entre 8 y 72 caracteres.",
-  passwordCharacters: "Usá solo letras sin tilde ni eñe, números y signos, sin espacios.",
-  passwordRejected: "Esa contraseña es demasiado común o débil. Elegí otra.",
-  invalidInput: "La contraseña nueva debe tener entre 8 y 72 caracteres.",
-  wrongPassword: "La contraseña actual no es correcta.",
-  samePassword: "La contraseña nueva tiene que ser distinta de la actual.",
-  unauthenticated: "Tu sesión terminó. Ingresá de nuevo.",
-  forbidden: "No tenés permiso para hacer esto.",
-  mustChangePassword: "Elegí una contraseña nueva para continuar.",
-};
 
 function ChangePassword() {
   const { viewer } = Route.useRouteContext();
   const router = useRouter();
   const refresh = useRefresh();
-  const [error, setError] = useState<string | null>(null);
-  const [pending, setPending] = useState(false);
+  const [values, setValues] = useState({ current: "", next: "", repeated: "" });
+  const { problems, setProblems, isSaving, save } = useSave("password-change", {
+    unauthenticated: { text: "Tu sesión terminó. Ingresá de nuevo." },
+    forbidden: { text: "No tenés permiso para hacer esto." },
+    mustChangePassword: { text: "Elegí una contraseña nueva para continuar." },
+    invalidInput: { text: "Revisá los datos." },
+    wrongPassword: { field: "current", text: "No es la contraseña actual." },
+    passwordTooShort: { field: "next", text: passwordLengthText.short },
+    passwordTooLong: { field: "next", text: passwordLengthText.long },
+    passwordCharacters: { field: "next", text: passwordCharactersText },
+    passwordRejected: { field: "next", text: "Es demasiado común." },
+    samePassword: { field: "next", text: samePasswordText },
+  });
 
-  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const form = new FormData(event.currentTarget);
-    if (form.get("newPassword") !== form.get("confirmPassword")) {
-      setError(messages.mismatch);
+  function submit() {
+    const wrong = passwordChangeProblems(values);
+    if (wrong.size > 0) {
+      setProblems(wrong);
       return;
     }
-    const typed = form.get("newPassword");
-    const newPassword = typeof typed === "string" ? typed : "";
-    const input = passwordChangeSchema.safeParse({
-      currentPassword: form.get("currentPassword"),
-      newPassword: form.get("newPassword"),
-    });
-    if (!input.success) {
-      setError(hasPlainCharacters(newPassword) ? messages.invalid : messages.invalidCharacters);
-      return;
-    }
-    setPending(true);
-    setError(null);
-    const result = await serverAnswer("password-change", shownPath(router), () =>
-      changePassword({ data: input.data }),
+    const data = { currentPassword: values.current, newPassword: values.next };
+    void save(
+      () => changePassword({ data }),
+      async (_, isHere) => {
+        await refresh();
+        window.dispatchEvent(new Event(liveReconnectEvent));
+        if (isHere()) {
+          await router.navigate({ to: "/" });
+        }
+      },
     );
-    setPending(false);
-    if (!result) {
-      return;
-    }
-    if (!result.ok) {
-      setError(messages[result.reason]);
-      return;
-    }
-    await refresh();
-    window.dispatchEvent(new Event(liveReconnectEvent));
-    await router.navigate({ to: "/" });
   }
 
+  const password = (key: keyof typeof values) => ({
+    value: values[key],
+    onValueChange: (value: string) => setValues((held) => ({ ...held, [key]: value })),
+  });
   return (
-    <Card className="mx-auto w-full max-w-sm">
-      <CardHeader>
-        <CardTitle>Cambiar contraseña</CardTitle>
+    <>
+      <TopBar title="Cambiar contraseña" />
+      <div className="mx-auto flex w-full max-w-sm flex-col gap-4 p-4 sm:py-10">
         {viewer.mustChangePassword && (
-          <CardDescription>
-            Elegí una contraseña nueva para reemplazar la contraseña inicial.
-          </CardDescription>
+          <Alert variant="info" role="status">
+            <AlertTitle>Elegí tu contraseña</AlertTitle>
+            <AlertDescription>
+              Reemplaza la inicial que te dieron. Después seguís a mirana.
+            </AlertDescription>
+          </Alert>
         )}
-      </CardHeader>
-      <CardContent>
-        <form method="post" className="flex flex-col gap-4" onSubmit={handleSubmit} noValidate>
-          <ErrorAlert message={error} />
-          <Field>
-            <FieldLabel htmlFor="currentPassword">Contraseña actual</FieldLabel>
-            <PasswordInput
-              id="currentPassword"
-              name="currentPassword"
-              autoComplete="current-password"
-              required
-            />
-          </Field>
-          <Field>
-            <FieldLabel htmlFor="newPassword">Contraseña nueva</FieldLabel>
-            <PasswordInput
-              id="newPassword"
-              name="newPassword"
-              autoComplete="new-password"
-              required
-            />
-          </Field>
-          <Field>
-            <FieldLabel htmlFor="confirmPassword">Repetí la contraseña nueva</FieldLabel>
-            <PasswordInput
-              id="confirmPassword"
-              name="confirmPassword"
-              autoComplete="new-password"
-              required
-            />
-          </Field>
-          <Button type="submit" disabled={pending}>
-            Guardar
-          </Button>
-        </form>
-      </CardContent>
-    </Card>
+        <Card>
+          <CardContent>
+            <SaveForm
+              problems={problems}
+              isSaving={isSaving}
+              submitLabel="Cambiar contraseña"
+              onSubmit={submit}
+            >
+              <Field label="Contraseña actual" problem={problems.get("current")}>
+                <PasswordInput {...password("current")} autoComplete="current-password" />
+              </Field>
+              <Field label="Contraseña nueva" hint={passwordHint} problem={problems.get("next")}>
+                <PasswordInput {...password("next")} autoComplete="new-password" />
+              </Field>
+              <Field label="Repetí la contraseña nueva" problem={problems.get("repeated")}>
+                <PasswordInput {...password("repeated")} autoComplete="new-password" />
+              </Field>
+            </SaveForm>
+          </CardContent>
+        </Card>
+      </div>
+    </>
   );
 }

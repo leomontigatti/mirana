@@ -8,7 +8,7 @@ import { closureUpdateSchema, rangeEntryLabel } from "#/lib/time-ranges.ts";
 import { editClosure, getClosures, removeClosure } from "#/server/closures.functions.ts";
 
 import { refusalMessages } from "#/routes/_app/cierres/-closure-fields.tsx";
-import { fixedCrumbs } from "#/components/app-breadcrumbs.tsx";
+import { fixedCrumbs } from "#/components/app-top-bar.tsx";
 
 export const Route = createFileRoute("/_app/cierres/$closureId")({
   head: ({ loaderData, params }) => {

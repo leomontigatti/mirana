@@ -8,7 +8,7 @@ import { timeOffUpdateSchema } from "#/lib/time-ranges.ts";
 import { editTimeOff, getTimeOff, removeTimeOff } from "#/server/time-off.functions.ts";
 
 import { refusalMessages } from "#/routes/_app/licencias/-shared.ts";
-import { fixedCrumbs } from "#/components/app-breadcrumbs.tsx";
+import { fixedCrumbs } from "#/components/app-top-bar.tsx";
 
 export const Route = createFileRoute("/_app/licencias/$timeOffId")({
   head: ({ loaderData, params }) =>

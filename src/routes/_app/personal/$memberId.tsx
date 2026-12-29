@@ -9,8 +9,8 @@ import { ColorSwatch } from "#/components/color-swatch.tsx";
 import { fieldProblems, messageIn } from "#/components/form-problems.ts";
 import { ActionFormPage, useFormPage } from "#/components/form-page.tsx";
 import type { RecordHeader } from "#/components/form-page.tsx";
-import { Alert, AlertDescription, AlertTitle } from "#/components/ui/alert.tsx";
-import { DropdownMenuItem } from "#/components/ui/dropdown-menu.tsx";
+import { Alert, AlertDescription, AlertTitle } from "#/components/shadcn/alert.tsx";
+import { DropdownMenuItem } from "#/components/shadcn/dropdown-menu.tsx";
 import { practitionerColorLabels, practitionerColors } from "#/lib/practitioner-colors.ts";
 import { isOneOf } from "#/lib/is-one-of.ts";
 import { memberUpdateSchema } from "#/lib/staff.ts";
@@ -29,7 +29,7 @@ import {
   useAction,
   useEditAction,
 } from "#/routes/_app/personal/-shared.tsx";
-import { PageCrumbs } from "#/components/app-breadcrumbs.tsx";
+import { PageCrumbs } from "#/components/app-top-bar.tsx";
 
 export const Route = createFileRoute("/_app/personal/$memberId")({
   loader: ({ params }) => getMember({ data: { memberId: params.memberId } }),

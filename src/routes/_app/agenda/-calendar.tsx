@@ -2,7 +2,7 @@ import { cn } from "cn";
 import { ZapIcon } from "lucide-react";
 import type { ReactNode } from "react";
 
-import { Button } from "#/components/ui/button.tsx";
+import { Button } from "#/components/shadcn/button.tsx";
 import { layoutCells, layoutDay } from "#/lib/calendar-layout.ts";
 import type { PlacedBlock } from "#/lib/calendar-layout.ts";
 import { activeAppointmentStatuses } from "#/lib/appointments.ts";

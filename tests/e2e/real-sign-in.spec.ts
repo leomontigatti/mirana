@@ -45,12 +45,12 @@ test("a new admin signs in, replaces the starting password and signs out", async
   await page.getByLabel("Contraseña actual").fill(admin.startingPassword);
   await page.getByLabel("Contraseña nueva", { exact: true }).fill(admin.newPassword);
   await page.getByLabel("Repetí la contraseña nueva").fill(admin.newPassword);
-  await page.getByRole("button", { name: "Guardar" }).click();
+  await page.getByRole("button", { name: "Cambiar contraseña" }).click();
   await expect(page).not.toHaveURL(/\/cambiar-contrasena|\/ingresar/);
 
   // Signing in loaded the app afresh (src/lib/session-change.ts).
   await waitForHydration(page);
-  await page.getByRole("button", { name: `${organization} ${run}`, exact: true }).click();
+  await page.getByRole("button", { name: `${organization} ${run}` }).click();
   await expect(page.getByRole("menu").getByText(admin.name, { exact: true })).toBeVisible();
   await page.getByRole("menuitem", { name: "Cerrar sesión" }).click();
   await expect(page).toHaveURL(/\/ingresar/);

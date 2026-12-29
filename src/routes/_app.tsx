@@ -1,23 +1,18 @@
 import { useSuspenseQuery } from "@tanstack/react-query";
-import { Outlet, createFileRoute, redirect, useRouter } from "@tanstack/react-router";
+import { Outlet, createFileRoute, redirect } from "@tanstack/react-router";
 import { useState } from "react";
 
 import { isWhatsappPath, passwordChangePath } from "#/components/app-nav.ts";
-import { AppBreadcrumbs } from "#/components/app-breadcrumbs.tsx";
-import { AppSidebar } from "#/components/app-sidebar.tsx";
+import { AppMenu, MemberMenu } from "#/components/app-menu.tsx";
+import { AppTopBar, useHasOwnTopBar } from "#/components/app-top-bar.tsx";
 import { HydrationMark } from "#/components/hydration-mark.tsx";
-import { NavigationProgress } from "#/components/navigation-progress.tsx";
 import { toRescheduleCountQuery, unreadNotificationCountQuery } from "#/components/live-queries.ts";
-import { serverAnswer, shownPath } from "#/components/save-failure.ts";
 import { TopBarSlotsContext } from "#/components/page-header.tsx";
-import { useSignOut } from "#/components/sign-in-provider.tsx";
-import { Separator } from "#/components/ui/separator.tsx";
-import { SidebarInset, SidebarProvider, SidebarTrigger } from "#/components/ui/sidebar.tsx";
-import { TooltipProvider } from "#/components/ui/tooltip.tsx";
+import { AppFrame } from "#/components/ui/sidebar.tsx";
+import { TooltipProvider } from "#/components/shadcn/tooltip.tsx";
 import { useLiveUpdates } from "#/hooks/use-live-updates.ts";
 import { useSessionGuard } from "#/hooks/use-session-guard.ts";
-import { startNewSession } from "#/lib/session-change.ts";
-import { sidebarStartsOpen } from "#/lib/sidebar-state.ts";
+import { sidebarStartsFolded } from "#/lib/sidebar-state.ts";
 import { getViewer } from "#/server/account.functions.ts";
 
 // Every signed-in screen sits under this layout. A member who must still
@@ -54,7 +49,7 @@ export const Route = createFileRoute("/_app")({
       }),
       context.queryClient.ensureQueryData(unreadNotificationCountQuery(context.viewer)),
     ]);
-    return { sidebarOpen: sidebarStartsOpen() };
+    return { startsFolded: sidebarStartsFolded() };
   },
   // A signed-in page holds the viewer's data, patients' included: the browser
   // keeps no copy, so Back after a sign-out cannot show it to the next person.
@@ -64,61 +59,47 @@ export const Route = createFileRoute("/_app")({
 
 function AppShell() {
   const { viewer, whatsappOn } = Route.useRouteContext();
-  const { sidebarOpen } = Route.useLoaderData();
+  const { startsFolded } = Route.useLoaderData();
   const toReschedule = useSuspenseQuery(toRescheduleCountQuery(viewer));
   const unread = useSuspenseQuery(unreadNotificationCountQuery(viewer));
-  const router = useRouter();
-  const endSession = useSignOut();
-  const [statusSlot, setStatusSlot] = useState<HTMLElement | null>(null);
-  const [actionsSlot, setActionsSlot] = useState<HTMLElement | null>(null);
+  const [status, setStatus] = useState<HTMLElement | null>(null);
+  const [actions, setActions] = useState<HTMLElement | null>(null);
+
+  const hasOwnTopBar = useHasOwnTopBar();
 
   useSessionGuard(viewer.userId);
   useLiveUpdates();
 
-  async function signOut() {
-    const signedOut = await serverAnswer("sign-out", shownPath(router), async () => {
-      await endSession();
-      return { ok: true as const };
-    });
-    if (signedOut !== null) {
-      startNewSession("/ingresar");
-    }
-  }
-
   return (
+    // The old kit's tooltips read this one; the shared ones need none.
     <TooltipProvider>
+      <AppFrame
+        startsFolded={startsFolded}
+        header={
+          <MemberMenu viewer={viewer} unreadNotifications={whatsappOn ? unread.data : null} />
+        }
+        menu={
+          <AppMenu
+            roles={viewer.roles}
+            counts={{ toReschedule: toReschedule.data }}
+            whatsappOn={whatsappOn}
+          />
+        }
+      >
+        <TopBarSlotsContext value={{ status, actions, setStatus, setActions }}>
+          {hasOwnTopBar ? (
+            <Outlet />
+          ) : (
+            <>
+              <AppTopBar />
+              <div className="flex flex-1 flex-col p-6 *:has-data-[slot=empty]:flex-1">
+                <Outlet />
+              </div>
+            </>
+          )}
+        </TopBarSlotsContext>
+      </AppFrame>
       <HydrationMark />
-      <NavigationProgress />
-      <SidebarProvider defaultOpen={sidebarOpen}>
-        <AppSidebar
-          viewer={viewer}
-          counts={{ toReschedule: toReschedule.data }}
-          whatsappOn={whatsappOn}
-          unreadNotifications={whatsappOn ? unread.data : null}
-          onSignOut={() => void signOut()}
-        />
-        <SidebarInset className="min-w-0">
-          <header className="flex min-h-12 flex-wrap items-center gap-2 border-b px-4 py-2">
-            <SidebarTrigger />
-            <Separator
-              orientation="vertical"
-              className="data-vertical:h-4 data-vertical:self-auto"
-            />
-            <AppBreadcrumbs />
-            <div ref={setStatusSlot} className="flex flex-wrap items-center gap-2 empty:hidden" />
-            <div
-              ref={setActionsSlot}
-              data-slot="top-bar-actions"
-              className="ml-auto flex flex-wrap items-center gap-2 empty:hidden"
-            />
-          </header>
-          <TopBarSlotsContext.Provider value={{ status: statusSlot, actions: actionsSlot }}>
-            <div className="flex flex-1 flex-col p-6 *:has-data-[slot=empty]:flex-1">
-              <Outlet />
-            </div>
-          </TopBarSlotsContext.Provider>
-        </SidebarInset>
-      </SidebarProvider>
     </TooltipProvider>
   );
 }

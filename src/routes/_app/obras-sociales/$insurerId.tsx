@@ -9,7 +9,7 @@ import {
   refusalMessages,
   useAction,
 } from "#/routes/_app/obras-sociales/-insurer-form.tsx";
-import { PageCrumbs } from "#/components/app-breadcrumbs.tsx";
+import { PageCrumbs } from "#/components/app-top-bar.tsx";
 
 export const Route = createFileRoute("/_app/obras-sociales/$insurerId")({
   loader: () => getInsurers({ data: { includeInactive: true } }),

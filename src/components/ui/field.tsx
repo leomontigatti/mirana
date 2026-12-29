@@ -1,225 +1,184 @@
-// Local edits: a field whose control is read-only mutes its label, as the control
-// mutes its value (`input-group.tsx`, `select.tsx`); a refused field set's legend
-// turns red, as a refused field's label does.
-import { useMemo } from "react";
-import { cva, type VariantProps } from "class-variance-authority";
-import { cn } from "cn";
-
-import { Label } from "#/components/ui/label.tsx";
-import { Separator } from "#/components/ui/separator.tsx";
-
-function FieldSet({ className, ...props }: React.ComponentProps<"fieldset">) {
-  return (
-    <fieldset
-      data-slot="field-set"
-      className={cn(
-        "group/field-set flex flex-col gap-4 has-[>[data-slot=checkbox-group]]:gap-3 has-[>[data-slot=radio-group]]:gap-3",
-        className,
-      )}
-      {...props}
-    />
-  );
-}
-
-function FieldLegend({
-  className,
-  variant = "legend",
-  ...props
-}: React.ComponentProps<"legend"> & { variant?: "legend" | "label" }) {
-  return (
-    <legend
-      data-slot="field-legend"
-      data-variant={variant}
-      className={cn(
-        "mb-1.5 font-medium group-data-[invalid=true]/field-set:text-destructive data-[variant=label]:text-sm data-[variant=legend]:text-base",
-        className,
-      )}
-      {...props}
-    />
-  );
-}
-
-function FieldGroup({ className, ...props }: React.ComponentProps<"div">) {
-  return (
-    <div
-      data-slot="field-group"
-      className={cn(
-        "group/field-group @container/field-group flex w-full flex-col gap-5 data-[slot=checkbox-group]:gap-3 *:data-[slot=field-group]:gap-4",
-        className,
-      )}
-      {...props}
-    />
-  );
-}
-
-const fieldVariants = cva("group/field flex w-full gap-2 data-[invalid=true]:text-destructive", {
-  variants: {
-    orientation: {
-      vertical: "flex-col *:w-full [&>.sr-only]:w-auto",
-      horizontal:
-        "flex-row items-center has-[>[data-slot=field-content]]:items-start *:data-[slot=field-label]:flex-auto has-[>[data-slot=field-content]]:[&>[role=checkbox],[role=radio]]:mt-px",
-      responsive:
-        "flex-col *:w-full @md/field-group:flex-row @md/field-group:items-center @md/field-group:*:w-auto @md/field-group:has-[>[data-slot=field-content]]:items-start @md/field-group:*:data-[slot=field-label]:flex-auto [&>.sr-only]:w-auto @md/field-group:has-[>[data-slot=field-content]]:[&>[role=checkbox],[role=radio]]:mt-px",
-    },
-  },
-  defaultVariants: {
-    orientation: "vertical",
-  },
-});
-
-function Field({
-  className,
-  orientation = "vertical",
-  ...props
-}: React.ComponentProps<"div"> & VariantProps<typeof fieldVariants>) {
-  return (
-    <div
-      role="group"
-      data-slot="field"
-      data-orientation={orientation}
-      className={cn(fieldVariants({ orientation }), className)}
-      {...props}
-    />
-  );
-}
-
-function FieldContent({ className, ...props }: React.ComponentProps<"div">) {
-  return (
-    <div
-      data-slot="field-content"
-      className={cn("group/field-content flex flex-1 flex-col gap-0.5 leading-snug", className)}
-      {...props}
-    />
-  );
-}
-
-function FieldLabel({ className, ...props }: React.ComponentProps<typeof Label>) {
-  return (
-    <Label
-      data-slot="field-label"
-      className={cn(
-        "group/field-label peer/field-label flex w-fit gap-2 leading-snug group-data-[disabled=true]/field:opacity-50 group-has-[[data-slot=input-group-control]:read-only]/field:text-muted-foreground group-has-[[data-slot=select-trigger][data-readonly]]/field:text-muted-foreground has-data-checked:border-primary/30 has-data-checked:bg-primary/5 has-[>[data-slot=field]]:rounded-lg has-[>[data-slot=field]]:border has-[>[data-slot=field]]:not-has-[:disabled,[data-disabled]]:hover:bg-muted/50 has-[>[data-slot=field]]:has-[:focus-visible]:border-ring has-[>[data-slot=field]]:has-[:focus-visible]:ring-3 has-[>[data-slot=field]]:has-[:focus-visible]:ring-ring/50 *:data-[slot=field]:p-2.5 dark:has-data-checked:border-primary/20 dark:has-data-checked:bg-primary/10",
-        "has-[>[data-slot=field]]:w-full has-[>[data-slot=field]]:flex-col",
-        className,
-      )}
-      {...props}
-    />
-  );
-}
-
-function FieldTitle({ className, ...props }: React.ComponentProps<"div">) {
-  return (
-    <div
-      data-slot="field-label"
-      className={cn(
-        "flex w-fit items-center gap-2 text-sm font-medium group-data-[disabled=true]/field:opacity-50",
-        className,
-      )}
-      {...props}
-    />
-  );
-}
-
-function FieldDescription({ className, ...props }: React.ComponentProps<"p">) {
-  return (
-    <p
-      data-slot="field-description"
-      className={cn(
-        "text-left text-sm leading-normal font-normal text-muted-foreground group-has-data-horizontal/field:text-balance [[data-variant=legend]+&]:-mt-1.5",
-        "last:mt-0 nth-last-2:-mt-1",
-        "[&>a]:underline [&>a]:underline-offset-4 [&>a:hover]:text-primary",
-        className,
-      )}
-      {...props}
-    />
-  );
-}
-
-function FieldSeparator({
-  children,
-  className,
-  ...props
-}: React.ComponentProps<"div"> & {
-  children?: React.ReactNode;
-}) {
-  return (
-    <div
-      data-slot="field-separator"
-      data-content={!!children}
-      className={cn(
-        "relative -my-2 h-5 text-sm group-data-[variant=outline]/field-group:-mb-2",
-        className,
-      )}
-      {...props}
-    >
-      <Separator className="absolute inset-0 top-1/2" />
-      {children && (
-        <span
-          className="relative mx-auto block w-fit bg-background px-2 text-muted-foreground"
-          data-slot="field-separator-content"
-        >
-          {children}
-        </span>
-      )}
-    </div>
-  );
-}
-
-function FieldError({
-  className,
-  children,
-  errors,
-  ...props
-}: React.ComponentProps<"div"> & {
-  errors?: Array<{ message?: string } | undefined>;
-}) {
-  const content = useMemo(() => {
-    if (children) {
-      return children;
-    }
-
-    if (!errors?.length) {
-      return null;
-    }
-
-    const uniqueErrors = [...new Map(errors.map((error) => [error?.message, error])).values()];
-
-    if (uniqueErrors?.length == 1) {
-      return uniqueErrors[0]?.message;
-    }
-
-    return (
-      <ul className="ml-4 flex list-disc flex-col gap-1">
-        {uniqueErrors.map((error, index) => error?.message && <li key={index}>{error.message}</li>)}
-      </ul>
-    );
-  }, [children, errors]);
-
-  if (!content) {
-    return null;
-  }
-
-  return (
-    <div
-      role="alert"
-      data-slot="field-error"
-      className={cn("text-sm font-normal text-destructive", className)}
-      {...props}
-    >
-      {content}
-    </div>
-  );
-}
-
-export {
-  Field,
-  FieldLabel,
+import {
+  Field as FieldPrimitive,
   FieldDescription,
   FieldError,
-  FieldGroup,
+  FieldLabel,
   FieldLegend,
-  FieldSeparator,
-  FieldSet,
-  FieldContent,
-  FieldTitle,
-};
+  FieldSet as FieldSetPrimitive,
+} from "@ui-sdk/react/field";
+import { cn } from "cn";
+import { CircleAlertIcon, TriangleAlertIcon } from "lucide-react";
+import type { ComponentProps, ReactNode } from "react";
+
+import { FieldRequiredContext } from "#/components/ui/field-required.ts";
+
+// Look: shadcn/ui's field (MIT, LICENSE-shadcn-ui.txt), as one component: the label, the control and
+// the lines under it, always in that order. UI SDK ties them together by id. Whoever holds the form
+// checks it on submit and passes the `problem`; the browser's own checks never show.
+
+/** Of twelve columns, `quarter` takes three, `third` four, `half` six, `full` the row; see `FieldGrid`. */
+export type FieldSize = "quarter" | "third" | "half" | "full";
+
+interface FieldPlace {
+  size?: FieldSize;
+  /** It starts a new subject, so it starts a new row. */
+  startsRow?: boolean;
+}
+
+interface FieldLines {
+  /** A rule needed while typing. */
+  hint?: ReactNode;
+  /** Something to look at twice, such as a likely duplicate, which stops nothing. */
+  warning?: ReactNode;
+  /** Why it cannot be saved as it is. */
+  problem?: ReactNode;
+}
+
+export interface FieldProps extends FieldPlace, FieldLines {
+  label: string;
+  /** Says `Opcional`. Without it the control is required, unless it says otherwise itself. */
+  optional?: boolean;
+  /** One control, which takes the label's name: an `Input`, `Select`, `Combobox`, `DateInput`… */
+  children: ReactNode;
+  className?: string;
+}
+
+const placeAttributes = ({ size = "full", startsRow }: FieldPlace) => ({
+  "data-size": size,
+  "data-starts-row": startsRow ? "" : undefined,
+});
+
+const Optional = () => (
+  <span className="text-sm leading-snug font-normal text-muted-foreground">Opcional</span>
+);
+
+function Line(props: { icon: typeof CircleAlertIcon; children: ReactNode }) {
+  return (
+    <span className="flex items-start gap-1.5">
+      <props.icon aria-hidden="true" className="mt-0.75 size-3.5 shrink-0" />
+      <span className="min-w-0">{props.children}</span>
+    </span>
+  );
+}
+
+function Lines({ hint, warning }: Pick<FieldLines, "hint" | "warning">) {
+  return (
+    <>
+      {hint && (
+        <FieldDescription className="text-sm text-muted-foreground">{hint}</FieldDescription>
+      )}
+      {warning && (
+        <FieldDescription className="text-sm text-warning-foreground">
+          <Line icon={TriangleAlertIcon}>{warning}</Line>
+        </FieldDescription>
+      )}
+    </>
+  );
+}
+
+const ProblemLine = (props: { children: ReactNode }) => (
+  <Line icon={CircleAlertIcon}>{props.children}</Line>
+);
+
+export function Field(props: FieldProps) {
+  const { label, optional = false, problem, children, className } = props;
+  return (
+    <FieldPrimitive
+      invalid={Boolean(problem)}
+      className={cn("group/field flex w-full min-w-0 flex-col gap-2", className)}
+      {...placeAttributes(props)}
+    >
+      <div className="flex items-baseline justify-between gap-2">
+        <FieldLabel className="text-sm leading-snug font-medium select-none group-data-disabled/field:opacity-50 group-has-[[readonly],[data-readonly]]/field:text-muted-foreground data-invalid:text-destructive">
+          {label}
+        </FieldLabel>
+        {optional && <Optional />}
+      </div>
+      <FieldRequiredContext value={!optional}>{children}</FieldRequiredContext>
+      <Lines hint={props.hint} warning={props.warning} />
+      {problem && (
+        <FieldError match className="text-sm text-destructive">
+          <ProblemLine>{problem}</ProblemLine>
+        </FieldError>
+      )}
+    </FieldPrimitive>
+  );
+}
+
+export interface FieldSetProps
+  extends
+    FieldPlace,
+    FieldLines,
+    Omit<ComponentProps<typeof FieldSetPrimitive>, "children" | "className"> {
+  legend: string;
+  optional?: boolean;
+  /** Several controls that answer one question, such as a `CheckboxGroup`. */
+  children: ReactNode;
+  className?: string;
+}
+
+/** A question answered by several controls, each named by its own caption. */
+export function FieldSet({
+  legend,
+  optional = false,
+  hint,
+  warning,
+  problem,
+  size,
+  startsRow,
+  children,
+  className,
+  ...props
+}: FieldSetProps) {
+  return (
+    <FieldSetPrimitive
+      className={cn("flex min-w-0 flex-col gap-2", className)}
+      {...placeAttributes({ size, startsRow })}
+      {...props}
+    >
+      <FieldLegend
+        className={cn(
+          "mb-2 flex w-full items-baseline justify-between gap-2 text-sm leading-snug font-medium",
+          problem && "text-destructive",
+        )}
+      >
+        {legend}
+        {optional && <Optional />}
+      </FieldLegend>
+      {children}
+      <Lines hint={hint} warning={warning} />
+      {problem && (
+        <FieldDescription className="text-sm text-destructive">
+          <ProblemLine>{problem}</ProblemLine>
+        </FieldDescription>
+      )}
+    </FieldSetPrimitive>
+  );
+}
+
+/**
+ * A form's fields in rows by their size, as wide as the form is, not the window: one column below
+ * 448px, then six, where a quarter or a third takes half the row, then twelve from 900px. A child
+ * that is no field takes the whole row.
+ */
+export function FieldGrid({
+  pairs = false,
+  className,
+  ...props
+}: ComponentProps<"div"> & {
+  /** Halves side by side from 576px, for a wide dialog, which never gets to 900px. */
+  pairs?: boolean;
+}) {
+  return (
+    <div className="@container w-full">
+      <div
+        className={cn(
+          "grid grid-cols-1 items-start gap-4 @md:grid-cols-6 @md:[&>*]:col-span-6 @md:[&>[data-size=quarter]]:col-span-3 @md:[&>[data-size=third]]:col-span-3 @md:[&>[data-size][data-starts-row]]:col-start-1 @[56.25rem]:grid-cols-12 @[56.25rem]:[&>*]:col-span-12 @[56.25rem]:[&>[data-size=half]]:col-span-6 @[56.25rem]:[&>[data-size=quarter]]:col-span-3 @[56.25rem]:[&>[data-size=third]]:col-span-4",
+          pairs && "@xl:[&>[data-size=half]]:col-span-3",
+          className,
+        )}
+        {...props}
+      />
+    </div>
+  );
+}

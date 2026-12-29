@@ -1,16 +1,16 @@
 import { ChevronRightIcon, PlusIcon } from "lucide-react";
 import type { ReactNode, RefObject } from "react";
 
-import { Button } from "#/components/ui/button.tsx";
-import { Card, CardAction, CardContent, CardHeader, CardTitle } from "#/components/ui/card.tsx";
+import { Button } from "#/components/shadcn/button.tsx";
+import { Card, CardAction, CardContent, CardHeader, CardTitle } from "#/components/shadcn/card.tsx";
 import {
   Item,
   ItemActions,
   ItemContent,
   ItemDescription,
   ItemTitle,
-} from "#/components/ui/item.tsx";
-import { Tooltip, TooltipContent, TooltipTrigger } from "#/components/ui/tooltip.tsx";
+} from "#/components/shadcn/item.tsx";
+import { Tooltip, TooltipContent, TooltipTrigger } from "#/components/shadcn/tooltip.tsx";
 
 // The cards of a record's read view, and the rows of the small records in them.
 

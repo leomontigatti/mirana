@@ -1,7 +1,7 @@
 import { Link } from "@tanstack/react-router";
 
 import { Detail, RecordSection } from "#/components/record-section.tsx";
-import { Button } from "#/components/ui/button.tsx";
+import { Button } from "#/components/shadcn/button.tsx";
 import type { getWhatsappSettings } from "#/server/whatsapp.functions.ts";
 
 // The return time in the WhatsApp settings: how long a member holds a

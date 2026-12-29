@@ -16,7 +16,7 @@ import {
 } from "#/components/patient-form.tsx";
 import { RecipientMark } from "#/components/recipient-mark.tsx";
 import { RecordCard } from "#/components/record-card.tsx";
-import { Button } from "#/components/ui/button.tsx";
+import { Button } from "#/components/shadcn/button.tsx";
 import { formatLocalDate } from "#/lib/dates.ts";
 import { documentLabel, patientUpdateSchema } from "#/lib/patients.ts";
 import type { DuplicateConfirmation, PatientUpdate } from "#/lib/patients.ts";

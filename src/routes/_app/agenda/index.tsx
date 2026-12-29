@@ -9,7 +9,7 @@ import { RefusalMessage } from "#/components/admin-form.tsx";
 import { PageHeader } from "#/components/page-header.tsx";
 import { DateInput } from "#/components/date-time-input.tsx";
 import { isLocalDate } from "#/components/date-time-text.ts";
-import { Button } from "#/components/ui/button.tsx";
+import { Button } from "#/components/shadcn/button.tsx";
 import { mondayOf } from "#/lib/appointments.ts";
 import { visibleWeekHours } from "#/lib/calendar-layout.ts";
 import { practiceTimeZone } from "#/lib/dates.ts";

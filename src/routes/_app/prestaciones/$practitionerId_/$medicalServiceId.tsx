@@ -1,4 +1,4 @@
-import { Link, createFileRoute } from "@tanstack/react-router";
+import { createFileRoute } from "@tanstack/react-router";
 
 import { recordHead } from "#/lib/page-title.ts";
 import { activeRecord, RefusalMessage, useFormAction } from "#/components/admin-form.tsx";
@@ -10,7 +10,7 @@ import {
 
 import { MedicalServiceForm } from "#/routes/_app/prestaciones/-medical-service-form.tsx";
 import { refusalMessages } from "#/routes/_app/prestaciones/-shared.ts";
-import { PageCrumbs } from "#/components/app-breadcrumbs.tsx";
+import { PageCrumbs } from "#/components/app-top-bar.tsx";
 
 export const Route = createFileRoute("/_app/prestaciones/$practitionerId_/$medicalServiceId")({
   loader: ({ params }) =>
@@ -74,7 +74,8 @@ function Crumbs() {
       items={[
         {
           label: result.ok ? result.practitioner.displayName : "Profesional",
-          link: <Link to="/prestaciones/$practitionerId" params={{ practitionerId }} />,
+          to: "/prestaciones/$practitionerId",
+          params: { practitionerId },
         },
         { label: "Editar prestación" },
       ]}

@@ -1,8 +1,8 @@
 import { Link } from "@tanstack/react-router";
 
-import { Alert, AlertAction, AlertDescription, AlertTitle } from "#/components/ui/alert.tsx";
+import { Alert, AlertAction, AlertDescription, AlertTitle } from "#/components/shadcn/alert.tsx";
 import { ArchivedBadge } from "#/components/admin-form.tsx";
-import { Button } from "#/components/ui/button.tsx";
+import { Button } from "#/components/shadcn/button.tsx";
 import {
   Dialog,
   DialogContent,
@@ -10,7 +10,7 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-} from "#/components/ui/dialog.tsx";
+} from "#/components/shadcn/dialog.tsx";
 import { documentLabel, patientName } from "#/lib/patients.ts";
 import { formatLocalDate } from "#/lib/dates.ts";
 import { listedInFull } from "#/organization/patients.ts";

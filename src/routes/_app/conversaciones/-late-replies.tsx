@@ -1,8 +1,8 @@
 import { useState } from "react";
 
 import { ConfirmDialog } from "#/components/confirm-dialog.tsx";
-import { Button } from "#/components/ui/button.tsx";
-import { Spinner } from "#/components/ui/spinner.tsx";
+import { Button } from "#/components/shadcn/button.tsx";
+import { Spinner } from "#/components/shadcn/spinner.tsx";
 import type { ShownLateReply } from "#/organization/late-replies-shown.ts";
 import { withdrawLateReply } from "#/server/inbox.functions.ts";
 

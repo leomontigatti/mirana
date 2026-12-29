@@ -9,9 +9,9 @@ import type { FieldProblem } from "#/components/form-problems.ts";
 import { EmptyState } from "#/components/empty-state.tsx";
 import { RecordSection } from "#/components/record-section.tsx";
 import { serverAnswer, shownPath } from "#/components/save-failure.ts";
-import { Button } from "#/components/ui/button.tsx";
+import { Button } from "#/components/shadcn/button.tsx";
 import { useFocusProblem } from "#/hooks/use-focus-problem.ts";
-import { Spinner } from "#/components/ui/spinner.tsx";
+import { Spinner } from "#/components/shadcn/spinner.tsx";
 import { PatientBubble, WhatsappBubble, WhatsappChat } from "#/components/whatsapp-bubble.tsx";
 import { sandboxRefusalMessages, scenarioLabel } from "#/lib/assistant-sandbox-copy.ts";
 import { sandboxTurnSchema } from "#/lib/assistant-sandbox.ts";
@@ -22,7 +22,7 @@ import {
   SandboxState,
 } from "#/routes/_app/whatsapp/configuracion/-sandbox-turn.tsx";
 import type { Played } from "#/routes/_app/whatsapp/configuracion/-sandbox-turn.tsx";
-import { fixedCrumbs } from "#/components/app-breadcrumbs.tsx";
+import { fixedCrumbs } from "#/components/app-top-bar.tsx";
 
 // The assistant's sandbox (docs/domain/assistant.md § Trying it): the admin
 // picks a scenario, an upcoming appointment whose reminder was just sent, and

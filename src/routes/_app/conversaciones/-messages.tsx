@@ -2,7 +2,7 @@ import { useRouter } from "@tanstack/react-router";
 import { useState } from "react";
 
 import { serverAnswer, shownPath } from "#/components/save-failure.ts";
-import { toast } from "#/components/ui/toast.tsx";
+import { toast } from "#/components/ui/toast.ts";
 import { useRefresh } from "#/hooks/use-refresh.ts";
 import { WhatsappStatus } from "#/components/whatsapp-status.tsx";
 import type { InboxMessage } from "#/organization/inbox.ts";
@@ -42,7 +42,7 @@ export function useInboxAction<Refusal extends string>(refusals: Record<Refusal,
       if (result?.ok) {
         await refresh();
       } else if (result) {
-        toast.add({ title: refusals[result.reason], type: "destructive" });
+        toast.destructive(refusals[result.reason]);
       }
       return result?.ok === true;
     } finally {

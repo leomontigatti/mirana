@@ -5,9 +5,9 @@ import { useRef, useState } from "react";
 import type { RefObject } from "react";
 
 import { useFormDialog } from "#/components/form-dialog.tsx";
-import { Badge } from "#/components/ui/badge.tsx";
-import { Button } from "#/components/ui/button.tsx";
-import { Card, CardContent } from "#/components/ui/card.tsx";
+import { Badge } from "#/components/shadcn/badge.tsx";
+import { Button } from "#/components/shadcn/button.tsx";
+import { Card, CardContent } from "#/components/shadcn/card.tsx";
 import { useRefresh } from "#/hooks/use-refresh.ts";
 import { formatDayHeading, formatTime, practiceTimeZone } from "#/lib/dates.ts";
 import { patientName } from "#/lib/patients.ts";
@@ -168,7 +168,7 @@ export function NewAppointmentButton({ patient }: { patient: PatientIdentity }) 
     <>
       <Button onClick={() => dialog.show()}>
         <CalendarPlusIcon data-icon="inline-start" aria-hidden />
-        <span className="max-sm:sr-only">Nuevo turno</span>
+        <span className="max-sm:sr-only max-lg:group-data-inside/bar:sr-only">Nuevo turno</span>
       </Button>
       {dialog.mounted && (
         <NewBookingDialog

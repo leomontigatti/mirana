@@ -7,10 +7,10 @@ import { DataTable, RowName, useClientDataTable } from "#/components/data-table.
 import type { DataTableColumn } from "#/components/data-table.tsx";
 import { CreateButton } from "#/components/form-page.tsx";
 import { PageHeader } from "#/components/page-header.tsx";
-import { Alert, AlertDescription, AlertTitle } from "#/components/ui/alert.tsx";
-import { Badge } from "#/components/ui/badge.tsx";
-import { Button } from "#/components/ui/button.tsx";
-import { Spinner } from "#/components/ui/spinner.tsx";
+import { Alert, AlertDescription, AlertTitle } from "#/components/shadcn/alert.tsx";
+import { Badge } from "#/components/shadcn/badge.tsx";
+import { Button } from "#/components/shadcn/button.tsx";
+import { Spinner } from "#/components/shadcn/spinner.tsx";
 import { getWhatsappSettings, refreshWhatsappTemplates } from "#/server/whatsapp.functions.ts";
 
 import {

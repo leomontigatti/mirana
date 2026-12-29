@@ -8,10 +8,10 @@ import { OptionSelect } from "#/components/option-select.tsx";
 import { EmptyState, NoPractitioners } from "#/components/empty-state.tsx";
 import { ErrorAlert, RefusalMessage } from "#/components/admin-form.tsx";
 import { DateInput } from "#/components/date-time-input.tsx";
-import { Button } from "#/components/ui/button.tsx";
-import { Card, CardContent, CardHeader, CardTitle } from "#/components/ui/card.tsx";
-import { Input } from "#/components/ui/input.tsx";
-import { Field, FieldLabel } from "#/components/ui/field.tsx";
+import { Button } from "#/components/shadcn/button.tsx";
+import { Card, CardContent, CardHeader, CardTitle } from "#/components/shadcn/card.tsx";
+import { Input } from "#/components/shadcn/input.tsx";
+import { Field, FieldLabel } from "#/components/shadcn/field.tsx";
 import {
   availabilitySearchProblem,
   availabilityViewOf,

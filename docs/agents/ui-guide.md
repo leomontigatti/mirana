@@ -44,9 +44,10 @@ in the project that needs it and moves here when a second one wants it.
   mark is the exception, where it stands for that brand.
 - **A control is at least 24px a side** (WCAG 2.5.8): a small icon button widens what it catches, not
   what it shows. What a click acts on shows the pointer.
-- **A button that shows only an icon has a tooltip and an accessible name.**
+- **A button that shows only an icon has a tooltip and an accessible name**, a dialog's close button
+  included.
 - **Edges**: a field and an `outline` button have a border; a card, a list's frame and a dialog a faint
-  ring; only what floats over the page has a shadow. A group of controls shares its borders, with no
+  ring; only what floats over the page has a shadow, and the page's own panel a faint one. A group of controls shares its borders, with no
   gap.
 
 ## Motion
@@ -87,23 +88,38 @@ Every signed-in screen sits in one shell: the sidebar, and beside it the page, a
 inset on the sidebar's background.
 
 - **The sidebar's header is the organization**, and opens the account menu: the member's name and
-  email, their own settings, and past a separator `Cerrar sesión` in red.
+  email, their own settings, and past a separator `Cerrar sesión` in red. It opens beside the menu, so
+  it covers no link; on a phone, below.
+- **The sidebar folds to its icons** with the button at the start of the top bar, or Ctrl+B (Cmd+B on a
+  Mac), and stays as each browser left it. A link's name is then in its tooltip. On a phone the same
+  button opens it as a sheet, which any navigation closes.
 - **Menu groups go from most used to least**: first what staff use all day, then the areas of the
-  business, last `Administración`, the organization's own setup. A menu of five links or fewer needs
+  business, last `Administración`, the organization's own setup. A menu of five links or fewer shows
   no groups. A new group is a product decision: ask.
-- **A new screen gets one link**, with an icon, the only thing left when the sidebar is collapsed. A
+- **A new screen gets one link**, with an icon, the only thing left when the sidebar is folded. A
   detail page gets none: its parent stays current.
+- **A link's count is red only for what waits on someone**, such as appointments to reschedule. The
+  rest, such as unread conversations, is grey. Zero shows nothing.
 - **An area of several pages is a folder**: a link with a chevron that opens its entries, never a page
-  of its own, open while the current page is one of them. Its entries have no icon.
+  of its own. Going to one of them opens it; closed by hand, it is marked in place of its current
+  entry. Its entries have no icon.
 - **A link is hidden only when the screen has nothing for that role.** The menu guards nothing: the
   server decides what a member may do.
 - **The top bar names the page**, and nothing below repeats it as a title or a subtitle. It holds, in
-  order: on a phone the menu's button, the list the record is in, the page or record's name, its
-  state badge, and at the end the actions on the whole page. The browser tab carries the same name.
+  order: the menu's button, what the page is in, the page or record's name, its state badge, and at
+  the end the actions on the whole page. What it is in is its list, as a link, or its folder, as text;
+  never the menu's group, which opens nothing.
+- **Below 1024px, a record's page has an arrow back to its list** in place of the path, so its name
+  fits. On a phone the arrow takes the place of the menu's button too. A long name is cut short.
+- **The browser tab names the section, never the record**: `Clientes · clockwerk`. Its history stays on
+  a shared computer.
 - **The page's main action is a button, and the rest one `Acciones` menu** beside it: other things to
   do first, then past a separator `Archivar` or `Eliminar` in red. Each item leads with an icon. On a
-  phone each shows only its icon.
-- **A page alone in its card**, such as sign-in, is titled by the card.
+  phone each shows only its icon, and so on a record's page below 1024px.
+- **A page that is not there, or that failed to load, says so inside the shell**, as an empty state
+  with one button: `Ir al inicio`, `Volver a Clientes` for a missing record, `Probar de nuevo`. With
+  no shell around it, a failed page offers `Ir al inicio` too.
+- **A page alone in its card**, such as sign-in, is titled by the card, on the sidebar's grey.
 - **A navigation that waits shows a thin bar across the top**, only after 160ms. A page has no
   skeleton or spinner of its own.
 - **A refused or missing record keeps the top bar**, with the way back to its list.
@@ -113,16 +129,21 @@ inset on the sidebar's background.
 - **A list of records is the project's one table**, at full width, with 40px rows.
 - **The first cell is the record's name, and only it opens the record**, so the rest of a row can be
   selected and copied. There is no actions column: every action lives on the record.
+- **On a phone the columns that matter least hide**, so the rest fits whole; it scrolls sideways only
+  when it still does not.
+- **A column sorts where that helps**, from its header: a faint double arrow, then up, down, and the
+  list's own order again. A list the server pages sorts there, over every record.
 - **One toolbar, above the table**: the search, then the filters. What shows or hides records is a
   filter, not a button in the top bar. Search text stays out of the URL: a URL ends up in logs.
 - **Every filter is a button, always shown**: a plus and its name while off; once applied, its icon,
   its name and its value as a badge. Its popover lists the values, with a search box past seven, and
   ends with `Limpiar filtro`. No button clears them all. One that must hold a value has no
   `Limpiar filtro`.
-- **A server search waits 300ms for typing to pause** and shows only the answer to the text in the
-  box: earlier rows never stand in for it.
-- **The footer counts**, `25 de 36 registros`, with the pager on the right when there is more than one
-  page. A search that stops at its best matches has no count: a muted line says there are more.
+- **The search says what it searches by** in its placeholder, has a button that clears it, and shows a
+  spinner in the magnifier's place while a server searches. That waits 300ms for typing to pause and
+  shows only the answer to the text in the box: earlier rows never stand in for it.
+- **The footer counts** the rows on this page of those that match, `25 de 36 registros`, with
+  `Página 1 de 2` and the pager on the right when there is more than one page. A search that stops at its best matches has no count: a muted line says there are more.
 - **A state every record moves through is a column** and a filter, such as a quote that is sent, then
   accepted. Any other state is a badge beside the name, only when it is out of the ordinary: no
   `Completo`, no `Activo`.
@@ -149,7 +170,11 @@ someone does next. These states look the same in every project; a project lists 
   its history, and a narrow one for its own data and the records linked to it.
 - **A card has its title and at most one action**, at the title's right: `Editar`, or a plus named by
   its tooltip.
-- **A small record inside a card is a row that opens it whole**, with no pencil.
+- **Each value goes under its name**, in two columns where they fit, with no icon to guess at. The name
+  is small and as dark as a form's label, so only what is not known is muted: `Sin cargar`. In a table,
+  away from its name, that says `Sin email`.
+- **A small record inside a card is a row that opens it whole**, with no pencil. What else can be done
+  with it there, such as unlinking it, is a button of its own at the row's end.
 - **Whoever can't edit it sees the same page without the actions.** A list links a name only for
   someone who may open the page.
 - **A page of settings is the same**: a card per setting, showing its values, each saved apart.
@@ -163,8 +188,8 @@ someone does next. These states look the same in every project; a project lists 
   `Todavía no hay clientes. Empezá creando el primero.`
 - **What to do next is a button in it**, the main one first and the rest `outline`, even when the top
   bar has the same button. Whoever may not do it sees only the first sentence.
-- **A list with no records has no search, filters or footer.** A search that finds nothing keeps them
-  and says that nothing matches.
+- **A list with no records has no search, filters or footer.** A search that finds nothing keeps them,
+  says `Sin resultados` and what to try, and offers nothing to create.
 - **It says there are none only when that is true**: when every record is archived, it says there are
   no active ones and offers `Ver archivados`.
 
@@ -173,29 +198,49 @@ someone does next. These states look the same in every project; a project lists 
 - **The variant says what kind of message it is, not how loud**: `destructive` for an error, `warning`
   for something to fix or regret, `info` for a state to know about, such as a lock and what unlocks it,
   `success` for an outcome the screen does not show. The variant brings its own icon.
-- **A title and a description, always**, the second never repeating the first.
+- **An alert has a title and a description, always**, the second never repeating the first.
 - **An alert is for what the screen does not already say.** A tinted box loses its meaning when every
   screen has one.
 - **A page's alerts stack under the top bar, above what it holds**: the server's refusal, then the
   record's state, then the rest. None sits between a form's fields.
 - **Its action is a link-style button at its right**, under the text on a narrow screen: one, or the
   two answers to its question. Nothing in the description is clickable.
-- **A toast is the same kinds of message**, in the same colours. It goes on its own, so it never
-  carries something the user must fix.
+- **A toast is the same kinds of message**, in the same colours, at the bottom right, over any dialog.
+  It is a title, and a description when it adds something. It goes on its own, after 5 seconds, or 8
+  for a failure, so it never carries something the user must fix.
 
 ## Conversations
 
+- **The list, the chat and the contact's column are panes edge to edge**, split by borders, not cards.
 - **The list stays beside the chat on a wide screen**, so a member changes conversation without going
-  back. On a phone each takes the screen. A row has the contact, the last message with its status, its
-  time, and the count of unread messages.
+  back. On a phone each takes the screen. A row has the contact's initials, their name, the last
+  message with its status, its time, and the count of unread messages.
+- **The list's few views are buttons, always shown**, one of them on, the first of them
+  everything and the others with their count when there is any: `Todas`, `Sin leer`, `Ocultas`. While a search or another view is on its way the list is
+  empty, as any list the server searches.
 - **A conversation reads as a chat**: oldest first, opening at the newest, the contact's messages on
   the left in a `muted` bubble and ours on the right in the `default` one. What has not gone yet is an
   `outline` bubble, where the contact will get it.
 - **One sender's messages in a row are a run**, each less than 5 minutes after the last, on one day, and
   on our side in one status. It has one footer, under its last message: on our side who sent it, by icon
   and name, then the time and the status as WhatsApp's ticks; on the contact's, the time.
-- **A day starts with a separator**: `Hoy`, `Ayer`, the weekday within the week, else the date.
-- **The chat scrolls with no scrollbar**, and a button goes back to the newest message.
-- **What is known of the contact sits in a column beside the chat** on a wide screen.
+- **A tooltip names the ticks; a message that failed, or may have, says so in a few words** beside its
+  icon: `No enviado` in red, `Sin confirmar` with a warning triangle. What to do about it,
+  when there is something, is the tooltip's.
+- **A message that was deleted or withdrawn stays where it was** as an outlined line with the `ban`
+  icon, `Mensaje eliminado`, and nothing of what it said.
+- **A photo and a voice note are in the chat, in place**: a press shows the photo whole, over the
+  page, and a voice note plays in its side's bubble, one at a time. A file opens in a tab of its own.
+- **A day starts with a separator**: `Hoy`, `Ayer`, the weekday within the week, else the date. The day
+  of what is at the top stays there while the chat scrolls.
+- **The chat scrolls with no scrollbar**, fading at an edge with more past it. What the reader is at
+  stays put whatever arrives; a button goes back to the newest message, with the count of the
+  contact's messages that came meanwhile.
+- **What is known of the contact sits in a column beside the chat** from 1280px. On a narrower screen a
+  button in the chat's header opens it in a sheet, so it never pushes the messages down; what changes
+  what sending does is said over the reply box too.
 - **The reply box is always under the chat**: one row that grows, with no visible label, its name for a
-  screen reader and `Escribí una respuesta` as its placeholder.
+  screen reader and `Escribí una respuesta` as its placeholder. Its buttons are round and inside it:
+  attaching on the left; on the right the microphone, whose place the send button takes once there is
+  text or a file. While recording, the box shows the time, with discarding on the left and sending on
+  the right. Enter sends and Shift+Enter adds a line; by touch, Enter only adds a line.

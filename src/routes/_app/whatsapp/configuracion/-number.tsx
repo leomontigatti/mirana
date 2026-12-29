@@ -3,9 +3,9 @@ import { useCallback, useState } from "react";
 import { useFormAction } from "#/components/admin-form.tsx";
 import { ConfirmDialog } from "#/components/confirm-dialog.tsx";
 import { Detail } from "#/components/record-section.tsx";
-import { Alert, AlertDescription, AlertTitle } from "#/components/ui/alert.tsx";
-import { Badge } from "#/components/ui/badge.tsx";
-import { Button } from "#/components/ui/button.tsx";
+import { Alert, AlertDescription, AlertTitle } from "#/components/shadcn/alert.tsx";
+import { Badge } from "#/components/shadcn/badge.tsx";
+import { Button } from "#/components/shadcn/button.tsx";
 import {
   Field,
   FieldContent,
@@ -14,9 +14,9 @@ import {
   FieldLegend,
   FieldSet,
   FieldTitle,
-} from "#/components/ui/field.tsx";
-import { RadioGroup, RadioGroupItem } from "#/components/ui/radio-group.tsx";
-import { Spinner } from "#/components/ui/spinner.tsx";
+} from "#/components/shadcn/field.tsx";
+import { RadioGroup, RadioGroupItem } from "#/components/shadcn/radio-group.tsx";
+import { Spinner } from "#/components/shadcn/spinner.tsx";
 import { practiceTimeZone } from "#/lib/dates.ts";
 import { connectionModes, messagingLimitLabels } from "#/lib/whatsapp.ts";
 import type { ConnectionMode, ConnectionState, NumberHoldReason } from "#/lib/whatsapp.ts";

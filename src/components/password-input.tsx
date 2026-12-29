@@ -7,7 +7,7 @@ import {
   InputGroupAddon,
   InputGroupButton,
   InputGroupInput,
-} from "#/components/ui/input-group.tsx";
+} from "#/components/shadcn/input-group.tsx";
 
 /** A password, hidden as typed until the eye at its end shows it. */
 export function PasswordInput(props: Omit<ComponentProps<typeof InputGroupInput>, "type">) {

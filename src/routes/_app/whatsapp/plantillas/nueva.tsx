@@ -1,13 +1,13 @@
 import { createFileRoute } from "@tanstack/react-router";
 
 import { RefusalMessage } from "#/components/admin-form.tsx";
-import { Alert, AlertDescription, AlertTitle } from "#/components/ui/alert.tsx";
+import { Alert, AlertDescription, AlertTitle } from "#/components/shadcn/alert.tsx";
 import { createTemplate, getWhatsappSettings } from "#/server/whatsapp.functions.ts";
 
 import { templateRefusalMessages } from "#/lib/whatsapp-template-copy.ts";
 
 import { TemplateForm } from "#/routes/_app/whatsapp/plantillas/-template-form.tsx";
-import { fixedCrumbs } from "#/components/app-breadcrumbs.tsx";
+import { fixedCrumbs } from "#/components/app-top-bar.tsx";
 
 export const Route = createFileRoute("/_app/whatsapp/plantillas/nueva")({
   head: () => ({ meta: [{ title: "Nueva plantilla · mirana" }] }),

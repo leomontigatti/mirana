@@ -9,7 +9,7 @@ import {
   AlertDialogFooter,
   AlertDialogHeader,
   AlertDialogTitle,
-} from "#/components/ui/alert-dialog.tsx";
+} from "#/components/shadcn/alert-dialog.tsx";
 import { upcomingAppointmentsNotice } from "#/lib/appointments.ts";
 
 /**

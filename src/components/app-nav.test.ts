@@ -1,12 +1,7 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import {
-  isCurrentPath,
-  isOpenOn,
-  isWhatsappPath,
-  navFor,
-  sectionOf,
-} from "#/components/app-nav.ts";
+import type { MenuPage } from "#/components/ui/sidebar.tsx";
+import { isCurrentPath, isWhatsappPath, navFor, sectionOf } from "#/components/app-nav.ts";
 
 const counts = (toReschedule: number | null) => ({ toReschedule });
 
@@ -26,10 +21,13 @@ describe("the menu a member sees", () => {
   });
 
   it("counts the list on its link, and drops the link when the count is refused", () => {
-    const daily = (count: number | null) => navFor(["practitioner"], counts(count), on)[0]!.items;
+    const page = (count: number | null) =>
+      navFor(["practitioner"], counts(count), on)[0]!.items.find(
+        (item): item is MenuPage => "to" in item && item.to === "/a-reprogramar",
+      );
 
-    expect(daily(3).find((item) => "to" in item && item.to === "/a-reprogramar")?.count).toBe(3);
-    expect(daily(null).some((item) => "to" in item && item.to === "/a-reprogramar")).toBe(false);
+    expect(page(3)?.count?.value).toBe(3);
+    expect(page(null)).toBeUndefined();
   });
 
   it("leaves the inbox and the WhatsApp folder out while the deployment has WhatsApp off", () => {
@@ -81,16 +79,12 @@ describe("the breadcrumbs' section", () => {
     ]);
   });
 
-  it("names a link's page under its group, which is no page", () => {
-    expect(sectionOf("/horarios/1")).toEqual([
-      { label: "Profesionales" },
-      { label: "Horarios", to: "/horarios" },
-    ]);
+  it("names a link's page", () => {
+    expect(sectionOf("/horarios/1")).toEqual([{ label: "Horarios", to: "/horarios" }]);
   });
 
-  it("names a folder's page under its group and the folder", () => {
+  it("names a folder's page under the folder, which is no page", () => {
     expect(sectionOf("/whatsapp/plantillas/nueva")).toEqual([
-      { label: "Administración" },
       { label: "WhatsApp" },
       { label: "Plantillas", to: "/whatsapp/plantillas" },
     ]);
@@ -116,14 +110,6 @@ describe("the WhatsApp group", () => {
       { label: "Configuración", to: "/whatsapp/configuracion" },
       { label: "Plantillas", to: "/whatsapp/plantillas" },
     ]);
-  });
-
-  it("opens on one of its pages and the pages under them, closed elsewhere", () => {
-    const group = whatsapp();
-
-    expect(isOpenOn("/whatsapp/configuracion/reglas", group)).toBe(true);
-    expect(isOpenOn("/whatsapp/plantillas/seguimiento", group)).toBe(true);
-    expect(isOpenOn("/agenda", group)).toBe(false);
   });
 
   it("is an admin's only", () => {

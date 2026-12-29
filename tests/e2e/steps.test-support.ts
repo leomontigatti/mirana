@@ -16,7 +16,8 @@ import { visit, waitForHydration } from "./visit.test-support.ts";
  */
 export async function expectSignedInAs(page: Page, member: string) {
   await waitForHydration(page);
-  await page.getByRole("button", { name: organizationName, exact: true }).click();
+  // Unread notifications are said after the name.
+  await page.getByRole("button", { name: new RegExp(`^${organizationName}`) }).click();
   await expect(page.getByRole("menu").getByText(member, { exact: true })).toBeVisible();
   await page.keyboard.press("Escape");
 }

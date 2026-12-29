@@ -34,6 +34,15 @@ verification clicks in a real browser. Revisit at 1.0, or when the calendar need
 lacks, such as drag to reschedule with a keyboard alternative or arrow keys across the appointment grid;
 then `@ui-sdk/core` serves that one component beside Base UI.
 
+Amended 2026-12-29: UI SDK is adopted, which reverses the paragraph above. What changed is not UI SDK but
+the reason for a component library: mirana, ringmaster and clockwerk now share one, kept in
+[stack](https://github.com/leomontigatti/stack) (`files-ui-sdk/`) with the guide that goes with it, so a
+fix or a decision about the interface is made once. Its behaviour is UI SDK's (Apache-2.0) and its looks
+are shadcn/ui's (MIT). The screens move an area at a time: `src/components/ui/` holds the shared
+components, changed only in stack, and `src/components/shadcn/` the old ones, on Base UI, until the last
+screen that uses them has moved; then Base UI, TanStack Form and Table and `@shadcn/lint` go. UI SDK is a
+beta: it is pinned exactly, and moves only with a release of stack.
+
 Amended 2026-12-16: TanStack Hotkeys (`@tanstack/react-hotkeys`, tanstack.com/hotkeys), evaluated at v1
 beta, is not adopted yet. The one shortcut of our own is Tab in the reply's box, four lines of `onKeyDown`
 on the box it acts on; the library would add a beta dependency for it and help least there, since its
@@ -69,7 +78,7 @@ was chosen for that shape, not inherited wholesale from En Escena.
 | Validation      | Zod 4                                                |
 | Background jobs | pg-boss, in the same Postgres                        |
 | Dates           | `date-fns` 4 and `@date-fns/tz`                      |
-| UI              | shadcn/ui on Base UI and Tailwind 4                  |
+| UI              | Shared components on UI SDK, and Tailwind 4          |
 
 ## Why each, where it was a real trade-off
 
@@ -100,4 +109,4 @@ was chosen for that shape, not inherited wholesale from En Escena.
   mean rewriting every `asChild` call site.
 - **Nitro 3 is a beta** and is pinned to an exact version for that reason.
 
-Governs: `package.json`, `vite.config.ts`, `components.json`
+Governs: `package.json`, `vite.config.ts`, `components.json`, `src/components/ui/`

@@ -26,10 +26,10 @@ import {
   ComboboxList,
   ComboboxValue,
   useComboboxAnchor,
-} from "#/components/ui/combobox.tsx";
-import { Field } from "#/components/ui/field.tsx";
-import { InputGroupAddon } from "#/components/ui/input-group.tsx";
-import { Spinner } from "#/components/ui/spinner.tsx";
+} from "#/components/shadcn/combobox.tsx";
+import { Field } from "#/components/shadcn/field.tsx";
+import { InputGroupAddon } from "#/components/shadcn/input-group.tsx";
+import { Spinner } from "#/components/shadcn/spinner.tsx";
 import { normalizeText } from "#/lib/search-text.ts";
 
 // The form kit's comboboxes, registered in `app-form.tsx`: one pick, from a

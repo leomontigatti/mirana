@@ -3,7 +3,7 @@ import { BuildingIcon, StethoscopeIcon, UserRoundIcon } from "lucide-react";
 
 import { FilterBar } from "#/components/filter-bar.tsx";
 import type { FilterGroup } from "#/components/filter-groups.ts";
-import { Button } from "#/components/ui/button.tsx";
+import { Button } from "#/components/shadcn/button.tsx";
 import type { CalendarWeek, RoomChoice } from "#/organization/calendar-week.ts";
 
 import { filterChange, roomOptions, serviceOptions } from "#/routes/_app/agenda/-filter-changes.ts";

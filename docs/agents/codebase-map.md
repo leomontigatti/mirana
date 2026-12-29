@@ -27,7 +27,7 @@ src/
 │   │                  `patient-coverages.tsx` (the patient page's coverage),
 │   │                  `patient-guardians.tsx` (the patient page's guardians and message contact),
 │   │                  `record-card.tsx` (a read view's cards and rows),
-│   │                  `app-nav.ts` and `app-sidebar.tsx` (the shell's menu), `page-header.tsx`
+│   │                  `app-nav.ts` and `app-menu.tsx` (the shell's menu), `app-top-bar.tsx` and `page-header.tsx`
 │   │                  (a page's status and actions in the top bar)
 │   └── ui/            shadcn/ui components (see shadcn.md); add with the CLI, edit by hand
 ├── hooks/             every effect outside `ui/`, each in a named hook (coding-standards.md § React); shadcn's `use-mobile.ts`

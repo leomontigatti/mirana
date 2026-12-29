@@ -28,7 +28,7 @@ const patient = seededPatients.at(-1)!;
 
 async function openAgenda(page: Page) {
   await visit(page, "/agenda");
-  await expect(page.getByLabel("Ubicación").getByText("Agenda", { exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "Agenda", exact: true })).toBeVisible();
 }
 
 const filterButton = (page: Page, name: string | RegExp) => page.getByRole("button", { name });
@@ -112,13 +112,27 @@ test.describe("a form page", () => {
 
     await address.fill(`${saved} 3`);
     await page
-      .locator("[data-sidebar=menu-button]")
-      .and(page.getByRole("link", { name: "Consultorios" }))
+      .getByRole("navigation", { name: "Menú principal" })
+      .getByRole("link", { name: "Consultorios" })
       .click();
     const question = page.getByRole("alertdialog");
     await question.getByRole("button", { name: "Seguir editando" }).click();
     await expect(address).toHaveValue(`${saved} 3`);
     await expect(page).toHaveURL(/\/consultorios\/sede$/);
+  });
+
+  test("in a narrow window, asks over the page once its menu is gone", async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await openEdit(page);
+    const address = page.getByLabel("Domicilio");
+    const typed = `${await address.inputValue()} 4`;
+    await address.fill(typed);
+    await page.keyboard.press("Control+b");
+    const menu = page.getByRole("dialog", { name: "Menú" });
+    await menu.getByRole("link", { name: "Agenda" }).click();
+    await expect(menu).toHaveCount(0);
+    await page.getByRole("alertdialog").getByRole("button", { name: "Seguir editando" }).click();
+    await expect(address).toHaveValue(typed);
   });
 
   test("focuses the first refused field", async ({ page }) => {
@@ -128,6 +142,12 @@ test.describe("a form page", () => {
     await page.getByRole("button", { name: "Guardar" }).click();
     await expect(page.getByLabel("Nombre", { exact: true })).toBeFocused();
   });
+});
+
+test("the password's page focuses the first refused box", async ({ page }) => {
+  await visit(page, "/cambiar-contrasena");
+  await page.getByRole("button", { name: "Cambiar contraseña" }).click();
+  await expect(page.getByLabel("Contraseña actual")).toBeFocused();
 });
 
 test("a patient's edit focuses the refused field, and closing it drops what was typed and gives focus back", async ({

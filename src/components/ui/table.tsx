@@ -1,89 +1,44 @@
-// Local edits: `TableHead` is `font-semibold`, not shadcn's `font-medium`, so a
-// table's headers stand apart from its rows; a hovered row takes the sidebar's
-// background, not shadcn's `bg-muted/50`.
-import * as React from "react";
 import { cn } from "cn";
+import type { ComponentProps } from "react";
 
-function Table({ className, ...props }: React.ComponentProps<"table">) {
-  return (
-    <div data-slot="table-container" className="relative w-full overflow-x-auto overflow-y-hidden">
-      <table
-        data-slot="table"
-        className={cn("w-full caption-bottom text-sm", className)}
-        {...props}
-      />
-    </div>
-  );
-}
+// Look: shadcn/ui's table (MIT, LICENSE-shadcn-ui.txt), with 40px rows. A cell keeps to one line, and
+// a table wider than its place scrolls sideways.
 
-function TableHeader({ className, ...props }: React.ComponentProps<"thead">) {
-  return <thead data-slot="table-header" className={cn("[&_tr]:border-b", className)} {...props} />;
-}
+export const Table = ({ className, ...props }: ComponentProps<"table">) => (
+  <div className="w-full overflow-x-auto">
+    <table className={cn("w-full text-sm", className)} {...props} />
+  </div>
+);
 
-function TableBody({ className, ...props }: React.ComponentProps<"tbody">) {
-  return (
-    <tbody
-      data-slot="table-body"
-      className={cn("[&_tr:last-child]:border-0", className)}
-      {...props}
-    />
-  );
-}
+export const TableHeader = ({ className, ...props }: ComponentProps<"thead">) => (
+  <thead className={cn("[&_tr]:border-b [&_tr]:hover:bg-transparent", className)} {...props} />
+);
 
-function TableFooter({ className, ...props }: React.ComponentProps<"tfoot">) {
-  return (
-    <tfoot
-      data-slot="table-footer"
-      className={cn("border-t bg-muted/50 font-medium [&>tr]:last:border-b-0", className)}
-      {...props}
-    />
-  );
-}
+export const TableBody = ({ className, ...props }: ComponentProps<"tbody">) => (
+  <tbody className={cn("[&_tr:last-child]:border-0", className)} {...props} />
+);
 
-function TableRow({ className, ...props }: React.ComponentProps<"tr">) {
-  return (
-    <tr
-      data-slot="table-row"
-      className={cn(
-        "border-b transition-colors hover:bg-sidebar has-aria-expanded:bg-muted/50 data-[state=selected]:bg-muted",
-        className,
-      )}
-      {...props}
-    />
-  );
-}
+export const TableRow = ({ className, ...props }: ComponentProps<"tr">) => (
+  <tr
+    className={cn(
+      "h-10 border-b transition-colors hover:bg-muted/50 motion-reduce:transition-none",
+      className,
+    )}
+    {...props}
+  />
+);
 
-function TableHead({ className, ...props }: React.ComponentProps<"th">) {
-  return (
-    <th
-      data-slot="table-head"
-      className={cn(
-        "h-10 px-2 text-left align-middle font-semibold whitespace-nowrap text-foreground [&:has([role=checkbox])]:pr-0",
-        className,
-      )}
-      {...props}
-    />
-  );
-}
+export const TableHead = ({ className, ...props }: ComponentProps<"th">) => (
+  <th
+    scope="col"
+    className={cn(
+      "h-10 px-2 text-start align-middle font-medium whitespace-nowrap sm:px-2.5",
+      className,
+    )}
+    {...props}
+  />
+);
 
-function TableCell({ className, ...props }: React.ComponentProps<"td">) {
-  return (
-    <td
-      data-slot="table-cell"
-      className={cn("p-2 align-middle whitespace-nowrap [&:has([role=checkbox])]:pr-0", className)}
-      {...props}
-    />
-  );
-}
-
-function TableCaption({ className, ...props }: React.ComponentProps<"caption">) {
-  return (
-    <caption
-      data-slot="table-caption"
-      className={cn("mt-4 text-sm text-muted-foreground", className)}
-      {...props}
-    />
-  );
-}
-
-export { Table, TableHeader, TableBody, TableFooter, TableHead, TableRow, TableCell, TableCaption };
+export const TableCell = ({ className, ...props }: ComponentProps<"td">) => (
+  <td className={cn("px-2 py-2 align-middle whitespace-nowrap sm:px-2.5", className)} {...props} />
+);

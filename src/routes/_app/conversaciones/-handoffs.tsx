@@ -2,15 +2,15 @@ import { CheckIcon, EllipsisIcon, ForwardIcon, Trash2Icon } from "lucide-react";
 import { useState } from "react";
 
 import { ConfirmDialog } from "#/components/confirm-dialog.tsx";
-import { Badge } from "#/components/ui/badge.tsx";
-import { Button } from "#/components/ui/button.tsx";
+import { Badge } from "#/components/shadcn/badge.tsx";
+import { Button } from "#/components/shadcn/button.tsx";
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
-} from "#/components/ui/dropdown-menu.tsx";
-import { Spinner } from "#/components/ui/spinner.tsx";
+} from "#/components/shadcn/dropdown-menu.tsx";
+import { Spinner } from "#/components/shadcn/spinner.tsx";
 import { handoffReasonLabel } from "#/lib/handoff-copy.ts";
 import type { HeldReplyCheck } from "#/lib/handoffs.ts";
 import { resolveHandoff, dropHeldReply, passToPractitioner } from "#/server/inbox.functions.ts";

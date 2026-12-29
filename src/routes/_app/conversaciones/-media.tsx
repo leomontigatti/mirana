@@ -1,7 +1,7 @@
 import { useState } from "react";
 
-import { Button } from "#/components/ui/button.tsx";
-import { toast } from "#/components/ui/toast.tsx";
+import { Button } from "#/components/shadcn/button.tsx";
+import { toast } from "#/components/ui/toast.ts";
 import {
   Dialog,
   DialogContent,
@@ -9,7 +9,7 @@ import {
   DialogHeader,
   DialogTitle,
   DialogTrigger,
-} from "#/components/ui/dialog.tsx";
+} from "#/components/shadcn/dialog.tsx";
 import type { MessageMedia } from "#/lib/message-media.ts";
 import type { InboxMessage } from "#/organization/inbox.ts";
 
@@ -46,7 +46,7 @@ export function MessageMediaControl(props: {
     if (Date.now() >= message.media.availableUntil) {
       setGone(true);
     } else {
-      toast.add({ title: failedText, type: "destructive" });
+      toast.destructive(failedText);
     }
   }
   const url = mediaUrl(conversationId, message.id);

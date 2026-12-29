@@ -5,7 +5,7 @@ import { ErrorAlert } from "#/components/admin-form.tsx";
 import { FormGrid } from "#/components/app-form.tsx";
 import { FieldIdPrefixContext, FormProblemsContext } from "#/components/field-problem.tsx";
 import type { FieldProblem } from "#/components/form-problems.ts";
-import { Button } from "#/components/ui/button.tsx";
+import { Button } from "#/components/shadcn/button.tsx";
 import {
   Dialog,
   DialogContent,
@@ -13,8 +13,8 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-} from "#/components/ui/dialog.tsx";
-import { Spinner } from "#/components/ui/spinner.tsx";
+} from "#/components/shadcn/dialog.tsx";
+import { Spinner } from "#/components/shadcn/spinner.tsx";
 import { cn } from "cn";
 import { useFocusProblem } from "#/hooks/use-focus-problem.ts";
 

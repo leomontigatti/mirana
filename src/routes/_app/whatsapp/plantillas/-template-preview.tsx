@@ -2,9 +2,9 @@ import { CircleCheckIcon } from "lucide-react";
 import { useState } from "react";
 
 import { RecordSection } from "#/components/record-section.tsx";
-import { Alert, AlertDescription, AlertTitle } from "#/components/ui/alert.tsx";
-import { Badge } from "#/components/ui/badge.tsx";
-import { Button } from "#/components/ui/button.tsx";
+import { Alert, AlertDescription, AlertTitle } from "#/components/shadcn/alert.tsx";
+import { Badge } from "#/components/shadcn/badge.tsx";
+import { Button } from "#/components/shadcn/button.tsx";
 import {
   WhatsappBubble,
   WhatsappChat,

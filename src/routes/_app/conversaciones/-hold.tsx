@@ -3,11 +3,11 @@ import { useState } from "react";
 import type { FormEvent } from "react";
 
 import { ConfirmDialog } from "#/components/confirm-dialog.tsx";
-import { Button } from "#/components/ui/button.tsx";
-import { Field } from "#/components/ui/field.tsx";
-import { InputGroup, InputGroupTextarea } from "#/components/ui/input-group.tsx";
-import { Kbd } from "#/components/ui/kbd.tsx";
-import { Spinner } from "#/components/ui/spinner.tsx";
+import { Button } from "#/components/shadcn/button.tsx";
+import { Field } from "#/components/shadcn/field.tsx";
+import { InputGroup, InputGroupTextarea } from "#/components/shadcn/input-group.tsx";
+import { Kbd } from "#/components/shadcn/kbd.tsx";
+import { Spinner } from "#/components/shadcn/spinner.tsx";
 import { maxReplyLength } from "#/lib/conversation-holds.ts";
 import type { ConversationHold } from "#/organization/inbox.ts";
 import { replyToConversation, returnConversation } from "#/server/inbox.functions.ts";

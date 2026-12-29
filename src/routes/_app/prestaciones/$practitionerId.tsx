@@ -11,7 +11,7 @@ import { getMedicalServices } from "#/server/medical-services.functions.ts";
 import type { MedicalService } from "#/organization/medical-services.ts";
 
 import { refusalMessages } from "#/routes/_app/prestaciones/-shared.ts";
-import { PageCrumbs } from "#/components/app-breadcrumbs.tsx";
+import { PageCrumbs } from "#/components/app-top-bar.tsx";
 
 export const Route = createFileRoute("/_app/prestaciones/$practitionerId")({
   loader: ({ params }) =>

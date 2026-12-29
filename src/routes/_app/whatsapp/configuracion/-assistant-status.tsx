@@ -8,7 +8,7 @@ import {
   AccordionContent,
   AccordionItem,
   AccordionTrigger,
-} from "#/components/ui/accordion.tsx";
+} from "#/components/shadcn/accordion.tsx";
 import type { ReadinessStatus } from "#/lib/assistant-readiness.ts";
 import type { getWhatsappSettings } from "#/server/whatsapp.functions.ts";
 

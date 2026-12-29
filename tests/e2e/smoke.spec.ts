@@ -14,7 +14,9 @@ for (const role of roles) {
     test("opens on the agenda", async ({ page }) => {
       await visit(page, "/");
       await expect(page).toHaveURL(/\/agenda/);
-      await expect(page.getByLabel("Ubicación").getByText("Agenda", { exact: true })).toBeVisible();
+      await expect(
+        page.getByRole("heading", { level: 1, name: "Agenda", exact: true }),
+      ).toBeVisible();
       await expectSignedInAs(page, people[role].name);
     });
   });
@@ -31,7 +33,7 @@ test.describe("as the admin", () => {
     await expect(page.getByRole("link", { name: "Personal" })).toBeVisible();
     await page.getByRole("link", { name: patientName }).click();
     await expect(
-      page.getByLabel("Ubicación").getByText(patientName, { exact: true }),
+      page.getByRole("heading", { level: 1, name: patientName, exact: true }),
     ).toBeVisible();
     await page.getByRole("button", { name: "Acciones" }).click();
     await expect(page.getByRole("menuitem", { name: "Archivar" })).toBeVisible();
@@ -45,7 +47,7 @@ test.describe("as the practitioner who edits the patient", () => {
     await visit(page, "/pacientes");
     await page.getByRole("link", { name: patientName }).click();
     await expect(
-      page.getByLabel("Ubicación").getByText(patientName, { exact: true }),
+      page.getByRole("heading", { level: 1, name: patientName, exact: true }),
     ).toBeVisible();
     // The seed makes the practitioner every patient's editor, who edits them;
     // the deactivation, in `Acciones` for an admin (the test above), is absent
@@ -74,7 +76,7 @@ test.describe("as the receptionist", () => {
     await page.getByLabel("Teléfono").fill("3514000100");
     await page.getByRole("button", { name: "Registrar paciente" }).click();
     await expect(
-      page.getByLabel("Ubicación").getByText(`${firstName} ${lastName}`, { exact: true }),
+      page.getByRole("heading", { level: 1, name: `${firstName} ${lastName}`, exact: true }),
     ).toBeVisible();
 
     await visit(page, "/pacientes");
@@ -84,7 +86,7 @@ test.describe("as the receptionist", () => {
     await expect(page.getByRole("link", { name: patientName })).toHaveCount(0);
     await found.click();
     await expect(
-      page.getByLabel("Ubicación").getByText(`${firstName} ${lastName}`, { exact: true }),
+      page.getByRole("heading", { level: 1, name: `${firstName} ${lastName}`, exact: true }),
     ).toBeVisible();
   });
 });

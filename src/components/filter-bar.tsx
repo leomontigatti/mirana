@@ -3,11 +3,11 @@ import { useState } from "react";
 
 import { matchingOptions, optionSections } from "#/components/filter-groups.ts";
 import type { FilterGroup } from "#/components/filter-groups.ts";
-import { Badge } from "#/components/ui/badge.tsx";
-import { Button } from "#/components/ui/button.tsx";
-import { Input } from "#/components/ui/input.tsx";
-import { Popover, PopoverContent, PopoverTrigger } from "#/components/ui/popover.tsx";
-import { Separator } from "#/components/ui/separator.tsx";
+import { Badge } from "#/components/shadcn/badge.tsx";
+import { Button } from "#/components/shadcn/button.tsx";
+import { Input } from "#/components/shadcn/input.tsx";
+import { Popover, PopoverContent, PopoverTrigger } from "#/components/shadcn/popover.tsx";
+import { Separator } from "#/components/shadcn/separator.tsx";
 
 /** One button per filter, its value as a badge once applied. */
 export function FilterBar(props: {

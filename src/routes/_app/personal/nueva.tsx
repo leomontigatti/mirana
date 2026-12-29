@@ -14,7 +14,7 @@ import {
   startingPasswordField,
   useAction,
 } from "#/routes/_app/personal/-shared.tsx";
-import { fixedCrumbs } from "#/components/app-breadcrumbs.tsx";
+import { fixedCrumbs } from "#/components/app-top-bar.tsx";
 
 export const Route = createFileRoute("/_app/personal/nueva")({
   head: () => ({ meta: [{ title: "Nueva persona · mirana" }] }),

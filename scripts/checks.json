@@ -15,7 +15,16 @@
     }
   },
   "fileTokens": {
-    "exemptSources": { "src/components/ui": "shadcn's own components, whose size is shadcn's" },
+    "exemptSources": {
+      "src/components/ui": "the parts every project shares, copied in whole",
+      "src/components/shadcn": "shadcn's own components, whose size is shadcn's"
+    },
     "docAllowances": { "docs/agents/style-guide.md": 48569 }
+  },
+  "typeAssertions": {
+    "exemptDirectories": {
+      "src/components/ui": "the parts every project shares, checked in stack",
+      "src/components/shadcn": "shadcn's own components, which nothing is added to until they go"
+    }
   }
 }

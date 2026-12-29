@@ -8,11 +8,11 @@ import { useDeactivation } from "#/components/confirm-dialog.tsx";
 import type { Deactivation } from "#/components/confirm-dialog.tsx";
 import type { RecordHeader } from "#/components/form-page.tsx";
 import { serverAnswer, shownPath } from "#/components/save-failure.ts";
-import { Badge } from "#/components/ui/badge.tsx";
+import { Badge } from "#/components/shadcn/badge.tsx";
 import { useRefresh } from "#/hooks/use-refresh.ts";
 import { invalidateLiveQueries } from "#/lib/live-updates.ts";
-import { Alert, AlertAction, AlertDescription, AlertTitle } from "#/components/ui/alert.tsx";
-import { Button } from "#/components/ui/button.tsx";
+import { Alert, AlertAction, AlertDescription, AlertTitle } from "#/components/shadcn/alert.tsx";
+import { Button } from "#/components/shadcn/button.tsx";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -20,7 +20,7 @@ import {
   DropdownMenuItem,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
-} from "#/components/ui/dropdown-menu.tsx";
+} from "#/components/shadcn/dropdown-menu.tsx";
 
 // The pieces the admin screens (offices and rooms, staff) share: the submit
 // step every form and button goes through, its error copy, and a record's
@@ -116,7 +116,7 @@ export function ActionsMenu(props: { disabled: boolean; children: ReactNode }) {
       <DropdownMenuTrigger render={<Button variant="outline" disabled={props.disabled} />}>
         <EllipsisIcon data-icon="inline-start" aria-hidden />
         {/* Only the icon on a phone, where a page may have another button beside it. */}
-        <span className="max-sm:sr-only">Acciones</span>
+        <span className="max-sm:sr-only max-lg:group-data-inside/bar:sr-only">Acciones</span>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-auto">
         {props.children}

@@ -27,18 +27,24 @@ import type { TextInserts } from "#/components/insert-chips.tsx";
 import { PasswordInput } from "#/components/password-input.tsx";
 import { PhoneField } from "#/components/phone-field.tsx";
 
-import { Checkbox } from "#/components/ui/checkbox.tsx";
-import { Field, FieldGroup, FieldLabel, FieldLegend, FieldSet } from "#/components/ui/field.tsx";
-import { Input } from "#/components/ui/input.tsx";
-import { InputGroup, InputGroupAddon, InputGroupInput } from "#/components/ui/input-group.tsx";
+import { Checkbox } from "#/components/shadcn/checkbox.tsx";
+import {
+  Field,
+  FieldGroup,
+  FieldLabel,
+  FieldLegend,
+  FieldSet,
+} from "#/components/shadcn/field.tsx";
+import { Input } from "#/components/shadcn/input.tsx";
+import { InputGroup, InputGroupAddon, InputGroupInput } from "#/components/shadcn/input-group.tsx";
 import {
   Select,
   SelectContent,
   SelectItem,
   SelectTrigger,
   SelectValue,
-} from "#/components/ui/select.tsx";
-import { Textarea } from "#/components/ui/textarea.tsx";
+} from "#/components/shadcn/select.tsx";
+import { Textarea } from "#/components/shadcn/textarea.tsx";
 
 // The form kit: `useAppForm` holds a form's values, and each field below reads
 // and writes its own through `form.AppField`. Number inputs hold their text, as

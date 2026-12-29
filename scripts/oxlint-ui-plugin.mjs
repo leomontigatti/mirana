@@ -104,10 +104,10 @@ const noRawFormElement = {
   meta: {
     type: "suggestion",
     docs: {
-      description: "Use the components under src/components/ui instead of raw form elements.",
+      description: "Use the components under src/components/shadcn instead of raw form elements.",
     },
     messages: {
-      raw: "Use {{replacement}} from #/components/ui instead of a raw <{{element}}>: the component owns the look, so a raw element drifts from it. If it is not there yet, add it with the shadcn CLI (docs/agents/shadcn.md).",
+      raw: "Use {{replacement}} from #/components/shadcn instead of a raw <{{element}}>: the component owns the look, so a raw element drifts from it. If it is not there yet, add it with the shadcn CLI (docs/agents/shadcn.md).",
     },
     schema: [],
   },
@@ -169,7 +169,7 @@ const alertStructure = {
     const alertImports = new Map();
     return {
       ImportDeclaration(node) {
-        if (!node.source.value.endsWith("/components/ui/alert.tsx")) return;
+        if (!node.source.value.endsWith("/components/shadcn/alert.tsx")) return;
         for (const specifier of node.specifiers) {
           alertImports.set(specifier.local.name, specifier.imported?.name);
         }
@@ -216,14 +216,14 @@ const noBareLabel = {
     },
     messages: {
       label:
-        "Use Field and FieldLabel from #/components/ui/field.tsx instead of Label: Field owns the spacing between a label, its input and its hint, so a hand-made wrapper drifts from it (style guide, Forms).",
+        "Use Field and FieldLabel from #/components/shadcn/field.tsx instead of Label: Field owns the spacing between a label, its input and its hint, so a hand-made wrapper drifts from it (style guide, Forms).",
     },
     schema: [],
   },
   create(context) {
     return {
       ImportDeclaration(node) {
-        if (node.source.value.endsWith("/components/ui/label.tsx")) {
+        if (node.source.value.endsWith("/components/shadcn/label.tsx")) {
           context.report({ node, messageId: "label" });
         }
       },
@@ -246,7 +246,7 @@ const noRawTable = {
   create(context) {
     return {
       ImportDeclaration(node) {
-        if (node.source.value.endsWith("/components/ui/table.tsx")) {
+        if (node.source.value.endsWith("/components/shadcn/table.tsx")) {
           context.report({ node, messageId: "table" });
         }
       },
@@ -274,7 +274,7 @@ const noRawEmpty = {
   create(context) {
     return {
       ImportDeclaration(node) {
-        if (node.source.value.endsWith("/components/ui/empty.tsx")) {
+        if (node.source.value.endsWith("/components/shadcn/empty.tsx")) {
           context.report({ node, messageId: "empty" });
         }
       },
@@ -405,7 +405,7 @@ const useOptionSelect = {
   create(context) {
     return {
       ImportDeclaration(node) {
-        if (node.source.value.endsWith("/components/ui/select.tsx")) {
+        if (node.source.value.endsWith("/components/shadcn/select.tsx")) {
           context.report({ node, messageId: "select" });
         }
       },
@@ -458,7 +458,7 @@ const edgeTokens = classRule({
 const noCursorClass = classRule({
   description: "A screen keeps the cursor its components set.",
   message:
-    "`{{base}}` sets the cursor from a screen: the components in `src/components/ui` keep shadcn's own, `cursor-default` on a menu item or an option and the browser's arrow on a button (style guide).",
+    "`{{base}}` sets the cursor from a screen: the components in `src/components/shadcn` keep shadcn's own, `cursor-default` on a menu item or an option and the browser's arrow on a button (style guide).",
   offends: (base) => base === "cursor-pointer" || base === "cursor-default",
 });
 

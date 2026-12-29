@@ -1,8 +1,8 @@
 import { useState } from "react";
 
-import { Alert, AlertAction, AlertDescription, AlertTitle } from "#/components/ui/alert.tsx";
-import { Button } from "#/components/ui/button.tsx";
-import { Spinner } from "#/components/ui/spinner.tsx";
+import { Alert, AlertAction, AlertDescription, AlertTitle } from "#/components/shadcn/alert.tsx";
+import { Button } from "#/components/shadcn/button.tsx";
+import { Spinner } from "#/components/shadcn/spinner.tsx";
 import { formatDateTime } from "#/lib/dates.ts";
 import { practiceTimeZone } from "#/lib/dates.ts";
 import { useRefresh } from "#/hooks/use-refresh.ts";

@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 
-import { Badge } from "#/components/ui/badge.tsx";
-import { Card, CardContent, CardHeader, CardTitle } from "#/components/ui/card.tsx";
+import { Badge } from "#/components/shadcn/badge.tsx";
+import { Card, CardContent, CardHeader, CardTitle } from "#/components/shadcn/card.tsx";
 import { useNow } from "#/hooks/use-now.ts";
 import type { OpenHandoff } from "#/organization/handoff-inbox.ts";
 import type { ConversationHold, ConversationWindow } from "#/organization/inbox.ts";

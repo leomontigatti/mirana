@@ -6,8 +6,8 @@ import {
   InputGroupAddon,
   InputGroupButton,
   InputGroupInput,
-} from "#/components/ui/input-group.tsx";
-import { Spinner } from "#/components/ui/spinner.tsx";
+} from "#/components/shadcn/input-group.tsx";
+import { Spinner } from "#/components/shadcn/spinner.tsx";
 
 /**
  * A search box: the magnifier, the input and a clear button once there is text.

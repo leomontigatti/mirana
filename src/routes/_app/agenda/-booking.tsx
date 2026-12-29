@@ -6,8 +6,8 @@ import { useAppForm } from "#/components/app-form.tsx";
 import { fieldProblems, messageIn, requiredMessage } from "#/components/form-problems.ts";
 import type { FieldProblem } from "#/components/form-problems.ts";
 import { serverAnswer, shownPath } from "#/components/save-failure.ts";
-import { Alert, AlertAction, AlertDescription, AlertTitle } from "#/components/ui/alert.tsx";
-import { Button } from "#/components/ui/button.tsx";
+import { Alert, AlertAction, AlertDescription, AlertTitle } from "#/components/shadcn/alert.tsx";
+import { Button } from "#/components/shadcn/button.tsx";
 import { receptionNoteMaxLength } from "#/lib/appointments.ts";
 import { practiceTimeZone } from "#/lib/dates.ts";
 import {
