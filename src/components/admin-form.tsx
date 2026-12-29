@@ -116,7 +116,7 @@ export function ActionsMenu(props: { disabled: boolean; children: ReactNode }) {
       <DropdownMenuTrigger render={<Button variant="outline" disabled={props.disabled} />}>
         <EllipsisIcon data-icon="inline-start" aria-hidden />
         {/* Only the icon on a phone, where a page may have another button beside it. */}
-        <span className="max-sm:sr-only">Acciones</span>
+        <span className="max-sm:sr-only max-lg:group-data-inside/bar:sr-only">Acciones</span>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-auto">
         {props.children}

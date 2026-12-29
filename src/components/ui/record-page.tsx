@@ -27,7 +27,7 @@ export const ListPage = (props: { title: string; action?: ReactNode; children: R
   </>
 );
 
-/** The page's main action: on a phone, its icon alone, with a tooltip. */
+/** The page's main action: on a phone, or below 64rem on a page inside a list, its icon alone, with a tooltip. */
 export const HeaderButton = (props: {
   icon: LucideIcon;
   label: string;
@@ -46,9 +46,10 @@ export const HeaderButton = (props: {
         />
       }
     >
-      <props.icon aria-hidden="true" /> <span className="max-sm:hidden">{props.label}</span>
+      <props.icon aria-hidden="true" />{" "}
+      <span className="max-sm:hidden max-lg:group-data-inside/bar:hidden">{props.label}</span>
     </TooltipTrigger>
-    <TooltipContent className="sm:hidden">{props.label}</TooltipContent>
+    <TooltipContent className="lg:hidden">{props.label}</TooltipContent>
   </Tooltip>
 );
 
@@ -57,9 +58,10 @@ export const ActionsMenu = ({ children }: { children: ReactNode }) => (
   <DropdownMenu>
     <Tooltip>
       <TooltipTrigger render={<DropdownMenuTrigger render={<Button variant="outline" />} />}>
-        <EllipsisIcon aria-hidden="true" /> <span className="max-sm:sr-only">Acciones</span>
+        <EllipsisIcon aria-hidden="true" />{" "}
+        <span className="max-sm:sr-only max-lg:group-data-inside/bar:sr-only">Acciones</span>
       </TooltipTrigger>
-      <TooltipContent className="sm:hidden">Acciones</TooltipContent>
+      <TooltipContent className="lg:hidden">Acciones</TooltipContent>
     </Tooltip>
     <DropdownMenuContent align="end">{children}</DropdownMenuContent>
   </DropdownMenu>

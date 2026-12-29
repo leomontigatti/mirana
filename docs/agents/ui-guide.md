@@ -109,13 +109,13 @@ inset on the sidebar's background.
   order: the menu's button, what the page is in, the page or record's name, its state badge, and at
   the end the actions on the whole page. What it is in is its list, as a link, or its folder, as text;
   never the menu's group, which opens nothing.
-- **On a phone, a record's page has an arrow back to its list** in place of the menu's button, and a
-  long name is cut short.
+- **Below 1024px, a record's page has an arrow back to its list** in place of the path, so its name
+  fits. On a phone the arrow takes the place of the menu's button too. A long name is cut short.
 - **The browser tab names the section, never the record**: `Clientes · clockwerk`. Its history stays on
   a shared computer.
 - **The page's main action is a button, and the rest one `Acciones` menu** beside it: other things to
   do first, then past a separator `Archivar` or `Eliminar` in red. Each item leads with an icon. On a
-  phone each shows only its icon.
+  phone each shows only its icon, and so on a record's page below 1024px.
 - **A page that is not there, or that failed to load, says so inside the shell**, as an empty state
   with one button: `Ir al inicio`, `Volver a Clientes` for a missing record, `Probar de nuevo`. With
   no shell around it, a failed page offers `Ir al inicio` too.

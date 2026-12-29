@@ -1,6 +1,7 @@
 import { Link } from "@tanstack/react-router";
 import type { LinkProps } from "@tanstack/react-router";
 import { Button as ButtonPart } from "@ui-sdk/react/button";
+import { cn } from "cn";
 import { ArrowLeftIcon, ChevronRightIcon } from "lucide-react";
 import type { ReactNode } from "react";
 
@@ -17,8 +18,10 @@ export interface Parent {
 
 /**
  * The bar at the top of a page, which names it: the menu's button, what the page is in, its
- * `title`, the record's `status` beside it, and the `actions` on the whole page at its end. On a
- * phone, a page inside a list has an arrow back to it in place of the menu's button.
+ * `title`, the record's `status` beside it, and the `actions` on the whole page at its end. Below
+ * 64rem a page inside a list has an arrow back to it in place of the path, for the title to fit, and
+ * on a phone in place of the menu's button too. Its actions show their icons alone there
+ * (`max-lg:group-data-inside/bar:`).
  * Look: shadcn/ui's breadcrumb (MIT, LICENSE-shadcn-ui.txt).
  */
 export function TopBar(props: {
@@ -30,7 +33,11 @@ export function TopBar(props: {
   const { parents = [] } = props;
   const back = parents.findLast(({ to }) => to !== undefined);
   return (
-    <header className="flex h-14 shrink-0 items-center gap-2 border-b px-4">
+    <header
+      data-inside={back ? "" : undefined}
+      className="group/bar flex h-14 shrink-0 items-center gap-2 border-b px-4"
+    >
+      <MenuButton className={back && "max-md:hidden"} />
       {back && (
         <IconTooltip
           label={`Volver a ${back.label}`}
@@ -39,7 +46,7 @@ export function TopBar(props: {
               variant="ghost"
               size="icon-sm"
               aria-label={`Volver a ${back.label}`}
-              className="-ml-1 md:hidden"
+              className="-ml-1 lg:hidden"
               render={<Link to={back.to} params={back.params} activeOptions={{ exact: true }} />}
             />
           }
@@ -47,14 +54,18 @@ export function TopBar(props: {
           <ArrowLeftIcon aria-hidden="true" />
         </IconTooltip>
       )}
-      <MenuButton className={back && "max-md:hidden"} />
       {(props.title || parents.length > 0) && (
-        <span aria-hidden="true" className={`h-4 w-px bg-border ${back ? "max-md:hidden" : ""}`} />
+        <span aria-hidden="true" className={`h-4 w-px bg-border ${back ? "max-lg:hidden" : ""}`} />
       )}
       {parents.length > 0 && (
         <nav
           aria-label="Dónde está esta página"
-          className={`min-w-0 shrink-3 text-sm text-muted-foreground ${back ? "max-md:hidden" : ""}`}
+          // Room for each step's least width, so that they never cover the title.
+          className={cn(
+            "shrink-3 text-sm text-muted-foreground",
+            parents.length > 1 ? "min-w-24" : "min-w-11",
+            back && "max-lg:hidden",
+          )}
         >
           <ol className="flex min-w-0 items-center gap-1.5">
             {parents.map(({ label, to, params }) => (

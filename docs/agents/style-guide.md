@@ -250,7 +250,7 @@ duration is a step of shadcn's scale, on Tailwind's easings and `tw-animate-css`
 - **The breadcrumbs name the record, with its state badge after them** when there is one
   (`ArchivedBadge`, which shows none on an active record),
   and its actions at the end of the top bar in one `Acciones` menu (`activeRecord`'s `menu`,
-  `src/components/admin-form.tsx`), only its icon on a phone: what else it does first, such as
+  `src/components/admin-form.tsx`), only its icon on a phone or, on a record's page, below 1024px: what else it does first, such as
   `Ver conversación`, then, past a separator, `Archivar` in red or `Restaurar`, or `Eliminar`. Its
   items each lead with a `lucide` icon: `PlusIcon` for a create, `ArchiveIcon` and
   `ArchiveRestoreIcon`, `Trash2Icon` for `Eliminar` or `Quitar`. One
