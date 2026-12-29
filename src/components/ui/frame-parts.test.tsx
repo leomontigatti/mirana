@@ -34,6 +34,7 @@ import { rememberSidebar, sidebarStartsFolded } from "#/lib/sidebar-state.ts";
 Element.prototype.scrollIntoView = () => {};
 
 afterEach(() => {
+  vi.restoreAllMocks();
   document.cookie = "sidebar_state=; path=/; max-age=0";
 });
 
@@ -87,6 +88,24 @@ test("the menu folds to its icons, keeps their names and notes how it was left",
   expect((await screen.findByRole("tooltip")).textContent).toBe("Clientes");
 
   fireEvent.click(button("Mostrar menú"));
+  expect(sidebarStartsFolded()).toBe(false);
+});
+
+test("Ctrl+B and Cmd+B fold the menu and unfold it, held down once", async () => {
+  vi.spyOn(window, "matchMedia").mockImplementation(
+    (query) =>
+      ({ matches: true, media: query, addEventListener() {}, removeEventListener() {} }) as never,
+  );
+  await open(<TopBar title="Inicio" />);
+  const pressB = (how: KeyboardEventInit) => fireEvent.keyDown(document.body, { key: "b", ...how });
+  pressB({ ctrlKey: true });
+  pressB({ ctrlKey: true, repeat: true });
+  expect(sidebarStartsFolded()).toBe(true);
+  expect(button("Mostrar menú")).toBeTruthy();
+  pressB({ metaKey: true });
+  expect(sidebarStartsFolded()).toBe(false);
+  pressB({});
+  pressB({ ctrlKey: true, shiftKey: true });
   expect(sidebarStartsFolded()).toBe(false);
 });
 

@@ -70,6 +70,28 @@ export function AppFrame(props: {
     }),
     [isFolded],
   );
+
+  // Ctrl+B, or Cmd+B on a Mac, does what the menu's button does.
+  useEffect(() => {
+    const press = (event: KeyboardEvent) => {
+      const isModified = (event.ctrlKey || event.metaKey) && !event.altKey && !event.shiftKey;
+      if (!isModified || event.key.toLowerCase() !== "b") {
+        return;
+      }
+      event.preventDefault();
+      if (event.repeat) {
+        return;
+      }
+      if (window.matchMedia("(width >= 48rem)").matches) {
+        frame.fold(!frame.isFolded);
+      } else {
+        setMenuOpen((wasOpen) => !wasOpen);
+      }
+    };
+    window.addEventListener("keydown", press);
+    return () => window.removeEventListener("keydown", press);
+  }, [frame]);
+
   const contents = (
     <>
       <div className="p-2">{props.header}</div>

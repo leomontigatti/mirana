@@ -90,9 +90,9 @@ inset on the sidebar's background.
 - **The sidebar's header is the organization**, and opens the account menu: the member's name and
   email, their own settings, and past a separator `Cerrar sesión` in red. It opens beside the menu, so
   it covers no link; on a phone, below.
-- **The sidebar folds to its icons** with the button at the start of the top bar, and stays as each
-  browser left it. A link's name is then in its tooltip. On a phone the same button opens it as a
-  sheet, which any navigation closes.
+- **The sidebar folds to its icons** with the button at the start of the top bar, or Ctrl+B (Cmd+B on a
+  Mac), and stays as each browser left it. A link's name is then in its tooltip. On a phone the same
+  button opens it as a sheet, which any navigation closes.
 - **Menu groups go from most used to least**: first what staff use all day, then the areas of the
   business, last `Administración`, the organization's own setup. A menu of five links or fewer shows
   no groups. A new group is a product decision: ask.

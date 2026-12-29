@@ -164,8 +164,8 @@ on a button, the arrows inside a select or a calendar, Escape on a popup). Don't
 handler of our own (`onKeyDown`, a `keydown` listener) or a shortcut: `ui/no-key-handler`
 rejects one outside the components' folders. Shortcuts may come in a later version, as a decision
 of Leo's, not as part of another change. The one that exists is
-shadcn's own, Ctrl+B or Cmd+B toggling the sidebar (`src/components/ui/sidebar.tsx`): Leo keeps it
-as shadcn's stock, and it is no model for another. The one exception Leo made is Tab in the
+the shared frame's, Ctrl+B or Cmd+B folding the menu (`src/components/ui/sidebar.tsx`): Leo keeps it
+in every project, and it is no model for another. The one exception Leo made is Tab in the
 reply's box, which puts its suggestion in ([#605](https://github.com/leomontigatti/mirana/issues/605#issuecomment-7714976246)).
 A shortcut that needs ⌘/Ctrl or works outside the box with focus brings in TanStack Hotkeys first:
 ADR-0001's 2026-12-16 amendment says why not yet, and how.
