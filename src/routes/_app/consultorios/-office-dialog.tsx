@@ -1,5 +1,6 @@
 import { useState } from "react";
 
+import { schemaProblems } from "#/components/form-problems.ts";
 import { SaveForm } from "#/components/save-form.tsx";
 import { useDialogForm } from "#/components/ui/dialog-form.ts";
 import { Dialog, DialogContent, DialogHeader } from "#/components/ui/dialog.tsx";
@@ -7,7 +8,8 @@ import { Field } from "#/components/ui/field.tsx";
 import { Input } from "#/components/ui/input.tsx";
 import { useRefresh } from "#/hooks/use-refresh.ts";
 import { useSave } from "#/hooks/use-save.ts";
-import { problemsOf, textProblem } from "#/lib/form-text.ts";
+import { officeInputSchema } from "#/lib/offices.ts";
+import { withEdits } from "#/lib/with-edits.ts";
 import type { Office } from "#/organization/offices.ts";
 import { editOffice } from "#/server/offices.functions.ts";
 
@@ -29,21 +31,23 @@ export const OfficeDialog = (props: {
 
 function OfficeForm({ office, onClose }: { office: Office; onClose: () => void }) {
   const refresh = useRefresh();
-  const [values, setValues] = useState({ name: office.name, address: office.address });
+  const { name, address } = office;
+  const [opened] = useState({ name, address });
+  const [values, setValues] = useState(opened);
   const { problems, setProblems, isSaving, save } = useSave("office-save", officeRefusals);
   const leave = useDialogForm({ values, isSaving });
 
   function submit() {
-    const wrong = problemsOf({
-      name: textProblem(values.name, 200),
-      address: textProblem(values.address, 500),
-    });
+    const wrong = schemaProblems(officeInputSchema, values);
     if (wrong.size > 0) {
       setProblems(wrong);
       return;
     }
     void save(
-      () => editOffice({ data: { ...values, officeId: office.id } }),
+      () =>
+        editOffice({
+          data: { ...withEdits(opened, values, { name, address }), officeId: office.id },
+        }),
       async () => {
         await refresh();
         onClose();

@@ -14,6 +14,7 @@ import { Field } from "#/components/ui/field.tsx";
 import { Select } from "#/components/ui/select.tsx";
 import { useRefresh } from "#/hooks/use-refresh.ts";
 import { useSave } from "#/hooks/use-save.ts";
+import { useToastAction } from "#/hooks/use-toast-action.ts";
 import { commonRefusals } from "#/lib/refusal-text.ts";
 import { rangeEntryLabel, rangeEntrySchema } from "#/lib/time-ranges.ts";
 import type { Notice } from "#/lib/time-ranges.ts";
@@ -63,9 +64,9 @@ function ClosureForm({ closure, onClose }: { closure: Closure | null; onClose: (
   const refresh = useRefresh();
   const [values, setValues] = useState(() => entryValues(closure?.entry ?? null, ""));
   const saving = useSave("closure-save", refusals);
-  const removing = useSave("closure-remove", refusals);
+  const removing = useToastAction("closure-remove", refusals);
   const { question, ask, drop } = useDialogQuestion();
-  const leave = useDialogForm({ values, isSaving: saving.isSaving || removing.isSaving });
+  const leave = useDialogForm({ values, isSaving: saving.isSaving || removing.isRunning });
 
   const done = async () => {
     await refresh();
@@ -131,15 +132,7 @@ function ClosureForm({ closure, onClose }: { closure: Closure | null; onClose: (
       description: "El cierre se borra y no se puede recuperar.",
       confirmLabel: "Eliminar",
       onConfirm: async () => {
-        let isGone = false;
-        saving.setProblems(new Map());
-        await removing.save(
-          () => removeClosure({ data: { closureId: id } }),
-          () => {
-            isGone = true;
-            return done();
-          },
-        );
+        const isGone = await removing.run(() => removeClosure({ data: { closureId: id } }), done);
         // Once it is gone the question stays as it is while the dialog closes.
         if (!isGone) {
           drop();
@@ -151,7 +144,7 @@ function ClosureForm({ closure, onClose }: { closure: Closure | null; onClose: (
     <DialogQuestion question={question} onCancel={drop}>
       <DialogHeader title={closure ? rangeEntryLabel(closure.entry) : "Nuevo cierre"} />
       <SaveForm
-        problems={saving.problems.size > 0 ? saving.problems : removing.problems}
+        problems={saving.problems}
         isSaving={saving.isSaving}
         submitLabel={closure ? "Guardar cambios" : "Crear cierre"}
         onSubmit={submit}
@@ -172,10 +165,9 @@ function ClosureForm({ closure, onClose }: { closure: Closure | null; onClose: (
           <Select
             options={kinds}
             value={values.kind}
-            onValueChange={(kind) => {
-              saving.setProblems(new Map());
-              setValues((held) => ({ ...held, kind: kind === "hours" ? "hours" : "days" }));
-            }}
+            onValueChange={(kind) =>
+              setValues((held) => ({ ...held, kind: kind === "hours" ? "hours" : "days" }))
+            }
           />
         </Field>
         <WhenFields values={values} onChange={setValues} problems={saving.problems} />
@@ -191,7 +183,7 @@ function WhenFields(props: {
 }) {
   const { values, onChange } = props;
   return (
-    <div className="grid grid-cols-2 items-start gap-4">
+    <div className="grid items-start gap-4 sm:grid-cols-2">
       {closureFields[values.kind].map((name) => {
         const Box = name.endsWith("Time") ? TimeInput : DateInput;
         return (

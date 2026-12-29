@@ -25,10 +25,8 @@ export function useDialogQuestion() {
   return {
     question,
     ask: (next: Question) => {
-      // Read before the form hides, which takes the focus from it.
-      if (!question) {
-        focused.current = document.activeElement;
-      }
+      // Read before the form hides, which takes the focus from it. Asked again, it stays the form's.
+      focused.current ??= document.activeElement;
       setQuestion(next);
     },
     drop: () => {
@@ -36,6 +34,7 @@ export function useDialogQuestion() {
       if (focused.current instanceof HTMLElement) {
         focused.current.focus();
       }
+      focused.current = null;
     },
   };
 }

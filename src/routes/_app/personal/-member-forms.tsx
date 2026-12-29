@@ -3,6 +3,7 @@ import { useState } from "react";
 import type { ReactNode } from "react";
 
 import { ColorSwatch } from "#/components/color-swatch.tsx";
+import { schemaProblems } from "#/components/form-problems.ts";
 import { SaveForm } from "#/components/save-form.tsx";
 import { Checkbox, CheckboxGroup } from "#/components/ui/checkbox.tsx";
 import { useDialogForm } from "#/components/ui/dialog-form.ts";
@@ -14,11 +15,11 @@ import { Select } from "#/components/ui/select.tsx";
 import { toast } from "#/components/ui/toast.ts";
 import { useRefresh } from "#/hooks/use-refresh.ts";
 import { useSave } from "#/hooks/use-save.ts";
-import { problemsOf, textProblem } from "#/lib/form-text.ts";
 import { isOneOf } from "#/lib/is-one-of.ts";
 import { newPasswordProblem, passwordHint } from "#/lib/password-change.ts";
 import { practitionerColorLabels, practitionerColors } from "#/lib/practitioner-colors.ts";
 import { memberUpdateSchema, roleLabels, staffInputSchema } from "#/lib/staff.ts";
+import { withEdits, withPicks } from "#/lib/with-edits.ts";
 import type { PractitionerSettings, StaffMember } from "#/organization/staff.ts";
 import { addStaffMember, editMember, resetStartingPassword } from "#/server/staff.functions.ts";
 
@@ -43,7 +44,6 @@ const FormDialog = (
 );
 
 const roles = Object.entries(roleLabels);
-const oneRoleText = "Elegí al menos un rol.";
 
 const RolesField = (props: {
   value: string[];
@@ -82,15 +82,11 @@ function NewMember({ onClose }: { onClose: () => void }) {
 
   function submit() {
     const input = staffInputSchema.safeParse(values);
-    const refused = new Set(input.error?.issues.map(({ path }) => path[0]));
-    const wrong = problemsOf({
-      name: textProblem(values.name, 200),
-      email: refused.has("email")
-        ? (textProblem(values.email, Infinity) ?? "Revisá el correo.")
-        : undefined,
-      password: newPasswordProblem(values.password),
-      roles: refused.has("roles") ? oneRoleText : undefined,
-    });
+    const wrong = schemaProblems(staffInputSchema, values, { email: "Revisá el correo." });
+    const weak = newPasswordProblem(values.password);
+    if (weak) {
+      wrong.set("password", weak);
+    }
     if (!input.success || wrong.size > 0) {
       setProblems(wrong);
       return;
@@ -160,18 +156,26 @@ export const RolesDialog = ({ member, ...shown }: Edited) => (
 
 function MemberRoles({ member, onClose }: { member: StaffMember; onClose: () => void }) {
   const refresh = useRefresh();
-  const [value, setValue] = useState<string[]>(member.roles);
+  const [opened] = useState<string[]>(member.roles);
+  const [value, setValue] = useState(opened);
   const { problems, setProblems, isSaving, save } = useSave("member-roles", staffRefusals);
   const leave = useDialogForm({ values: value.toSorted(), isSaving });
 
   function submit() {
-    const input = memberUpdateSchema.safeParse({ memberId: member.memberId, roles: value });
+    const { memberId } = member;
+    const update = { memberId, roles: withPicks(opened, value, member.roles) };
+    const input = memberUpdateSchema.safeParse(update);
     if (!input.success) {
-      setProblems(new Map([["roles", oneRoleText]]));
+      setProblems(schemaProblems(memberUpdateSchema, update));
+      return;
+    }
+    // Nothing picked, nothing sent: someone else may have changed them meanwhile.
+    if (value.toSorted().join() === opened.toSorted().join()) {
+      onClose();
       return;
     }
     void save(
-      () => editMember({ data: { memberId: member.memberId, roles: input.data.roles } }),
+      () => editMember({ data: { memberId, roles: input.data.roles } }),
       async () => {
         await refresh();
         onClose();
@@ -213,6 +217,13 @@ export const PractitionerDialog = ({
   </FormDialog>
 );
 
+/** The settings as the form holds them: no specialty is empty, and the interval is as typed. */
+const settingsValues = (settings: PractitionerSettings) => ({
+  ...settings,
+  specialty: settings.specialty ?? "",
+  gridMinutes: String(settings.gridMinutes),
+});
+
 function PractitionerForm(props: {
   memberId: string;
   settings: PractitionerSettings;
@@ -220,26 +231,21 @@ function PractitionerForm(props: {
 }) {
   const { memberId, settings, onClose } = props;
   const refresh = useRefresh();
-  const [values, setValues] = useState({
-    ...settings,
-    specialty: settings.specialty ?? "",
-    gridMinutes: String(settings.gridMinutes),
-  });
+  const [opened] = useState(() => settingsValues(settings));
+  const [values, setValues] = useState(opened);
   const { problems, setProblems, isSaving, save } = useSave("member-settings", staffRefusals);
   const leave = useDialogForm({ values, isSaving });
   const change = (next: Partial<typeof values>) => setValues((held) => ({ ...held, ...next }));
 
   function submit() {
-    const practitioner = { ...values, gridMinutes: Number(values.gridMinutes) };
-    const input = memberUpdateSchema.safeParse({ memberId, practitioner });
-    const refused = new Set(input.error?.issues.map(({ path }) => path.at(-1)));
-    const wrong = problemsOf({
-      displayName: textProblem(values.displayName, 200),
-      specialty: refused.has("specialty") ? "Hasta 200 caracteres." : undefined,
-      gridMinutes: refused.has("gridMinutes")
-        ? (textProblem(values.gridMinutes, Infinity) ?? "De 5 a 120.")
-        : undefined,
-    });
+    const { gridMinutes, ...rest } = withEdits(opened, values, settingsValues(settings));
+    const practitioner = { ...rest, gridMinutes: Number(gridMinutes) };
+    const update = {
+      memberId,
+      // An empty interval is one not given, not a zero.
+      practitioner: gridMinutes.trim() ? practitioner : { ...rest, gridMinutes: undefined },
+    };
+    const wrong = schemaProblems(memberUpdateSchema, update, { gridMinutes: "De 5 a 120." });
     if (wrong.size > 0) {
       setProblems(wrong);
       return;

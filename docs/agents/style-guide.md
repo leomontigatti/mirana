@@ -72,6 +72,10 @@ What mirana adds to the shared parts, for the screens that have moved:
   `Datos de la sede` in `Consultorios` opens its dialog. A person has a page, `/personal/$memberId`.
 - **A form is `SaveForm` with `useSave`**, in a dialog with `useDialogForm`. A question asked from it is
   `DialogQuestion` (`src/components/dialog-question.tsx`), in the form's place.
+- **The form's texts come from the server's schema** (`schemaProblems`, `src/components/form-problems.ts`),
+  and an edit of a record others may be editing sends only what changed (`withEdits`, `src/lib/with-edits.ts`).
+- **`Archivar`, `Restaurar` and `Eliminar` tell a refusal in a toast** (`useToastAction`), and the first
+  two ask before losing what was typed (`useArchivableForm`).
 - **A list of records that are archived is `useArchivableList`**, which adds the `Archivados` filter,
   and its empty state `EmptyRecords` (`src/components/archived.tsx`), which offers `Ver archivados` when
   every record is.

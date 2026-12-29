@@ -1,14 +1,14 @@
 import { useState } from "react";
 
 import { ArchiveButton, RecordTitle } from "#/components/archived.tsx";
-import { DialogQuestion, useDialogQuestion } from "#/components/dialog-question.tsx";
+import { DialogQuestion } from "#/components/dialog-question.tsx";
+import { schemaProblems } from "#/components/form-problems.ts";
 import { SaveForm } from "#/components/save-form.tsx";
 import { Dialog, DialogContent, DialogHeader } from "#/components/ui/dialog.tsx";
 import { Field } from "#/components/ui/field.tsx";
 import { Input } from "#/components/ui/input.tsx";
 import { useArchivableForm } from "#/hooks/use-archivable-form.ts";
-import { upcomingAppointmentsNotice } from "#/lib/appointments.ts";
-import { problemsOf, textProblem } from "#/lib/form-text.ts";
+import { roomInputSchema } from "#/lib/offices.ts";
 import type { Room } from "#/organization/offices.ts";
 import {
   addRoom,
@@ -46,49 +46,22 @@ function RoomForm({ officeId, room, onClose }: Edited & { onClose: () => void })
     values: name,
     onClose,
   });
-  const { question, ask, drop } = useDialogQuestion();
 
   const submit = () =>
-    form.submit(problemsOf({ name: textProblem(name, 200) }), () =>
+    form.submit(schemaProblems(roomInputSchema.pick({ name: true }), { name }), () =>
       room ? editRoom({ data: { roomId: room.id, name } }) : addRoom({ data: { officeId, name } }),
     );
 
-  function setActive({ id, name: named }: Room, active: boolean) {
-    const change = () => changeRoomActive({ data: { id, active } });
-    void form.archive(
-      async () => {
-        const upcoming = active ? null : await getRoomUpcomingCount({ data: { id } });
-        return upcoming?.ok && upcoming.count > 0
-          ? { ok: true as const, count: upcoming.count }
-          : { ...(await change()), count: 0 };
-      },
-      async ({ count }) => {
-        if (count === 0) {
-          await form.done();
-          return;
-        }
-        ask({
-          title: `¿Archivar ${named}?`,
-          description: upcomingAppointmentsNotice(count),
-          confirmLabel: "Archivar",
-          onConfirm: async () => {
-            let isArchived = false;
-            await form.archive(change, () => {
-              isArchived = true;
-              return form.done();
-            });
-            // Once archived it stays as it is while the dialog closes.
-            if (!isArchived) {
-              drop();
-            }
-          },
-        });
-      },
-    );
-  }
+  const setActive = ({ id, name: named }: Room, active: boolean) =>
+    form.setActive({
+      name: named,
+      active,
+      change: () => changeRoomActive({ data: { id, active } }),
+      countUpcoming: () => getRoomUpcomingCount({ data: { id } }),
+    });
 
   return (
-    <DialogQuestion question={question} onCancel={drop}>
+    <DialogQuestion question={form.question} onCancel={form.drop}>
       <DialogHeader
         title={<RecordTitle record={room} ending="o" createLabel="Nuevo consultorio" />}
       />
@@ -105,7 +78,7 @@ function RoomForm({ officeId, room, onClose }: Edited & { onClose: () => void })
               active={room.active}
               pending={form.isArchiving}
               disabled={form.isSaving}
-              onChange={(active) => setActive(room, active)}
+              onChange={(active) => void setActive(room, active)}
             />
           )
         }

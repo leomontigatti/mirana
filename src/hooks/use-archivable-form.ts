@@ -1,7 +1,14 @@
+import { useState } from "react";
+
+import { useDialogQuestion } from "#/components/dialog-question.tsx";
 import { useDialogForm } from "#/components/ui/dialog-form.ts";
 import { useRefresh } from "#/hooks/use-refresh.ts";
 import { useSave } from "#/hooks/use-save.ts";
 import type { Problems } from "#/hooks/use-save.ts";
+import { useToastAction } from "#/hooks/use-toast-action.ts";
+import { upcomingAppointmentsNotice } from "#/lib/appointments.ts";
+
+type Refused<Reason> = { ok: false; reason: Reason };
 
 /**
  * The form of a record that opens in a dialog from its list, with `Archivar` or `Restaurar` beside
@@ -15,42 +22,72 @@ export function useArchivableForm<Reason extends string>(form: {
   onClose: () => void;
 }) {
   const refresh = useRefresh();
-  const saving = useSave(`${form.tag}-save`, form.refusals);
-  const archiving = useSave(`${form.tag}-active`, form.refusals);
+  const { problems, setProblems, isSaving, save } = useSave(`${form.tag}-save`, form.refusals);
+  const archiving = useToastAction(`${form.tag}-active`, form.refusals);
+  const { question, ask, drop } = useDialogQuestion();
   const leave = useDialogForm({
     values: form.values,
-    isSaving: saving.isSaving || archiving.isSaving,
+    isSaving: isSaving || archiving.isRunning,
   });
-  const none: Problems = new Map();
+  const values = JSON.stringify(form.values);
+  const [opened] = useState(values);
   const done = async () => {
     await refresh();
     form.onClose();
   };
   return {
-    problems: saving.problems.size > 0 ? saving.problems : archiving.problems,
-    isSaving: saving.isSaving,
-    isArchiving: archiving.isSaving,
+    problems,
+    isSaving,
+    isArchiving: archiving.isRunning,
+    /** `DialogQuestion`'s, around the form. */
+    question,
+    drop,
     /** Saves with `call`, unless a field is `wrong`. */
-    submit: (
-      wrong: Problems,
-      call: () => Promise<{ ok: true } | { ok: false; reason: Reason }>,
-    ) => {
-      archiving.setProblems(none);
+    submit: (wrong: Problems, call: () => Promise<{ ok: true } | Refused<Reason>>) => {
       if (wrong.size > 0) {
-        saving.setProblems(wrong);
+        setProblems(wrong);
         return;
       }
-      void saving.save(call, done);
+      void save(call, done);
     },
-    /** Archives or restores: `then` is `done`, or what asks first. */
-    archive: <Answer extends { ok: true } | { ok: false; reason: Reason }>(
-      call: () => Promise<Answer>,
-      then: (answer: Answer & { ok: true }) => void | Promise<void>,
-    ) => {
-      saving.setProblems(none);
-      return archiving.save(call, then);
+    /** Archives or restores. Asks first when it leaves appointments behind or loses what was typed. */
+    setActive: async (next: {
+      name: string;
+      active: boolean;
+      change: () => Promise<{ ok: true } | Refused<Reason>>;
+      countUpcoming?: () => Promise<{ ok: true; count: number } | Refused<Reason>>;
+    }) => {
+      const { active, change, countUpcoming } = next;
+      let upcoming = 0;
+      if (!active && countUpcoming) {
+        const isKnown = await archiving.run(countUpcoming, ({ count }) => {
+          upcoming = count;
+        });
+        if (!isKnown) {
+          return;
+        }
+      }
+      const losses = [
+        ...(upcoming > 0 ? [upcomingAppointmentsNotice(upcoming)] : []),
+        ...(values === opened ? [] : ["Lo que escribiste se pierde."]),
+      ];
+      if (losses.length === 0) {
+        await archiving.run(change, done);
+        return;
+      }
+      const label = active ? "Restaurar" : "Archivar";
+      ask({
+        title: `¿${label} ${next.name}?`,
+        description: losses.join(" "),
+        confirmLabel: label,
+        onConfirm: async () => {
+          // Once it is done the question stays as it is while the dialog closes.
+          if (!(await archiving.run(change, done))) {
+            drop();
+          }
+        },
+      });
     },
-    done,
     cancel: () => leave(form.onClose),
   };
 }

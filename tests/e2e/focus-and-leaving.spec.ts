@@ -137,7 +137,7 @@ test.describe("a form page", () => {
     await expect(tone).toHaveValue(typed);
   });
 
-  test("focuses the first refused field", async ({ page }) => {
+  test("focuses the refused field", async ({ page }) => {
     await openEdit(page);
     const tone = page.getByLabel("Tono");
     await tone.fill("a".repeat(301));
@@ -153,6 +153,9 @@ test("a closure's dialog asks in its place before deleting it or losing what was
   await visit(page, "/cierres");
   await page.getByRole("button", { name: "Nuevo cierre" }).first().click();
   const creating = page.getByRole("dialog", { name: "Nuevo cierre" });
+  // Both dates are missing: the first one takes the focus.
+  await creating.getByRole("button", { name: "Crear cierre" }).click();
+  await expect(creating.getByLabel("Desde", { exact: true })).toBeFocused();
   for (const date of ["Desde", "Hasta (inclusive)"]) {
     await creating.getByLabel(date, { exact: true }).fill("02/01/2031");
   }

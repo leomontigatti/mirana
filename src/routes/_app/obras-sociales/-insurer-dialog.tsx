@@ -1,6 +1,8 @@
 import { useState } from "react";
 
 import { ArchiveButton, RecordTitle } from "#/components/archived.tsx";
+import { DialogQuestion } from "#/components/dialog-question.tsx";
+import { schemaProblems } from "#/components/form-problems.ts";
 import { SaveForm } from "#/components/save-form.tsx";
 import { Alert, AlertDescription, AlertTitle } from "#/components/ui/alert.tsx";
 import { Dialog, DialogContent, DialogHeader } from "#/components/ui/dialog.tsx";
@@ -8,9 +10,8 @@ import { Field } from "#/components/ui/field.tsx";
 import { Input } from "#/components/ui/input.tsx";
 import { Select } from "#/components/ui/select.tsx";
 import { useArchivableForm } from "#/hooks/use-archivable-form.ts";
-import { insurerKindLabels, insurerKinds } from "#/lib/coverages.ts";
+import { insurerInputSchema, insurerKindLabels, insurerKinds } from "#/lib/coverages.ts";
 import type { InsurerInput } from "#/lib/coverages.ts";
-import { problemsOf, textProblem } from "#/lib/form-text.ts";
 import { isOneOf } from "#/lib/is-one-of.ts";
 import { commonRefusals } from "#/lib/refusal-text.ts";
 import type { Insurer } from "#/organization/insurers.ts";
@@ -61,7 +62,7 @@ function InsurerForm({ insurer, onClose }: { insurer: Insurer | null; onClose: (
   const form = useArchivableForm({ tag: "insurer", refusals, values, onClose });
 
   return (
-    <>
+    <DialogQuestion question={form.question} onCancel={form.drop}>
       <DialogHeader
         title={
           <RecordTitle record={insurer} ending="a" createLabel="Nueva obra social o prepaga" />
@@ -74,7 +75,7 @@ function InsurerForm({ insurer, onClose }: { insurer: Insurer | null; onClose: (
         isBusy={form.isArchiving}
         submitLabel={insurer ? "Guardar cambios" : "Crear obra social o prepaga"}
         onSubmit={() =>
-          form.submit(problemsOf({ name: textProblem(name, 200) }), () =>
+          form.submit(schemaProblems(insurerInputSchema, values), () =>
             saveInsurer(insurer, values),
           )
         }
@@ -86,10 +87,11 @@ function InsurerForm({ insurer, onClose }: { insurer: Insurer | null; onClose: (
               pending={form.isArchiving}
               disabled={form.isSaving}
               onChange={(active) =>
-                void form.archive(
-                  () => changeInsurerActive({ data: { id: insurer.id, active } }),
-                  form.done,
-                )
+                void form.setActive({
+                  name: insurer.name,
+                  active,
+                  change: () => changeInsurerActive({ data: { id: insurer.id, active } }),
+                })
               }
             />
           )
@@ -110,6 +112,6 @@ function InsurerForm({ insurer, onClose }: { insurer: Insurer | null; onClose: (
           />
         </Field>
       </SaveForm>
-    </>
+    </DialogQuestion>
   );
 }
