@@ -35,13 +35,12 @@ interface PasswordChange {
   repeated: string;
 }
 
-function nextProblem({ current, next }: PasswordChange) {
-  if (next === "") {
-    return requiredText;
-  }
-  const refused = newPasswordSchema.safeParse(next).error?.issues[0]?.message;
-  return refused ?? (next === current ? samePasswordText : undefined);
-}
+/** What is wrong with a password being chosen, as far as it can be told before the server. */
+export const newPasswordProblem = (password: string) =>
+  password === "" ? requiredText : newPasswordSchema.safeParse(password).error?.issues[0]?.message;
+
+const nextProblem = ({ current, next }: PasswordChange) =>
+  newPasswordProblem(next) ?? (next === current ? samePasswordText : undefined);
 
 function repeatedProblem({ next, repeated }: PasswordChange) {
   if (repeated === "") {

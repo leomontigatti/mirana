@@ -16,12 +16,17 @@ export function SaveForm(props: {
   onSubmit: (form: FormData) => void;
   /** For a form in a dialog. */
   onCancel?: () => void;
+  /** At the start of a dialog's footer: the record's own action, such as `Archivar`. */
+  aside?: ReactNode;
+  /** The record's own action is running, so nothing else can. */
+  isBusy?: boolean;
   children: ReactNode;
 }) {
-  const { problems, failedTitle = "No se guardó" } = props;
+  const { problems, failedTitle = "No se guardó", isBusy = false } = props;
+  const isLocked = props.isSaving || isBusy;
   const form = useFocusFirstProblem(problems);
   const submit = (
-    <Button type="submit" pending={props.isSaving}>
+    <Button type="submit" pending={props.isSaving} disabled={isBusy}>
       {props.submitLabel}
     </Button>
   );
@@ -43,12 +48,12 @@ export function SaveForm(props: {
         </Alert>
       )}
       {/* What is sent is what is written: nothing changes until it is saved. */}
-      <div inert={props.isSaving} className="flex flex-col gap-4">
+      <div inert={isLocked} className="flex flex-col gap-4">
         {props.children}
       </div>
       {props.onCancel ? (
-        <DialogFooter>
-          <Button variant="outline" disabled={props.isSaving} onClick={props.onCancel}>
+        <DialogFooter aside={props.aside}>
+          <Button variant="outline" disabled={isLocked} onClick={props.onCancel}>
             Cancelar
           </Button>
           {submit}

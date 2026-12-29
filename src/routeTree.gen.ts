@@ -21,10 +21,7 @@ import { Route as ApiSetupRouteImport } from './routes/api/setup'
 import { Route as AppAReprogramarIndexRouteImport } from './routes/_app/a-reprogramar/index'
 import { Route as AppAgendaIndexRouteImport } from './routes/_app/agenda/index'
 import { Route as AppCierresIndexRouteImport } from './routes/_app/cierres/index'
-import { Route as AppCierresClosureIdRouteImport } from './routes/_app/cierres/$closureId'
-import { Route as AppCierresNuevoRouteImport } from './routes/_app/cierres/nuevo'
 import { Route as AppConsultoriosIndexRouteImport } from './routes/_app/consultorios/index'
-import { Route as AppConsultoriosSedeRouteImport } from './routes/_app/consultorios/sede'
 import { Route as AppConversacionesIndexRouteImport } from './routes/_app/conversaciones/index'
 import { Route as AppConversacionesConversationIdRouteImport } from './routes/_app/conversaciones/$conversationId'
 import { Route as AppDisponibilidadIndexRouteImport } from './routes/_app/disponibilidad/index'
@@ -35,14 +32,11 @@ import { Route as AppLicenciasTimeOffIdRouteImport } from './routes/_app/licenci
 import { Route as AppLicenciasNuevaRouteImport } from './routes/_app/licencias/nueva'
 import { Route as AppNotificacionesIndexRouteImport } from './routes/_app/notificaciones/index'
 import { Route as AppObrasSocialesIndexRouteImport } from './routes/_app/obras-sociales/index'
-import { Route as AppObrasSocialesInsurerIdRouteImport } from './routes/_app/obras-sociales/$insurerId'
-import { Route as AppObrasSocialesNuevaRouteImport } from './routes/_app/obras-sociales/nueva'
 import { Route as AppPacientesIndexRouteImport } from './routes/_app/pacientes/index'
 import { Route as AppPacientesPatientIdRouteImport } from './routes/_app/pacientes/$patientId'
 import { Route as AppPacientesNuevoRouteImport } from './routes/_app/pacientes/nuevo'
 import { Route as AppPersonalIndexRouteImport } from './routes/_app/personal/index'
 import { Route as AppPersonalMemberIdRouteImport } from './routes/_app/personal/$memberId'
-import { Route as AppPersonalNuevaRouteImport } from './routes/_app/personal/nueva'
 import { Route as AppPrestacionesIndexRouteImport } from './routes/_app/prestaciones/index'
 import { Route as AppPrestacionesPractitionerIdRouteImport } from './routes/_app/prestaciones/$practitionerId'
 import { Route as ApiAuthSplatRouteImport } from './routes/api/auth/$'
@@ -120,24 +114,9 @@ const AppCierresIndexRoute = AppCierresIndexRouteImport.update({
   path: '/cierres/',
   getParentRoute: () => AppRoute,
 } as any)
-const AppCierresClosureIdRoute = AppCierresClosureIdRouteImport.update({
-  id: '/cierres/$closureId',
-  path: '/cierres/$closureId',
-  getParentRoute: () => AppRoute,
-} as any)
-const AppCierresNuevoRoute = AppCierresNuevoRouteImport.update({
-  id: '/cierres/nuevo',
-  path: '/cierres/nuevo',
-  getParentRoute: () => AppRoute,
-} as any)
 const AppConsultoriosIndexRoute = AppConsultoriosIndexRouteImport.update({
   id: '/consultorios/',
   path: '/consultorios/',
-  getParentRoute: () => AppRoute,
-} as any)
-const AppConsultoriosSedeRoute = AppConsultoriosSedeRouteImport.update({
-  id: '/consultorios/sede',
-  path: '/consultorios/sede',
   getParentRoute: () => AppRoute,
 } as any)
 const AppConversacionesIndexRoute = AppConversacionesIndexRouteImport.update({
@@ -192,17 +171,6 @@ const AppObrasSocialesIndexRoute = AppObrasSocialesIndexRouteImport.update({
   path: '/obras-sociales/',
   getParentRoute: () => AppRoute,
 } as any)
-const AppObrasSocialesInsurerIdRoute =
-  AppObrasSocialesInsurerIdRouteImport.update({
-    id: '/obras-sociales/$insurerId',
-    path: '/obras-sociales/$insurerId',
-    getParentRoute: () => AppRoute,
-  } as any)
-const AppObrasSocialesNuevaRoute = AppObrasSocialesNuevaRouteImport.update({
-  id: '/obras-sociales/nueva',
-  path: '/obras-sociales/nueva',
-  getParentRoute: () => AppRoute,
-} as any)
 const AppPacientesIndexRoute = AppPacientesIndexRouteImport.update({
   id: '/pacientes/',
   path: '/pacientes/',
@@ -226,11 +194,6 @@ const AppPersonalIndexRoute = AppPersonalIndexRouteImport.update({
 const AppPersonalMemberIdRoute = AppPersonalMemberIdRouteImport.update({
   id: '/personal/$memberId',
   path: '/personal/$memberId',
-  getParentRoute: () => AppRoute,
-} as any)
-const AppPersonalNuevaRoute = AppPersonalNuevaRouteImport.update({
-  id: '/personal/nueva',
-  path: '/personal/nueva',
   getParentRoute: () => AppRoute,
 } as any)
 const AppPrestacionesIndexRoute = AppPrestacionesIndexRouteImport.update({
@@ -343,19 +306,13 @@ export interface FileRoutesByFullPath {
   '/api/fake-channel': typeof ApiFakeChannelRoute
   '/api/live': typeof ApiLiveRoute
   '/api/setup': typeof ApiSetupRoute
-  '/cierres/$closureId': typeof AppCierresClosureIdRoute
-  '/cierres/nuevo': typeof AppCierresNuevoRoute
-  '/consultorios/sede': typeof AppConsultoriosSedeRoute
   '/conversaciones/$conversationId': typeof AppConversacionesConversationIdRoute
   '/horarios/$practitionerId': typeof AppHorariosPractitionerIdRoute
   '/licencias/$timeOffId': typeof AppLicenciasTimeOffIdRoute
   '/licencias/nueva': typeof AppLicenciasNuevaRoute
-  '/obras-sociales/$insurerId': typeof AppObrasSocialesInsurerIdRoute
-  '/obras-sociales/nueva': typeof AppObrasSocialesNuevaRoute
   '/pacientes/$patientId': typeof AppPacientesPatientIdRoute
   '/pacientes/nuevo': typeof AppPacientesNuevoRoute
   '/personal/$memberId': typeof AppPersonalMemberIdRoute
-  '/personal/nueva': typeof AppPersonalNuevaRoute
   '/prestaciones/$practitionerId': typeof AppPrestacionesPractitionerIdRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/a-reprogramar/': typeof AppAReprogramarIndexRoute
@@ -395,19 +352,13 @@ export interface FileRoutesByTo {
   '/api/live': typeof ApiLiveRoute
   '/api/setup': typeof ApiSetupRoute
   '/': typeof AppIndexRoute
-  '/cierres/$closureId': typeof AppCierresClosureIdRoute
-  '/cierres/nuevo': typeof AppCierresNuevoRoute
-  '/consultorios/sede': typeof AppConsultoriosSedeRoute
   '/conversaciones/$conversationId': typeof AppConversacionesConversationIdRoute
   '/horarios/$practitionerId': typeof AppHorariosPractitionerIdRoute
   '/licencias/$timeOffId': typeof AppLicenciasTimeOffIdRoute
   '/licencias/nueva': typeof AppLicenciasNuevaRoute
-  '/obras-sociales/$insurerId': typeof AppObrasSocialesInsurerIdRoute
-  '/obras-sociales/nueva': typeof AppObrasSocialesNuevaRoute
   '/pacientes/$patientId': typeof AppPacientesPatientIdRoute
   '/pacientes/nuevo': typeof AppPacientesNuevoRoute
   '/personal/$memberId': typeof AppPersonalMemberIdRoute
-  '/personal/nueva': typeof AppPersonalNuevaRoute
   '/prestaciones/$practitionerId': typeof AppPrestacionesPractitionerIdRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/a-reprogramar': typeof AppAReprogramarIndexRoute
@@ -449,19 +400,13 @@ export interface FileRoutesById {
   '/api/live': typeof ApiLiveRoute
   '/api/setup': typeof ApiSetupRoute
   '/_app/': typeof AppIndexRoute
-  '/_app/cierres/$closureId': typeof AppCierresClosureIdRoute
-  '/_app/cierres/nuevo': typeof AppCierresNuevoRoute
-  '/_app/consultorios/sede': typeof AppConsultoriosSedeRoute
   '/_app/conversaciones/$conversationId': typeof AppConversacionesConversationIdRoute
   '/_app/horarios/$practitionerId': typeof AppHorariosPractitionerIdRoute
   '/_app/licencias/$timeOffId': typeof AppLicenciasTimeOffIdRoute
   '/_app/licencias/nueva': typeof AppLicenciasNuevaRoute
-  '/_app/obras-sociales/$insurerId': typeof AppObrasSocialesInsurerIdRoute
-  '/_app/obras-sociales/nueva': typeof AppObrasSocialesNuevaRoute
   '/_app/pacientes/$patientId': typeof AppPacientesPatientIdRoute
   '/_app/pacientes/nuevo': typeof AppPacientesNuevoRoute
   '/_app/personal/$memberId': typeof AppPersonalMemberIdRoute
-  '/_app/personal/nueva': typeof AppPersonalNuevaRoute
   '/_app/prestaciones/$practitionerId': typeof AppPrestacionesPractitionerIdRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/_app/a-reprogramar/': typeof AppAReprogramarIndexRoute
@@ -503,19 +448,13 @@ export interface FileRouteTypes {
     | '/api/fake-channel'
     | '/api/live'
     | '/api/setup'
-    | '/cierres/$closureId'
-    | '/cierres/nuevo'
-    | '/consultorios/sede'
     | '/conversaciones/$conversationId'
     | '/horarios/$practitionerId'
     | '/licencias/$timeOffId'
     | '/licencias/nueva'
-    | '/obras-sociales/$insurerId'
-    | '/obras-sociales/nueva'
     | '/pacientes/$patientId'
     | '/pacientes/nuevo'
     | '/personal/$memberId'
-    | '/personal/nueva'
     | '/prestaciones/$practitionerId'
     | '/api/auth/$'
     | '/a-reprogramar/'
@@ -555,19 +494,13 @@ export interface FileRouteTypes {
     | '/api/live'
     | '/api/setup'
     | '/'
-    | '/cierres/$closureId'
-    | '/cierres/nuevo'
-    | '/consultorios/sede'
     | '/conversaciones/$conversationId'
     | '/horarios/$practitionerId'
     | '/licencias/$timeOffId'
     | '/licencias/nueva'
-    | '/obras-sociales/$insurerId'
-    | '/obras-sociales/nueva'
     | '/pacientes/$patientId'
     | '/pacientes/nuevo'
     | '/personal/$memberId'
-    | '/personal/nueva'
     | '/prestaciones/$practitionerId'
     | '/api/auth/$'
     | '/a-reprogramar'
@@ -608,19 +541,13 @@ export interface FileRouteTypes {
     | '/api/live'
     | '/api/setup'
     | '/_app/'
-    | '/_app/cierres/$closureId'
-    | '/_app/cierres/nuevo'
-    | '/_app/consultorios/sede'
     | '/_app/conversaciones/$conversationId'
     | '/_app/horarios/$practitionerId'
     | '/_app/licencias/$timeOffId'
     | '/_app/licencias/nueva'
-    | '/_app/obras-sociales/$insurerId'
-    | '/_app/obras-sociales/nueva'
     | '/_app/pacientes/$patientId'
     | '/_app/pacientes/nuevo'
     | '/_app/personal/$memberId'
-    | '/_app/personal/nueva'
     | '/_app/prestaciones/$practitionerId'
     | '/api/auth/$'
     | '/_app/a-reprogramar/'
@@ -749,32 +676,11 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppCierresIndexRouteImport
       parentRoute: typeof AppRoute
     }
-    '/_app/cierres/$closureId': {
-      id: '/_app/cierres/$closureId'
-      path: '/cierres/$closureId'
-      fullPath: '/cierres/$closureId'
-      preLoaderRoute: typeof AppCierresClosureIdRouteImport
-      parentRoute: typeof AppRoute
-    }
-    '/_app/cierres/nuevo': {
-      id: '/_app/cierres/nuevo'
-      path: '/cierres/nuevo'
-      fullPath: '/cierres/nuevo'
-      preLoaderRoute: typeof AppCierresNuevoRouteImport
-      parentRoute: typeof AppRoute
-    }
     '/_app/consultorios/': {
       id: '/_app/consultorios/'
       path: '/consultorios'
       fullPath: '/consultorios/'
       preLoaderRoute: typeof AppConsultoriosIndexRouteImport
-      parentRoute: typeof AppRoute
-    }
-    '/_app/consultorios/sede': {
-      id: '/_app/consultorios/sede'
-      path: '/consultorios/sede'
-      fullPath: '/consultorios/sede'
-      preLoaderRoute: typeof AppConsultoriosSedeRouteImport
       parentRoute: typeof AppRoute
     }
     '/_app/conversaciones/': {
@@ -847,20 +753,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppObrasSocialesIndexRouteImport
       parentRoute: typeof AppRoute
     }
-    '/_app/obras-sociales/$insurerId': {
-      id: '/_app/obras-sociales/$insurerId'
-      path: '/obras-sociales/$insurerId'
-      fullPath: '/obras-sociales/$insurerId'
-      preLoaderRoute: typeof AppObrasSocialesInsurerIdRouteImport
-      parentRoute: typeof AppRoute
-    }
-    '/_app/obras-sociales/nueva': {
-      id: '/_app/obras-sociales/nueva'
-      path: '/obras-sociales/nueva'
-      fullPath: '/obras-sociales/nueva'
-      preLoaderRoute: typeof AppObrasSocialesNuevaRouteImport
-      parentRoute: typeof AppRoute
-    }
     '/_app/pacientes/': {
       id: '/_app/pacientes/'
       path: '/pacientes'
@@ -894,13 +786,6 @@ declare module '@tanstack/react-router' {
       path: '/personal/$memberId'
       fullPath: '/personal/$memberId'
       preLoaderRoute: typeof AppPersonalMemberIdRouteImport
-      parentRoute: typeof AppRoute
-    }
-    '/_app/personal/nueva': {
-      id: '/_app/personal/nueva'
-      path: '/personal/nueva'
-      fullPath: '/personal/nueva'
-      preLoaderRoute: typeof AppPersonalNuevaRouteImport
       parentRoute: typeof AppRoute
     }
     '/_app/prestaciones/': {
@@ -1029,19 +914,13 @@ interface AppRouteChildren {
   AppSplatRoute: typeof AppSplatRoute
   AppCambiarContrasenaRoute: typeof AppCambiarContrasenaRoute
   AppIndexRoute: typeof AppIndexRoute
-  AppCierresClosureIdRoute: typeof AppCierresClosureIdRoute
-  AppCierresNuevoRoute: typeof AppCierresNuevoRoute
-  AppConsultoriosSedeRoute: typeof AppConsultoriosSedeRoute
   AppConversacionesConversationIdRoute: typeof AppConversacionesConversationIdRoute
   AppHorariosPractitionerIdRoute: typeof AppHorariosPractitionerIdRoute
   AppLicenciasTimeOffIdRoute: typeof AppLicenciasTimeOffIdRoute
   AppLicenciasNuevaRoute: typeof AppLicenciasNuevaRoute
-  AppObrasSocialesInsurerIdRoute: typeof AppObrasSocialesInsurerIdRoute
-  AppObrasSocialesNuevaRoute: typeof AppObrasSocialesNuevaRoute
   AppPacientesPatientIdRoute: typeof AppPacientesPatientIdRoute
   AppPacientesNuevoRoute: typeof AppPacientesNuevoRoute
   AppPersonalMemberIdRoute: typeof AppPersonalMemberIdRoute
-  AppPersonalNuevaRoute: typeof AppPersonalNuevaRoute
   AppPrestacionesPractitionerIdRoute: typeof AppPrestacionesPractitionerIdRoute
   AppAReprogramarIndexRoute: typeof AppAReprogramarIndexRoute
   AppAgendaIndexRoute: typeof AppAgendaIndexRoute
@@ -1075,19 +954,13 @@ const AppRouteChildren: AppRouteChildren = {
   AppSplatRoute: AppSplatRoute,
   AppCambiarContrasenaRoute: AppCambiarContrasenaRoute,
   AppIndexRoute: AppIndexRoute,
-  AppCierresClosureIdRoute: AppCierresClosureIdRoute,
-  AppCierresNuevoRoute: AppCierresNuevoRoute,
-  AppConsultoriosSedeRoute: AppConsultoriosSedeRoute,
   AppConversacionesConversationIdRoute: AppConversacionesConversationIdRoute,
   AppHorariosPractitionerIdRoute: AppHorariosPractitionerIdRoute,
   AppLicenciasTimeOffIdRoute: AppLicenciasTimeOffIdRoute,
   AppLicenciasNuevaRoute: AppLicenciasNuevaRoute,
-  AppObrasSocialesInsurerIdRoute: AppObrasSocialesInsurerIdRoute,
-  AppObrasSocialesNuevaRoute: AppObrasSocialesNuevaRoute,
   AppPacientesPatientIdRoute: AppPacientesPatientIdRoute,
   AppPacientesNuevoRoute: AppPacientesNuevoRoute,
   AppPersonalMemberIdRoute: AppPersonalMemberIdRoute,
-  AppPersonalNuevaRoute: AppPersonalNuevaRoute,
   AppPrestacionesPractitionerIdRoute: AppPrestacionesPractitionerIdRoute,
   AppAReprogramarIndexRoute: AppAReprogramarIndexRoute,
   AppAgendaIndexRoute: AppAgendaIndexRoute,

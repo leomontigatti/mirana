@@ -1,170 +1,107 @@
-import { BuildingIcon, DoorOpenIcon } from "lucide-react";
-import { Link, createFileRoute } from "@tanstack/react-router";
-import * as z from "zod";
+import { createFileRoute } from "@tanstack/react-router";
+import { BuildingIcon, DoorOpenIcon, PlusIcon } from "lucide-react";
 
-import { ActionsMenu, ArchivedBadge } from "#/components/admin-form.tsx";
-import { DataTable, NoMatches, RowName, useClientDataTable } from "#/components/data-table.tsx";
-import type { DataTableColumn } from "#/components/data-table.tsx";
-import { EmptyState, EmptyStateLink } from "#/components/empty-state.tsx";
-import { archivedFilter, includesArchivedPick } from "#/components/filter-groups.ts";
-import { CreateButton } from "#/components/form-page.tsx";
-import { PageHeader } from "#/components/page-header.tsx";
-import { DropdownMenuItem } from "#/components/shadcn/dropdown-menu.tsx";
-import { getOfficeWithRooms } from "#/server/offices.functions.ts";
+import { ArchivedBadge, EmptyRecords } from "#/components/archived.tsx";
+import { RecordName } from "#/components/record-name.tsx";
+import { DataTable } from "#/components/ui/data-table.tsx";
+import type { Column } from "#/components/ui/data-table.tsx";
+import { DropdownMenuItem } from "#/components/ui/dropdown-menu.tsx";
+import { ActionsMenu, HeaderButton, ListPage } from "#/components/ui/record-page.tsx";
+import { useArchivableList } from "#/hooks/use-archivable-list.ts";
+import { useDialog } from "#/hooks/use-dialog.ts";
+import { useRecordDialog } from "#/hooks/use-record-dialog.ts";
+import { loaded } from "#/lib/loaded.ts";
 import type { Office, Room } from "#/organization/offices.ts";
+import { getOfficeWithRooms } from "#/server/offices.functions.ts";
 
-import { useRoomDialog } from "#/routes/_app/consultorios/-room-form.tsx";
-import { RefusedPage } from "#/routes/_app/consultorios/-shared.tsx";
-
-// The organization's rooms are the page, with its one office edited from
-// `Acciones` (LEO-6's prototype pass, variant C).
+import { OfficeDialog } from "#/routes/_app/consultorios/-office-dialog.tsx";
+import { RoomDialog } from "#/routes/_app/consultorios/-room-dialog.tsx";
 
 export const Route = createFileRoute("/_app/consultorios/")({
-  validateSearch: z.object({
-    archivados: z.boolean().optional().catch(undefined),
-  }),
-  loaderDeps: ({ search }) => ({ includeInactive: search.archivados ?? false }),
-  loader: ({ deps }) => getOfficeWithRooms({ data: deps }),
   head: () => ({ meta: [{ title: "Consultorios · mirana" }] }),
+  staticData: { hasOwnTopBar: true },
+  loader: async () => loaded(await getOfficeWithRooms({ data: { includeInactive: true } })),
   component: Rooms,
 });
 
 function Rooms() {
   const { viewer } = Route.useRouteContext();
-  const result = Route.useLoaderData();
-
-  if (!result.ok) {
-    return <RefusedPage title="Consultorios" reason={result.reason} />;
-  }
-  if (!viewer.roles.includes("admin")) {
-    return (
-      <div className="flex flex-col gap-6">
-        <RoomTable rooms={result.rooms} onlyInactive={result.onlyInactive} />
-      </div>
-    );
-  }
-  return (
-    <EditRooms office={result.office} rooms={result.rooms} onlyInactive={result.onlyInactive} />
+  const { office, rooms } = Route.useLoaderData();
+  return viewer.roles.includes("admin") ? (
+    <EditableRooms office={office} rooms={rooms} />
+  ) : (
+    <ListPage title="Consultorios">
+      <RoomTable rooms={rooms} />
+    </ListPage>
   );
 }
 
-/** An admin's page: the office's data from `Acciones`, and each room in a dialog over the list. */
-function EditRooms(props: { office: Office; rooms: Room[]; onlyInactive: boolean }) {
-  const roomDialog = useRoomDialog(props.office.id, props.rooms);
+/** An admin's page: each room in a dialog over the list, and the office's from `Acciones`. */
+function EditableRooms({ office, rooms }: { office: Office; rooms: Room[] }) {
+  const { create, edit, record, shown } = useRecordDialog<Room>();
+  const editingOffice = useDialog();
   return (
-    <div className="flex flex-col gap-6">
-      <PageHeader
-        actions={
-          <>
-            <ActionsMenu disabled={false}>
-              <DropdownMenuItem render={<Link to="/consultorios/sede" />}>
-                <BuildingIcon />
-                Datos de la sede
-              </DropdownMenuItem>
-            </ActionsMenu>
-            <CreateButton onClick={roomDialog.create}>Nuevo consultorio</CreateButton>
-          </>
-        }
-      />
-      <RoomTable
-        rooms={props.rooms}
-        onlyInactive={props.onlyInactive}
-        onOpen={roomDialog.edit}
-        onCreate={roomDialog.create}
-      />
-      {roomDialog.dialog}
-    </div>
+    <ListPage
+      title="Consultorios"
+      action={
+        <>
+          <ActionsMenu>
+            <DropdownMenuItem value="office" onClick={editingOffice.show}>
+              <BuildingIcon aria-hidden="true" /> Datos de la sede
+            </DropdownMenuItem>
+          </ActionsMenu>
+          <HeaderButton icon={PlusIcon} label="Nuevo consultorio" onClick={create} />
+        </>
+      }
+    >
+      <RoomTable rooms={rooms} onOpen={edit} onCreate={create} />
+      <RoomDialog officeId={office.id} room={record} {...shown} />
+      <OfficeDialog office={office} {...editingOffice.shown} />
+    </ListPage>
   );
 }
 
-/** A room in the list, and how it opens for whoever may edit it. */
-type ListedRoom = Room & { open?: () => void };
-
-const columns: DataTableColumn<ListedRoom>[] = [
-  {
-    id: "name",
-    header: "Nombre",
-    cell: (room) => (
-      <RowName
-        name={room.name}
-        onOpen={room.open}
-        status={<ArchivedBadge active={room.active} ending="o" />}
-      />
-    ),
-  },
-];
-
-/**
- * The rooms: for an admin, a name opens the room's dialog (`onOpen`), and
- * `onCreate` a new one's.
- */
 function RoomTable(props: {
   rooms: Room[];
-  onlyInactive: boolean;
+  /** Both are an admin's alone. */
   onOpen?: (room: Room) => void;
   onCreate?: () => void;
 }) {
   const { rooms, onOpen } = props;
-  const { archivados } = Route.useSearch();
-  const navigate = Route.useNavigate();
-  const { table, pager, query, setQuery } = useClientDataTable({
-    rows: rooms.map((room) => ({ ...room, open: onOpen && (() => onOpen(room)) })),
+  const columns: Column<Room>[] = [
+    {
+      id: "name",
+      header: "Nombre",
+      sortBy: ({ name }) => name,
+      cell: (room) => <RecordName name={room.name} onOpen={onOpen && (() => onOpen(room))} />,
+      badge: ({ active }) => <ArchivedBadge active={active} ending="o" />,
+    },
+  ];
+  const { list, showArchived } = useArchivableList({
+    rows: rooms,
     columns,
-    getRowId: (room) => room.id,
-    searchText: (room) => room.name,
+    ending: "o",
+    search: {
+      label: "Buscar consultorio",
+      placeholder: "Buscar por nombre",
+      of: ({ name }) => [name],
+    },
   });
-  const changeStatus = (value: string | null) =>
-    void navigate({ search: (prev) => ({ ...prev, archivados: includesArchivedPick(value) }) });
-
   return (
     <DataTable
-      table={table}
-      pager={pager}
-      search={{
-        value: query,
-        onChange: setQuery,
-        label: "Buscar consultorio",
-        placeholder: "Buscar por nombre",
-      }}
-      filters={{
-        groups: [archivedFilter(archivados, { group: "Archivados", included: "Incluidos" })],
-        onPick: (_id, value) => changeStatus(value),
-        onRemove: () => changeStatus(null),
-      }}
-      noRecords={rooms.length === 0}
+      icon={DoorOpenIcon}
+      columns={columns}
+      {...list}
       empty={
-        rooms.length === 0 ? (
-          <NoRooms onlyInactive={props.onlyInactive} onCreate={props.onCreate} />
-        ) : (
-          <NoMatches icon={DoorOpenIcon} />
-        )
+        <EmptyRecords
+          icon={DoorOpenIcon}
+          none="consultorios"
+          ending="o"
+          createLabel="Nuevo consultorio"
+          onCreate={props.onCreate}
+          showArchived={showArchived}
+        />
       }
     />
-  );
-}
-
-/** The room list with no records, or none active. */
-function NoRooms(props: { onlyInactive: boolean; onCreate?: () => void }) {
-  const canAdd = Boolean(props.onCreate);
-  return (
-    <EmptyState
-      icon={DoorOpenIcon}
-      title={props.onlyInactive ? "Sin consultorios activos" : "Sin consultorios"}
-      description={
-        props.onlyInactive
-          ? `No hay consultorios activos. ${canAdd ? "Empezá creando uno, o mirá" : "Mirá"} los archivados.`
-          : `Todavía no hay consultorios.${canAdd ? " Empezá creando el primero." : ""}`
-      }
-    >
-      {props.onCreate && <CreateButton onClick={props.onCreate}>Nuevo consultorio</CreateButton>}
-      {props.onlyInactive && (
-        <EmptyStateLink
-          variant={canAdd ? "outline" : "default"}
-          link={<Link to="/consultorios" search={{ archivados: true }} />}
-        >
-          Ver archivados
-        </EmptyStateLink>
-      )}
-    </EmptyState>
   );
 }
