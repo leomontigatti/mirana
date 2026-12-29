@@ -11,7 +11,7 @@ import { useSave } from "#/hooks/use-save.ts";
 import { officeInputSchema } from "#/lib/offices.ts";
 import { withEdits } from "#/lib/with-edits.ts";
 import type { Office } from "#/organization/offices.ts";
-import { editOffice } from "#/server/offices.functions.ts";
+import { editOffice, getOfficeWithRooms } from "#/server/offices.functions.ts";
 
 import { officeRefusals } from "#/routes/_app/consultorios/-refusals.ts";
 
@@ -31,8 +31,7 @@ export const OfficeDialog = (props: {
 
 function OfficeForm({ office, onClose }: { office: Office; onClose: () => void }) {
   const refresh = useRefresh();
-  const { name, address } = office;
-  const [opened] = useState({ name, address });
+  const [opened] = useState({ name: office.name, address: office.address });
   const [values, setValues] = useState(opened);
   const { problems, setProblems, isSaving, save } = useSave("office-save", officeRefusals);
   const leave = useDialogForm({ values, isSaving });
@@ -43,11 +42,21 @@ function OfficeForm({ office, onClose }: { office: Office; onClose: () => void }
       setProblems(wrong);
       return;
     }
+    if (values.name === opened.name && values.address === opened.address) {
+      onClose();
+      return;
+    }
     void save(
-      () =>
-        editOffice({
-          data: { ...withEdits(opened, values, { name, address }), officeId: office.id },
-        }),
+      async () => {
+        const now = await getOfficeWithRooms({ data: { includeInactive: true } });
+        if (!now.ok) {
+          return now;
+        }
+        const latest = { name: now.office.name, address: now.office.address };
+        return editOffice({
+          data: { ...withEdits(opened, values, latest), officeId: office.id },
+        });
+      },
       async () => {
         await refresh();
         onClose();

@@ -15,13 +15,19 @@ import { Select } from "#/components/ui/select.tsx";
 import { toast } from "#/components/ui/toast.ts";
 import { useRefresh } from "#/hooks/use-refresh.ts";
 import { useSave } from "#/hooks/use-save.ts";
+import { parseRoles } from "#/lib/access.ts";
 import { isOneOf } from "#/lib/is-one-of.ts";
 import { newPasswordProblem, passwordHint } from "#/lib/password-change.ts";
 import { practitionerColorLabels, practitionerColors } from "#/lib/practitioner-colors.ts";
 import { memberUpdateSchema, roleLabels, staffInputSchema } from "#/lib/staff.ts";
 import { withEdits, withPicks } from "#/lib/with-edits.ts";
 import type { PractitionerSettings, StaffMember } from "#/organization/staff.ts";
-import { addStaffMember, editMember, resetStartingPassword } from "#/server/staff.functions.ts";
+import {
+  addStaffMember,
+  editMember,
+  getMember,
+  resetStartingPassword,
+} from "#/server/staff.functions.ts";
 
 import { staffRefusals } from "#/routes/_app/personal/-refusals.ts";
 
@@ -163,10 +169,9 @@ function MemberRoles({ member, onClose }: { member: StaffMember; onClose: () => 
 
   function submit() {
     const { memberId } = member;
-    const update = { memberId, roles: withPicks(opened, value, member.roles) };
-    const input = memberUpdateSchema.safeParse(update);
-    if (!input.success) {
-      setProblems(schemaProblems(memberUpdateSchema, update));
+    const wrong = schemaProblems(memberUpdateSchema, { memberId, roles: value });
+    if (wrong.size > 0) {
+      setProblems(wrong);
       return;
     }
     // Nothing picked, nothing sent: someone else may have changed them meanwhile.
@@ -175,7 +180,14 @@ function MemberRoles({ member, onClose }: { member: StaffMember; onClose: () => 
       return;
     }
     void save(
-      () => editMember({ data: { memberId, roles: input.data.roles } }),
+      async () => {
+        const now = await getMember({ data: { memberId } });
+        if (!now.ok) {
+          return now;
+        }
+        const roles = parseRoles(withPicks(opened, value, now.member.roles).join(","));
+        return editMember({ data: { memberId, roles } });
+      },
       async () => {
         await refresh();
         onClose();
@@ -238,20 +250,32 @@ function PractitionerForm(props: {
   const change = (next: Partial<typeof values>) => setValues((held) => ({ ...held, ...next }));
 
   function submit() {
-    const { gridMinutes, ...rest } = withEdits(opened, values, settingsValues(settings));
-    const practitioner = { ...rest, gridMinutes: Number(gridMinutes) };
-    const update = {
-      memberId,
-      // An empty interval is one not given, not a zero.
-      practitioner: gridMinutes.trim() ? practitioner : { ...rest, gridMinutes: undefined },
-    };
-    const wrong = schemaProblems(memberUpdateSchema, update, { gridMinutes: "De 5 a 120." });
+    // An empty interval is one not given, not a zero.
+    const gridMinutes = values.gridMinutes.trim() ? Number(values.gridMinutes) : undefined;
+    const wrong = schemaProblems(
+      memberUpdateSchema,
+      { memberId, practitioner: { ...values, gridMinutes } },
+      { gridMinutes: "De 5 a 120." },
+    );
     if (wrong.size > 0) {
       setProblems(wrong);
       return;
     }
+    if (JSON.stringify(values) === JSON.stringify(opened)) {
+      onClose();
+      return;
+    }
     void save(
-      () => editMember({ data: { memberId, practitioner } }),
+      async () => {
+        const now = await getMember({ data: { memberId } });
+        if (!now.ok) {
+          return now;
+        }
+        const latest = now.member.practitioner ?? settings;
+        const written = withEdits(opened, values, settingsValues(latest));
+        const practitioner = { ...written, gridMinutes: Number(written.gridMinutes) };
+        return editMember({ data: { memberId, practitioner } });
+      },
       async () => {
         await refresh();
         onClose();

@@ -83,21 +83,27 @@ function ClosureForm({ closure, onClose }: { closure: Closure | null; onClose: (
       return;
     }
     const data = { entry: input.data, ...notice };
-    let isSettled = false;
     await saving.save(
       async () => {
-        const answer = await (closure
-          ? editClosure({ data: { ...data, closureId: closure.id } })
-          : addClosure({ data }));
-        if (answer.ok) {
-          return { ok: true as const, affected: 0 };
+        try {
+          const answer = await (closure
+            ? editClosure({ data: { ...data, closureId: closure.id } })
+            : addClosure({ data }));
+          if (answer.ok) {
+            return { ok: true as const, affected: 0 };
+          }
+          if (answer.reason === "affectsAppointments") {
+            return { ok: true as const, affected: answer.affected };
+          }
+          // Back to the form before it says what is wrong, which takes the focus.
+          drop();
+          return answer;
+        } catch (error) {
+          drop();
+          throw error;
         }
-        return answer.reason === "affectsAppointments"
-          ? { ok: true as const, affected: answer.affected }
-          : answer;
       },
       async ({ affected }) => {
-        isSettled = true;
         if (affected === 0) {
           await done();
           return;
@@ -112,9 +118,6 @@ function ClosureForm({ closure, onClose }: { closure: Closure | null; onClose: (
         });
       },
     );
-    if (!isSettled) {
-      drop();
-    }
   }
 
   function submit() {

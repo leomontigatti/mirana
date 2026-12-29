@@ -1,5 +1,5 @@
 /**
- * What a form saves: `latest`, with the fields the user changed since it `opened`. A field they did
+ * What a form saves: `latest`, read again as it saves, with the fields the user changed since it `opened`. A field they did
  * not touch keeps what someone else saved meanwhile.
  */
 export function withEdits<Values extends Record<string, unknown>>(
