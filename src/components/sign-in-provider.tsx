@@ -15,9 +15,11 @@ async function signOutOfSession() {
   await signOutOfBetterAuth();
 }
 
-const SignOutContext = createContext<() => Promise<void>>(async () => {
+async function signOutOfDevSession() {
   await signOutOfDev();
-});
+}
+
+const SignOutContext = createContext<() => Promise<void>>(signOutOfSession);
 
 /** Ends the signed-in member's session, Better Auth's or the dev sign-in's, or says in a toast that it could not. */
 export function useSignOut() {
@@ -34,9 +36,8 @@ export function useSignOut() {
   };
 }
 
-export function SignInProvider(props: { config: SignInConfig; children: ReactNode }) {
-  if (props.config.mode === "dev") {
-    return props.children;
-  }
-  return <SignOutContext value={signOutOfSession}>{props.children}</SignOutContext>;
+/** `config` is missing only around the error of an app that could not read it. */
+export function SignInProvider(props: { config: SignInConfig | undefined; children: ReactNode }) {
+  const endSession = props.config?.mode === "dev" ? signOutOfDevSession : signOutOfSession;
+  return <SignOutContext value={endSession}>{props.children}</SignOutContext>;
 }

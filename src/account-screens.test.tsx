@@ -14,7 +14,11 @@ import { componentsSeen, unnamedControls } from "#/test-support/unnamed-controls
 
 const account = vi.hoisted(() => ({ getViewer: vi.fn(), changePassword: vi.fn() }));
 const counts = vi.hoisted(() => ({ toReschedule: vi.fn(), unread: vi.fn() }));
-const signIn = vi.hoisted(() => ({ signInAsDevMember: vi.fn() }));
+const signIn = vi.hoisted(() => ({
+  signInAsDevMember: vi.fn(),
+  getSignInConfig: vi.fn(),
+  getSignIn: vi.fn(),
+}));
 vi.mock("#/server/account.functions.ts", () => account);
 vi.mock("#/server/appointments.functions.ts", () => ({
   getToRescheduleCount: counts.toReschedule,
@@ -24,15 +28,7 @@ vi.mock("#/server/notifications.functions.ts", () => ({
   markNotificationRead: vi.fn(),
   markNotificationUnread: vi.fn(),
 }));
-vi.mock("#/server/sign-in.functions.ts", () => ({
-  getSignInConfig: () => Promise.resolve({ mode: "dev" }),
-  getSignIn: () =>
-    Promise.resolve({
-      mode: "dev",
-      members: [{ userId: "user-1", name: "Ana Prueba", roles: ["admin"] }],
-    }),
-  ...signIn,
-}));
+vi.mock("#/server/sign-in.functions.ts", () => signIn);
 vi.mock("#/server/with-organization.ts", () => ({}));
 vi.mock("#/server/channel-delivery.ts", () => ({}));
 vi.mock("#/styles.css?url", () => ({ default: undefined }));
@@ -50,6 +46,11 @@ const viewer = {
 beforeEach(() => {
   vi.resetAllMocks();
   account.getViewer.mockResolvedValue({ ok: true, viewer, whatsappOn: true });
+  signIn.getSignInConfig.mockResolvedValue({ mode: "dev" });
+  signIn.getSignIn.mockResolvedValue({
+    mode: "dev",
+    members: [{ userId: "user-1", name: "Ana Prueba", roles: ["admin"] }],
+  });
   counts.toReschedule.mockResolvedValue({ ok: true, count: 3 });
   counts.unread.mockResolvedValue({ ok: true, count: 2 });
 });
@@ -72,6 +73,24 @@ const under = (label: string) =>
     .split(" ")
     .map((id) => document.querySelector(`[id="${id}"]`)?.textContent ?? "")
     .join(" ");
+
+describe("signing in", () => {
+  it("says which box is empty under it, and sends nothing", async () => {
+    account.getViewer.mockResolvedValue({ ok: false, reason: "unauthenticated" });
+    signIn.getSignInConfig.mockResolvedValue({ mode: "betterAuth" });
+    signIn.getSignIn.mockResolvedValue({ mode: "betterAuth" });
+    const post = vi.spyOn(globalThis, "fetch");
+    await open("/ingresar");
+    type("Contraseña", "una-clave-larga");
+    press("Ingresar");
+
+    await waitFor(() =>
+      expect(under("Correo electrónico")).toContain("Este campo es obligatorio."),
+    );
+    expect(under("Contraseña")).not.toContain("obligatorio");
+    expect(post).not.toHaveBeenCalled();
+  });
+});
 
 describe("changing one's password", () => {
   it("says what is wrong under its own field, and sends nothing", async () => {
@@ -121,6 +140,15 @@ describe("changing one's password", () => {
 });
 
 describe("the frame", () => {
+  it("offers to try again when the app's own first call failed", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    signIn.getSignInConfig.mockRejectedValueOnce(new Error("down"));
+    await open("/cambiar-contrasena");
+    expect(screen.getByText("No pudimos cargar esta página")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Probar de nuevo" }));
+    expect(await screen.findByLabelText("Contraseña actual")).toBeTruthy();
+  });
+
   it("says beside the organization how many notifications are unread, and lists the account's pages", async () => {
     await open("/cambiar-contrasena");
     fireEvent.click(screen.getByRole("button", { name: /^Consultorios Prueba.*2 sin leer/ }));

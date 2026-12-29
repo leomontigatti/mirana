@@ -27,9 +27,40 @@ const newPasswordSchema = z
   .min(minPasswordLength, passwordLengthText.short)
   .refine(fitsMaxPasswordBytes, passwordLengthText.long);
 
-/** What is wrong with a password being chosen, as far as it can be told before the server. */
-export const newPasswordProblem = (password: string) =>
-  password === "" ? requiredText : newPasswordSchema.safeParse(password).error?.issues[0]?.message;
+export const samePasswordText = "Es la misma que la actual.";
+
+interface PasswordChange {
+  current: string;
+  next: string;
+  repeated: string;
+}
+
+function nextProblem({ current, next }: PasswordChange) {
+  if (next === "") {
+    return requiredText;
+  }
+  const refused = newPasswordSchema.safeParse(next).error?.issues[0]?.message;
+  return refused ?? (next === current ? samePasswordText : undefined);
+}
+
+function repeatedProblem({ next, repeated }: PasswordChange) {
+  if (repeated === "") {
+    return requiredText;
+  }
+  return repeated === next ? undefined : "Las contraseñas no coinciden.";
+}
+
+/** What is wrong with each box, by its name, as far as it can be told before the server. */
+export function passwordChangeProblems(values: PasswordChange): Map<string, string> {
+  const found = {
+    current: values.current === "" ? requiredText : undefined,
+    next: nextProblem(values),
+    repeated: repeatedProblem(values),
+  };
+  return new Map(
+    Object.entries(found).flatMap(([name, problem]) => (problem ? [[name, problem]] : [])),
+  );
+}
 
 export const passwordChangeSchema = z.object({
   currentPassword: z.string().min(1),

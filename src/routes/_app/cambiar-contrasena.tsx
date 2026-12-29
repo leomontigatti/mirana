@@ -9,13 +9,13 @@ import { PasswordInput } from "#/components/ui/password-input.tsx";
 import { TopBar } from "#/components/ui/top-bar.tsx";
 import { useRefresh } from "#/hooks/use-refresh.ts";
 import { useSave } from "#/hooks/use-save.ts";
-import { requiredText } from "#/lib/form-text.ts";
 import { liveReconnectEvent } from "#/lib/live-updates.ts";
 import {
-  newPasswordProblem,
+  passwordChangeProblems,
   passwordCharactersText,
   passwordHint,
   passwordLengthText,
+  samePasswordText,
 } from "#/lib/password-change.ts";
 import { changePassword } from "#/server/account.functions.ts";
 
@@ -24,15 +24,6 @@ export const Route = createFileRoute("/_app/cambiar-contrasena")({
   staticData: { hasOwnTopBar: true },
   component: ChangePassword,
 });
-
-const samePassword = "Es la misma que la actual.";
-
-function repeatedProblem(values: { next: string; repeated: string }) {
-  if (values.repeated === "") {
-    return requiredText;
-  }
-  return values.repeated === values.next ? undefined : "Las contraseñas no coinciden.";
-}
 
 function ChangePassword() {
   const { viewer } = Route.useRouteContext();
@@ -49,19 +40,13 @@ function ChangePassword() {
     passwordTooLong: { field: "next", text: passwordLengthText.long },
     passwordCharacters: { field: "next", text: passwordCharactersText },
     passwordRejected: { field: "next", text: "Es demasiado común." },
-    samePassword: { field: "next", text: samePassword },
+    samePassword: { field: "next", text: samePasswordText },
   });
 
   function submit() {
-    const wrong = Object.entries({
-      current: values.current === "" ? requiredText : undefined,
-      next:
-        newPasswordProblem(values.next) ??
-        (values.next === values.current ? samePassword : undefined),
-      repeated: repeatedProblem(values),
-    }).flatMap(([key, problem]) => (problem ? [[key, problem] as const] : []));
-    if (wrong.length > 0) {
-      setProblems(new Map(wrong));
+    const wrong = passwordChangeProblems(values);
+    if (wrong.size > 0) {
+      setProblems(wrong);
       return;
     }
     const data = { currentPassword: values.current, newPassword: values.next };

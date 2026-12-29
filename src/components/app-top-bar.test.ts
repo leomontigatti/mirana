@@ -39,7 +39,7 @@ describe("the top bar's breadcrumbs", () => {
     expect(pages.length).toBeGreaterThan(40);
   });
 
-  it("names every page: by its menu link, by its route's own crumbs or by a bar of its own", () => {
+  it("has every page either in the menu, with crumbs in its route or marked as drawing its own bar", () => {
     const unnamedPages = pages
       .filter((page) => page.path && !unnamed.has(page.path))
       .filter((page) => !/crumbs:|hasOwnTopBar: true/.test(page.source))

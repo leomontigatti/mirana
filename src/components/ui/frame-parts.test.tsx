@@ -182,6 +182,17 @@ test("a phone's menu is a sheet, which a navigation closes", async () => {
   await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
 });
 
+test("a link of a phone's menu closes it, even when the page asks before letting go", async () => {
+  const router = await open(<TopBar title="Inicio" />, { menu: withFolder });
+  router.history.block({ blockerFn: () => true });
+  fireEvent.click(button("Abrir menú"));
+  const sheet = within(await screen.findByRole("dialog", { name: "Menú" }));
+  fireEvent.click(sheet.getByRole("button", { name: "WhatsApp" }));
+  fireEvent.click(sheet.getByRole("link", { name: "Plantillas" }));
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  expect(router.state.location.pathname).toBe("/");
+});
+
 test("on a record, the links to its list are not marked as the page that is open", async () => {
   const root = createRootRoute();
   const record = createRoute({

@@ -442,8 +442,8 @@ argument names them (`emailTaken`). A refusal about no field is the only error a
 `ErrorAlert`, and takes the focus. A refusal the page must link from keeps its own `Alert` and marks
 the field: `DocumentTakenAlert`.
 
-The pages that are only their form show one problem in an `ErrorAlert`: `/ingresar`,
-`/cambiar-contrasena`, `/disponibilidad`.
+`/disponibilidad`, which is only its form, shows one problem in an `ErrorAlert`. The pages already on
+the shared parts (`/ingresar`, `/cambiar-contrasena`) follow [ui-forms.md](ui-forms.md) instead.
 
 ## WhatsApp messages
 

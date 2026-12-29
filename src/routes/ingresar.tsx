@@ -10,6 +10,7 @@ import { Input } from "#/components/ui/input.tsx";
 import { PasswordInput } from "#/components/ui/password-input.tsx";
 import { Select } from "#/components/ui/select.tsx";
 import { useSave } from "#/hooks/use-save.ts";
+import { requiredText } from "#/lib/form-text.ts";
 import { signInWithPassword } from "#/lib/password-sign-in.ts";
 import { returnPath } from "#/lib/return-path.ts";
 import { signInArrival } from "#/lib/sign-in-arrival.ts";
@@ -71,7 +72,7 @@ const textOf = (form: FormData, name: string) => {
 
 /** Email and password, with Better Auth (`src/lib/password-sign-in.ts`). */
 function PasswordSignIn(props: { returnTo: string }) {
-  const { problems, isSaving, save } = useSave("sign-in", {
+  const { problems, setProblems, isSaving, save } = useSave("sign-in", {
     missingCredentials: { text: "Ingresá tu correo y tu contraseña." },
     wrongCredentials: { text: "El correo o la contraseña no son correctos." },
     deactivated: { text: "Tu cuenta está archivada. Hablá con un administrador." },
@@ -79,27 +80,31 @@ function PasswordSignIn(props: { returnTo: string }) {
   });
 
   // Read from the form: a password manager can fill the boxes before the page hears it.
+  function submit(form: FormData) {
+    const credentials = { email: textOf(form, "email"), password: textOf(form, "password") };
+    const empty = Object.entries(credentials).filter(([, value]) => value.trim() === "");
+    if (empty.length > 0) {
+      setProblems(new Map(empty.map(([name]) => [name, requiredText])));
+      return;
+    }
+    void save(
+      () => signInWithPassword(credentials),
+      () => startNewSession(props.returnTo),
+    );
+  }
+
   return (
     <SaveForm
       problems={problems}
       failedTitle={failedTitle}
       isSaving={isSaving}
       submitLabel="Ingresar"
-      onSubmit={(form) =>
-        void save(
-          () =>
-            signInWithPassword({
-              email: textOf(form, "email"),
-              password: textOf(form, "password"),
-            }),
-          () => startNewSession(props.returnTo),
-        )
-      }
+      onSubmit={submit}
     >
-      <Field label="Correo electrónico">
+      <Field label="Correo electrónico" problem={problems.get("email")}>
         <Input name="email" type="email" autoComplete="username" />
       </Field>
-      <Field label="Contraseña">
+      <Field label="Contraseña" problem={problems.get("password")}>
         <PasswordInput name="password" autoComplete="current-password" />
       </Field>
     </SaveForm>

@@ -5,7 +5,7 @@ import { Collapsible, CollapsiblePanel, CollapsibleTrigger } from "@ui-sdk/react
 import { cn } from "cn";
 import { ChevronRightIcon, PanelLeftIcon } from "lucide-react";
 import { createContext, useContext, useEffect, useMemo, useRef, useState } from "react";
-import type { ComponentProps, ComponentType, ReactElement, ReactNode } from "react";
+import type { ComponentProps, ComponentType, MouseEvent, ReactElement, ReactNode } from "react";
 
 import { Badge } from "#/components/ui/badge.tsx";
 import { Button } from "#/components/ui/button.tsx";
@@ -46,8 +46,8 @@ export function AppFrame(props: {
   const [isFolded, setFolded] = useState(props.startsFolded);
   const [isMenuOpen, setMenuOpen] = useState(false);
 
-  // Any navigation closes the phone's menu: a link of its own, or the browser's Back. So does a
-  // screen that grows, as a tablet that turns: its menu is beside the page.
+  // Any navigation closes the phone's menu, as the browser's Back. So does a screen that grows, as
+  // a tablet that turns: its menu is beside the page.
   useEffect(() => {
     const close = () => setMenuOpen(false);
     const wide = window.matchMedia("(width >= 48rem)");
@@ -92,6 +92,14 @@ export function AppFrame(props: {
     return () => window.removeEventListener("keydown", press);
   }, [frame]);
 
+  // A link of the phone's menu closes it before its page loads: a page with unsaved changes asks
+  // first, and its question would open behind the menu.
+  const closeOnLink = ({ target }: MouseEvent) => {
+    if (target instanceof Element && target.closest("a")) {
+      setMenuOpen(false);
+    }
+  };
+
   const contents = (
     <>
       <div className="p-2">{props.header}</div>
@@ -116,6 +124,7 @@ export function AppFrame(props: {
             side="left"
             hideClose
             className="w-72 gap-0 bg-sidebar text-sidebar-foreground"
+            onClick={closeOnLink}
           >
             <SheetHeader
               className="sr-only"

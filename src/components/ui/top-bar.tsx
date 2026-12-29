@@ -60,16 +60,16 @@ export function TopBar(props: {
             {parents.map(({ label, to, params }) => (
               <li key={label} className="flex items-center gap-1.5">
                 {to === undefined ? (
-                  label
+                  <span className="max-w-48 truncate">{label}</span>
                 ) : (
                   <ButtonPart
-                    className="rounded-sm outline-none transition-colors hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50"
+                    className="max-w-48 truncate rounded-sm outline-none transition-colors hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50"
                     render={<Link to={to} params={params} activeOptions={{ exact: true }} />}
                   >
                     {label}
                   </ButtonPart>
                 )}
-                <ChevronRightIcon aria-hidden="true" className="size-3.5" />
+                <ChevronRightIcon aria-hidden="true" className="size-3.5 shrink-0" />
               </li>
             ))}
           </ol>
