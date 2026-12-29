@@ -46,15 +46,18 @@ export function AppFrame(props: {
   const [isFolded, setFolded] = useState(props.startsFolded);
   const [isMenuOpen, setMenuOpen] = useState(false);
 
-  // Any navigation closes the phone's menu, as the browser's Back. So does a screen that grows, as
-  // a tablet that turns: its menu is beside the page.
+  // Any navigation closes the phone's menu. So does the browser's Back by itself, which a page with
+  // unsaved changes holds to ask first, and a screen that grows, as a tablet that turns: its menu is
+  // beside the page.
   useEffect(() => {
     const close = () => setMenuOpen(false);
     const wide = window.matchMedia("(width >= 48rem)");
     wide.addEventListener("change", close);
+    window.addEventListener("popstate", close);
     const unsubscribe = router.subscribe("onBeforeNavigate", close);
     return () => {
       wide.removeEventListener("change", close);
+      window.removeEventListener("popstate", close);
       unsubscribe();
     };
   }, [router]);

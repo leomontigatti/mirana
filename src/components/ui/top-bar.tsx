@@ -54,11 +54,11 @@ export function TopBar(props: {
       {parents.length > 0 && (
         <nav
           aria-label="Dónde está esta página"
-          className={`shrink-0 text-sm text-muted-foreground ${back ? "max-md:hidden" : ""}`}
+          className={`min-w-0 shrink-3 text-sm text-muted-foreground ${back ? "max-md:hidden" : ""}`}
         >
-          <ol className="flex items-center gap-1.5">
+          <ol className="flex min-w-0 items-center gap-1.5">
             {parents.map(({ label, to, params }) => (
-              <li key={label} className="flex items-center gap-1.5">
+              <li key={label} className="flex min-w-11 items-center gap-1.5">
                 {to === undefined ? (
                   <span className="max-w-48 truncate">{label}</span>
                 ) : (
