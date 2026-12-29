@@ -357,13 +357,6 @@ export default defineConfig({
         },
       },
       {
-        // A toast keeps the swipe and stack motion shadcn ships for Base UI's toast.
-        files: ["src/components/shadcn/toast.tsx"],
-        rules: {
-          "ui/motion-tokens": "off",
-        },
-      },
-      {
         // The components own their look, so they style themselves (base-nova
         // writes arbitrary values and sets its own cursors, and a menu's item, which
         // holds the focus while the pointer is on it, styles it with `focus:`, and shadcn sets
