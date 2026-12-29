@@ -3,9 +3,9 @@ import { MessageCircleIcon, MessageCircleOffIcon, MessagesSquareIcon } from "luc
 
 import { useFormAction } from "#/components/admin-form.tsx";
 import { patientRefusalMessages } from "#/components/patient-save.ts";
-import { Alert, AlertAction, AlertDescription, AlertTitle } from "#/components/ui/alert.tsx";
-import { Button } from "#/components/ui/button.tsx";
-import { DropdownMenuItem } from "#/components/ui/dropdown-menu.tsx";
+import { Alert, AlertAction, AlertDescription, AlertTitle } from "#/components/shadcn/alert.tsx";
+import { Button } from "#/components/shadcn/button.tsx";
+import { DropdownMenuItem } from "#/components/shadcn/dropdown-menu.tsx";
 import { formatDateTime } from "#/lib/dates.ts";
 import { practiceTimeZone } from "#/lib/dates.ts";
 import { changeWhatsappConsent } from "#/server/patients.functions.ts";

@@ -1,57 +1,44 @@
-import { mergeProps } from "@base-ui/react/merge-props";
-import { useRender } from "@base-ui/react/use-render";
 import { cva, type VariantProps } from "class-variance-authority";
 import { cn } from "cn";
+import type { ComponentProps } from "react";
 
-import { alertTones } from "#/components/ui/alert.tsx";
+import { tones } from "#/components/ui/tones.ts";
 
-// Local divergences from shadcn: the shape and focus ring follow the reference
-// look the style guide describes; a state's variant takes the alert's colours for
-// that state (`alertTones`), so a badge, an alert and a toast of one state match;
-// and `variant` is required, one of those the style guide's badge table names.
+// Look: shadcn/ui's badge (MIT, LICENSE-shadcn-ui.txt), with a state's colours from `tones`, so
+// a badge, an alert and a toast of one state match. `variant` has no default: each use says
+// what its colour means. A badge is never pressed: what is pressed is a button.
 
 const badgeVariants = cva(
-  [
-    "relative inline-flex h-5 w-fit min-w-5 shrink-0 items-center justify-center gap-1 rounded-sm border border-transparent px-1.25 py-0.5 text-xs font-medium whitespace-nowrap transition-shadow outline-none",
-    "focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 focus-visible:ring-offset-background disabled:pointer-events-none disabled:opacity-50",
-    "[&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*=size-])]:size-3",
-  ],
+  "inline-flex h-5 w-fit min-w-5 shrink-0 items-center justify-center gap-1 rounded-sm border border-transparent px-1.25 py-0.5 text-xs font-medium whitespace-nowrap [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*=size-])]:size-3",
   {
     variants: {
       variant: {
+        /** What asks for attention with no state of its own, such as a count of unread messages. */
+        primary: "bg-primary text-primary-foreground",
         secondary: "bg-secondary text-secondary-foreground",
         outline: "border-border bg-transparent dark:bg-input/32",
-        destructive: [alertTones.destructive.surface, alertTones.destructive.icons],
-        info: [alertTones.info.surface, alertTones.info.icons],
-        success: [alertTones.success.surface, alertTones.success.icons],
-        warning: [alertTones.warning.surface, alertTones.warning.icons],
+        destructive: [tones.destructive.surface, tones.destructive.icons],
+        info: [tones.info.surface, tones.info.icons],
+        success: [tones.success.surface, tones.success.icons],
+        warning: [tones.warning.surface, tones.warning.icons],
       },
     },
   },
 );
 
-function Badge({
+export type BadgeVariant = NonNullable<VariantProps<typeof badgeVariants>["variant"]>;
+
+export function Badge({
   className,
   variant,
-  render,
   ...props
-}: useRender.ComponentProps<"span"> & {
-  variant: NonNullable<VariantProps<typeof badgeVariants>["variant"]>;
-}) {
-  return useRender({
-    defaultTagName: "span",
-    props: mergeProps<"span">(
-      {
-        className: cn(badgeVariants({ variant }), className),
-      },
-      props,
-    ),
-    render,
-    state: {
-      slot: "badge",
-      variant,
-    },
-  });
+}: ComponentProps<"span"> & { variant: BadgeVariant }) {
+  return (
+    <span
+      data-slot="badge"
+      data-variant={variant}
+      className={cn(badgeVariants({ variant }), className)}
+      {...props}
+    />
+  );
 }
-
-export { Badge, badgeVariants };

@@ -8,10 +8,10 @@ import { RefusalMessage } from "#/components/admin-form.tsx";
 import { EmptyState } from "#/components/empty-state.tsx";
 import { notificationListQuery } from "#/components/live-queries.ts";
 import { serverAnswer, shownPath } from "#/components/save-failure.ts";
-import { Badge } from "#/components/ui/badge.tsx";
-import { Button } from "#/components/ui/button.tsx";
-import { Spinner } from "#/components/ui/spinner.tsx";
-import { toast } from "#/components/ui/toast.tsx";
+import { Badge } from "#/components/shadcn/badge.tsx";
+import { Button } from "#/components/shadcn/button.tsx";
+import { Spinner } from "#/components/shadcn/spinner.tsx";
+import { toast } from "#/components/ui/toast.ts";
 import { useRefresh } from "#/hooks/use-refresh.ts";
 import { readOnVisit } from "#/lib/live-updates.ts";
 import type { getNotifications } from "#/server/notifications.functions.ts";
@@ -82,7 +82,7 @@ function useMarkRead() {
       if (result?.ok) {
         await refresh();
       } else if (result) {
-        toast.add({ title: refusalMessages[result.reason], type: "destructive" });
+        toast.destructive(refusalMessages[result.reason]);
       }
     } finally {
       setMarking(null);

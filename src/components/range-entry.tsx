@@ -14,7 +14,7 @@ import { answering, questionAfter, questionText } from "#/components/range-entry
 import type { NoticeQuestion, QuestionSubject } from "#/components/range-entry-question.ts";
 import { ActionFormPage, useFormPage } from "#/components/form-page.tsx";
 import type { RecordHeader } from "#/components/form-page.tsx";
-import { DropdownMenuItem } from "#/components/ui/dropdown-menu.tsx";
+import { DropdownMenuItem } from "#/components/shadcn/dropdown-menu.tsx";
 import type { AffectsAppointments, Notice, RangeEntry } from "#/lib/time-ranges.ts";
 
 // The pieces the time-off and closure screens share: a form whose fields say

@@ -2,7 +2,7 @@ import { PlusIcon } from "lucide-react";
 import type { RefObject } from "react";
 
 import { insertText } from "#/components/text-insert.ts";
-import { Button } from "#/components/ui/button.tsx";
+import { Button } from "#/components/shadcn/button.tsx";
 
 // The form kit's chips above a text area: each a button that writes its piece
 // of text in at the box's cursor, as a template's variables (`TextareaField`'s

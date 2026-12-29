@@ -1,9 +1,9 @@
 import { CircleCheckIcon, SparklesIcon } from "lucide-react";
 import { useState } from "react";
 
-import { Alert, AlertDescription, AlertTitle } from "#/components/ui/alert.tsx";
-import { Button } from "#/components/ui/button.tsx";
-import { Spinner } from "#/components/ui/spinner.tsx";
+import { Alert, AlertDescription, AlertTitle } from "#/components/shadcn/alert.tsx";
+import { Button } from "#/components/shadcn/button.tsx";
+import { Spinner } from "#/components/shadcn/spinner.tsx";
 import { templateReviewRefusals } from "#/lib/whatsapp-template-copy.ts";
 import type { reviewTemplate } from "#/server/whatsapp.functions.ts";
 

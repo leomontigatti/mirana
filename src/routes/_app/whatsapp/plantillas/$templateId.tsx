@@ -4,9 +4,9 @@ import { useState } from "react";
 
 import { RefusalMessage, useFormAction } from "#/components/admin-form.tsx";
 import { ConfirmDialog } from "#/components/confirm-dialog.tsx";
-import { Alert, AlertDescription, AlertTitle } from "#/components/ui/alert.tsx";
-import { Badge } from "#/components/ui/badge.tsx";
-import { Button } from "#/components/ui/button.tsx";
+import { Alert, AlertDescription, AlertTitle } from "#/components/shadcn/alert.tsx";
+import { Badge } from "#/components/shadcn/badge.tsx";
+import { Button } from "#/components/shadcn/button.tsx";
 import {
   deleteTemplate,
   editTemplate,
@@ -27,7 +27,7 @@ import {
 import { TemplateForm } from "#/routes/_app/whatsapp/plantillas/-template-form.tsx";
 import { TemplateVersions } from "#/routes/_app/whatsapp/plantillas/-template-preview.tsx";
 import type { TemplateVersion } from "#/routes/_app/whatsapp/plantillas/-template-preview.tsx";
-import { PageCrumbs } from "#/components/app-breadcrumbs.tsx";
+import { PageCrumbs } from "#/components/app-top-bar.tsx";
 
 export const Route = createFileRoute("/_app/whatsapp/plantillas/$templateId")({
   head: () => ({ meta: [{ title: "Editar plantilla · mirana" }] }),

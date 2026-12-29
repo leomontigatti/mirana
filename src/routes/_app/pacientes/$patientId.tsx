@@ -10,7 +10,7 @@ import {
   RefusalMessage,
 } from "#/components/admin-form.tsx";
 import { AlertStack } from "#/components/alert-stack.tsx";
-import { PageCrumbs } from "#/components/app-breadcrumbs.tsx";
+import { PageCrumbs } from "#/components/app-top-bar.tsx";
 import type { RecordHeader } from "#/components/form-page.tsx";
 import { PageHeader } from "#/components/page-header.tsx";
 import { CoverageCard } from "#/components/patient-coverages.tsx";
@@ -18,7 +18,7 @@ import { IncompleteAlert } from "#/components/patient-form.tsx";
 import { GuardiansCard, MinorPrompt } from "#/components/patient-guardians.tsx";
 import { patientRefusalMessages } from "#/components/patient-save.ts";
 import { patientSearchQueries } from "#/components/patient-search.ts";
-import { Badge } from "#/components/ui/badge.tsx";
+import { Badge } from "#/components/shadcn/badge.tsx";
 import { nextAppointment } from "#/lib/appointment-statuses.ts";
 import { patientBadges, patientName } from "#/lib/patients.ts";
 import { readOnVisit } from "#/lib/live-updates.ts";

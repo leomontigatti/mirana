@@ -1,7 +1,7 @@
 import { Link } from "@tanstack/react-router";
 
 import { RecordSection } from "#/components/record-section.tsx";
-import { Button } from "#/components/ui/button.tsx";
+import { Button } from "#/components/shadcn/button.tsx";
 
 // The way into the assistant's sandbox from the WhatsApp settings (`prueba.tsx`).
 

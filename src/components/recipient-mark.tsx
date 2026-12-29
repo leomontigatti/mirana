@@ -1,6 +1,6 @@
 import { CircleCheckIcon, CircleXIcon } from "lucide-react";
 
-import { Tooltip, TooltipContent, TooltipTrigger } from "#/components/ui/tooltip.tsx";
+import { Tooltip, TooltipContent, TooltipTrigger } from "#/components/shadcn/tooltip.tsx";
 import { useWhatsappOn } from "#/hooks/use-whatsapp-on.ts";
 
 /**

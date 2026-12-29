@@ -12,7 +12,9 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as AppRouteImport } from './routes/_app'
 import { Route as IngresarRouteImport } from './routes/ingresar'
 import { Route as AppIndexRouteImport } from './routes/_app/index'
+import { Route as AppSplatRouteImport } from './routes/_app/$'
 import { Route as AppCambiarContrasenaRouteImport } from './routes/_app/cambiar-contrasena'
+import { Route as ApiSplatRouteImport } from './routes/api/$'
 import { Route as ApiFakeChannelRouteImport } from './routes/api/fake-channel'
 import { Route as ApiLiveRouteImport } from './routes/api/live'
 import { Route as ApiSetupRouteImport } from './routes/api/setup'
@@ -73,10 +75,20 @@ const AppIndexRoute = AppIndexRouteImport.update({
   path: '/',
   getParentRoute: () => AppRoute,
 } as any)
+const AppSplatRoute = AppSplatRouteImport.update({
+  id: '/$',
+  path: '/$',
+  getParentRoute: () => AppRoute,
+} as any)
 const AppCambiarContrasenaRoute = AppCambiarContrasenaRouteImport.update({
   id: '/cambiar-contrasena',
   path: '/cambiar-contrasena',
   getParentRoute: () => AppRoute,
+} as any)
+const ApiSplatRoute = ApiSplatRouteImport.update({
+  id: '/api/$',
+  path: '/api/$',
+  getParentRoute: () => rootRouteImport,
 } as any)
 const ApiFakeChannelRoute = ApiFakeChannelRouteImport.update({
   id: '/api/fake-channel',
@@ -325,7 +337,9 @@ const ApiConversacionesConversationIdMensajesMessageIdRoute =
 export interface FileRoutesByFullPath {
   '/': typeof AppIndexRoute
   '/ingresar': typeof IngresarRoute
+  '/$': typeof AppSplatRoute
   '/cambiar-contrasena': typeof AppCambiarContrasenaRoute
+  '/api/$': typeof ApiSplatRoute
   '/api/fake-channel': typeof ApiFakeChannelRoute
   '/api/live': typeof ApiLiveRoute
   '/api/setup': typeof ApiSetupRoute
@@ -374,7 +388,9 @@ export interface FileRoutesByFullPath {
 }
 export interface FileRoutesByTo {
   '/ingresar': typeof IngresarRoute
+  '/$': typeof AppSplatRoute
   '/cambiar-contrasena': typeof AppCambiarContrasenaRoute
+  '/api/$': typeof ApiSplatRoute
   '/api/fake-channel': typeof ApiFakeChannelRoute
   '/api/live': typeof ApiLiveRoute
   '/api/setup': typeof ApiSetupRoute
@@ -426,7 +442,9 @@ export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/_app': typeof AppRouteWithChildren
   '/ingresar': typeof IngresarRoute
+  '/_app/$': typeof AppSplatRoute
   '/_app/cambiar-contrasena': typeof AppCambiarContrasenaRoute
+  '/api/$': typeof ApiSplatRoute
   '/api/fake-channel': typeof ApiFakeChannelRoute
   '/api/live': typeof ApiLiveRoute
   '/api/setup': typeof ApiSetupRoute
@@ -479,7 +497,9 @@ export interface FileRouteTypes {
   fullPaths:
     | '/'
     | '/ingresar'
+    | '/$'
     | '/cambiar-contrasena'
+    | '/api/$'
     | '/api/fake-channel'
     | '/api/live'
     | '/api/setup'
@@ -528,7 +548,9 @@ export interface FileRouteTypes {
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/ingresar'
+    | '/$'
     | '/cambiar-contrasena'
+    | '/api/$'
     | '/api/fake-channel'
     | '/api/live'
     | '/api/setup'
@@ -579,7 +601,9 @@ export interface FileRouteTypes {
     | '__root__'
     | '/_app'
     | '/ingresar'
+    | '/_app/$'
     | '/_app/cambiar-contrasena'
+    | '/api/$'
     | '/api/fake-channel'
     | '/api/live'
     | '/api/setup'
@@ -631,6 +655,7 @@ export interface FileRouteTypes {
 export interface RootRouteChildren {
   AppRoute: typeof AppRouteWithChildren
   IngresarRoute: typeof IngresarRoute
+  ApiSplatRoute: typeof ApiSplatRoute
   ApiFakeChannelRoute: typeof ApiFakeChannelRoute
   ApiLiveRoute: typeof ApiLiveRoute
   ApiSetupRoute: typeof ApiSetupRoute
@@ -661,12 +686,26 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppIndexRouteImport
       parentRoute: typeof AppRoute
     }
+    '/_app/$': {
+      id: '/_app/$'
+      path: '/$'
+      fullPath: '/$'
+      preLoaderRoute: typeof AppSplatRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/_app/cambiar-contrasena': {
       id: '/_app/cambiar-contrasena'
       path: '/cambiar-contrasena'
       fullPath: '/cambiar-contrasena'
       preLoaderRoute: typeof AppCambiarContrasenaRouteImport
       parentRoute: typeof AppRoute
+    }
+    '/api/$': {
+      id: '/api/$'
+      path: '/api/$'
+      fullPath: '/api/$'
+      preLoaderRoute: typeof ApiSplatRouteImport
+      parentRoute: typeof rootRouteImport
     }
     '/api/fake-channel': {
       id: '/api/fake-channel'
@@ -987,6 +1026,7 @@ declare module '@tanstack/react-router' {
 }
 
 interface AppRouteChildren {
+  AppSplatRoute: typeof AppSplatRoute
   AppCambiarContrasenaRoute: typeof AppCambiarContrasenaRoute
   AppIndexRoute: typeof AppIndexRoute
   AppCierresClosureIdRoute: typeof AppCierresClosureIdRoute
@@ -1032,6 +1072,7 @@ interface AppRouteChildren {
 }
 
 const AppRouteChildren: AppRouteChildren = {
+  AppSplatRoute: AppSplatRoute,
   AppCambiarContrasenaRoute: AppCambiarContrasenaRoute,
   AppIndexRoute: AppIndexRoute,
   AppCierresClosureIdRoute: AppCierresClosureIdRoute,
@@ -1087,6 +1128,7 @@ const AppRouteWithChildren = AppRoute._addFileChildren(AppRouteChildren)
 const rootRouteChildren: RootRouteChildren = {
   AppRoute: AppRouteWithChildren,
   IngresarRoute: IngresarRoute,
+  ApiSplatRoute: ApiSplatRoute,
   ApiFakeChannelRoute: ApiFakeChannelRoute,
   ApiLiveRoute: ApiLiveRoute,
   ApiSetupRoute: ApiSetupRoute,

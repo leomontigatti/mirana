@@ -77,7 +77,8 @@ const objectStorageImports = {
 const objectTableImports = { group: objectTables, message: objectStorageMessage };
 // The modules that own a system boundary, the only ones a test mocks: underthing's
 // channel, which makes every call to Meta, the assistant's model, the sign-in accounts, Workers AI's transcription, and
-// the assistant's typing pause (a timer).
+// the assistant's typing pause (a timer). A screen's test has no server: its server functions are the
+// network, with the module they pull in from the Worker's runtime, and the styles are the browser's.
 const boundaryModules = {
   modules: [
     "#/organization/whatsapp-channel.ts",
@@ -85,6 +86,13 @@ const boundaryModules = {
     "#/organization/accounts.ts",
     "#/organization/transcription.ts",
     "#/organization/typing-pause.ts",
+    "#/server/account.functions.ts",
+    "#/server/appointments.functions.ts",
+    "#/server/channel-delivery.ts",
+    "#/server/notifications.functions.ts",
+    "#/server/sign-in.functions.ts",
+    "#/server/with-organization.ts",
+    "#/styles.css?url",
   ],
 };
 // Where a network call belongs, for the ban on the global `fetch` below.
@@ -117,7 +125,8 @@ const routerProperties = [
 const sqlAsText: Plugin = {
   name: "mirana:sql-as-text",
   transform(code, id) {
-    return id.endsWith(".sql")
+    // The unit tests' browser environment asks for it as `.sql?import`.
+    return id.replace(/\?import$/, "").endsWith(".sql")
       ? { code: `export default ${JSON.stringify(code)};`, map: null }
       : null;
   },
@@ -304,7 +313,7 @@ export default defineConfig({
         files: untypedFiles,
         rules: untypedRules,
       },
-      { files: copiedUiFiles, rules: copiedUiRules },
+      { files: ["src/components/shadcn/**", ...copiedUiFiles], rules: copiedUiRules },
       { files: ruleSourceFiles, rules: ruleSourceRules },
       {
         // The one place the app logs, and the command-line programs, whose output is
@@ -349,7 +358,7 @@ export default defineConfig({
       },
       {
         // A toast keeps the swipe and stack motion shadcn ships for Base UI's toast.
-        files: ["src/components/ui/toast.tsx"],
+        files: ["src/components/shadcn/toast.tsx"],
         rules: {
           "ui/motion-tokens": "off",
         },
@@ -360,7 +369,7 @@ export default defineConfig({
         // holds the focus while the pointer is on it, styles it with `focus:`, and shadcn sets
         // `tabular-nums` on a count) and
         // wrap the raw elements.
-        files: ["src/components/ui/**"],
+        files: ["src/components/shadcn/**", ...copiedUiFiles],
         rules: {
           "ui/no-cursor-class": "off",
           "ui/no-tabular-nums": "off",
@@ -369,6 +378,7 @@ export default defineConfig({
           "shadcn/no-arbitrary-values": "off",
           "shadcn/require-static-classes": "off",
           "ui/no-bare-label": "off",
+          "typescript/consistent-type-assertions": "off",
           "ui/no-raw-form-element": "off",
           "ui/no-raw-table": "off",
         },
@@ -381,9 +391,8 @@ export default defineConfig({
         files: [
           "src/components/form-page.tsx",
           "src/components/form-dialog.tsx",
+          "src/components/save-form.tsx",
           "src/components/patient-form.tsx",
-          "src/routes/ingresar.tsx",
-          "src/routes/_app/cambiar-contrasena.tsx",
           "src/routes/_app/disponibilidad/index.tsx",
           "src/routes/_app/conversaciones/-hold.tsx",
           "src/routes/_app/whatsapp/configuracion/prueba.tsx",
@@ -422,7 +431,7 @@ export default defineConfig({
       },
       {
         // The one home of an effect: a hook with a name. shadcn's own components keep theirs.
-        files: ["src/hooks/**", "src/components/ui/**"],
+        files: ["src/hooks/**", "src/components/shadcn/**", ...copiedUiFiles],
         rules: {
           "no-restricted-imports": [
             "error",
@@ -530,6 +539,21 @@ export default defineConfig({
         },
       },
       {
+        // The parts every project shares, copied in whole and linted in stack: the old kit's
+        // rules, and the app's own patterns, do not speak of them.
+        files: copiedUiFiles,
+        rules: {
+          "no-restricted-properties": "off",
+          "quality/no-unknown-returns": "off",
+          "shadcn/no-unknown-classes": "off",
+          "typescript/consistent-type-assertions": "off",
+          "typescript/unbound-method": "off",
+          "ui/motion-tokens": "off",
+          "ui/no-raw-form": "off",
+          "ui/no-raw-page-title": "off",
+        },
+      },
+      {
         // Tests render whatever they need.
         files: ["**/*.test.tsx"],
         rules: {
@@ -562,6 +586,8 @@ export default defineConfig({
     projects: [
       {
         extends: true,
+        // A screen's test loads the whole app, whose constants reach the object's database.
+        plugins: [sqlAsText],
         test: {
           name: "unit",
           include: [

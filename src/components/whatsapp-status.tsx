@@ -8,7 +8,7 @@ import {
 import type { LucideIcon } from "lucide-react";
 import { cn } from "cn";
 
-import { Tooltip, TooltipContent, TooltipTrigger } from "#/components/ui/tooltip.tsx";
+import { Tooltip, TooltipContent, TooltipTrigger } from "#/components/shadcn/tooltip.tsx";
 import type { WhatsappMessageStatus } from "#/lib/whatsapp-messages.ts";
 
 /**

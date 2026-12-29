@@ -17,8 +17,8 @@ import { matchingRows } from "#/components/data-table-rows.ts";
 import { EmptyState } from "#/components/empty-state.tsx";
 import { FilterBar } from "#/components/filter-bar.tsx";
 import { SearchInput } from "#/components/search-input.tsx";
-import { Avatar, AvatarFallback } from "#/components/ui/avatar.tsx";
-import { Button } from "#/components/ui/button.tsx";
+import { Avatar, AvatarFallback } from "#/components/shadcn/avatar.tsx";
+import { Button } from "#/components/shadcn/button.tsx";
 import {
   Table,
   TableBody,
@@ -26,7 +26,7 @@ import {
   TableHead,
   TableHeader,
   TableRow,
-} from "#/components/ui/table.tsx";
+} from "#/components/shadcn/table.tsx";
 import { initialsOf } from "#/lib/initials.ts";
 
 // Every list: a toolbar, 40 px rows and a pager. A row has no actions column:

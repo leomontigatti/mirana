@@ -51,8 +51,11 @@ and follow it in full, whatever the harness: `~/.agents/skills/X/` for a shared 
 - **Review** (tiers, always-ask areas, hotspots, one-way doors): [review.md](docs/agents/review.md).
 - **Organization object tests** (`*.workers.test.ts`): test-first notes in
   [tdd-db.md](docs/agents/tdd-db.md) and [tdd-frontend.md](docs/agents/tdd-frontend.md).
-- **Style** (frontend/UI): [style-guide.md](docs/agents/style-guide.md).
-- **shadcn/ui** (before adding or re-syncing a component): [shadcn.md](docs/agents/shadcn.md).
+- **Style** (any screen, component or copy): [style-guide.md](docs/agents/style-guide.md), then the
+  guide every project shares, [ui-guide.md](docs/agents/ui-guide.md), and for a form, a dialog or
+  what follows a submit [ui-forms.md](docs/agents/ui-forms.md).
+- **Components**: new screens use the shared ones, `src/components/ui/`, changed only in stack; the old
+  kit is on its way out ([shadcn.md](docs/agents/shadcn.md)).
 - **Pull requests**: [pull-requests.md](docs/agents/pull-requests.md).
 - **Issues**, **PRDs**: [issue-tracker.md](docs/agents/issue-tracker.md).
 - **Domain**: [domain.md](docs/agents/domain.md); the rules in [docs/domain/](docs/domain/README.md);

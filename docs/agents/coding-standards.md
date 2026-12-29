@@ -162,7 +162,7 @@ position that a restyle would break.
 The keyboard is Tab, Shift+Tab and what the browser and Base UI give a control (Enter and Space
 on a button, the arrows inside a select or a calendar, Escape on a popup). Don't write a key
 handler of our own (`onKeyDown`, a `keydown` listener) or a shortcut: `ui/no-key-handler`
-rejects one outside `src/components/ui/`. Shortcuts may come in a later version, as a decision
+rejects one outside the components' folders. Shortcuts may come in a later version, as a decision
 of Leo's, not as part of another change. The one that exists is
 shadcn's own, Ctrl+B or Cmd+B toggling the sidebar (`src/components/ui/sidebar.tsx`): Leo keeps it
 as shadcn's stock, and it is no model for another. The one exception Leo made is Tab in the
@@ -208,7 +208,7 @@ A source file under `src/` stays below about 5,500 tokens (22 KB), the size an
 agent reads whole; `pnpm check:file-tokens` fails one above it. What the shared checks
 leave out here is in `scripts/checks.json`, with the reason. Split at a module
 boundary, not by moving half the functions to a `-2` file. The shadcn components in
-`src/components/ui/` are exempt: their size is shadcn's.
+`src/components/ui/` and `src/components/shadcn/` are exempt: their size is stack's and shadcn's.
 
 `AGENTS.md`, `GLOSSARY.md` and `docs/agents/*.md` stay under 20,000 bytes, since a tool
 result over about 20 KB comes back cut at its end; the same check fails one above it. A
@@ -300,7 +300,7 @@ subscription, a timer, focus after a render the code cannot reach from a handler
 is a hook with a name that says what it is for, in `src/hooks`. The lint rule
 `no-restricted-imports` in `vite.config.ts` rejects `useEffect`, `useLayoutEffect`,
 `useInsertionEffect` and React's default and namespace imports, which reach them,
-everywhere but `src/hooks/` and shadcn's `src/components/ui/`. It takes no disable
+everywhere but `src/hooks/`, `src/components/ui/` and `src/components/shadcn/`. It takes no disable
 comment.
 
 ## Stack notes

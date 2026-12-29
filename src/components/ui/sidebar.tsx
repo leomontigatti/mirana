@@ -1,694 +1,449 @@
-"use client";
-
-// Local edits, kept on a shadcn sync: Spanish screen-reader labels, and no
-// `as React.CSSProperties` on the width styles: `src/css-custom-properties.d.ts`
-// types them. The current page is a step bolder; `SidebarContent` marks hidden edges.
-
-import * as React from "react";
-import { mergeProps } from "@base-ui/react/merge-props";
-import { useRender } from "@base-ui/react/use-render";
-import { cva, type VariantProps } from "class-variance-authority";
+import { Link, createLink, useRouter, useRouterState } from "@tanstack/react-router";
+import type { LinkProps } from "@tanstack/react-router";
+import { Button as ButtonPart } from "@ui-sdk/react/button";
+import { Collapsible, CollapsiblePanel, CollapsibleTrigger } from "@ui-sdk/react/collapsible";
 import { cn } from "cn";
+import { ChevronRightIcon, PanelLeftIcon } from "lucide-react";
+import { createContext, useContext, useEffect, useMemo, useRef, useState } from "react";
+import type { ComponentProps, ComponentType, ReactElement, ReactNode } from "react";
 
-import { useHiddenEdges } from "#/hooks/use-hidden-edges.ts";
-import { useIsMobile } from "#/hooks/use-mobile.ts";
+import { Badge } from "#/components/ui/badge.tsx";
 import { Button } from "#/components/ui/button.tsx";
-import { Input } from "#/components/ui/input.tsx";
-import { Separator } from "#/components/ui/separator.tsx";
-import {
-  Sheet,
-  SheetContent,
-  SheetDescription,
-  SheetHeader,
-  SheetTitle,
-} from "#/components/ui/sheet.tsx";
-import { Skeleton } from "#/components/ui/skeleton.tsx";
+import { IconTooltip } from "#/components/ui/icon-tooltip.tsx";
+import { Sheet, SheetContent, SheetHeader } from "#/components/ui/sheet.tsx";
 import { Tooltip, TooltipContent, TooltipTrigger } from "#/components/ui/tooltip.tsx";
-import { PanelLeftIcon } from "lucide-react";
+import { rememberSidebar } from "#/lib/sidebar-state.ts";
 
-const SIDEBAR_COOKIE_NAME = "sidebar_state";
-const SIDEBAR_COOKIE_MAX_AGE = 60 * 60 * 24 * 7;
-const SIDEBAR_WIDTH = "16rem";
-const SIDEBAR_WIDTH_MOBILE = "18rem";
-const SIDEBAR_WIDTH_ICON = "3rem";
-const SIDEBAR_KEYBOARD_SHORTCUT = "b";
+// What every signed-in page sits in: the app's menu and, beside it, the page as a panel. Look:
+// shadcn/ui's sidebar, inset (MIT, LICENSE-shadcn-ui.txt).
 
-type SidebarContextProps = {
-  state: "expanded" | "collapsed";
-  open: boolean;
-  setOpen: (open: boolean) => void;
-  openMobile: boolean;
-  setOpenMobile: (open: boolean) => void;
-  isMobile: boolean;
-  toggleSidebar: () => void;
-};
-
-const SidebarContext = React.createContext<SidebarContextProps | null>(null);
-
-function useSidebar() {
-  const context = React.useContext(SidebarContext);
-  if (!context) {
-    throw new Error("useSidebar must be used within a SidebarProvider.");
-  }
-
-  return context;
+interface Frame {
+  isFolded: boolean;
+  fold: (isFolded: boolean) => void;
+  /** Opens the menu on a phone, where it is a sheet. */
+  openMenu: () => void;
 }
 
-function SidebarProvider({
-  defaultOpen = true,
-  open: openProp,
-  onOpenChange: setOpenProp,
-  className,
-  style,
-  children,
-  ...props
-}: React.ComponentProps<"div"> & {
-  defaultOpen?: boolean;
-  open?: boolean;
-  onOpenChange?: (open: boolean) => void;
+const FrameContext = createContext<Frame | null>(null);
+export const useIsInFrame = () => useContext(FrameContext) !== null;
+
+/** Where the menu is drawn: beside the page, there with its icons alone, or in a phone's sheet. */
+const PlaceContext = createContext<"beside" | "folded" | "sheet">("beside");
+export const useMenuPlace = () => useContext(PlaceContext);
+
+export function AppFrame(props: {
+  /** What this browser left (`sidebarStartsFolded`). */
+  startsFolded: boolean;
+  /** The `AccountMenu`. */
+  header: ReactNode;
+  /** The `MainMenu`. */
+  menu: ReactNode;
+  /** `MenuLink`s that stay at the bottom. */
+  footer?: ReactNode;
+  children: ReactNode;
 }) {
-  const isMobile = useIsMobile();
-  const [openMobile, setOpenMobile] = React.useState(false);
+  const router = useRouter();
+  const [isFolded, setFolded] = useState(props.startsFolded);
+  const [isMenuOpen, setMenuOpen] = useState(false);
 
-  // This is the internal state of the sidebar.
-  // We use openProp and setOpenProp for control from outside the component.
-  const [_open, _setOpen] = React.useState(defaultOpen);
-  const open = openProp ?? _open;
-  const setOpen = React.useCallback(
-    (value: boolean | ((value: boolean) => boolean)) => {
-      const openState = typeof value === "function" ? value(open) : value;
-      if (setOpenProp) {
-        setOpenProp(openState);
-      } else {
-        _setOpen(openState);
-      }
-
-      // This sets the cookie to keep the sidebar state.
-      document.cookie = `${SIDEBAR_COOKIE_NAME}=${openState}; path=/; max-age=${SIDEBAR_COOKIE_MAX_AGE}`;
-    },
-    [setOpenProp, open],
-  );
-
-  // Helper to toggle the sidebar.
-  const toggleSidebar = React.useCallback(() => {
-    return isMobile ? setOpenMobile((open) => !open) : setOpen((open) => !open);
-  }, [isMobile, setOpen, setOpenMobile]);
-
-  // Adds a keyboard shortcut to toggle the sidebar.
-  React.useEffect(() => {
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === SIDEBAR_KEYBOARD_SHORTCUT && (event.metaKey || event.ctrlKey)) {
-        event.preventDefault();
-        toggleSidebar();
-      }
+  // Any navigation closes the phone's menu: a link of its own, or the browser's Back. So does a
+  // screen that grows, as a tablet that turns: its menu is beside the page.
+  useEffect(() => {
+    const close = () => setMenuOpen(false);
+    const wide = window.matchMedia("(width >= 48rem)");
+    wide.addEventListener("change", close);
+    const unsubscribe = router.subscribe("onBeforeNavigate", close);
+    return () => {
+      wide.removeEventListener("change", close);
+      unsubscribe();
     };
+  }, [router]);
 
-    window.addEventListener("keydown", handleKeyDown);
-    return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [toggleSidebar]);
-
-  // We add a state so that we can do data-state="expanded" or "collapsed".
-  // This makes it easier to style the sidebar with Tailwind classes.
-  const state = open ? "expanded" : "collapsed";
-
-  const contextValue = React.useMemo<SidebarContextProps>(
+  const frame = useMemo<Frame>(
     () => ({
-      state,
-      open,
-      setOpen,
-      isMobile,
-      openMobile,
-      setOpenMobile,
-      toggleSidebar,
+      isFolded,
+      fold: (next) => {
+        setFolded(next);
+        rememberSidebar(next);
+      },
+      openMenu: () => setMenuOpen(true),
     }),
-    [state, open, setOpen, isMobile, openMobile, setOpenMobile, toggleSidebar],
+    [isFolded],
   );
-
+  const contents = (
+    <>
+      <div className="p-2">{props.header}</div>
+      <Pages>{props.menu}</Pages>
+      {props.footer && <ul className="flex flex-col gap-1 p-2">{props.footer}</ul>}
+    </>
+  );
   return (
-    <SidebarContext.Provider value={contextValue}>
-      <div
-        data-slot="sidebar-wrapper"
-        style={{
-          "--sidebar-width": SIDEBAR_WIDTH,
-          "--sidebar-width-icon": SIDEBAR_WIDTH_ICON,
-          ...style,
-        }}
-        className={cn(
-          "group/sidebar-wrapper flex min-h-svh w-full has-data-[variant=inset]:bg-sidebar",
-          className,
-        )}
-        {...props}
-      >
-        {children}
-      </div>
-    </SidebarContext.Provider>
-  );
-}
-
-function Sidebar({
-  side = "left",
-  variant = "sidebar",
-  collapsible = "offcanvas",
-  className,
-  children,
-  dir,
-  ...props
-}: React.ComponentProps<"div"> & {
-  side?: "left" | "right";
-  variant?: "sidebar" | "floating" | "inset";
-  collapsible?: "offcanvas" | "icon" | "none";
-}) {
-  const { isMobile, state, openMobile, setOpenMobile } = useSidebar();
-
-  if (collapsible === "none") {
-    return (
-      <div
-        data-slot="sidebar"
-        className={cn(
-          "flex h-full w-(--sidebar-width) flex-col bg-sidebar text-sidebar-foreground",
-          className,
-        )}
-        {...props}
-      >
-        {children}
-      </div>
-    );
-  }
-
-  if (isMobile) {
-    return (
-      <Sheet open={openMobile} onOpenChange={setOpenMobile} {...props}>
-        <SheetContent
-          dir={dir}
-          data-sidebar="sidebar"
-          data-slot="sidebar"
-          data-mobile="true"
-          className="w-(--sidebar-width) bg-sidebar p-0 text-sidebar-foreground [&>button]:hidden"
-          style={{
-            "--sidebar-width": SIDEBAR_WIDTH_MOBILE,
-          }}
-          side={side}
+    <FrameContext value={frame}>
+      <NavigationProgress />
+      <div className="flex min-h-svh w-full bg-sidebar">
+        <aside
+          className={cn(
+            "sticky top-0 hidden h-svh shrink-0 flex-col p-2 text-sidebar-foreground transition-[width] duration-200 ease-linear motion-reduce:transition-none md:flex",
+            isFolded ? "w-16" : "w-64",
+          )}
         >
-          <SheetHeader className="sr-only">
-            <SheetTitle>Menú</SheetTitle>
-            <SheetDescription>El menú de la aplicación.</SheetDescription>
-          </SheetHeader>
-          <div className="flex h-full w-full flex-col">{children}</div>
-        </SheetContent>
-      </Sheet>
-    );
-  }
-
-  return (
-    <div
-      className="group peer hidden text-sidebar-foreground md:block"
-      data-state={state}
-      data-collapsible={state === "collapsed" ? collapsible : ""}
-      data-variant={variant}
-      data-side={side}
-      data-slot="sidebar"
-    >
-      {/* This is what handles the sidebar gap on desktop */}
-      <div
-        data-slot="sidebar-gap"
-        className={cn(
-          "relative w-(--sidebar-width) bg-transparent transition-[width] duration-200 ease-linear",
-          "group-data-[collapsible=offcanvas]:w-0",
-          "group-data-[side=right]:rotate-180",
-          variant === "floating" || variant === "inset"
-            ? "group-data-[collapsible=icon]:w-[calc(var(--sidebar-width-icon)+(--spacing(4)))]"
-            : "group-data-[collapsible=icon]:w-(--sidebar-width-icon)",
-        )}
-      />
-      <div
-        data-slot="sidebar-container"
-        data-side={side}
-        className={cn(
-          "fixed inset-y-0 z-10 hidden h-svh w-(--sidebar-width) transition-[left,right,width] duration-200 ease-linear data-[side=left]:left-0 data-[side=left]:group-data-[collapsible=offcanvas]:left-[calc(var(--sidebar-width)*-1)] data-[side=right]:right-0 data-[side=right]:group-data-[collapsible=offcanvas]:right-[calc(var(--sidebar-width)*-1)] md:flex",
-          // Adjust the padding for floating and inset variants.
-          variant === "floating" || variant === "inset"
-            ? "p-2 group-data-[collapsible=icon]:w-[calc(var(--sidebar-width-icon)+(--spacing(4))+2px)]"
-            : "group-data-[collapsible=icon]:w-(--sidebar-width-icon) group-data-[side=left]:border-r group-data-[side=right]:border-l",
-          className,
-        )}
-        {...props}
-      >
-        <div
-          data-sidebar="sidebar"
-          data-slot="sidebar-inner"
-          className="flex size-full flex-col bg-sidebar group-data-[variant=floating]:rounded-lg group-data-[variant=floating]:shadow-sm group-data-[variant=floating]:ring-1 group-data-[variant=floating]:ring-sidebar-border"
-        >
-          {children}
-        </div>
+          <PlaceContext value={isFolded ? "folded" : "beside"}>{contents}</PlaceContext>
+        </aside>
+        <Sheet open={isMenuOpen} onOpenChange={setMenuOpen}>
+          <SheetContent
+            side="left"
+            hideClose
+            className="w-72 gap-0 bg-sidebar text-sidebar-foreground"
+          >
+            <SheetHeader
+              className="sr-only"
+              title="Menú"
+              description="Las páginas de la aplicación."
+            />
+            <PlaceContext value="sheet">{contents}</PlaceContext>
+          </SheetContent>
+        </Sheet>
+        <main className="relative flex w-full min-w-0 flex-1 flex-col bg-background md:my-2 md:mr-2 md:rounded-xl md:shadow-sm">
+          {props.children}
+        </main>
       </div>
-    </div>
+    </FrameContext>
   );
 }
 
-function SidebarTrigger({ className, onClick, ...props }: React.ComponentProps<typeof Button>) {
-  const { toggleSidebar } = useSidebar();
-
-  return (
-    <Button
-      data-sidebar="trigger"
-      data-slot="sidebar-trigger"
-      variant="ghost"
-      size="icon-sm"
-      className={cn(className)}
-      onClick={(event) => {
-        onClick?.(event);
-        toggleSidebar();
-      }}
-      {...props}
-    >
-      <PanelLeftIcon />
-      <span className="sr-only">Mostrar u ocultar el menú</span>
-    </Button>
-  );
-}
-
-function SidebarRail({ className, ...props }: React.ComponentProps<"button">) {
-  const { toggleSidebar } = useSidebar();
-
-  return (
-    <button
-      type="button"
-      data-sidebar="rail"
-      data-slot="sidebar-rail"
-      aria-label="Mostrar u ocultar el menú"
-      tabIndex={-1}
-      onClick={toggleSidebar}
-      title="Mostrar u ocultar el menú"
-      className={cn(
-        "absolute inset-y-0 z-20 hidden w-4 transition-all ease-linear group-data-[side=left]:-right-4 group-data-[side=right]:left-0 after:absolute after:inset-y-0 after:start-1/2 after:w-[2px] hover:after:bg-sidebar-border sm:flex ltr:-translate-x-1/2 rtl:-translate-x-1/2",
-        "in-data-[side=left]:cursor-w-resize in-data-[side=right]:cursor-e-resize",
-        "[[data-side=left][data-state=collapsed]_&]:cursor-e-resize [[data-side=right][data-state=collapsed]_&]:cursor-w-resize",
-        "group-data-[collapsible=offcanvas]:translate-x-0 group-data-[collapsible=offcanvas]:after:left-full hover:group-data-[collapsible=offcanvas]:bg-sidebar",
-        "[[data-side=left][data-collapsible=offcanvas]_&]:-right-2",
-        "[[data-side=right][data-collapsible=offcanvas]_&]:-left-2",
-        className,
-      )}
-      {...props}
-    />
-  );
-}
-
-function SidebarInset({ className, ...props }: React.ComponentProps<"main">) {
-  return (
-    <main
-      data-slot="sidebar-inset"
-      className={cn(
-        "relative flex w-full flex-1 flex-col bg-background md:peer-data-[variant=inset]:m-2 md:peer-data-[variant=inset]:ml-0 md:peer-data-[variant=inset]:rounded-xl md:peer-data-[variant=inset]:shadow-sm md:peer-data-[variant=inset]:peer-data-[state=collapsed]:ml-2",
-        className,
-      )}
-      {...props}
-    />
-  );
-}
-
-function SidebarInput({ className, ...props }: React.ComponentProps<typeof Input>) {
-  return (
-    <Input
-      data-slot="sidebar-input"
-      data-sidebar="input"
-      className={cn("h-8 w-full bg-background shadow-none", className)}
-      {...props}
-    />
-  );
-}
-
-function SidebarHeader({ className, ...props }: React.ComponentProps<"div">) {
-  return (
-    <div
-      data-slot="sidebar-header"
-      data-sidebar="header"
-      className={cn("flex flex-col gap-2 p-2", className)}
-      {...props}
-    />
-  );
-}
-
-function SidebarFooter({ className, ...props }: React.ComponentProps<"div">) {
-  return (
-    <div
-      data-slot="sidebar-footer"
-      data-sidebar="footer"
-      className={cn("flex flex-col gap-2 p-2", className)}
-      {...props}
-    />
-  );
-}
-
-function SidebarSeparator({ className, ...props }: React.ComponentProps<typeof Separator>) {
-  return (
-    <Separator
-      data-slot="sidebar-separator"
-      data-sidebar="separator"
-      className={cn("mx-2 w-auto bg-sidebar-border", className)}
-      {...props}
-    />
-  );
-}
-
-function SidebarContent({ className, ...props }: React.ComponentProps<"div">) {
-  const edges = useHiddenEdges<HTMLDivElement>();
-  return (
-    <div
-      {...edges}
-      data-slot="sidebar-content"
-      data-sidebar="content"
-      className={cn(
-        "no-scrollbar flex min-h-0 flex-1 flex-col gap-0 overflow-auto group-data-[collapsible=icon]:overflow-hidden",
-        className,
-      )}
-      {...props}
-    />
-  );
-}
-
-function SidebarGroup({ className, ...props }: React.ComponentProps<"div">) {
-  return (
-    <div
-      data-slot="sidebar-group"
-      data-sidebar="group"
-      className={cn("relative flex w-full min-w-0 flex-col p-2", className)}
-      {...props}
-    />
-  );
-}
-
-function SidebarGroupLabel({
-  className,
-  render,
-  ...props
-}: useRender.ComponentProps<"div"> & React.ComponentProps<"div">) {
-  return useRender({
-    defaultTagName: "div",
-    props: mergeProps<"div">(
-      {
-        className: cn(
-          "flex h-8 shrink-0 items-center rounded-md px-2 text-xs font-medium text-sidebar-foreground/70 ring-sidebar-ring outline-hidden transition-[margin,opacity] duration-200 ease-linear group-data-[collapsible=icon]:-mt-8 group-data-[collapsible=icon]:opacity-0 focus-visible:ring-2 [&>svg]:size-4 [&>svg]:shrink-0",
-          className,
-        ),
-      },
-      props,
-    ),
-    render,
-    state: {
-      slot: "sidebar-group-label",
-      sidebar: "group-label",
-    },
-  });
-}
-
-function SidebarGroupAction({
-  className,
-  render,
-  ...props
-}: useRender.ComponentProps<"button"> & React.ComponentProps<"button">) {
-  return useRender({
-    defaultTagName: "button",
-    props: mergeProps<"button">(
-      {
-        className: cn(
-          "absolute top-3.5 right-3 flex aspect-square w-5 items-center justify-center rounded-md p-0 text-sidebar-foreground ring-sidebar-ring outline-hidden transition-transform group-data-[collapsible=icon]:hidden after:absolute after:-inset-2 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground focus-visible:ring-2 md:after:hidden [&>svg]:size-4 [&>svg]:shrink-0",
-          className,
-        ),
-      },
-      props,
-    ),
-    render,
-    state: {
-      slot: "sidebar-group-action",
-      sidebar: "group-action",
-    },
-  });
-}
-
-function SidebarGroupContent({ className, ...props }: React.ComponentProps<"div">) {
-  return (
-    <div
-      data-slot="sidebar-group-content"
-      data-sidebar="group-content"
-      className={cn("w-full text-sm", className)}
-      {...props}
-    />
-  );
-}
-
-function SidebarMenu({ className, ...props }: React.ComponentProps<"ul">) {
-  return (
-    <ul
-      data-slot="sidebar-menu"
-      data-sidebar="menu"
-      className={cn("flex w-full min-w-0 flex-col gap-0", className)}
-      {...props}
-    />
-  );
-}
-
-function SidebarMenuItem({ className, ...props }: React.ComponentProps<"li">) {
-  return (
-    <li
-      data-slot="sidebar-menu-item"
-      data-sidebar="menu-item"
-      className={cn("group/menu-item relative", className)}
-      {...props}
-    />
-  );
-}
-
-const sidebarMenuButtonVariants = cva(
-  "peer/menu-button group/menu-button flex w-full items-center gap-2 overflow-hidden rounded-md p-2 text-left text-sm ring-sidebar-ring outline-hidden transition-[width,height,padding] group-has-data-[sidebar=menu-action]/menu-item:pr-8 group-data-[collapsible=icon]:size-8! group-data-[collapsible=icon]:p-2! hover:bg-sidebar-accent hover:text-sidebar-accent-foreground focus-visible:ring-2 active:bg-sidebar-accent active:text-sidebar-accent-foreground disabled:pointer-events-none disabled:opacity-50 aria-disabled:pointer-events-none aria-disabled:opacity-50 data-open:hover:bg-sidebar-accent data-open:hover:text-sidebar-accent-foreground data-active:bg-sidebar-accent data-active:font-semibold data-active:text-sidebar-accent-foreground [&_svg]:size-4 [&_svg]:shrink-0 [&>span:last-child]:truncate",
-  {
-    variants: {
-      variant: {
-        default: "hover:bg-sidebar-accent hover:text-sidebar-accent-foreground",
-        outline:
-          "bg-background shadow-[0_0_0_1px_var(--sidebar-border)] hover:bg-sidebar-accent hover:text-sidebar-accent-foreground hover:shadow-[0_0_0_1px_var(--sidebar-accent)]",
-      },
-      size: {
-        default: "h-8 text-sm",
-        sm: "h-7 text-xs",
-        lg: "h-12 text-sm group-data-[collapsible=icon]:p-0!",
-      },
-    },
-    defaultVariants: {
-      variant: "default",
-      size: "default",
-    },
-  },
-);
-
-function SidebarMenuButton({
-  render,
-  isActive = false,
-  variant = "default",
-  size = "default",
-  tooltip,
-  className,
-  ...props
-}: useRender.ComponentProps<"button"> &
-  React.ComponentProps<"button"> & {
-    isActive?: boolean;
-    tooltip?: string | React.ComponentProps<typeof TooltipContent>;
-  } & VariantProps<typeof sidebarMenuButtonVariants>) {
-  const { isMobile, state } = useSidebar();
-  const comp = useRender({
-    defaultTagName: "button",
-    props: mergeProps<"button">(
-      {
-        className: cn(sidebarMenuButtonVariants({ variant, size }), className),
-      },
-      props,
-    ),
-    render: !tooltip ? render : <TooltipTrigger render={render} />,
-    state: {
-      slot: "sidebar-menu-button",
-      sidebar: "menu-button",
-      size,
-      active: isActive,
-    },
-  });
-
-  if (!tooltip) {
-    return comp;
-  }
-
-  if (typeof tooltip === "string") {
-    tooltip = {
-      children: tooltip,
+/** The menu's pages, which scroll with no scrollbar and fade at an edge with more past it. */
+function Pages({ children }: { children: ReactNode }) {
+  const list = useRef<HTMLElement>(null);
+  const [more, setMore] = useState({ above: false, below: false });
+  useEffect(() => {
+    const element = list.current;
+    if (!element) {
+      return;
+    }
+    const look = () => {
+      const above = element.scrollTop > 1;
+      const below = element.scrollHeight - element.clientHeight - element.scrollTop > 1;
+      setMore((last) => (last.above === above && last.below === below ? last : { above, below }));
     };
-  }
-
+    element.addEventListener("scroll", look, { passive: true });
+    // Its own size, and its content's: a folder that opens.
+    const sizes = new ResizeObserver(look);
+    sizes.observe(element);
+    for (const child of element.children) {
+      sizes.observe(child);
+    }
+    return () => {
+      element.removeEventListener("scroll", look);
+      sizes.disconnect();
+    };
+  }, []);
   return (
-    <Tooltip>
-      {comp}
-      <TooltipContent
-        side="right"
-        align="center"
-        hidden={state !== "collapsed" || isMobile}
-        {...tooltip}
+    <nav
+      ref={list}
+      aria-label="Menú principal"
+      className={cn(
+        "min-h-0 flex-1 scroll-py-8 [scrollbar-width:none] overflow-x-hidden overflow-y-auto overscroll-contain",
+        more.above && "mask-t-from-[calc(100%-2rem)]",
+        more.below && "mask-b-from-[calc(100%-2rem)]",
+      )}
+    >
+      <div className="flex flex-col">{children}</div>
+    </nav>
+  );
+}
+
+/** A thin bar across the top while a page loads, only past 160ms: a quick one shows nothing. */
+export function NavigationProgress() {
+  const isPending = useRouterState({ select: ({ status }) => status === "pending" });
+  return (
+    isPending && (
+      <div
+        aria-hidden="true"
+        data-slot="navigation-progress"
+        className="fixed top-0 left-0 z-50 h-0.5 w-[90vw] animate-in bg-primary delay-160 duration-8000 ease-out fill-mode-both slide-in-from-left"
       />
+    )
+  );
+}
+
+/** Folds the menu to its icons or, on a phone, opens it. */
+export function MenuButton({ className }: { className?: string }) {
+  const frame = useContext(FrameContext);
+  if (!frame) {
+    return null;
+  }
+  const { isFolded, fold, openMenu } = frame;
+  const button = (label: string, shown: string, onClick: () => void) => (
+    <IconTooltip
+      label={label}
+      render={
+        <Button
+          variant="ghost"
+          size="icon-sm"
+          aria-label={label}
+          className={cn("-ml-1", shown, className)}
+          onClick={onClick}
+        />
+      }
+    >
+      <PanelLeftIcon aria-hidden="true" />
+    </IconTooltip>
+  );
+  return (
+    <>
+      {button("Abrir menú", "md:hidden", openMenu)}
+      {button(isFolded ? "Mostrar menú" : "Achicar menú", "max-md:hidden", () => fold(!isFolded))}
+    </>
+  );
+}
+
+/** lucide's, or a brand's mark that lucide leaves out. */
+export type MenuIcon = ComponentType<{ className?: string }>;
+
+const rowClassName =
+  "relative flex w-full items-center gap-2 overflow-hidden rounded-md text-left text-sm whitespace-nowrap outline-none hover:bg-sidebar-accent hover:text-sidebar-accent-foreground focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:ring-inset aria-[current=page]:bg-sidebar-foreground/8 [&_svg]:size-4 [&_svg]:shrink-0";
+
+/** A row of the menu: while it shows icons alone, its words are in a tooltip. */
+export function MenuRow(props: {
+  /** The link or the button. */
+  render: ReactElement;
+  label: string;
+  /** What to know besides its name, for the tooltip: what `aside` shows. */
+  note?: string;
+  /** Its icon. */
+  children: ReactNode;
+  aside?: ReactNode;
+  /** Over the icon while it stands alone, in place of `aside`. */
+  dot?: ReactNode;
+  className?: string;
+}) {
+  const isFolded = useMenuPlace() === "folded";
+  return (
+    <Tooltip disabled={!isFolded}>
+      <TooltipTrigger
+        render={props.render}
+        className={cn(
+          rowClassName,
+          "h-8 p-2 aria-[current=page]:font-semibold pointer-coarse:h-10",
+          props.className,
+        )}
+      >
+        {props.children}
+        <span className={isFolded ? "sr-only" : "min-w-0 flex-1 truncate"}>{props.label}</span>{" "}
+        {props.aside && (
+          <span className={isFolded ? "sr-only" : "flex shrink-0 items-center gap-2"}>
+            {props.aside}
+          </span>
+        )}
+        {isFolded && props.dot}
+      </TooltipTrigger>
+      <TooltipContent side="right">
+        {props.note === undefined ? props.label : `${props.label}: ${props.note}`}
+      </TooltipContent>
     </Tooltip>
   );
 }
 
-function SidebarMenuAction({
-  className,
-  render,
-  showOnHover = false,
-  ...props
-}: useRender.ComponentProps<"button"> &
-  React.ComponentProps<"button"> & {
-    showOnHover?: boolean;
-  }) {
-  return useRender({
-    defaultTagName: "button",
-    props: mergeProps<"button">(
-      {
-        className: cn(
-          "absolute top-1.5 right-1 flex aspect-square w-5 items-center justify-center rounded-md p-0 text-sidebar-foreground ring-sidebar-ring outline-hidden transition-transform group-data-[collapsible=icon]:hidden peer-hover/menu-button:text-sidebar-accent-foreground peer-data-[size=default]/menu-button:top-1.5 peer-data-[size=lg]/menu-button:top-2.5 peer-data-[size=sm]/menu-button:top-1 after:absolute after:-inset-2 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground focus-visible:ring-2 md:after:hidden [&>svg]:size-4 [&>svg]:shrink-0",
-          showOnHover &&
-            "group-focus-within/menu-item:opacity-100 group-hover/menu-item:opacity-100 peer-data-active/menu-button:text-sidebar-accent-foreground aria-expanded:opacity-100 md:opacity-0",
-          className,
-        ),
-      },
-      props,
-    ),
-    render,
-    state: {
-      slot: "sidebar-menu-action",
-      sidebar: "menu-action",
-    },
-  });
-}
+/** Over an icon's corner. */
+export const CornerDot = ({ className }: { className: string }) => (
+  <span
+    aria-hidden="true"
+    className={cn("absolute top-1 right-1 size-2 rounded-full ring-2 ring-sidebar", className)}
+  />
+);
 
-function SidebarMenuBadge({ className, ...props }: React.ComponentProps<"div">) {
+/** The router marks every link to the page that is open, whatever its props say. */
+const UnmarkedLink = createLink((props: ComponentProps<"a">) => (
+  <a {...props} aria-current={undefined} />
+));
+
+type Path = NonNullable<LinkProps["to"]>;
+
+/** A row that opens a page, and is marked on it. A button part too: the assistant sees only UI SDK's. */
+export const MenuLink = (
+  props: {
+    to: Path;
+    icon: MenuIcon;
+    /** Another row names its page: this one is never marked. */
+    isShortcut?: boolean;
+  } & Pick<ComponentProps<typeof MenuRow>, "label" | "note" | "aside" | "dot">,
+) => {
+  const { to, icon: Icon, isShortcut = false, ...row } = props;
   return (
-    <div
-      data-slot="sidebar-menu-badge"
-      data-sidebar="menu-badge"
-      className={cn(
-        "pointer-events-none absolute right-1 flex h-5 min-w-5 items-center justify-center rounded-md px-1 text-xs font-medium text-sidebar-foreground tabular-nums select-none group-data-[collapsible=icon]:hidden peer-hover/menu-button:text-sidebar-accent-foreground peer-data-[size=default]/menu-button:top-1.5 peer-data-[size=lg]/menu-button:top-2.5 peer-data-[size=sm]/menu-button:top-1 peer-data-active/menu-button:text-sidebar-accent-foreground",
-        className,
-      )}
-      {...props}
-    />
+    <li>
+      <MenuRow
+        {...row}
+        render={
+          <ButtonPart
+            render={
+              isShortcut ? (
+                <UnmarkedLink to={to} />
+              ) : (
+                <Link to={to} activeOptions={{ exact: to === "/" }} />
+              )
+            }
+          />
+        }
+      >
+        <Icon aria-hidden="true" />
+      </MenuRow>
+    </li>
   );
-}
-
-function SidebarMenuSkeleton({
-  className,
-  showIcon = false,
-  ...props
-}: React.ComponentProps<"div"> & {
-  showIcon?: boolean;
-}) {
-  // Random width between 50 to 90%.
-  const [width] = React.useState(() => {
-    return `${Math.floor(Math.random() * 40) + 50}%`;
-  });
-
-  return (
-    <div
-      data-slot="sidebar-menu-skeleton"
-      data-sidebar="menu-skeleton"
-      className={cn("flex h-8 items-center gap-2 rounded-md px-2", className)}
-      {...props}
-    >
-      {showIcon && <Skeleton className="size-4 rounded-md" data-sidebar="menu-skeleton-icon" />}
-      <Skeleton
-        className="h-4 max-w-(--skeleton-width) flex-1"
-        data-sidebar="menu-skeleton-text"
-        style={{
-          "--skeleton-width": width,
-        }}
-      />
-    </div>
-  );
-}
-
-function SidebarMenuSub({ className, ...props }: React.ComponentProps<"ul">) {
-  return (
-    <ul
-      data-slot="sidebar-menu-sub"
-      data-sidebar="menu-sub"
-      className={cn(
-        "mx-3.5 flex min-w-0 translate-x-px flex-col gap-1 border-l border-sidebar-border px-2.5 py-0.5 group-data-[collapsible=icon]:hidden",
-        className,
-      )}
-      {...props}
-    />
-  );
-}
-
-function SidebarMenuSubItem({ className, ...props }: React.ComponentProps<"li">) {
-  return (
-    <li
-      data-slot="sidebar-menu-sub-item"
-      data-sidebar="menu-sub-item"
-      className={cn("group/menu-sub-item relative", className)}
-      {...props}
-    />
-  );
-}
-
-function SidebarMenuSubButton({
-  render,
-  size = "md",
-  isActive = false,
-  className,
-  ...props
-}: useRender.ComponentProps<"a"> &
-  React.ComponentProps<"a"> & {
-    size?: "sm" | "md";
-    isActive?: boolean;
-  }) {
-  return useRender({
-    defaultTagName: "a",
-    props: mergeProps<"a">(
-      {
-        className: cn(
-          "flex h-7 min-w-0 -translate-x-px items-center gap-2 overflow-hidden rounded-md px-2 text-sidebar-foreground ring-sidebar-ring outline-hidden group-data-[collapsible=icon]:hidden hover:bg-sidebar-accent hover:text-sidebar-accent-foreground focus-visible:ring-2 active:bg-sidebar-accent active:text-sidebar-accent-foreground disabled:pointer-events-none disabled:opacity-50 aria-disabled:pointer-events-none aria-disabled:opacity-50 data-[size=md]:text-sm data-[size=sm]:text-xs data-active:bg-sidebar-accent data-active:font-medium data-active:text-sidebar-accent-foreground [&>span:last-child]:truncate [&>svg]:size-4 [&>svg]:shrink-0 [&>svg]:text-sidebar-accent-foreground",
-          className,
-        ),
-      },
-      props,
-    ),
-    render,
-    state: {
-      slot: "sidebar-menu-sub-button",
-      sidebar: "menu-sub-button",
-      size,
-      active: isActive,
-    },
-  });
-}
-
-export {
-  Sidebar,
-  SidebarContent,
-  SidebarFooter,
-  SidebarGroup,
-  SidebarGroupAction,
-  SidebarGroupContent,
-  SidebarGroupLabel,
-  SidebarHeader,
-  SidebarInput,
-  SidebarInset,
-  SidebarMenu,
-  SidebarMenuAction,
-  SidebarMenuBadge,
-  SidebarMenuButton,
-  SidebarMenuItem,
-  SidebarMenuSkeleton,
-  SidebarMenuSub,
-  SidebarMenuSubButton,
-  SidebarMenuSubItem,
-  SidebarProvider,
-  SidebarRail,
-  SidebarSeparator,
-  SidebarTrigger,
-  useSidebar,
 };
+
+export interface MenuPage {
+  label: string;
+  to: Path;
+  icon: MenuIcon;
+  /** Shown past zero: red for what waits on someone, grey for the rest. */
+  count?: {
+    value: number;
+    isUrgent?: boolean;
+    /** Such as `sin leer`, after the number. */ words: string;
+  };
+}
+
+/** Opens its entries, and is no page of its own. */
+export interface MenuFolder {
+  label: string;
+  icon: MenuIcon;
+  entries: { label: string; to: Path }[];
+}
+
+export interface MenuGroup {
+  label: string;
+  items: (MenuPage | MenuFolder)[];
+}
+
+/** The app's pages: by group once they are more than five, for whom they are drawn. */
+export function MainMenu({ groups }: { groups: MenuGroup[] }) {
+  const isFolded = useMenuPlace() === "folded";
+  const links = groups.flatMap(({ items }) =>
+    items.flatMap((item) => ("entries" in item ? item.entries : [item])),
+  );
+  const isGrouped = links.length > 5;
+  const shown = isGrouped
+    ? groups.filter(({ items }) => items.length > 0)
+    : [{ label: "", items: groups.flatMap(({ items }) => items) }];
+  return shown.map(({ label, items }) => (
+    <div key={label} className="flex flex-col p-2">
+      {isGrouped && (
+        <h2
+          className={cn(
+            "flex h-8 shrink-0 items-center px-2 text-xs font-medium whitespace-nowrap text-sidebar-foreground/70 transition-[margin,opacity] duration-200 ease-linear motion-reduce:transition-none",
+            isFolded && "-mt-8 opacity-0",
+          )}
+        >
+          {label}
+        </h2>
+      )}
+      <ul className="flex flex-col gap-1">
+        {items.map((item) =>
+          "entries" in item ? (
+            <Folder key={item.label} folder={item} />
+          ) : (
+            <Page key={item.label} page={item} />
+          ),
+        )}
+      </ul>
+    </div>
+  ));
+}
+
+function Page({ page: { count, ...link } }: { page: MenuPage }) {
+  if (count === undefined || count.value === 0) {
+    return <MenuLink {...link} />;
+  }
+  return (
+    <MenuLink
+      {...link}
+      note={`${count.value} ${count.words}`}
+      aside={
+        <Badge variant={count.isUrgent ? "destructive" : "secondary"}>
+          {count.value} <span className="sr-only">{count.words}</span>
+        </Badge>
+      }
+      dot={<CornerDot className={count.isUrgent ? "bg-destructive" : "bg-muted-foreground"} />}
+    />
+  );
+}
+
+const isUnder = (pathname: string, to: string) => pathname === to || pathname.startsWith(`${to}/`);
+
+function Folder({ folder }: { folder: MenuFolder }) {
+  const { icon: Icon, label, entries } = folder;
+  const pathname = useRouterState({ select: ({ location }) => location.pathname });
+  const current = entries.find(({ to }) => isUnder(pathname, to))?.to;
+  const isCurrent = current !== undefined;
+  const isFolded = useMenuPlace() === "folded";
+  const frame = useContext(FrameContext);
+  const row = useRef<HTMLLIElement>(null);
+  const [isOpen, setOpen] = useState(isCurrent);
+  /** Pressed open: its entries come into view, once the menu has unfolded. */
+  const [isRevealing, setRevealing] = useState(false);
+  // Going to one of its entries opens it, even if a person had closed it on another.
+  const [lastCurrent, setLastCurrent] = useState(current);
+  if (current !== lastCurrent) {
+    setLastCurrent(current);
+    setOpen(isOpen || isCurrent);
+  }
+  useEffect(() => {
+    if (!isRevealing) {
+      return;
+    }
+    const timer = setTimeout(() => {
+      row.current?.scrollIntoView({ block: "nearest" });
+      setRevealing(false);
+    }, 220);
+    return () => clearTimeout(timer);
+  }, [isRevealing]);
+
+  return (
+    <Collapsible
+      open={isOpen && !isFolded}
+      onOpenChange={(next) => {
+        // Only the folded menu: a phone's sheet leaves alone what this browser keeps.
+        if (isFolded) {
+          frame?.fold(false);
+        }
+        setOpen(next);
+        setRevealing(next);
+      }}
+      render={<li ref={row} />}
+    >
+      <MenuRow
+        label={label}
+        className={(isFolded || !isOpen) && isCurrent ? "bg-sidebar-foreground/8" : undefined}
+        render={<CollapsibleTrigger />}
+        aside={
+          <ChevronRightIcon
+            aria-hidden="true"
+            className={cn(
+              "transition-transform motion-reduce:transition-none",
+              isOpen && "rotate-90",
+            )}
+          />
+        }
+      >
+        <Icon aria-hidden="true" />
+      </MenuRow>
+      <CollapsiblePanel>
+        <ul className="mx-3.5 flex flex-col gap-1 border-l border-sidebar-border px-2.5 py-0.5">
+          {entries.map((entry) => (
+            <li key={entry.label}>
+              <ButtonPart
+                className={cn(
+                  rowClassName,
+                  "h-7 px-2 aria-[current=page]:font-medium pointer-coarse:h-10",
+                )}
+                render={<Link to={entry.to} />}
+              >
+                <span className="truncate">{entry.label}</span>
+              </ButtonPart>
+            </li>
+          ))}
+        </ul>
+      </CollapsiblePanel>
+    </Collapsible>
+  );
+}

@@ -8,14 +8,14 @@ import { ErrorAlert } from "#/components/admin-form.tsx";
 import { CreateButton } from "#/components/form-page.tsx";
 import { ConfirmDialog } from "#/components/confirm-dialog.tsx";
 import { PageHeader } from "#/components/page-header.tsx";
-import { Button } from "#/components/ui/button.tsx";
-import { Card, CardContent } from "#/components/ui/card.tsx";
+import { Button } from "#/components/shadcn/button.tsx";
+import { Card, CardContent } from "#/components/shadcn/card.tsx";
 import { scheduleState, today, validityLabel, weekdaysLabel } from "#/lib/schedules.ts";
 import { getSchedules, removeSchedule } from "#/server/schedules.functions.ts";
 import type { RoomOption, Schedule } from "#/organization/schedules.ts";
 
 import { RefusalAlert, useAction } from "#/routes/_app/horarios/-shared.tsx";
-import { PageCrumbs } from "#/components/app-breadcrumbs.tsx";
+import { PageCrumbs } from "#/components/app-top-bar.tsx";
 import { practiceTimeZone } from "#/lib/dates.ts";
 
 export const Route = createFileRoute("/_app/horarios/$practitionerId")({

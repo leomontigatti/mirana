@@ -14,8 +14,8 @@ const codes = (...files: string[]) => lint(...files).map((d) => d.code);
 // A rule of its own: `<form>` is its own finding in the probes about something else.
 const besidesRawForm = (found: string[]) => found.filter((code) => code !== "ui(no-raw-form)");
 
-const button = `import { Button } from "#/components/ui/button.tsx";\n\n`;
-const alert = `import { Alert, AlertDescription, AlertTitle } from "#/components/ui/alert.tsx";\n\n`;
+const button = `import { Button } from "#/components/shadcn/button.tsx";\n\n`;
+const alert = `import { Alert, AlertDescription, AlertTitle } from "#/components/shadcn/alert.tsx";\n\n`;
 
 // The one type-aware `vp lint` runs inside the first test, slower cold.
 describe("UI lint rules", { timeout: 30_000 }, () => {
@@ -39,7 +39,7 @@ describe("UI lint rules", { timeout: 30_000 }, () => {
 
   const bareLabelProbe = probe(
     "bare-label.tsx",
-    `import { Label } from "#/components/ui/label.tsx";\n\nexport const Name = () => <Label htmlFor="name">Nombre</Label>;\n`,
+    `import { Label } from "#/components/shadcn/label.tsx";\n\nexport const Name = () => <Label htmlFor="name">Nombre</Label>;\n`,
   );
 
   it("reject a bare Label: a field's label comes from Field", () => {
@@ -59,7 +59,7 @@ describe("UI lint rules", { timeout: 30_000 }, () => {
 
   const rawTableProbe = probe(
     "raw-table.tsx",
-    `import { Table } from "#/components/ui/table.tsx";\n\nexport const Lists = () => (\n  <>\n    <Table />\n    <table />\n  </>\n);\n`,
+    `import { Table } from "#/components/shadcn/table.tsx";\n\nexport const Lists = () => (\n  <>\n    <Table />\n    <table />\n  </>\n);\n`,
   );
 
   it("reject a table outside DataTable, and say where the list belongs", () => {
@@ -71,7 +71,7 @@ describe("UI lint rules", { timeout: 30_000 }, () => {
 
   const rawEmptyProbe = probe(
     "raw-empty.tsx",
-    `import { Empty, EmptyTitle } from "#/components/ui/empty.tsx";\n\nexport const Nothing = () => (\n  <Empty>\n    <EmptyTitle>Nada</EmptyTitle>\n  </Empty>\n);\n`,
+    `import { Empty, EmptyTitle } from "#/components/shadcn/empty.tsx";\n\nexport const Nothing = () => (\n  <Empty>\n    <EmptyTitle>Nada</EmptyTitle>\n  </Empty>\n);\n`,
   );
 
   it("reject an empty state outside EmptyState, and say where it belongs", () => {
@@ -92,7 +92,7 @@ describe("UI lint rules", { timeout: 30_000 }, () => {
 
   const uncontrolledProbe = probe(
     "uncontrolled.tsx",
-    `import { Input } from "#/components/ui/input.tsx";\n\nexport const Name = () => <Input defaultValue="Ana" />;\n`,
+    `import { Input } from "#/components/shadcn/input.tsx";\n\nexport const Name = () => <Input defaultValue="Ana" />;\n`,
   );
 
   it("reject an uncontrolled input: a form's values live in useAppForm", () => {
@@ -111,7 +111,7 @@ describe("UI lint rules", { timeout: 30_000 }, () => {
     expect(codes(layoutProbe)).toEqual([]);
   });
 
-  const card = `import { CardContent } from "#/components/ui/card.tsx";\n\n`;
+  const card = `import { CardContent } from "#/components/shadcn/card.tsx";\n\n`;
   const gap = probe(
     "card-gap.tsx",
     `${card}export const Body = () => <CardContent className="flex flex-col gap-4" />;\n`,
@@ -153,7 +153,7 @@ describe("UI lint rules", { timeout: 30_000 }, () => {
     `export const Form = () => (\n  <form>\n    <input name="email" />\n    <input type="checkbox" name="active" />\n    <select name="office" />\n    <textarea name="notes" />\n    <button type="submit">Guardar</button>\n  </form>\n);\n`,
   );
 
-  it("reject a raw form element outside src/components/ui, naming the component to use", () => {
+  it("reject a raw form element outside src/components/shadcn, naming the component to use", () => {
     const found = lint(rawElementsProbe).filter((d) => d.code.includes("no-raw-form-element"));
 
     expect(found).toHaveLength(5);
@@ -235,7 +235,7 @@ describe("UI lint rules", { timeout: 30_000 }, () => {
 
   const alertUnstructuredProbe = probe(
     "alert-unstructured.tsx",
-    `import { Alert, AlertAction, AlertTitle } from "#/components/ui/alert.tsx";\n\nexport const Notices = () => (\n  <>\n    <Alert variant="info">Texto</Alert>\n    <Alert variant="info">\n      <p>Texto</p>\n    </Alert>\n    <Alert variant="info">\n      <AlertTitle>Título</AlertTitle>\n      <AlertAction />\n    </Alert>\n  </>\n);\n`,
+    `import { Alert, AlertAction, AlertTitle } from "#/components/shadcn/alert.tsx";\n\nexport const Notices = () => (\n  <>\n    <Alert variant="info">Texto</Alert>\n    <Alert variant="info">\n      <p>Texto</p>\n    </Alert>\n    <Alert variant="info">\n      <AlertTitle>Título</AlertTitle>\n      <AlertAction />\n    </Alert>\n  </>\n);\n`,
   );
 
   it("reject an alert of plain text or raw elements, beside an action too", () => {
@@ -246,7 +246,7 @@ describe("UI lint rules", { timeout: 30_000 }, () => {
 
   const alertImportsProbe = probe(
     "alert-imports.tsx",
-    `import { Alert as Notice } from "#/components/ui/alert.tsx";\nimport { AlertDescription as Body } from "#/components/ui/alert.tsx";\n\nexport const Lacking = () => (\n  <Notice variant="info">\n    <Body>Detalle.</Body>\n  </Notice>\n);\n`,
+    `import { Alert as Notice } from "#/components/shadcn/alert.tsx";\nimport { AlertDescription as Body } from "#/components/shadcn/alert.tsx";\n\nexport const Lacking = () => (\n  <Notice variant="info">\n    <Body>Detalle.</Body>\n  </Notice>\n);\n`,
   );
 
   it("follow the alert through split and renamed imports", () => {
@@ -317,7 +317,7 @@ describe("UI lint rules", { timeout: 30_000 }, () => {
     expect(rule("no-status-column", codes(statusColumnProbe))).toHaveLength(1);
   });
 
-  const badge = `import { Badge } from "#/components/ui/badge.tsx";\n\n`;
+  const badge = `import { Badge } from "#/components/shadcn/badge.tsx";\n\n`;
   const activeBadgeProbe = probe(
     "active-badge.tsx",
     `${badge}export const States = () => (\n  <>\n    <Badge variant="secondary">Archivada</Badge>\n    <Badge variant="secondary">\n      Inactivo\n    </Badge>\n    <Badge variant="warning">Datos incompletos</Badge>\n  </>\n);\n`,
@@ -338,7 +338,7 @@ describe("UI lint rules", { timeout: 30_000 }, () => {
 
   const rawSelectProbe = probe(
     "raw-select.tsx",
-    `import { Select, SelectContent, SelectTrigger } from "#/components/ui/select.tsx";\n\nexport const Kind = () => (\n  <Select>\n    <SelectTrigger />\n    <SelectContent />\n  </Select>\n);\n`,
+    `import { Select, SelectContent, SelectTrigger } from "#/components/shadcn/select.tsx";\n\nexport const Kind = () => (\n  <Select>\n    <SelectTrigger />\n    <SelectContent />\n  </Select>\n);\n`,
   );
 
   it("reject shadcn's Select outside OptionSelect", () => {
@@ -483,8 +483,8 @@ export const hyphen = "lunes-viernes";
 
   const nativeDateProbe = probe(
     "native-date.tsx",
-    `import { InputGroupInput } from "#/components/ui/input-group.tsx";
-import { Input } from "#/components/ui/input.tsx";
+    `import { InputGroupInput } from "#/components/shadcn/input-group.tsx";
+import { Input } from "#/components/shadcn/input.tsx";
 
 const Report = (props: { type: string }) => <p>{props.type}</p>;
 
@@ -511,13 +511,13 @@ export const Fields = (props: { value: string; onChange: () => void }) => (
       ["ui(no-native-date-input)", 12],
     ]);
     expect(found.map(text).join("\n")).toMatch(/DateField[^]*TimeField/);
-    expect(found.map(text).join("\n")).not.toContain("#/components/ui");
+    expect(found.map(text).join("\n")).not.toContain("#/components/shadcn");
   });
 
   const alertDialogProbe = probe(
     "alert-dialog.tsx",
-    `import { AlertDialog } from "#/components/ui/alert-dialog.tsx";
-import { AlertDialogTitle } from "../../../src/components/ui/alert-dialog.tsx";
+    `import { AlertDialog } from "#/components/shadcn/alert-dialog.tsx";
+import { AlertDialogTitle } from "../../../src/components/shadcn/alert-dialog.tsx";
 
 export const parts = [AlertDialog, AlertDialogTitle];
 `,
@@ -535,7 +535,7 @@ export const parts = [AlertDialog, AlertDialogTitle];
 
   // The folder whose override lifts the effect ban, which is the same rule.
   const alertDialogInUiProbe = probeAt(
-    `src/components/ui/lint-probe-${process.pid}-${randomUUID()}.tsx`,
+    `src/components/shadcn/lint-probe-${process.pid}-${randomUUID()}.tsx`,
     `import { AlertDialog } from "./alert-dialog.tsx";\n\nexport const Probe = AlertDialog;\n`,
   );
 
@@ -593,7 +593,7 @@ export const Targets = (props: { go: () => void }) => (
     ]);
   });
 
-  const dialog = `import { Dialog, DialogContent, DialogTitle } from "#/components/ui/dialog.tsx";\n\n`;
+  const dialog = `import { Dialog, DialogContent, DialogTitle } from "#/components/shadcn/dialog.tsx";\n\n`;
   const exitContentProbe = probe(
     "exit-content.tsx",
     `${dialog}type Picked = { name: string } | null;
@@ -680,13 +680,13 @@ export const Kept = (props: { open: boolean; shown: Picked }) => (
   });
 
   const uiComponents = [
-    existing("src/components/ui/input.tsx"),
-    existing("src/components/ui/select.tsx"),
+    existing("src/components/shadcn/input.tsx"),
+    existing("src/components/shadcn/select.tsx"),
     existing("src/components/ui/sidebar.tsx"),
-    existing("src/components/ui/trace.tsx"),
+    existing("src/components/shadcn/trace.tsx"),
   ];
 
-  it("leave src/components/ui alone: its components own the raw elements", () => {
+  it("leave src/components/shadcn alone: its components own the raw elements", () => {
     expect(codes(...uiComponents)).toEqual([]);
   });
 });

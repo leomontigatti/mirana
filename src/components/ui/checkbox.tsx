@@ -1,25 +1,65 @@
-import { Checkbox as CheckboxPrimitive } from "@base-ui/react/checkbox";
+import {
+  Checkbox as CheckboxPrimitive,
+  CheckboxGroup as CheckboxGroupPrimitive,
+  CheckboxIndicator,
+} from "@ui-sdk/react/checkbox";
 import { cn } from "cn";
 import { CheckIcon } from "lucide-react";
+import type { ComponentProps, ReactNode } from "react";
 
-function Checkbox({ className, ...props }: CheckboxPrimitive.Root.Props) {
-  return (
-    <CheckboxPrimitive.Root
-      data-slot="checkbox"
+// Look: shadcn/ui's checkbox (MIT, LICENSE-shadcn-ui.txt): a small square that catches a press well
+// past its edge. Its caption is part of it, and presses it too.
+
+export interface CheckboxProps extends Omit<
+  ComponentProps<typeof CheckboxPrimitive>,
+  "checked" | "children" | "className" | "defaultChecked" | "onCheckedChange"
+> {
+  checked?: boolean;
+  defaultChecked?: boolean;
+  onCheckedChange?: (checked: boolean) => void;
+  /** The caption, which names it. Without one it needs an `aria-label`. */
+  children?: ReactNode;
+  className?: string;
+}
+
+export function Checkbox({ children, className, onCheckedChange, ...props }: CheckboxProps) {
+  const box = (
+    <CheckboxPrimitive
       className={cn(
-        "peer relative flex size-4 shrink-0 items-center justify-center rounded-[4px] border border-input transition-colors outline-none group-has-disabled/field:opacity-50 group-has-[:focus-visible]/field-label:ring-0 group-has-[:focus-visible]/field-label:not-data-checked:border-input after:absolute after:-inset-x-3 after:-inset-y-2 focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-3 aria-invalid:ring-destructive/20 aria-invalid:aria-checked:border-primary dark:bg-input/30 dark:aria-invalid:border-destructive/50 dark:aria-invalid:ring-destructive/40 data-checked:border-primary data-checked:bg-primary data-checked:text-primary-foreground group-has-[:focus-visible]/field-label:data-checked:border-primary dark:data-checked:bg-primary",
-        className,
+        "relative flex size-4 shrink-0 items-center justify-center rounded-[4px] border border-input transition-colors duration-150 outline-none after:absolute after:-inset-x-3 after:-inset-y-2 focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-50 aria-invalid:border-destructive not-focus-visible:aria-invalid:ring-3 not-focus-visible:aria-invalid:ring-destructive/20 data-checked:border-primary data-checked:bg-primary data-checked:text-primary-foreground dark:bg-input/30 dark:aria-invalid:border-destructive/50 dark:not-focus-visible:aria-invalid:ring-destructive/40 dark:data-checked:bg-primary",
+        children === undefined ? className : "mt-0.5",
       )}
+      onCheckedChange={onCheckedChange && ((checked) => onCheckedChange(checked === true))}
       {...props}
     >
-      <CheckboxPrimitive.Indicator
-        data-slot="checkbox-indicator"
-        className="grid place-content-center text-current transition-none [&>svg]:size-3.5"
-      >
-        <CheckIcon />
-      </CheckboxPrimitive.Indicator>
-    </CheckboxPrimitive.Root>
+      <CheckboxIndicator className="grid place-content-center text-current">
+        <CheckIcon aria-hidden="true" className="size-3.5" />
+      </CheckboxIndicator>
+    </CheckboxPrimitive>
+  );
+  return children === undefined ? (
+    box
+  ) : (
+    <label
+      className={cn(
+        "flex w-fit items-start gap-2 text-sm select-none has-data-disabled:cursor-not-allowed has-data-disabled:opacity-50",
+        className,
+      )}
+    >
+      {box}
+      <span className="min-w-0">{children}</span>
+    </label>
   );
 }
 
-export { Checkbox };
+export type CheckboxGroupProps = Omit<
+  ComponentProps<typeof CheckboxGroupPrimitive<string>>,
+  "className"
+> & { className?: string };
+
+/** Checkboxes that answer one question, each with its `value`. A `FieldSet` around it asks it. */
+export function CheckboxGroup({ className, ...props }: CheckboxGroupProps) {
+  return (
+    <CheckboxGroupPrimitive<string> className={cn("flex flex-col gap-3", className)} {...props} />
+  );
+}

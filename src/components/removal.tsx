@@ -2,7 +2,7 @@ import { Trash2Icon } from "lucide-react";
 import { useState } from "react";
 
 import type { DialogQuestion } from "#/components/form-dialog.tsx";
-import { Button } from "#/components/ui/button.tsx";
+import { Button } from "#/components/shadcn/button.tsx";
 
 /** A form dialog's `Quitar`: its `aside` button, and the question it asks in the form's place. */
 export function useRemoval(asks: {

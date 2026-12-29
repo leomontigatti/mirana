@@ -10,7 +10,7 @@ import {
   DialogDescription,
   DialogHeader,
   DialogTitle,
-} from "#/components/ui/dialog.tsx";
+} from "#/components/shadcn/dialog.tsx";
 import { formatDayHeading, formatTime, practiceTimeZone } from "#/lib/dates.ts";
 import { getAppointmentRecord } from "#/server/appointments.functions.ts";
 import type { AppointmentRecord } from "#/organization/appointment-changes.ts";

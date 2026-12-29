@@ -1,5 +1,5 @@
 import { ErrorAlert, useFormAction } from "#/components/admin-form.tsx";
-import { Button } from "#/components/ui/button.tsx";
+import { Button } from "#/components/shadcn/button.tsx";
 import {
   appointmentStatusLabels,
   cancellationText,

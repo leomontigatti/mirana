@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 
-import { Card, CardAction, CardContent, CardHeader, CardTitle } from "#/components/ui/card.tsx";
+import { Card, CardAction, CardContent, CardHeader, CardTitle } from "#/components/shadcn/card.tsx";
 
 /** A part of a record's page: its title, the button that changes it, and what it holds. */
 export function RecordSection(props: { title: string; action?: ReactNode; children: ReactNode }) {

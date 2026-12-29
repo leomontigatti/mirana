@@ -2,9 +2,9 @@ import { PencilIcon } from "lucide-react";
 import { useState } from "react";
 import type { ReactNode } from "react";
 
-import { Badge } from "#/components/ui/badge.tsx";
-import { Card, CardAction, CardContent, CardHeader, CardTitle } from "#/components/ui/card.tsx";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "#/components/ui/tabs.tsx";
+import { Badge } from "#/components/shadcn/badge.tsx";
+import { Card, CardAction, CardContent, CardHeader, CardTitle } from "#/components/shadcn/card.tsx";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "#/components/shadcn/tabs.tsx";
 import {
   Trace,
   TraceCollapsible,
@@ -14,7 +14,7 @@ import {
   TraceIcon,
   TraceLine,
   TraceTitle,
-} from "#/components/ui/trace.tsx";
+} from "#/components/shadcn/trace.tsx";
 import { appointmentStatusLabels, cancellationText } from "#/lib/appointment-statuses.ts";
 import type { AppointmentStatus } from "#/lib/appointments.ts";
 import { assistantUserId } from "#/lib/audit-fields.ts";

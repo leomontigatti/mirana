@@ -17,7 +17,7 @@ import {
 } from "#/routes/_app/conversaciones/-labels.ts";
 import { ReplyBox } from "#/routes/_app/conversaciones/-hold.tsx";
 import { refusalMessages } from "#/routes/_app/conversaciones/-messages.tsx";
-import { PageCrumbs } from "#/components/app-breadcrumbs.tsx";
+import { PageCrumbs } from "#/components/app-top-bar.tsx";
 
 // One conversation in the inbox as a chat (`-chat.tsx`) as tall as the screen
 // leaves it, with the reply's box always in its footer, beside its "Detalles"

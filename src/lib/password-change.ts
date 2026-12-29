@@ -1,5 +1,7 @@
 import * as z from "zod";
 
+import { requiredText } from "#/lib/form-text.ts";
+
 export const minPasswordLength = 8;
 /** The sign-in provider refuses a longer password. Counted in UTF-8 bytes: "ñ" takes two, an emoji four. */
 export const maxPasswordBytes = 72;
@@ -13,11 +15,23 @@ export function hasPlainCharacters(password: string) {
   return /^[\x21-\x7E]*$/.test(password);
 }
 
+export const passwordHint = "Entre 8 y 72 caracteres, sin tildes, eñes ni espacios.";
+
+/** What to say of a password that is no good for its length. */
+export const passwordLengthText = { short: "Es muy corta.", long: "Es muy larga." };
+export const passwordCharactersText = "Tiene tildes, eñes, espacios o emojis.";
+
+const newPasswordSchema = z
+  .string()
+  .refine(hasPlainCharacters, passwordCharactersText)
+  .min(minPasswordLength, passwordLengthText.short)
+  .refine(fitsMaxPasswordBytes, passwordLengthText.long);
+
+/** What is wrong with a password being chosen, as far as it can be told before the server. */
+export const newPasswordProblem = (password: string) =>
+  password === "" ? requiredText : newPasswordSchema.safeParse(password).error?.issues[0]?.message;
+
 export const passwordChangeSchema = z.object({
   currentPassword: z.string().min(1),
-  newPassword: z
-    .string()
-    .min(minPasswordLength)
-    .refine(fitsMaxPasswordBytes)
-    .refine(hasPlainCharacters),
+  newPassword: newPasswordSchema,
 });

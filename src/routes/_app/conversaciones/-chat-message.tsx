@@ -2,8 +2,8 @@ import { BotIcon, DotIcon, UserIcon } from "lucide-react";
 import { cn } from "cn";
 import type { ReactNode } from "react";
 
-import { Bubble, BubbleContent, BubbleReactions } from "#/components/ui/bubble.tsx";
-import { Message, MessageContent, MessageFooter } from "#/components/ui/message.tsx";
+import { Bubble, BubbleContent, BubbleReactions } from "#/components/shadcn/bubble.tsx";
+import { Message, MessageContent, MessageFooter } from "#/components/shadcn/message.tsx";
 import { WhatsappIcon } from "#/components/whatsapp-icon.tsx";
 import { WhatsappStatus } from "#/components/whatsapp-status.tsx";
 import type { ShownStatus } from "#/components/whatsapp-status.tsx";

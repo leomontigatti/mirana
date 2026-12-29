@@ -1,7 +1,7 @@
 import { createFormHookContexts, useStore } from "@tanstack/react-form";
 import type { AnyFormApi } from "@tanstack/react-form";
 
-import { FieldDescription, FieldLabel } from "#/components/ui/field.tsx";
+import { FieldDescription, FieldLabel } from "#/components/shadcn/field.tsx";
 
 // What the form kit's fields share: the contexts a field reads its value
 // through, and the parts of its markup. Apart from `app-form.tsx`, so a field

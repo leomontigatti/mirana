@@ -6,9 +6,9 @@ import { placeAttributes } from "#/components/field-size.ts";
 import type { FieldPlace } from "#/components/field-size.ts";
 import { FieldProblemText, useFieldId, useFieldProblem } from "#/components/field-problem.tsx";
 import { OptionSelect } from "#/components/option-select.tsx";
-import { ButtonGroup } from "#/components/ui/button-group.tsx";
-import { Field } from "#/components/ui/field.tsx";
-import { Input } from "#/components/ui/input.tsx";
+import { ButtonGroup } from "#/components/shadcn/button-group.tsx";
+import { Field } from "#/components/shadcn/field.tsx";
+import { Input } from "#/components/shadcn/input.tsx";
 import { keepPhoneCharacters } from "#/lib/phones.ts";
 import type { PhoneCountry, PhoneEntry, PhoneEntryRefusal } from "#/lib/phones.ts";
 

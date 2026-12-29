@@ -1,6 +1,6 @@
 import { Detail, RecordSection } from "#/components/record-section.tsx";
-import { Alert, AlertDescription, AlertTitle } from "#/components/ui/alert.tsx";
-import { Badge } from "#/components/ui/badge.tsx";
+import { Alert, AlertDescription, AlertTitle } from "#/components/shadcn/alert.tsx";
+import { Badge } from "#/components/shadcn/badge.tsx";
 import { useNow } from "#/hooks/use-now.ts";
 import {
   proposalKindLabels,

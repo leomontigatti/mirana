@@ -1,7 +1,7 @@
 import { ExternalLinkIcon } from "lucide-react";
 
 import { Detail, RecordSection } from "#/components/record-section.tsx";
-import { Button } from "#/components/ui/button.tsx";
+import { Button } from "#/components/shadcn/button.tsx";
 import { whatsappManagerCostsUrl } from "#/lib/whatsapp.ts";
 import type { getWhatsappSettings } from "#/server/whatsapp.functions.ts";
 

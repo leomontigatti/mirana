@@ -1,7 +1,7 @@
 import { Link } from "@tanstack/react-router";
 
 import { Detail, RecordSection } from "#/components/record-section.tsx";
-import { Button } from "#/components/ui/button.tsx";
+import { Button } from "#/components/shadcn/button.tsx";
 import type { FormOfAddress } from "#/lib/communication-rules.ts";
 import type { getWhatsappSettings } from "#/server/whatsapp.functions.ts";
 

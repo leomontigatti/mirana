@@ -10,15 +10,15 @@ import {
   typedValue,
 } from "#/components/date-time-text.ts";
 import type { TypedText } from "#/components/date-time-text.ts";
-import { Calendar } from "#/components/ui/calendar.tsx";
-import { Input } from "#/components/ui/input.tsx";
+import { Calendar } from "#/components/shadcn/calendar.tsx";
+import { Input } from "#/components/shadcn/input.tsx";
 import {
   InputGroup,
   InputGroupAddon,
   InputGroupButton,
   InputGroupInput,
-} from "#/components/ui/input-group.tsx";
-import { Popover, PopoverContent, PopoverTrigger } from "#/components/ui/popover.tsx";
+} from "#/components/shadcn/input-group.tsx";
+import { Popover, PopoverContent, PopoverTrigger } from "#/components/shadcn/popover.tsx";
 
 // A date typed as `dd/mm/aaaa`, or picked on a calendar, and a time typed as
 // `HH:mm`: plain text boxes, so every browser shows them alike whatever its

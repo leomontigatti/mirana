@@ -28,7 +28,7 @@ const patient = seededPatients.at(-1)!;
 
 async function openAgenda(page: Page) {
   await visit(page, "/agenda");
-  await expect(page.getByLabel("Ubicación").getByText("Agenda", { exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "Agenda", exact: true })).toBeVisible();
 }
 
 const filterButton = (page: Page, name: string | RegExp) => page.getByRole("button", { name });
@@ -112,8 +112,8 @@ test.describe("a form page", () => {
 
     await address.fill(`${saved} 3`);
     await page
-      .locator("[data-sidebar=menu-button]")
-      .and(page.getByRole("link", { name: "Consultorios" }))
+      .getByRole("navigation", { name: "Menú principal" })
+      .getByRole("link", { name: "Consultorios" })
       .click();
     const question = page.getByRole("alertdialog");
     await question.getByRole("button", { name: "Seguir editando" }).click();

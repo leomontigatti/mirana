@@ -6,7 +6,7 @@ import {
   SelectItem,
   SelectTrigger,
   SelectValue,
-} from "#/components/ui/select.tsx";
+} from "#/components/shadcn/select.tsx";
 
 // A choice from a list of options, shadcn's `Select` as forms use it: options
 // as data, and `""` for no choice, which an option may name (`Sin documento`)

@@ -22,14 +22,14 @@ import { isStillOn } from "#/components/form-page-location.ts";
 import type { FieldProblem } from "#/components/form-problems.ts";
 import { AlertStack } from "#/components/alert-stack.tsx";
 import { PageHeader } from "#/components/page-header.tsx";
-import { Button } from "#/components/ui/button.tsx";
-import { Card, CardContent, CardFooter } from "#/components/ui/card.tsx";
-import { Spinner } from "#/components/ui/spinner.tsx";
+import { Button } from "#/components/shadcn/button.tsx";
+import { Card, CardContent, CardFooter } from "#/components/shadcn/card.tsx";
+import { Spinner } from "#/components/shadcn/spinner.tsx";
 import { useFocusProblem } from "#/hooks/use-focus-problem.ts";
 import { useMountedRef } from "#/hooks/use-mounted-ref.ts";
 import { useRefresh } from "#/hooks/use-refresh.ts";
 import { invalidateLiveQueries } from "#/lib/live-updates.ts";
-import { isSessionChanging } from "#/lib/session-change.ts";
+import { asksBeforeUnload } from "#/lib/leaving.ts";
 
 /**
  * A form page's way out: `Volver` goes where the browser's back goes, so a list
@@ -287,7 +287,7 @@ const noRecord: RecordHeader = { actions: () => null, error: null };
 function useLeaveQuestion(page: FormPageControl, dirty: boolean) {
   const blocker = useBlocker({
     shouldBlockFn: () => dirty && !page.released(),
-    enableBeforeUnload: () => dirty && !isSessionChanging(),
+    enableBeforeUnload: () => dirty && asksBeforeUnload(),
     withResolver: true,
   });
   const blocked = blocker.status === "blocked";

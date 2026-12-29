@@ -42,8 +42,8 @@ of it was built, is gone the same way.
 
 - [ADR-0001: Application stack](./0001-stack.md) - TanStack Start on Vite+,
   Drizzle, shadcn/ui on Base UI; why each over its alternative. Its Postgres, pg-boss and
-  Better Auth were amended away by ADR-0008; Better Auth is back with ADR-0017. Vercel's UI
-  SDK is not adopted in place of Base UI, nor TanStack Hotkeys yet.
+  Better Auth were amended away by ADR-0008; Better Auth is back with ADR-0017. Shared components
+  on Vercel's UI SDK replace Base UI an area at a time; TanStack Hotkeys not adopted yet.
 - [ADR-0021: The Worker builds with the Vite plugin 2 and deploys with `cf`](./0021-the-worker-builds-with-the-vite-plugin-2-and-deploys-with-cf.md) -
   `cloudflare.config.ts` is the one Worker configuration, for the build and the tests; the
   repo's `cf` deploys, sets secrets, applies D1 migrations and rolls back; Wrangler and

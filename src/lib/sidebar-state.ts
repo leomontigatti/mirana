@@ -1,10 +1,24 @@
 import { createIsomorphicFn } from "@tanstack/react-start";
-import { getCookie } from "@tanstack/react-start/server";
+import { getCookie, setCookie } from "@tanstack/react-start/server";
 
-// The cookie shadcn's `SidebarProvider` writes when the sidebar is toggled, and
-// leaves for the app to read: the server must render the sidebar as it was left.
-const cookieName = "sidebar_state";
+const name = "sidebar_state";
+const aYear = 60 * 60 * 24 * 365;
 
-export const sidebarStartsOpen = createIsomorphicFn()
-  .server(() => getCookie(cookieName) !== "false")
-  .client(() => !document.cookie.split("; ").includes(`${cookieName}=false`));
+/** Sent back too: Safari drops after seven days a cookie that a script wrote, and not a server's. */
+const sentCookie = createIsomorphicFn().server(() => {
+  const sent = getCookie(name);
+  if (sent === "true" || sent === "false") {
+    setCookie(name, sent, { path: "/", maxAge: aYear, sameSite: "lax" });
+  }
+  return sent;
+});
+
+/** Whether this browser left the sidebar folded: the server draws it as it was left. */
+export const sidebarStartsFolded = () =>
+  typeof document === "undefined"
+    ? sentCookie() === "false"
+    : document.cookie.split("; ").includes(`${name}=false`);
+
+export function rememberSidebar(isFolded: boolean) {
+  document.cookie = `${name}=${String(!isFolded)}; path=/; max-age=${aYear}; samesite=lax`;
+}

@@ -11,8 +11,11 @@ page, they are current. Why a linter and not only this page:
 
 What is settled already:
 
-- The base is shadcn/ui on Tailwind 4, in the `base-nova` style, on Base UI (see [shadcn.md](./shadcn.md)).
-- **The palette is neutral greys with a near-black `primary`** (`src/styles.css`). Colour carries a
+- The base is the components every sibling project shares (`src/components/ui/`) and their guide
+  ([ui-guide.md](./ui-guide.md), [ui-forms.md](./ui-forms.md)), which the screens move to an area at a time
+  ([ADR-0001](../adr/0001-stack.md)). A screen that has moved follows the shared guide; this page holds
+  what is mirana's, and the rules of the screens still on shadcn/ui ([shadcn.md](./shadcn.md)).
+- **The palette is neutral greys with a near-black `primary`** (`src/theme.css`). Colour carries a
   meaning and nothing else: focus is a grey ring (`ring`), for the keyboard only, since a
   click focuses too (`ui/focus-visible`), and the semantic tokens (`destructive`, `warning`,
   `info`, `success`) are states. A state's token fills a dot, and its look on a tint is one per
@@ -32,7 +35,7 @@ What is settled already:
 - The UI is Spanish; the copy is written with the user's terms from `GLOSSARY.md`
   (the `ui:` values), not with code identifiers.
 - **Tokens and variants before classes.** A colour, radius or state comes from a token or a
-  component variant, and `className` is for layout. A component in `src/components/ui` keeps
+  component variant, and `className` is for layout. A component in `src/components/shadcn` keeps
   its look: pick a `variant` or `size` (`shadcn/no-restyle`). A case with no token
   gets a one-off class; a second case gets a variant or a component. A new token, variant or
   typeface is a product decision: ask before adding one.
@@ -46,7 +49,7 @@ What is settled already:
   through `activeRecord`'s `archived` (its title and what
   archiving it changes); a form dialog's record shows `Restaurar` in its footer instead.
 
-- **An existing component before new markup.** Look in `src/components/ui` and the shared
+- **An existing component before new markup.** Look in `src/components/shadcn` and the shared
   components in `src/components/` ([codebase-map.md](./codebase-map.md#layout)) before writing
   one; extend one with a variant rather than copy its markup. A shadcn component the screen
   needs is added with the CLI ([shadcn.md](./shadcn.md)), never written by hand.
@@ -85,48 +88,27 @@ add beyond them reads as generated and buries the rest.
 
 ## Page shell
 
-Every signed-in screen sits in one shell, `_app.tsx`, for every role: the sidebar, and the page
-beside it, as a rounded panel inset on the sidebar's background (`Sidebar`'s `variant="inset"`).
+Every signed-in screen sits in the shared frame (`AppFrame`, `src/routes/_app.tsx`): how the menu, the
+account menu and the top bar look and behave is in [ui-guide.md](./ui-guide.md). What is mirana's:
 
 - **Every role opens on the calendar**: `/` goes to `/agenda`.
 - **A new screen gets one link in the sidebar**, in `src/components/app-nav.ts`, in the group that
   fits: `Día a día` for what reception uses all day, `Profesionales` for what a practitioner sets
   up, `Administración` for the organization's own setup. A detail page gets no link: its parent
   stays current. A new group is a product decision: ask.
-- **An area of several pages is a folder in its group**: a link with a chevron that opens its
-  entries (`SidebarMenuSub`, in a `Collapsible`), never a page of its own, and open while the
-  current page is one of them: `WhatsApp`, with `Configuración` and `Plantillas`. Its entries have
-  no icon: with the sidebar collapsed, the folder's icon stands for them, and a click on it opens
-  the menu.
+- **The one folder is `WhatsApp`**, with `Configuración` and `Plantillas`.
 - **A link is hidden only when the screen has nothing for that role.** The menu spares a click and
   guards nothing: the screen's server functions decide what a member may do.
-- **Every link has an icon**, `lucide`'s or WhatsApp's logo, the only thing left when the sidebar
-  is collapsed.
-- **The sidebar is shadcn's stock one**: links in the sidebar's foreground at regular weight,
-  filled grey on hover; the current page keeps that grey fill (`sidebar-accent`), in semibold
-  for a link and medium for a folder's entry, and moves at once when the page changes. Opening a
-  folder jumps the menu to its entries, and the menu fades at an edge past which links are
-  hidden. A count beside a link, `A reprogramar`'s, is a `destructive` `Badge` in `SidebarMenuBadge`.
-- **A navigation that waits shows a thin bar across the top** (`NavigationProgress`), only once it
-  has waited 160ms, so a quick one shows nothing. A page has no skeleton and no spinner of its own.
-- **A page has no title or subtitle**: the top bar's breadcrumbs name it (`ui/no-raw-page-title`).
-  `PageHeader` takes what a page shows of itself:
-  `actions`, the buttons that act on the whole page, at the top bar's end (their own icon, alone on
-  a phone); and `status`, its record's `Badge`, right after the breadcrumbs. A state of the
-  record to know about, such as why a conversation was handed off, is an alert (Alerts).
-  A page that is one card holding one form,
-  `/ingresar` and `/cambiar-contrasena`, is titled by its `CardTitle`.
-- **A refused detail page keeps its breadcrumbs**, above the refusal's `ErrorAlert`, with the
+- **`A reprogramar` counts in red**: each one waits on someone. The unread notifications are a red dot on
+  the organization and a red count on `Notificaciones`, in its menu.
+- **`PageHeader` takes what a page shows of itself beyond its name**: `actions`, the buttons that act on
+  the whole page, at the top bar's end (their own icon, alone on a phone); and `status`, its record's
+  `Badge`, right after the name. A state of the record to know about, such as why a conversation was
+  handed off, is an alert (Alerts).
+- **A refused detail page keeps its top bar**, above the refusal's `ErrorAlert`, with the
   way back to its list: `/conversaciones/$conversationId`.
-- **The top bar holds the breadcrumbs and the member's own things.** After the sidebar's toggle,
-  `AppBreadcrumbs` names the section as the sidebar does, then the steps a page under it declares
-  in its route's `staticData.crumbs` (`fixedCrumbs` for fixed labels, a `Crumbs` component with
-  `PageCrumbs` when a step names a record), then the page's `status` and, at its end, its
-  `actions`.
-- **The sidebar's header is the organization**, a `primary` avatar with a `HouseHeartIcon` and its
-  name, with a red dot while notifications are unread. It opens the account menu (`UserMenu`):
-  the member's avatar, name and email, `Notificaciones` with the unread count, `Cambiar
-  contraseña`, and past a separator `Cerrar sesión` in red.
+- **A page under a section names itself in its route's `staticData.crumbs`**: `fixedCrumbs` for a fixed
+  name, a `Crumbs` component with `PageCrumbs` when it is a record's (`src/components/app-top-bar.tsx`).
 
 ## Filters
 
@@ -161,7 +143,7 @@ The edges are shadcn's own, as its components write them (`ui/edge-tokens`):
 
 Motion says where something came from and that something changed; it never decorates. Every
 duration is a step of shadcn's scale, on Tailwind's easings and `tw-animate-css`'s enter and exit
-(`ui/motion-tokens`), except a toast's, which keeps the swipe and stack motion shadcn ships with it:
+(`ui/motion-tokens`):
 
 | Duration | For                                                                |
 | -------- | ------------------------------------------------------------------ |
@@ -510,7 +492,7 @@ The pages that are only their form show one problem in an `ErrorAlert`: `/ingres
   `InputGroupTextarea` that grows, the send icon `Button` beside the group, outside it. A group
   looks disabled only when its control is, not when its button is. A held reply the reader may
   send is grey text in the empty box, a `Kbd` (`outline`) `Tab` after it; Tab puts it in, the one
-  key handler outside `src/components/ui/` (`ui/no-key-handler` off at that line). The box is
+  key handler outside `src/components/shadcn/` (`ui/no-key-handler` off at that line). The box is
   the exception to Forms' label and placeholder: no visible label and no description, its name
   only for a screen reader (`aria-label` `Respuesta`), and its placeholder the instruction
   `Escribí una respuesta` rather than an example. Leo's call on #605's PR.
@@ -557,7 +539,7 @@ draws that variant's one icon itself.
   (`ErrorAlert`), then the record's own state (`ArchivedAlert`, `RecordHeader`'s `alert`), then
   the page's own (`FormPage`'s `alerts`: why a field is locked, `IncompleteAlert`). An alert is
   never inside the form or between its fields, and a page with none shows no gap.
-- **One look per state**, in `alertTones` (`src/components/ui/alert.tsx`), shared by the `Badge`
+- **One look per state**, in `alertTones` (`src/components/shadcn/alert.tsx`), shared by the `Badge`
   of a state and the toast of its `type`: every title and description keeps 4.5:1 on its tint,
   light and dark.
 - **An alert's actions sit in `AlertAction`**: one, or the two answers to the alert's question
@@ -566,9 +548,8 @@ draws that variant's one icon itself.
   `Dar turno igual`). It is a `<button>` when it does something and a `Link` through `render`
   when it goes somewhere, so a new tab still works. Nothing in the description is clickable, and
   an alert holds no other button.
-- **A toast is an alert's kind of message too.** `toast.add` takes the alert variant as its
-  `type` (`type: "destructive"` for an error); a new kind of toast picks one of the variants
-  above, never colours of its own.
+- **A toast is an alert's kind of message too**: `toast.destructive`, `success`, `info` or
+  `warning` (`src/components/ui/toast.ts`), never colours of its own.
 
 ## After a submit
 
@@ -583,7 +564,7 @@ Which channel carries a message, and where the user lands.
 | Saved, and nothing on the screen shows it             | An `Alert` that stays: the starting password's `Listo.`                                                     |
 | A field locked by the record's state                  | An `Alert` above the form with every reason and what unlocks it; a lock icon alone explains nothing.        |
 | A condition to know before acting, found by the app   | A `warning` `Alert` on the page.                                                                            |
-| An action with no form failed, or the network dropped | A toast (`toast.add`, or `serverAnswer` for a submit's throw): it goes on its own, so never what to fix.    |
+| An action with no form failed, or the network dropped | A toast (`toast`, or `serverAnswer` for a submit's throw): it goes on its own, so never what to fix.        |
 
 - **After a save, a form page goes back**, and the screen's data reloads (`useFormAction`). A
   create whose next step is on the new record goes there: a registered patient opens their page.

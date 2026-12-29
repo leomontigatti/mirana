@@ -1,6 +1,4 @@
-import { Link } from "@tanstack/react-router";
-
-import { PageCrumbs } from "#/components/app-breadcrumbs.tsx";
+import { PageCrumbs } from "#/components/app-top-bar.tsx";
 
 /** A practitioner's schedules, linked, then the step a page under them takes. */
 export function PractitionerStepCrumbs(props: {
@@ -13,12 +11,8 @@ export function PractitionerStepCrumbs(props: {
       items={[
         {
           label: props.name ?? "Profesional",
-          link: (
-            <Link
-              to="/horarios/$practitionerId"
-              params={{ practitionerId: props.practitionerId }}
-            />
-          ),
+          to: "/horarios/$practitionerId",
+          params: { practitionerId: props.practitionerId },
         },
         { label: props.step },
       ]}

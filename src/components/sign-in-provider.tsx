@@ -1,6 +1,9 @@
+import { useRouter } from "@tanstack/react-router";
 import { createContext, useContext } from "react";
 import type { ReactNode } from "react";
 
+import { serverAnswer, shownPath } from "#/components/save-failure.ts";
+import { startNewSession } from "#/lib/session-change.ts";
 import { signOutOfBetterAuth, signOutOfDev } from "#/server/sign-in.functions.ts";
 
 // The sign-in the Worker serves (`src/server/caller.ts`): Better Auth's or the
@@ -16,9 +19,19 @@ const SignOutContext = createContext<() => Promise<void>>(async () => {
   await signOutOfDev();
 });
 
-/** Ends the signed-in member's session: Better Auth's or the dev sign-in's. */
+/** Ends the signed-in member's session, Better Auth's or the dev sign-in's, or says in a toast that it could not. */
 export function useSignOut() {
-  return useContext(SignOutContext);
+  const router = useRouter();
+  const endSession = useContext(SignOutContext);
+  return async () => {
+    const ended = await serverAnswer("sign-out", shownPath(router), async () => {
+      await endSession();
+      return true;
+    });
+    if (ended) {
+      startNewSession("/ingresar");
+    }
+  };
 }
 
 export function SignInProvider(props: { config: SignInConfig; children: ReactNode }) {

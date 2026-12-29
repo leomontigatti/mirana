@@ -10,10 +10,14 @@
   "ignorePatterns": ["worker-configuration.d.ts"],
   // The repo's own Oxlint JS plugins, and the Worker the object tests run
   // against, all loaded by path from `vite.config.ts`; and the Worker's
-  // configuration, whose default export `cf` and the Cloudflare plugins read.
+  // configuration, whose default export `cf` and the Cloudflare plugins read. And the parts every
+  // project shares, copied in whole from `stack`: one no screen uses yet is not dead code.
   "entry": [
     "scripts/oxlint-ui-plugin.mjs",
     "scripts/oxlint-tests-plugin.mjs",
+    "src/components/ui/**",
+    "src/hooks/use-dialog.ts",
+    "src/lib/argentine-phone.ts",
     "src/organization/test-worker.ts",
     "cloudflare.config.ts"
   ],
@@ -28,10 +32,10 @@
   ],
   // shadcn components are vendored whole (docs/agents/shadcn.md): a screen uses
   // some of a component's parts, and trimming the rest would fight every re-sync.
-  "ignoreExports": [{ "file": "src/components/ui/**", "exports": ["*"] }],
+  "ignoreExports": [{ "file": "src/components/shadcn/**", "exports": ["*"] }],
   "health": {
     // Likewise for their complexity: vendored code keeps shadcn's shape.
-    "ignore": ["src/components/ui/**"]
+    "ignore": ["src/components/shadcn/**", "src/components/ui/**"]
   },
   "duplicates": {
     // Pair-only clones are hidden; widespread copy-paste is what is worth a refactor.

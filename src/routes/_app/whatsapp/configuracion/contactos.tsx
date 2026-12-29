@@ -7,7 +7,7 @@ import { handoffContactsSchema } from "#/lib/handoff-contacts.ts";
 import type { HandoffContactCandidate } from "#/organization/handoff-contacts.ts";
 import { getHandoffContacts, saveHandoffContacts } from "#/server/whatsapp.functions.ts";
 
-import { fixedCrumbs } from "#/components/app-breadcrumbs.tsx";
+import { fixedCrumbs } from "#/components/app-top-bar.tsx";
 
 export const Route = createFileRoute("/_app/whatsapp/configuracion/contactos")({
   head: () => ({ meta: [{ title: "Contactos de derivación · mirana" }] }),

@@ -7,7 +7,7 @@ import { closureInputSchema } from "#/lib/time-ranges.ts";
 import { addClosure, getClosures } from "#/server/closures.functions.ts";
 
 import { refusalMessages } from "#/routes/_app/cierres/-closure-fields.tsx";
-import { fixedCrumbs } from "#/components/app-breadcrumbs.tsx";
+import { fixedCrumbs } from "#/components/app-top-bar.tsx";
 
 export const Route = createFileRoute("/_app/cierres/nuevo")({
   head: () => ({ meta: [{ title: "Nuevo cierre · mirana" }] }),

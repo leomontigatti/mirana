@@ -4,7 +4,7 @@ import type { LucideIcon } from "lucide-react";
 import { Children } from "react";
 import type { ReactElement, ReactNode } from "react";
 
-import { Button } from "#/components/ui/button.tsx";
+import { Button } from "#/components/shadcn/button.tsx";
 import {
   Empty,
   EmptyContent,
@@ -12,7 +12,7 @@ import {
   EmptyHeader,
   EmptyMedia,
   EmptyTitle,
-} from "#/components/ui/empty.tsx";
+} from "#/components/shadcn/empty.tsx";
 
 /**
  * A page or a list with nothing to show. `description` says what would be here,

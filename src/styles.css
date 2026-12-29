@@ -1,223 +1,42 @@
-@import "tailwindcss";
-@import "tw-animate-css";
-@import "@fontsource-variable/inter";
+@import "./theme.css";
 
-/* Agent guides: the classes in their examples are not the app's. */
-@source not "../.agents/skills";
-@source not "../.claude/skills";
-
-@custom-variant dark (&:is(.dark *));
-
-/*
- * Base UI marks orientation with `data-orientation`; shadcn's components style
- * it through these two variants (from `shadcn/tailwind.css`, which the rest of
- * that file's variants would change app-wide, so only these are copied).
- */
-@custom-variant data-horizontal {
-  &:where([data-orientation="horizontal"]) {
-    @slot;
-  }
-}
-
-@custom-variant data-vertical {
-  &:where([data-orientation="vertical"]) {
-    @slot;
-  }
-}
-
+/* WhatsApp's own: its outgoing bubble, its blue for read ticks (3:1 on the bubble), and a
+   darker blue for a quick reply's label, so its text keeps 4.5:1 on the bubble. */
 :root {
-  --background: oklch(1 0 0);
-  --foreground: oklch(0.145 0 0);
-  --card: oklch(1 0 0);
-  --card-foreground: oklch(0.145 0 0);
-  --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.145 0 0);
-  --primary: oklch(0.205 0 0);
-  --primary-foreground: oklch(0.985 0 0);
-  --secondary: oklch(0.97 0 0);
-  --secondary-foreground: oklch(0.205 0 0);
-  --muted: oklch(0.97 0 0);
-  --muted-foreground: oklch(0.556 0 0);
-  --accent: oklch(0.97 0 0);
-  --accent-foreground: oklch(0.205 0 0);
-  /* A state's colour fills; text on its tint takes its `-foreground`, darker in light mode and lighter in dark. */
-  --destructive: oklch(0.577 0.245 27.325);
-  --destructive-foreground: var(--color-red-800);
-  --success: var(--color-emerald-500);
-  --success-foreground: var(--color-emerald-900);
-  --info: var(--color-violet-500);
-  --info-foreground: var(--color-violet-900);
-  --warning: var(--color-yellow-500);
-  --warning-foreground: var(--color-yellow-900);
-  /* WhatsApp's own: its outgoing bubble, its blue for read ticks (3:1 on the bubble), and a
-     darker blue for a quick reply's label, so its text keeps 4.5:1 on the bubble. */
   --whatsapp-outgoing: #d9fdd3;
   --whatsapp-read: #027eb5;
   --whatsapp-link: #0270a1;
-  --border: oklch(0.922 0 0);
-  --input: oklch(0.922 0 0);
-  --ring: oklch(0.708 0 0);
+  /* The professionals' colours on the calendar. */
   --chart-1: #346be2;
   --chart-2: #5fb7dc;
   --chart-3: #2f4773;
   --chart-4: #da924f;
   --chart-5: #bdd0e4;
-  --radius: 0.625rem;
-  --sidebar: oklch(0.985 0 0);
-  --sidebar-foreground: oklch(0.145 0 0);
-  --sidebar-primary: oklch(0.205 0 0);
-  --sidebar-primary-foreground: oklch(0.985 0 0);
-  --sidebar-accent: oklch(0.97 0 0);
-  --sidebar-accent-foreground: oklch(0.205 0 0);
-  --sidebar-border: oklch(0.922 0 0);
-  --sidebar-ring: oklch(0.708 0 0);
 }
 
 .dark {
-  --background: oklch(0.145 0 0);
-  --foreground: oklch(0.985 0 0);
-  --card: oklch(0.205 0 0);
-  --card-foreground: oklch(0.985 0 0);
-  --popover: oklch(0.205 0 0);
-  --popover-foreground: oklch(0.985 0 0);
-  --primary: oklch(0.922 0 0);
-  --primary-foreground: oklch(0.205 0 0);
-  --secondary: oklch(0.269 0 0);
-  --secondary-foreground: oklch(0.985 0 0);
-  --muted: oklch(0.269 0 0);
-  --muted-foreground: oklch(0.708 0 0);
-  --accent: oklch(0.269 0 0);
-  --accent-foreground: oklch(0.985 0 0);
-  --destructive: oklch(0.704 0.191 22.216);
-  --destructive-foreground: var(--color-red-300);
-  --success-foreground: var(--color-emerald-300);
-  --info-foreground: var(--color-violet-300);
-  --warning-foreground: var(--color-yellow-300);
   --whatsapp-outgoing: #005c4b;
   --whatsapp-read: #53bdeb;
   --whatsapp-link: #7fd0f2;
-  --border: oklch(1 0 0 / 10%);
-  --input: oklch(1 0 0 / 15%);
-  --ring: oklch(0.556 0 0);
   --chart-1: #598df9;
   --chart-2: #7dcaeb;
   --chart-3: #5c759e;
   --chart-4: #e2a263;
   --chart-5: #d2e0ee;
-  --sidebar: oklch(0.205 0 0);
-  --sidebar-foreground: oklch(0.985 0 0);
-  --sidebar-primary: oklch(0.488 0.243 264.376);
-  --sidebar-primary-foreground: oklch(0.985 0 0);
-  --sidebar-accent: oklch(0.269 0 0);
-  --sidebar-accent-foreground: oklch(0.985 0 0);
-  --sidebar-border: oklch(1 0 0 / 10%);
-  --sidebar-ring: oklch(0.556 0 0);
-}
-
-@theme {
-  --animate-navigation-progress: navigation-progress 8s cubic-bezier(0.1, 0.6, 0.2, 1) both;
-
-  /* Hidden for the first 160ms, so a quick navigation shows no bar at all. */
-  @keyframes navigation-progress {
-    0%,
-    2% {
-      opacity: 0;
-      transform: scaleX(0);
-    }
-    3% {
-      opacity: 1;
-      transform: scaleX(0.15);
-    }
-    to {
-      opacity: 1;
-      transform: scaleX(0.9);
-    }
-  }
 }
 
 @theme inline {
-  --font-sans: "Inter Variable", sans-serif;
-  --text-sm: 0.8125rem;
-  --text-sm--line-height: calc(1.25 / 0.8125);
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --color-card: var(--card);
-  --color-card-foreground: var(--card-foreground);
-  --color-popover: var(--popover);
-  --color-popover-foreground: var(--popover-foreground);
-  --color-primary: var(--primary);
-  --color-primary-foreground: var(--primary-foreground);
-  --color-secondary: var(--secondary);
-  --color-secondary-foreground: var(--secondary-foreground);
-  --color-muted: var(--muted);
-  --color-muted-foreground: var(--muted-foreground);
-  --color-accent: var(--accent);
-  --color-accent-foreground: var(--accent-foreground);
-  --color-destructive: var(--destructive);
-  --color-destructive-foreground: var(--destructive-foreground);
-  --color-success: var(--success);
-  --color-success-foreground: var(--success-foreground);
-  --color-info: var(--info);
-  --color-info-foreground: var(--info-foreground);
   --color-whatsapp-outgoing: var(--whatsapp-outgoing);
   --color-whatsapp-read: var(--whatsapp-read);
   --color-whatsapp-link: var(--whatsapp-link);
-  --color-warning: var(--warning);
-  --color-warning-foreground: var(--warning-foreground);
-  --color-border: var(--border);
-  --color-input: var(--input);
-  --color-ring: var(--ring);
   --color-chart-1: var(--chart-1);
   --color-chart-2: var(--chart-2);
   --color-chart-3: var(--chart-3);
   --color-chart-4: var(--chart-4);
   --color-chart-5: var(--chart-5);
-  --radius-sm: calc(var(--radius) * 0.6);
-  --radius-md: calc(var(--radius) * 0.8);
-  --radius-lg: var(--radius);
-  --radius-xl: calc(var(--radius) * 1.4);
   --radius-2xl: calc(var(--radius) * 1.8);
   --radius-3xl: calc(var(--radius) * 2.2);
   --radius-4xl: calc(var(--radius) * 2.6);
-  --color-sidebar: var(--sidebar);
-  --color-sidebar-foreground: var(--sidebar-foreground);
-  --color-sidebar-primary: var(--sidebar-primary);
-  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
-  --color-sidebar-accent: var(--sidebar-accent);
-  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
-  --color-sidebar-border: var(--sidebar-border);
-  --color-sidebar-ring: var(--sidebar-ring);
-}
-
-@layer base {
-  * {
-    @apply border-border outline-ring/50;
-  }
-  body {
-    @apply bg-background text-foreground antialiased;
-  }
-  html {
-    @apply font-sans;
-  }
-  .lucide {
-    stroke-width: 1.5;
-  }
-  /* Whatever a click acts on shows the pointer, so it reads as clickable. */
-  :is(
-    button,
-    [role="button"],
-    [role="menuitem"],
-    [role="menuitemcheckbox"],
-    [role="menuitemradio"],
-    [role="option"],
-    [role="tab"],
-    [role="checkbox"],
-    [role="radio"],
-    [role="switch"],
-    [role="combobox"]:not(input)
-  ):not(:disabled, [aria-disabled="true"], [data-disabled]) {
-    cursor: pointer;
-  }
 }
 
 /* On a phone, a page's buttons in the top bar show their icon alone. */
@@ -231,8 +50,7 @@
   }
 }
 
-/* The sidebar's list, and a chat's messages, fade at an edge past which they are hidden. */
-[data-slot="sidebar-content"],
+/* A chat's messages fade at an edge past which they are hidden. */
 [data-slot="message-scroller-viewport"] {
   --fade-above: 0px;
   --fade-below: 0px;
@@ -244,19 +62,12 @@
     transparent
   );
 }
-[data-slot="sidebar-content"][data-hidden-above],
 [data-slot="message-scroller-viewport"][data-hidden-above] {
   --fade-above: 2rem;
 }
-[data-slot="sidebar-content"][data-hidden-below],
 [data-slot="message-scroller-viewport"][data-hidden-below] {
   --fade-below: 2rem;
 }
-/* A link scrolled into view clears the fade. */
-[data-slot="sidebar-content"] [data-sidebar="menu-item"] {
-  scroll-margin-block: 2rem;
-}
-
 /* A row that scrolls sideways fades the same way, at its start and end. */
 [data-slot="fading-row"] {
   --fade-above: 0px;
@@ -276,7 +87,7 @@
   --fade-below: 2rem;
 }
 
-/* The sidebar's list, and a chat's messages, scroll without a bar beside them. */
+/* A chat's messages scroll without a bar beside them. */
 @utility no-scrollbar {
   scrollbar-width: none;
 
@@ -289,30 +100,4 @@
    leaves no gap under the first. */
 @utility grid-rows-rest {
   grid-template-rows: auto 1fr;
-}
-
-@keyframes navigation-wait {
-  from {
-    opacity: 0;
-  }
-  to {
-    opacity: 1;
-    transform: scaleX(0.6);
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  *,
-  ::before,
-  ::after {
-    animation-duration: 0.01ms !important;
-    animation-delay: 0s !important;
-    animation-iteration-count: 1 !important;
-    transition-duration: 0.01ms !important;
-  }
-
-  /* The bar still waits its 160ms, then shows without growing. */
-  .animate-navigation-progress {
-    animation: navigation-wait 160ms step-end both !important;
-  }
 }

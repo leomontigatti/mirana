@@ -14,7 +14,7 @@ import {
 import { RecipientMark } from "#/components/recipient-mark.tsx";
 import { AddButton, RecordCard, RecordRow } from "#/components/record-card.tsx";
 import { useRemoval } from "#/components/removal.tsx";
-import { Alert, AlertDescription, AlertTitle } from "#/components/ui/alert.tsx";
+import { Alert, AlertDescription, AlertTitle } from "#/components/shadcn/alert.tsx";
 import { useRefresh } from "#/hooks/use-refresh.ts";
 import { useWhatsappOn } from "#/hooks/use-whatsapp-on.ts";
 import {

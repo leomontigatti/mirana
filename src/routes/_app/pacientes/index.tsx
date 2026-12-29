@@ -16,7 +16,7 @@ import { MorePatientMatches } from "#/components/patient-search-more.tsx";
 import { patientSearchProblem } from "#/components/patient-search.ts";
 import { usePatientSearch } from "#/components/use-patient-search.ts";
 import type { PatientSearch } from "#/components/use-patient-search.ts";
-import { Badge } from "#/components/ui/badge.tsx";
+import { Badge } from "#/components/shadcn/badge.tsx";
 import { useWhatsappOn } from "#/hooks/use-whatsapp-on.ts";
 import { documentLabel, patientName, patientPageSize } from "#/lib/patients.ts";
 import { getPatients } from "#/server/patients.functions.ts";

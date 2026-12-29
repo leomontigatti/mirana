@@ -3,7 +3,7 @@ import * as z from "zod";
 import { useAppForm } from "#/components/app-form.tsx";
 import { FormDialog, useFormDialog } from "#/components/form-dialog.tsx";
 import { fieldProblems, messageIn } from "#/components/form-problems.ts";
-import { toast } from "#/components/ui/toast.tsx";
+import { toast } from "#/components/ui/toast.ts";
 import { resetStartingPassword } from "#/server/staff.functions.ts";
 
 import {
@@ -38,10 +38,8 @@ export function useStartingPasswordDialog(member: { memberId: string; name: stri
       );
       if (done) {
         dialog.hide();
-        toast.add({
-          title: "Contraseña asignada",
+        toast.success("Contraseña asignada", {
           description: "La persona tiene que cambiarla la próxima vez que ingrese.",
-          type: "success",
         });
       }
     },

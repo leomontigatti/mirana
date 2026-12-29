@@ -6,8 +6,8 @@ import { FormGrid } from "#/components/app-form.tsx";
 import { FormDialog, refusalAction, useFormDialog } from "#/components/form-dialog.tsx";
 import type { FormDialogControl } from "#/components/form-dialog.tsx";
 import type { FieldProblem } from "#/components/form-problems.ts";
-import { alertTones } from "#/components/ui/alert.tsx";
-import { Button } from "#/components/ui/button.tsx";
+import { alertTones } from "#/components/shadcn/alert.tsx";
+import { Button } from "#/components/shadcn/button.tsx";
 import {
   asksBookingTime,
   bookingSteps,
