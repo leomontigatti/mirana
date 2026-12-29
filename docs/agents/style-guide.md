@@ -15,8 +15,8 @@ What is settled already:
   ([ui-guide.md](./ui-guide.md), [ui-forms.md](./ui-forms.md)), which the screens move to an area at a time
   ([ADR-0001](../adr/0001-stack.md)). A screen that has moved follows the shared guide; this page holds
   what is mirana's, and the rules of the screens still on shadcn/ui ([shadcn.md](./shadcn.md)).
-  Moved so far: the frame, sign-in, the password, `Consultorios`, `Cierres`, `Obras sociales` and
-  `Personal` ([Screens on the shared components](#screens-on-the-shared-components)).
+  Moved so far: the frame, sign-in, the password, `Consultorios`, `Cierres`, `Obras sociales`,
+  `Personal`, `Horarios`, `Prestaciones`, `Licencias` and `Disponibilidad` ([Screens on the shared components](#screens-on-the-shared-components)).
 - **The palette is neutral greys with a near-black `primary`** (`src/theme.css`). Colour carries a
   meaning and nothing else: focus is a grey ring (`ring`), for the keyboard only, since a
   click focuses too (`ui/focus-visible`), and the semantic tokens (`destructive`, `warning`,
@@ -66,12 +66,17 @@ What is settled already:
 What mirana adds to the shared parts, for the screens that have moved:
 
 - **A small record that nothing else shows opens in its dialog from the list**, with no page of its
-  own: a room, a closure, an insurer. Its name in the list is `RecordName`, `useRecordDialog`
+  own: a room, a closure, an insurer, a medical service, a schedule, a time off. Its name in the list is `RecordName`, `useRecordDialog`
   (`src/hooks/use-record-dialog.ts`) says which one is open, and `Archivar`, `Restaurar` (`ArchiveButton`) or
   `Eliminar` is at the start of the dialog's footer. The office has no page either: `Acciones` >
   `Datos de la sede` in `Consultorios` opens its dialog. A person has a page, `/personal/$memberId`.
 - **A form is `SaveForm` with `useSave`**, in a dialog with `useDialogForm`. A question asked from it is
-  `DialogQuestion` (`src/components/dialog-question.tsx`), in the form's place.
+  `DialogQuestion` (`src/components/dialog-question.tsx`), in the form's place. A second form,
+  such as a schedule's last day, does the same (`useInPlace`).
+- **What belongs to a practitioner opens from the list of them** (`PractitionerList`): `Horarios` and
+  `Prestaciones`, whose lists are each practitioner's own page.
+- **A closure and a time off share `RangeEntryDialog`.**
+- **`Disponibilidad` asks in one card and answers in a card a day.**
 - **The form's texts come from the server's schema** (`schemaProblems`, `src/components/form-problems.ts`),
   and an edit of a record others may be editing sends only what changed (`withEdits`, `src/lib/with-edits.ts`).
   One opened from a list's row is refused when it changed since (`changedMeanwhile`, `src/lib/changed-meanwhile.ts`).
@@ -268,8 +273,8 @@ duration is a step of shadcn's scale, on Tailwind's easings and `tw-animate-css`
   only the page names linked, underlined, turning `primary` on hover, as shadcn's `item` links
   its description. The number's details and its button sit in the number's item, and the handoff
   contacts have no section of their own: their item links to their page.
-- **A record's page is its edit form**, the model being a medical service's
-  (`/prestaciones/$practitionerId/$medicalServiceId`); the patient's, to read, is the exception (below). The list's name opens it: no `Editar`. Its fields are
+- **A record's page is its edit form**, the model being a template's
+  (`/whatsapp/plantillas/$templateId`); the patient's, to read, is the exception (below). The list's name opens it: no `Editar`. Its fields are
   the create's, in the same order, so a create and an edit look alike.
 - **The breadcrumbs name the record, with its state badge after them** when there is one
   (`ArchivedBadge`, which shows none on an active record),
@@ -294,8 +299,8 @@ duration is a step of shadcn's scale, on Tailwind's easings and `tw-animate-css`
   phone.
 - **Who can't edit the record sees its badge and its lists**, with no form. Its
   list's name cell links only for someone who may open the page, and is plain text otherwise.
-- **A page that is only its form stays as it is**: `/ingresar`, `/cambiar-contrasena`, and
-  `/disponibilidad`, which asks and answers.
+- **A page that is only its form stays as it is**: `/ingresar` and
+  `/cambiar-contrasena`.
 
 ## Form dialogs
 
@@ -337,12 +342,10 @@ carried over from en-escena.
 - **A form's values live in `useAppForm`** (`ui/no-uncontrolled-input`): each field is a
   `form.AppField` with one of its field components, and a form needing a new kind adds one
   there. The pages
-  that are only their form (`/ingresar`, `/cambiar-contrasena`, `/disponibilidad`) are the
+  that are only their form (`/ingresar`, `/cambiar-contrasena`) are the
   exception: they read the form's `FormData` on submit and show one problem in an `ErrorAlert`,
   with no per-field errors or unsaved changes for the form kit to hold. Their inputs stay
-  uncontrolled, so what the browser autofills or a user types before hydration is what submits,
-  save `/disponibilidad`'s `Fecha`, a controlled `DateInput`: before hydration, the date the page
-  opened with submits.
+  uncontrolled, so what the browser autofills or a user types before hydration is what submits.
 - **A field is `Field` with a `FieldLabel`** (`ui/no-bare-label`), the label above the input.
 - **A value the form shows but cannot change is a read-only field**, `TextField`'s `readOnly`,
   never a disabled input or plain text: it keeps the field's place and label, on the sidebar's
@@ -460,8 +463,7 @@ argument names them (`emailTaken`). A refusal about no field is the only error a
 `ErrorAlert`, and takes the focus. A refusal the page must link from keeps its own `Alert` and marks
 the field: `DocumentTakenAlert`.
 
-`/disponibilidad`, which is only its form, shows one problem in an `ErrorAlert`. The pages already on
-the shared parts (`/ingresar`, `/cambiar-contrasena`) follow [ui-forms.md](ui-forms.md) instead.
+The pages already on the shared parts (`/ingresar`, `/cambiar-contrasena`) follow [ui-forms.md](ui-forms.md) instead.
 
 ## WhatsApp messages
 

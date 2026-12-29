@@ -163,8 +163,15 @@ export function findCollision<T extends WeeklySlot>(
   return null;
 }
 
+/** A schedule's days, in order: "Lunes a viernes", "Lunes, miércoles y viernes". */
 export function weekdaysLabel(days: readonly number[]): string {
-  return days.map((day) => weekdayLabels.get(day)).join(", ");
+  const names = days.map((day) => weekdayLabels.get(day)?.toLowerCase() ?? "");
+  const [first = 0] = days;
+  const isRun = days.length > 2 && days.every((day, index) => day === first + index);
+  const label = isRun
+    ? `${names[0]} a ${names.at(-1)}`
+    : new Intl.ListFormat("es", { type: "conjunction" }).format(names);
+  return label.charAt(0).toUpperCase() + label.slice(1);
 }
 
 export function validityLabel(dates: { firstDate: string; lastDate: string | null }): string {

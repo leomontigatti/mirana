@@ -1,157 +1,107 @@
-import { StethoscopeIcon } from "lucide-react";
-import { Link, createFileRoute } from "@tanstack/react-router";
+import { createFileRoute } from "@tanstack/react-router";
+import { PlusIcon, StethoscopeIcon } from "lucide-react";
 
-import { RefusalMessage } from "#/components/admin-form.tsx";
-import { ArchivedBadge } from "#/components/archived.tsx";
-import { DataTable, NoMatches, RowName, useClientDataTable } from "#/components/data-table.tsx";
-import type { DataTableColumn } from "#/components/data-table.tsx";
-import { EmptyState } from "#/components/empty-state.tsx";
-import { CreateButton } from "#/components/form-page.tsx";
-import { PageHeader } from "#/components/page-header.tsx";
-import { getMedicalServices } from "#/server/medical-services.functions.ts";
+import { ArchivedBadge, EmptyRecords } from "#/components/archived.tsx";
+import { RecordName } from "#/components/record-name.tsx";
+import { DataTable } from "#/components/ui/data-table.tsx";
+import type { Column } from "#/components/ui/data-table.tsx";
+import { MissingRecord } from "#/components/ui/page-notice.tsx";
+import { HeaderButton, ListPage } from "#/components/ui/record-page.tsx";
+import { useArchivableList } from "#/hooks/use-archivable-list.ts";
+import { useRecordDialog } from "#/hooks/use-record-dialog.ts";
+import { durationLabel } from "#/lib/hour-choices.ts";
+import { loadedOrMissing } from "#/lib/loaded.ts";
 import type { MedicalService } from "#/organization/medical-services.ts";
+import { getMedicalServices } from "#/server/medical-services.functions.ts";
 
-import { refusalMessages } from "#/routes/_app/prestaciones/-shared.ts";
-import { PageCrumbs } from "#/components/app-top-bar.tsx";
+import { MedicalServiceDialog } from "#/routes/_app/prestaciones/-medical-service-dialog.tsx";
+
+const load = async (practitionerId: string) =>
+  loadedOrMissing(await getMedicalServices({ data: { practitionerId, includeInactive: true } }));
 
 export const Route = createFileRoute("/_app/prestaciones/$practitionerId")({
-  loader: ({ params }) =>
-    getMedicalServices({
-      data: { practitionerId: params.practitionerId, includeInactive: true },
-    }),
-  head: ({ loaderData }) => ({
-    meta: [
-      {
-        title: loaderData?.ok
-          ? `Prestaciones de ${loaderData.practitioner.displayName} · mirana`
-          : "Prestaciones · mirana",
-      },
-    ],
-  }),
-  staticData: { crumbs: Crumbs },
-  component: PractitionerMedicalServices,
+  head: () => ({ meta: [{ title: "Prestaciones · mirana" }] }),
+  staticData: { hasOwnTopBar: true },
+  loader: ({ params }) => load(params.practitionerId),
+  component: PractitionerPage,
 });
 
-function PractitionerMedicalServices() {
+const parent = { label: "Prestaciones", to: "/prestaciones" } as const;
+
+function PractitionerPage() {
   const result = Route.useLoaderData();
-
-  if (!result.ok) {
-    return <RefusalMessage message={refusalMessages[result.reason]} />;
-  }
-  const { practitioner, medicalServices, canEdit } = result;
-
-  return (
-    <div className="flex flex-col gap-6">
-      <PageHeader
-        actions={
-          <CreateButton
-            can={canEdit}
-            link={
-              <Link
-                to="/prestaciones/$practitionerId/nueva"
-                params={{ practitionerId: practitioner.id }}
-              />
-            }
-          >
-            Nueva prestación
-          </CreateButton>
-        }
-      />
-      <MedicalServiceTable
-        practitionerId={practitioner.id}
-        medicalServices={medicalServices}
-        canEdit={canEdit}
-      />
-    </div>
+  return result ? (
+    // Another practitioner's start anew, with no dialog left open.
+    <MedicalServices key={result.practitioner.id} {...result} />
+  ) : (
+    <MissingRecord title="No encontramos a este profesional" list={parent} />
   );
 }
 
-/** A medical service in the list, its practitioner, and whether the viewer may open its page. */
-type ListedMedicalService = MedicalService & { practitionerId: string; canOpen: boolean };
+const createLabel = "Nueva prestación";
 
-const columns: DataTableColumn<ListedMedicalService>[] = [
-  {
-    id: "name",
-    header: "Nombre",
-    cell: (medicalService) => (
-      <RowName
-        name={medicalService.name}
-        link={
-          medicalService.canOpen
-            ? {
-                to: "/prestaciones/$practitionerId/$medicalServiceId",
-                params: {
-                  practitionerId: medicalService.practitionerId,
-                  medicalServiceId: medicalService.id,
-                },
-              }
-            : undefined
-        }
-        status={<ArchivedBadge active={medicalService.active} ending="a" />}
-      />
-    ),
-  },
-  {
-    id: "duration",
-    header: "Duración",
-    cell: (medicalService) => `${medicalService.durationMinutes} min`,
-  },
-];
-
-function MedicalServiceTable(props: {
-  practitionerId: string;
-  medicalServices: MedicalService[];
-  canEdit: boolean;
-}) {
-  const { practitionerId, medicalServices, canEdit } = props;
-  const { table, pager, query, setQuery } = useClientDataTable({
-    rows: medicalServices.map((medicalService) => ({
-      ...medicalService,
-      practitionerId,
-      canOpen: canEdit,
-    })),
+function MedicalServices(props: NonNullable<Awaited<ReturnType<typeof load>>>) {
+  const { practitioner, medicalServices, templates, canEdit } = props;
+  const { create, edit, record, shown } = useRecordDialog<MedicalService>();
+  const columns: Column<MedicalService>[] = [
+    {
+      id: "name",
+      header: "Nombre",
+      sortBy: ({ name }) => name,
+      cell: (medicalService) => (
+        <RecordName
+          name={medicalService.name}
+          onOpen={canEdit ? () => edit(medicalService) : undefined}
+        />
+      ),
+      badge: ({ active }) => <ArchivedBadge active={active} ending="a" />,
+    },
+    {
+      id: "duration",
+      header: "Duración",
+      sortBy: ({ durationMinutes }) => durationMinutes,
+      cell: ({ durationMinutes }) => durationLabel(durationMinutes),
+    },
+  ];
+  const { list, showArchived } = useArchivableList({
+    rows: medicalServices,
     columns,
-    getRowId: (medicalService) => medicalService.id,
-    searchText: (medicalService) => medicalService.name,
+    ending: "a",
+    search: {
+      label: "Buscar prestación",
+      placeholder: "Buscar por nombre",
+      of: ({ name }) => [name],
+    },
   });
-
   return (
-    <DataTable
-      table={table}
-      pager={pager}
-      search={{
-        value: query,
-        onChange: setQuery,
-        label: "Buscar prestación",
-        placeholder: "Buscar por nombre",
-      }}
-      noRecords={medicalServices.length === 0}
-      empty={
-        medicalServices.length === 0 ? (
-          <EmptyState
+    <ListPage
+      title={practitioner.displayName}
+      parent={parent}
+      action={canEdit && <HeaderButton icon={PlusIcon} label={createLabel} onClick={create} />}
+    >
+      <DataTable
+        icon={StethoscopeIcon}
+        columns={columns}
+        {...list}
+        empty={
+          <EmptyRecords
             icon={StethoscopeIcon}
-            title="Sin prestaciones"
-            description={`Todavía no tiene prestaciones.${canEdit ? " Empezá creando la primera." : ""}`}
-          >
-            {canEdit && (
-              <CreateButton
-                link={<Link to="/prestaciones/$practitionerId/nueva" params={{ practitionerId }} />}
-              >
-                Nueva prestación
-              </CreateButton>
-            )}
-          </EmptyState>
-        ) : (
-          <NoMatches icon={StethoscopeIcon} />
-        )
-      }
-    />
-  );
-}
-
-function Crumbs() {
-  const result = Route.useLoaderData();
-  return (
-    <PageCrumbs items={[{ label: result.ok ? result.practitioner.displayName : "Profesional" }]} />
+            none="prestaciones"
+            ending="a"
+            createLabel={createLabel}
+            onCreate={canEdit ? create : undefined}
+            showArchived={showArchived}
+          />
+        }
+      />
+      {canEdit && (
+        <MedicalServiceDialog
+          practitionerId={practitioner.id}
+          templates={templates}
+          medicalService={record}
+          {...shown}
+        />
+      )}
+    </ListPage>
   );
 }

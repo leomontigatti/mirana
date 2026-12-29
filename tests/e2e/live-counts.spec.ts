@@ -36,13 +36,14 @@ test("a time off the admin saves changes the count of appointments to reschedule
   const countBefore = (await menuItem(page).textContent()) ?? "";
 
   const admin = await pageAs(browser, "admin");
-  await visit(admin, "/licencias/nueva");
+  await visit(admin, "/licencias");
+  await admin.getByRole("button", { name: "Nueva licencia" }).first().click();
   await pickOption(admin, "Profesional", people.practitioner.name);
   await admin.getByLabel("Desde").fill(formatLocalDate(date));
   await admin.getByLabel("Hasta (inclusive)").fill(formatLocalDate(date));
   await admin.getByRole("button", { name: "Crear licencia" }).click();
-  await admin.getByRole("alertdialog").getByRole("button", { name: "Guardar sin avisar" }).click();
-  await expect(admin).toHaveURL(/\/licencias$/);
+  await admin.getByRole("button", { name: "Guardar sin avisar" }).click();
+  await expect(admin.getByRole("dialog")).toHaveCount(0);
   await admin.context().close();
 
   const fresh = await pageAs(browser, "receptionist");

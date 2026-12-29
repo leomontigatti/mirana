@@ -1,214 +1,122 @@
-import { ClockIcon } from "lucide-react";
 import { Link, createFileRoute } from "@tanstack/react-router";
-import { useState } from "react";
-import type { ReactNode } from "react";
+import { ClockIcon, PlusIcon } from "lucide-react";
 
-import { EmptyState, EmptyStateLink } from "#/components/empty-state.tsx";
-import { ErrorAlert } from "#/components/admin-form.tsx";
-import { CreateButton } from "#/components/form-page.tsx";
-import { ConfirmDialog } from "#/components/confirm-dialog.tsx";
-import { PageHeader } from "#/components/page-header.tsx";
-import { Button } from "#/components/shadcn/button.tsx";
-import { Card, CardContent } from "#/components/shadcn/card.tsx";
-import { scheduleState, today, validityLabel, weekdaysLabel } from "#/lib/schedules.ts";
-import { getSchedules, removeSchedule } from "#/server/schedules.functions.ts";
-import type { RoomOption, Schedule } from "#/organization/schedules.ts";
-
-import { RefusalAlert, useAction } from "#/routes/_app/horarios/-shared.tsx";
-import { PageCrumbs } from "#/components/app-top-bar.tsx";
+import { EmptyRecords } from "#/components/archived.tsx";
+import { RecordName } from "#/components/record-name.tsx";
+import { Badge } from "#/components/ui/badge.tsx";
+import { Button } from "#/components/ui/button.tsx";
+import { DataTable } from "#/components/ui/data-table.tsx";
+import type { Column } from "#/components/ui/data-table.tsx";
+import { EmptyState } from "#/components/ui/empty-state.tsx";
+import { MissingRecord } from "#/components/ui/page-notice.tsx";
+import { HeaderButton, ListPage } from "#/components/ui/record-page.tsx";
+import { useList } from "#/components/ui/use-list.ts";
+import { useRecordDialog } from "#/hooks/use-record-dialog.ts";
 import { practiceTimeZone } from "#/lib/dates.ts";
+import { loadedOrMissing } from "#/lib/loaded.ts";
+import { scheduleState, today, validityLabel, weekdaysLabel } from "#/lib/schedules.ts";
+import type { Schedule } from "#/organization/schedules.ts";
+import { getSchedules } from "#/server/schedules.functions.ts";
+
+import { ScheduleDialog } from "#/routes/_app/horarios/-schedule-dialog.tsx";
+
+const load = async (practitionerId: string) =>
+  loadedOrMissing(await getSchedules({ data: { practitionerId } }));
 
 export const Route = createFileRoute("/_app/horarios/$practitionerId")({
-  loader: ({ params }) => getSchedules({ data: { practitionerId: params.practitionerId } }),
-  head: ({ loaderData }) => ({
-    meta: [
-      {
-        title: loaderData?.ok
-          ? `Horarios de ${loaderData.practitioner.displayName} · mirana`
-          : "Horarios · mirana",
-      },
-    ],
-  }),
-  staticData: { crumbs: Crumbs },
-  component: PractitionerSchedules,
+  head: () => ({ meta: [{ title: "Horarios · mirana" }] }),
+  staticData: { hasOwnTopBar: true },
+  loader: ({ params }) => load(params.practitionerId),
+  component: PractitionerPage,
 });
 
-function PractitionerSchedules() {
+const parent = { label: "Horarios", to: "/horarios" } as const;
+
+function PractitionerPage() {
   const result = Route.useLoaderData();
+  return result ? (
+    // Another practitioner's start anew, with no dialog left open.
+    <Schedules key={result.practitioner.id} {...result} />
+  ) : (
+    <MissingRecord title="No encontramos a este profesional" list={parent} />
+  );
+}
 
-  if (!result.ok) {
-    return <RefusalAlert reason={result.reason} />;
-  }
-  const { practitioner, schedules, rooms } = result;
+function Schedules(props: NonNullable<Awaited<ReturnType<typeof load>>>) {
+  const { practitioner, rooms } = props;
+  const { viewer } = Route.useRouteContext();
+  const { create, edit, record, shown } = useRecordDialog<Schedule>();
   const canEdit = practitioner.canEdit && practitioner.active;
-
+  const now = today(practiceTimeZone);
+  const hasEnded = (schedule: Schedule) => scheduleState(schedule, now).ended;
+  const columns: Column<Schedule>[] = [
+    {
+      id: "weekdays",
+      header: "Días",
+      cell: (schedule) => (
+        <RecordName
+          name={weekdaysLabel(schedule.weekdays)}
+          onOpen={canEdit && !hasEnded(schedule) ? () => edit(schedule) : undefined}
+        />
+      ),
+      badge: (schedule) => hasEnded(schedule) && <Badge variant="secondary">Terminado</Badge>,
+    },
+    {
+      id: "hours",
+      header: "Horario",
+      cell: ({ startTime, endTime }) => `${startTime} a ${endTime}`,
+    },
+    { id: "room", header: "Consultorio", hideOnPhone: true, cell: ({ roomName }) => roomName },
+    { id: "validity", header: "Vigencia", hideOnPhone: true, cell: validityLabel },
+  ];
+  const { search: _short, ...list } = useList({
+    // What has ended goes last: every change of one leaves another.
+    rows: props.schedules.toSorted((one, other) => +hasEnded(one) - +hasEnded(other)),
+    columns,
+  });
   return (
-    <div className="mx-auto flex max-w-3xl flex-col gap-6">
-      <PageHeader
-        actions={
-          <CreateButton
-            can={canEdit}
-            link={
-              <Link
-                to="/horarios/$practitionerId/nuevo"
-                params={{ practitionerId: practitioner.id }}
-              />
-            }
-          >
-            Nuevo horario
-          </CreateButton>
+    <ListPage
+      title={practitioner.displayName}
+      parent={parent}
+      action={canEdit && <HeaderButton icon={PlusIcon} label="Nuevo horario" onClick={create} />}
+    >
+      <DataTable
+        icon={ClockIcon}
+        columns={columns}
+        {...list}
+        empty={
+          canEdit && rooms.length === 0 ? (
+            <NoRooms isAdmin={viewer.roles.includes("admin")} />
+          ) : (
+            <EmptyRecords
+              icon={ClockIcon}
+              none="horarios"
+              ending="o"
+              createLabel="Nuevo horario"
+              onCreate={canEdit ? create : undefined}
+            />
+          )
         }
       />
-      {schedules.length === 0 ? (
-        <NoSchedules practitionerId={practitioner.id} canEdit={canEdit} rooms={rooms} />
-      ) : (
-        <ul className="flex flex-col gap-3">
-          {schedules.map((schedule) => (
-            <ScheduleItem key={schedule.id} schedule={schedule} canEdit={canEdit} />
-          ))}
-        </ul>
+      {canEdit && (
+        <ScheduleDialog
+          practitionerId={practitioner.id}
+          rooms={rooms}
+          schedule={record}
+          {...shown}
+        />
       )}
-    </div>
+    </ListPage>
   );
 }
 
 /** A schedule needs an active room, so with none that comes first. */
-function NoSchedules(props: { practitionerId: string; canEdit: boolean; rooms: RoomOption[] }) {
-  const isAdmin = Route.useRouteContext().viewer.roles.includes("admin");
-  if (!props.canEdit) {
-    return (
-      <EmptyState icon={ClockIcon} title="Sin horarios" description="Todavía no tiene horarios." />
-    );
-  }
-  if (props.rooms.length === 0) {
-    return (
-      <EmptyState
-        icon={ClockIcon}
-        title="Sin horarios"
-        description={
-          isAdmin
-            ? "Todavía no tiene horarios. Empezá agregando un consultorio activo en Consultorios."
-            : "Todavía no tiene horarios, y antes hace falta un consultorio activo."
-        }
-      >
-        {isAdmin && (
-          <EmptyStateLink link={<Link to="/consultorios" />}>Ir a Consultorios</EmptyStateLink>
-        )}
-      </EmptyState>
-    );
-  }
-  return (
-    <EmptyState
-      icon={ClockIcon}
-      title="Sin horarios"
-      description="Todavía no tiene horarios. Empezá creando el primero."
-    >
-      <CreateButton
-        link={
-          <Link
-            to="/horarios/$practitionerId/nuevo"
-            params={{ practitionerId: props.practitionerId }}
-          />
-        }
-      >
-        Nuevo horario
-      </CreateButton>
-    </EmptyState>
-  );
-}
-
-function ScheduleItem(props: { schedule: Schedule; canEdit: boolean }) {
-  const { schedule } = props;
-  const state = scheduleState(schedule, today(practiceTimeZone));
-
-  return (
-    <li>
-      <Card>
-        <CardContent className="flex flex-col gap-4">
-          <ScheduleSummary schedule={schedule} ended={state.ended}>
-            {props.canEdit && !state.ended && (
-              <ScheduleActions schedule={schedule} deletable={!state.started} />
-            )}
-          </ScheduleSummary>
-        </CardContent>
-      </Card>
-    </li>
-  );
-}
-
-function ScheduleSummary(props: { schedule: Schedule; ended: boolean; children: ReactNode }) {
-  const { schedule } = props;
-  return (
-    <div className="flex flex-wrap items-start justify-between gap-4">
-      <div className="flex flex-col gap-1">
-        <span className="font-medium">
-          {weekdaysLabel(schedule.weekdays)} · {schedule.startTime} a {schedule.endTime}
-        </span>
-        <span className="text-muted-foreground text-sm">{schedule.roomName}</span>
-        <span className="text-muted-foreground text-sm">
-          {validityLabel(schedule)}
-          {props.ended && " · Terminado"}
-        </span>
-      </div>
-      {props.children}
-    </div>
-  );
-}
-
-/** Change, end and, before the first date, delete. */
-function ScheduleActions(props: { schedule: Schedule; deletable: boolean }) {
-  const remove = useAction();
-  const [confirming, setConfirming] = useState(false);
-  const { practitionerId } = Route.useParams();
-  const params = { practitionerId, scheduleId: props.schedule.id };
-  return (
-    <div className="flex flex-col items-end gap-2">
-      <div className="flex gap-2">
-        <Button
-          variant="outline"
-          size="sm"
-          nativeButton={false}
-          render={<Link to="/horarios/$practitionerId/$scheduleId/cambiar" params={params} />}
-        >
-          Cambiar
-        </Button>
-        <Button
-          variant="outline"
-          size="sm"
-          nativeButton={false}
-          render={<Link to="/horarios/$practitionerId/$scheduleId/terminar" params={params} />}
-        >
-          Terminar
-        </Button>
-        {props.deletable && (
-          <Button
-            variant="outline"
-            size="sm"
-            disabled={remove.pending}
-            onClick={() => setConfirming(true)}
-          >
-            Eliminar
-          </Button>
-        )}
-      </div>
-      <ErrorAlert message={remove.error} />
-      <ConfirmDialog
-        open={confirming}
-        onOpenChange={setConfirming}
-        title="¿Eliminar este horario?"
-        description="El horario se borra y no se puede recuperar. Si tiene turnos, salvo sobreturnos, pasan a Turnos a reprogramar."
-        confirmLabel="Eliminar"
-        onConfirm={() =>
-          void remove.run(() => removeSchedule({ data: { scheduleId: props.schedule.id } }))
-        }
-      />
-    </div>
-  );
-}
-
-function Crumbs() {
-  const result = Route.useLoaderData();
-  return (
-    <PageCrumbs items={[{ label: result.ok ? result.practitioner.displayName : "Profesional" }]} />
-  );
-}
+const NoRooms = ({ isAdmin }: { isAdmin: boolean }) => (
+  <EmptyState
+    icon={ClockIcon}
+    title="Sin horarios"
+    description={`Todavía no hay horarios, y antes hace falta un consultorio activo.${isAdmin ? " Empezá agregándolo en Consultorios." : ""}`}
+  >
+    {isAdmin && <Button render={<Link to="/consultorios" />}>Ir a Consultorios</Button>}
+  </EmptyState>
+);

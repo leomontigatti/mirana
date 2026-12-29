@@ -20,7 +20,8 @@ function choicesWith(
 const range = (from: number, to: number, step: number) =>
   Array.from({ length: (to - from) / step + 1 }, (_, index) => from + index * step);
 
-function minutesLabel(minutes: number) {
+/** `30 min`, `1 h 15 min`. */
+export function durationLabel(minutes: number) {
   const [hours, rest] = [Math.floor(minutes / 60), minutes % 60];
   if (hours === 0) {
     return `${rest} min`;
@@ -43,7 +44,7 @@ function cutoffLabel(hours: number) {
 const hoursLabel = (hours: number) => `${hours} h`;
 
 export const durationChoices = (stored: number) =>
-  choicesWith(range(15, 180, 15), stored, minutesLabel);
+  choicesWith(range(15, 180, 15), stored, durationLabel);
 
 export const cutoffChoices = (stored: number) => choicesWith(range(0, 48, 6), stored, cutoffLabel);
 

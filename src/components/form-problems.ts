@@ -54,7 +54,8 @@ export function fieldProblems(
 
 /**
  * What `schema`, the server's own, refuses of a form's `values`, each text under its field's name:
- * what `SaveForm` takes. `texts` words a field's refusals other than being empty or too long.
+ * what `SaveForm` takes. `texts` words a field's refusals other than being empty or too long, by the
+ * field's name, and a rule of the schema's own by its message.
  */
 export function schemaProblems(
   schema: z.ZodType,
@@ -65,7 +66,7 @@ export function schemaProblems(
   const problems = fieldProblems(error?.issues ?? [], (issue) =>
     issue.code === "too_big" && issue.origin === "string"
       ? `Hasta ${issue.maximum} caracteres.`
-      : messageIn(texts)(issue),
+      : (texts[issue.message] ?? messageIn(texts)(issue)),
   );
   return new Map(problems.map(({ field, message }) => [field, message]));
 }

@@ -3,7 +3,7 @@ import type { Page, Request } from "@playwright/test";
 
 import { holdServerFunctions } from "./steps.test-support.ts";
 import { visit } from "./visit.test-support.ts";
-import { people, storageStateOf } from "./world.test-support.ts";
+import { storageStateOf } from "./world.test-support.ts";
 
 // A save that ends while the user is already somewhere else moves nobody
 // (`useFormPage` in src/components/form-page.tsx). Both races need the save to
@@ -17,23 +17,11 @@ test.use({ storageState: storageStateOf("admin") });
 const held = 3_000;
 const saveHeld = 1_500;
 
-/** From the menu to the practitioner's medical services, by clicking. */
-async function openMedicalServices(page: Page) {
-  await sidebarLink(page, "Prestaciones").click();
-  await page.getByRole("link", { name: people.practitioner.name }).click();
-}
-
-/** A medical service of this run's own: its page is its edit form. */
-async function addMedicalService(page: Page, name: string) {
-  await page.getByRole("button", { name: "Nueva prestación" }).first().click();
-  await page.getByLabel("Nombre", { exact: true }).fill(name);
-  await page.getByRole("button", { name: "Crear prestación" }).click();
-  await expect(page.getByRole("link", { name })).toBeVisible();
-}
-
-async function openEdit(page: Page, medicalService: string) {
-  await page.getByRole("link", { name: medicalService }).click();
-  await expect(page.getByLabel("Nombre", { exact: true })).toHaveValue(medicalService);
+/** From the menu to a template's page, its edit form, by clicking. */
+async function openTemplate(page: Page, name: string) {
+  await sidebarLink(page, "Plantillas").click();
+  await page.getByRole("link", { name, exact: true }).click();
+  await expect(page.getByRole("textbox", { name: "Texto" })).toBeEditable();
 }
 
 function sidebarLink(page: Page, name: string) {
@@ -119,30 +107,28 @@ test("#106: a sidebar link clicked during a save opens its page, and stays", asy
 test("#109: a history jump to another record's edit page during a save stays there", async ({
   page,
 }) => {
-  const run = Date.now();
-  const first = `Primera ${run}`;
-  const second = `Segunda ${run}`;
-  await visit(page, "/agenda");
-  await openMedicalServices(page);
-  await addMedicalService(page, first);
-  await addMedicalService(page, second);
-  // Medical service B's edit page, then A's reached from it by clicking, so the
+  await visit(page, "/whatsapp/plantillas");
+  // Template B's edit page, then A's reached from it by clicking, so the
   // jump back is a client navigation; with both opened by URL it would be a
   // full page load, which passes without the fix.
-  await openEdit(page, second);
+  await openTemplate(page, "Confirmación del turno");
   const secondEdit = page.url();
-  await openMedicalServices(page);
-  await openEdit(page, first);
+  const secondText = await page.getByRole("textbox", { name: "Texto" }).inputValue();
+  const first = "Recordatorio con confirmación";
+  await openTemplate(page, first);
 
-  const save = await startHeldSave(page, "Nombre", "Historia 109");
+  const save = await startHeldSave(page, "Texto", "Hola {{paciente}}, te esperamos. Prueba 109");
   const shown = addressesFrom(page);
-  await page.evaluate(() => history.go(-3));
+  await page.evaluate(() => history.go(-2));
   await discardChanges(page);
   await save.ended;
   await settle(page);
 
   expect(shown.filter((pathname) => pathname !== new URL(secondEdit).pathname)).toEqual([]);
   await expect(page).toHaveURL(secondEdit);
-  await expect(page.getByLabel("Nombre", { exact: true })).toHaveValue(second);
+  await expect(page.getByRole("textbox", { name: "Texto" })).toHaveValue(secondText);
   await expect(page.getByRole("button", { name: "Guardar" })).toBeEnabled();
+  // The save did end well: a refused one moves nobody either way.
+  await openTemplate(page, first);
+  await expect(page.getByRole("textbox", { name: "Texto" })).toHaveValue(/Prueba 109/);
 });
