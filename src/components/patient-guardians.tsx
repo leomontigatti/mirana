@@ -134,14 +134,37 @@ const guardianInputOf = ({
   documentType: documentTypeToSave(values.documentType),
 });
 
-/** What a save leaves of them, as the server reads it. */
-function savedValues(patientId: string, values: GuardianValues): Partial<Guardian> {
-  const read = guardianInputSchema.safeParse({ ...guardianInputOf(values), patientId });
-  return { ...read.data, messageContact: values.messageContact };
-}
+type GuardianFields = Omit<GuardianInput, "patientId">;
+
+/** A guardian's fields as the server saves them. */
+const savedFields = (patientId: string, fields: GuardianFields): Partial<Guardian> =>
+  guardianInputSchema.parse({ ...fields, patientId });
 
 const receives = (guardians: Guardian[], guardianId: string) =>
   guardians.some((one) => one.id === guardianId && one.messageContact);
+
+/** The one an earlier try added, when only its answer was lost. */
+const addedBy = (tries: Partial<Guardian>[], guardians: Guardian[]) =>
+  guardians.find((one) =>
+    tries.some((tried) => JSON.stringify({ ...one, ...tried }) === JSON.stringify(one)),
+  );
+
+/**
+ * How the guardian may be saved now, so far as this form knows: as they opened, or as each request of
+ * its own may have left them. An answer settles it.
+ */
+function useKnownGuardian(guardian: Guardian | null) {
+  const [known, setKnown] = useState<Guardian[]>(guardian ? [guardian] : []);
+  return {
+    known,
+    settle: (saved: Guardian) => setKnown([saved]),
+    /** Before a request: they may end with `change`, or without it. */
+    expect: (change: Partial<Guardian>) =>
+      setKnown((held) => held.flatMap((one) => [one, { ...one, ...change }])),
+    settleContact: (messageContact: boolean) =>
+      setKnown((held) => held.map((one) => ({ ...one, messageContact }))),
+  };
+}
 
 /**
  * A guardian's save: their own fields and, when `Recibe los mensajes` changed, who the messages go
@@ -149,29 +172,32 @@ const receives = (guardians: Guardian[], guardianId: string) =>
  * phone changes, and reach one only once their phone is saved, so no reminder due in between goes to a
  * number nobody meant. After a try that failed, maybe halfway, the next one edits the guardian it
  * added, never adds them twice, settles who the messages go to even when the box is back as it opened,
- * and saves over what was `sent` but never over what someone else changed.
+ * and never saves over what someone else changed.
  */
 function useGuardianSave(patientId: string, guardian: Guardian | null) {
   const refresh = useRefresh();
-  const [added, setAdded] = useState<Guardian | null>(null);
+  const { known, expect, settle, settleContact } = useKnownGuardian(guardian);
+  const [addsTried, setAddsTried] = useState<Partial<Guardian>[]>([]);
   const [contactTried, setContactTried] = useState(false);
-  const [sent, setSent] = useState<Partial<Guardian>[]>([]);
-  const opened = guardian ?? added;
-  const savedId = opened?.id;
+  const [hasTried, setHasTried] = useState(false);
 
-  async function saveFields(fields: Omit<GuardianInput, "patientId">) {
+  async function saveFields(savedId: string | undefined, fields: GuardianFields) {
+    const saving = savedFields(patientId, fields);
     if (savedId) {
-      const edited = await editGuardian({ data: { ...fields, guardianId: savedId } });
-      return edited.ok ? { ok: true as const, id: savedId } : edited;
+      expect(saving);
+    } else {
+      setAddsTried((tries) => [...tries, saving]);
     }
-    const answer = await addPatientGuardian({ data: { ...fields, patientId } });
-    if (!answer.ok) {
-      return answer;
+    const answer = await (savedId
+      ? editGuardian({ data: { ...fields, guardianId: savedId } })
+      : addPatientGuardian({ data: { ...fields, patientId } }));
+    if (answer.ok) {
+      settle(answer.guardian);
     }
-    setAdded(answer.guardian);
-    return { ok: true as const, id: answer.guardian.id };
+    return answer;
   }
 
+  /** Whether the messages go to them, once it is as asked or was refused. */
   async function moveMessages(guardianId: string, toGuardian: boolean) {
     setContactTried(true);
     // Asked now, not taken from the page: someone else may have chosen another
@@ -191,53 +217,75 @@ function useGuardianSave(patientId: string, guardian: Guardian | null) {
     });
   }
 
-  /** Refuses one that someone else changed since it opened; what an earlier try left is not that. */
-  async function unchanged() {
-    if (!opened) {
-      return null;
+  async function changeContact(guardianId: string, toGuardian: boolean) {
+    expect({ messageContact: toGuardian });
+    const moved = await moveMessages(guardianId, toGuardian);
+    if (moved.ok) {
+      settleContact(toGuardian);
+    }
+    return moved;
+  }
+
+  /** Who to save over, none for one still to add; refused when someone else changed them. */
+  async function current() {
+    const [opened] = known;
+    if (!opened && addsTried.length === 0) {
+      return { ok: true as const, id: undefined };
     }
     const now = await getGuardians({ data: { patientId } });
-    return now.ok ? changedMeanwhile(opened, now.guardians, sent) : now;
+    if (!now.ok) {
+      return now;
+    }
+    if (opened) {
+      return changedMeanwhile(opened, now.guardians, known) ?? { ok: true as const, id: opened.id };
+    }
+    const added = addedBy(addsTried, now.guardians);
+    if (added) {
+      settle(added);
+    }
+    return { ok: true as const, id: added?.id };
   }
 
   async function save(values: GuardianValues) {
-    const refused = await unchanged();
-    if (refused) {
-      return refused;
+    const found = await current();
+    if (!found.ok) {
+      return found;
     }
-    setSent((tries) => [...tries, savedValues(patientId, values)]);
-    return saveInOrder(values);
+    setHasTried(true);
+    return saveInOrder(found.id, values);
   }
 
-  async function saveInOrder(values: GuardianValues) {
+  async function saveInOrder(savedId: string | undefined, values: GuardianValues) {
     const { messageContact } = values;
     const moves = messageContact !== (guardian?.messageContact === true) || contactTried;
     if (moves && !messageContact) {
-      const refused = await stopMessages();
+      const refused = await stopMessages(savedId);
       if (refused) {
         return refused;
       }
     }
-    const saved = await saveFields(guardianInputOf(values));
+    const saved = await saveFields(savedId, guardianInputOf(values));
     if (!saved.ok || !moves || !messageContact) {
       return saved;
     }
     // Saved whatever comes next: the page shows them behind it.
     void refresh();
-    return moveMessages(saved.id, true);
+    return changeContact(saved.guardian.id, true);
   }
 
   /** The messages go back to the patient; what refused it, if anything did. */
-  async function stopMessages() {
-    const moved = savedId ? await moveMessages(savedId, false) : null;
+  async function stopMessages(savedId: string | undefined) {
+    const moved = savedId ? await changeContact(savedId, false) : null;
     void refresh();
     return moved?.ok ? null : moved;
   }
 
-  const remove = async (listed: Guardian) =>
-    (await unchanged()) ?? deleteGuardian({ data: { guardianId: listed.id } });
+  async function remove(listed: Guardian) {
+    const found = await current();
+    return found.ok ? deleteGuardian({ data: { guardianId: listed.id } }) : found;
+  }
 
-  return { save, remove, hasTried: sent.length > 0 };
+  return { save, remove, hasTried };
 }
 
 /** A guardian added (`null`) or edited; an existing one has `Quitar`, which asks first. */
