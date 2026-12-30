@@ -84,7 +84,7 @@ export function GuardiansCard(props: { patient: Patient; guardians: Guardian[] }
             key={record?.id}
             patientId={patient.id}
             guardian={record}
-            otherContact={guardians.find((one) => one.messageContact && one.id !== record?.id)}
+            guardians={guardians}
             onClose={() => shown.onOpenChange(false)}
           />
         </DialogContent>
@@ -143,10 +143,12 @@ const savedFields = (patientId: string, fields: GuardianFields): Partial<Guardia
 const receives = (guardians: Guardian[], guardianId: string) =>
   guardians.some((one) => one.id === guardianId && one.messageContact);
 
-/** The one an earlier try added, when only its answer was lost. */
-const addedBy = (tries: Partial<Guardian>[], guardians: Guardian[]) =>
-  guardians.find((one) =>
-    tries.some((tried) => JSON.stringify({ ...one, ...tried }) === JSON.stringify(one)),
+/** The one an earlier try added, when only its answer was lost; never one `listed` before it. */
+const addedBy = (tries: Partial<Guardian>[], guardians: Guardian[], listed: string[]) =>
+  guardians.find(
+    (one) =>
+      !listed.includes(one.id) &&
+      tries.some((tried) => JSON.stringify({ ...one, ...tried }) === JSON.stringify(one)),
   );
 
 /**
@@ -174,7 +176,8 @@ function useKnownGuardian(guardian: Guardian | null) {
  * added, never adds them twice, settles who the messages go to even when the box is back as it opened,
  * and never saves over what someone else changed.
  */
-function useGuardianSave(patientId: string, guardian: Guardian | null) {
+function useGuardianSave(patientId: string, guardian: Guardian | null, guardians: Guardian[]) {
+  const [listed] = useState(() => guardians.map(({ id }) => id));
   const refresh = useRefresh();
   const { known, expect, settle, settleContact } = useKnownGuardian(guardian);
   const [addsTried, setAddsTried] = useState<Partial<Guardian>[]>([]);
@@ -239,7 +242,7 @@ function useGuardianSave(patientId: string, guardian: Guardian | null) {
     if (opened) {
       return changedMeanwhile(opened, now.guardians, known) ?? { ok: true as const, id: opened.id };
     }
-    const added = addedBy(addsTried, now.guardians);
+    const added = addedBy(addsTried, now.guardians, listed);
     if (added) {
       settle(added);
     }
@@ -292,14 +295,16 @@ function useGuardianSave(patientId: string, guardian: Guardian | null) {
 function GuardianForm(props: {
   patientId: string;
   guardian: Guardian | null;
-  /** Who else the messages go to now. */
-  otherContact: Guardian | undefined;
+  /** All the patient has now. */
+  guardians: Guardian[];
   onClose: () => void;
 }) {
-  const { patientId, guardian, otherContact, onClose } = props;
+  const { patientId, guardian, guardians, onClose } = props;
+  // Who else the messages go to now.
+  const otherContact = guardians.find((one) => one.messageContact && one.id !== guardian?.id);
   const whatsappOn = useWhatsappOn();
   const [values, setValues] = useState(() => (guardian ? guardianValues(guardian) : blankGuardian));
-  const { save, remove, hasTried } = useGuardianSave(patientId, guardian);
+  const { save, remove, hasTried } = useGuardianSave(patientId, guardian, guardians);
   const form = useRemovableForm({ tag: "guardian", refusals, values, onClose });
   const { problems } = form;
   const change = (changed: Partial<GuardianValues>) =>
