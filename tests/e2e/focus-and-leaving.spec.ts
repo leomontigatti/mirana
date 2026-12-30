@@ -4,6 +4,7 @@ import type { Page } from "@playwright/test";
 import {
   appointmentCard,
   fillBooking,
+  holdServerFunctions,
   openBooking,
   pickOption,
   selectMedicalService,
@@ -51,7 +52,7 @@ test.describe("the filter bar", () => {
     await filterButton(page, /^Filtrar por Profesional: /).click();
     await page.getByRole("dialog").getByRole("button", { name: "Limpiar filtro" }).click();
     await expect(filterButton(page, /^Filtrar por Profesional: /)).toHaveCount(0);
-    await expect(filterButton(page, "Filtrar por Profesional")).toBeFocused();
+    await expect(filterButton(page, /^Filtrar por Profesional$/)).toBeFocused();
   });
 
   test("clears one filter and keeps the others applied", async ({ page }) => {
@@ -60,7 +61,7 @@ test.describe("the filter bar", () => {
     await applyFirst(page, "Prestación");
     await filterButton(page, /^Filtrar por Prestación: /).click();
     await page.getByRole("dialog").getByRole("button", { name: "Limpiar filtro" }).click();
-    await expect(filterButton(page, "Filtrar por Prestación")).toBeFocused();
+    await expect(filterButton(page, /^Filtrar por Prestación$/)).toBeFocused();
     await expect(filterButton(page, /^Filtrar por Profesional: /)).toBeVisible();
   });
 });
@@ -314,7 +315,7 @@ test("the booking's quick registration focuses the first refused field", async (
   await expect(page.getByLabel("Teléfono")).toBeFocused();
 });
 
-test("the quick registration keeps the focus once the booking it covers is gone, and hands it back to the booking", async ({
+test("the quick registration takes the booking's place and its focus, and registering goes on to the next step", async ({
   page,
 }) => {
   await openBooking(page, nextWeek(4), "11:30");
@@ -345,6 +346,51 @@ test("each step a clicked cell's booking asks takes focus as it opens", async ({
   await expect(page.getByLabel("Nota de recepción")).toBeFocused();
   await page.getByRole("button", { name: "Editar Prestación" }).click();
   await expect(page.getByRole("combobox", { name: "Prestación" })).toBeFocused();
+});
+
+test("discarding a new patient gives the booking back, with the focus in its patient", async ({
+  page,
+}) => {
+  await openBooking(page, nextWeek(4), "11:30");
+  const patientBox = page.getByRole("combobox", { name: "Paciente" });
+  await patientBox.fill("Nadie Descartado");
+  await page.getByRole("option", { name: "Crear uno nuevo" }).click();
+  await page.getByLabel("Teléfono").fill("3514000181");
+  await page.getByRole("button", { name: "Cancelar" }).click();
+  await page.getByRole("button", { name: "Descartar" }).click();
+  await expect(patientBox).toBeFocused();
+});
+
+test("an appointment stays open while its status saves, and cancelling the next one leaves the focus on the patient's page", async ({
+  page,
+}) => {
+  const date = nextWeek(6);
+  await openBooking(page, date, "16:00");
+  await page.getByRole("combobox", { name: "Paciente" }).fill("Turno Enfocado");
+  await page.getByRole("option", { name: "Crear uno nuevo" }).click();
+  await page.getByLabel("Teléfono").fill("3514000182");
+  await pickOption(page, "Editor", people.practitioner.name);
+  await page.getByRole("button", { name: "Registrar paciente" }).click();
+  await selectMedicalService(page);
+  await page.getByRole("button", { name: "Dar turno", exact: true }).click();
+  await appointmentCard(page, "16:00", "Turno Enfocado").click();
+
+  const dialog = page.getByRole("dialog", { name: "Turno Enfocado" });
+  await holdServerFunctions(page, 1000);
+  await dialog.getByRole("button", { name: "Confirmar" }).click();
+  await page.keyboard.press("Escape");
+  await expect(dialog.getByRole("button", { name: "Cerrar" })).toBeDisabled();
+  await expect(dialog).toHaveCount(0);
+  await page.unroute("**/_serverFn/**");
+
+  await appointmentCard(page, "16:00", "Turno Enfocado").click();
+  await dialog.getByRole("link", { name: "Ver paciente" }).click();
+  await page.getByRole("button", { name: "Cancelar turno" }).click();
+  const cancelling = page.getByRole("dialog", { name: "Cancelar turno" });
+  await cancelling.getByRole("button", { name: "Cancelar turno" }).click();
+  await expect(cancelling).toHaveCount(0);
+  await expect(page.getByText("No tiene turnos próximos.")).toBeVisible();
+  await expect(page.locator(":focus")).toBeVisible();
 });
 
 test("the assistant's sandbox focuses a refused message", async ({ page }) => {

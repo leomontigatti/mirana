@@ -79,10 +79,12 @@ describe("typedPatient", () => {
 
   it("tells a phone from a DNI by its digits", () => {
     expect(written("351 555-1234")).toEqual({ phone: "3515551234" });
+    expect(written("0351 15 555-1234")).toEqual({ phone: "3515551234" });
+    expect(written("+54 9 351 555-1234")).toEqual({ phone: "3515551234" });
     expect(written("30.123.456")).toEqual({ documentType: "dni", documentNumber: "30123456" });
   });
 
-  it("starts empty from anything else", () => {
+  it("starts empty from a blank text, or one that mixes letters and digits", () => {
     expect(written("")).toEqual({});
     expect(written("AAA123")).toEqual({});
   });

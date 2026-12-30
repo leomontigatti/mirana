@@ -37,7 +37,7 @@ export function PossibleDuplicates(props: {
   return (
     <QuestionFrame
       title="¿Ya está registrado?"
-      description="Si es la misma persona, abrí su ficha. Si es otra, como un hermano que comparte el teléfono, seguí igual."
+      description="Si es la misma persona, elegila. Si es otra, como un hermano que comparte el teléfono, seguí igual."
     >
       <div inert={isSaving}>
         <RecordRows>

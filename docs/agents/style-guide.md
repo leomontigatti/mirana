@@ -94,6 +94,8 @@ What mirana adds to the shared parts, for the screens that have moved:
   `Prestaciones`, whose lists are each practitioner's own page.
 - **A closure and a time off share `RangeEntryDialog`.**
 - **`Disponibilidad` asks in one card and answers in a card a day.**
+- **`A reprogramar` is a worklist, not a table**: reception calls one patient after another, so each
+  row holds its own `Cancelar turno` and `Reprogramar`.
 - **The form's texts come from the server's schema** (`schemaProblems`, `src/components/form-problems.ts`),
   and an edit of a record others may be editing sends only what changed (`withEdits`, `src/lib/with-edits.ts`).
   One opened from a list's row is refused when it changed since (`changedMeanwhile`, `src/lib/changed-meanwhile.ts`).

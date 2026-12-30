@@ -48,28 +48,27 @@ const placeRemedies: Partial<Record<ToRescheduleReason, string>> = {
 
 function ToRescheduleList() {
   const { appointments } = loaded(Route.useLoaderData());
-  // One dialog for the whole list: it outlives the row it moves or cancels.
+  // One dialog for the whole list: it outlives the row it moves or cancels, the last one too.
   const change = useAppointmentChange();
-  if (appointments.length === 0) {
-    return (
-      <EmptyState
-        icon={CalendarSyncIcon}
-        title="Sin turnos a reprogramar"
-        description="Ningún turno quedó fuera de horario ni con algo archivado."
-      />
-    );
-  }
   return (
     <>
-      <ul className="flex flex-col divide-y rounded-xl ring-1 ring-foreground/10">
-        {appointments.map((entry) => (
-          <EntryRow
-            key={entry.id}
-            entry={entry}
-            onChange={(kind) => change.open({ change: kind, appointmentId: entry.id })}
-          />
-        ))}
-      </ul>
+      {appointments.length === 0 ? (
+        <EmptyState
+          icon={CalendarSyncIcon}
+          title="Sin turnos a reprogramar"
+          description="Ningún turno quedó fuera de horario ni con algo archivado."
+        />
+      ) : (
+        <ul className="flex flex-col divide-y rounded-xl ring-1 ring-foreground/10">
+          {appointments.map((entry) => (
+            <EntryRow
+              key={entry.id}
+              entry={entry}
+              onChange={(kind) => change.open({ change: kind, appointmentId: entry.id })}
+            />
+          ))}
+        </ul>
+      )}
       <AppointmentChangeDialog change={change} />
     </>
   );

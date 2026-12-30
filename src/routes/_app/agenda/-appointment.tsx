@@ -2,6 +2,7 @@ import { Link } from "@tanstack/react-router";
 import { useState } from "react";
 
 import { Button } from "#/components/ui/button.tsx";
+import { useDialogForm } from "#/components/ui/dialog-form.ts";
 import { Dialog, DialogContent, DialogFooter, DialogHeader } from "#/components/ui/dialog.tsx";
 import { Facts } from "#/components/ui/facts.tsx";
 import { useRefresh } from "#/hooks/use-refresh.ts";
@@ -12,6 +13,7 @@ import {
   statusActionLabels,
 } from "#/lib/appointment-statuses.ts";
 import { formatDayHeading, formatTime, practiceTimeZone } from "#/lib/dates.ts";
+import { hasPassed } from "#/lib/time-ranges.ts";
 import type { CalendarAppointment } from "#/organization/calendar-week.ts";
 import { setAppointmentStatus, undoStatusChange } from "#/server/appointments.functions.ts";
 
@@ -49,7 +51,13 @@ export function AppointmentDialog(
 
 function AppointmentDetails(props: AppointmentActions & { appointment: CalendarAppointment }) {
   const { appointment } = props;
-  const { start, end } = appointment;
+  const { start, end, practitionerActive } = appointment;
+  const [openedAt] = useState(() => Date.now());
+  const refresh = useRefresh();
+  const statusChange = useToastAction("appointment-status", statusRefusals);
+  const { isRunning } = statusChange;
+  // Nothing closes the dialog while a status saves: it would close the next one opened.
+  useDialogForm({ values: null, isSaving: isRunning });
   return (
     <>
       <DialogHeader
@@ -69,7 +77,16 @@ function AppointmentDetails(props: AppointmentActions & { appointment: CalendarA
           },
         ]}
       />
-      <StatusActions {...props} />
+      <StatusActions
+        {...props}
+        isRunning={isRunning}
+        run={(call) =>
+          void statusChange.run(call, async () => {
+            await refresh();
+            props.onClose();
+          })
+        }
+      />
       <DialogFooter
         aside={
           <Button
@@ -82,18 +99,36 @@ function AppointmentDetails(props: AppointmentActions & { appointment: CalendarA
           </Button>
         }
       >
-        <Button variant="outline" onClick={() => props.onOverbook(appointment)}>
-          Dar sobreturno a esta hora
-        </Button>
-        {/* Rescheduling is open to whoever may cancel: a booked or confirmed appointment. */}
-        {appointment.actions.includes("cancelled") && (
-          <Button variant="outline" onClick={() => props.onChange("reschedule", appointment.id)}>
-            Reprogramar
+        {practitionerActive && !hasPassed(start, openedAt) && (
+          <Button
+            variant="outline"
+            disabled={isRunning}
+            onClick={() => props.onOverbook(appointment)}
+          >
+            Dar sobreturno a esta hora
           </Button>
         )}
-        <Button variant="outline" onClick={() => props.onChange("edit", appointment.id)}>
-          Editar
-        </Button>
+        {/* Rescheduling is open to whoever may cancel: a booked or confirmed appointment. */}
+        {practitionerActive &&
+          appointment.patientActive &&
+          appointment.actions.includes("cancelled") && (
+            <Button
+              variant="outline"
+              disabled={isRunning}
+              onClick={() => props.onChange("reschedule", appointment.id)}
+            >
+              Reprogramar
+            </Button>
+          )}
+        {practitionerActive && (
+          <Button
+            variant="outline"
+            disabled={isRunning}
+            onClick={() => props.onChange("edit", appointment.id)}
+          >
+            Editar
+          </Button>
+        )}
       </DialogFooter>
     </>
   );
@@ -112,21 +147,22 @@ const Status = ({ appointment }: { appointment: CalendarAppointment }) => (
 );
 
 /** The status changes the viewer may make now, a button that opens cancelling, and the same-day undo. */
-function StatusActions(props: AppointmentActions & { appointment: CalendarAppointment }) {
-  const { appointment } = props;
+function StatusActions(
+  props: AppointmentActions & {
+    appointment: CalendarAppointment;
+    isRunning: boolean;
+    run: (call: () => ReturnType<typeof setAppointmentStatus>) => void;
+  },
+) {
+  const { appointment, isRunning } = props;
   const { id: appointmentId, undoStatus } = appointment;
-  const refresh = useRefresh();
-  const { isRunning, run } = useToastAction("appointment-status", statusRefusals);
   const [pressed, setPressed] = useState<string | null>(null);
   if (appointment.actions.length === 0 && !undoStatus) {
     return null;
   }
   const act = (name: string, call: () => ReturnType<typeof setAppointmentStatus>) => {
     setPressed(name);
-    void run(call, async () => {
-      await refresh();
-      props.onClose();
-    });
+    props.run(call);
   };
   const buttonProps = (name: string) => ({
     variant: "outline" as const,

@@ -9,7 +9,7 @@ import { Select } from "#/components/ui/select.tsx";
 import { useRefresh } from "#/hooks/use-refresh.ts";
 import { useSave } from "#/hooks/use-save.ts";
 import { appointmentUpdateSchema, isActiveStatus } from "#/lib/appointments.ts";
-import { saveAppointment } from "#/server/appointments.functions.ts";
+import { getAppointmentRecord, saveAppointment } from "#/server/appointments.functions.ts";
 
 import { appointmentLine } from "#/routes/_app/agenda/-appointment-line.ts";
 import type { ChangeFormProps } from "#/routes/_app/agenda/-appointment-line.ts";
@@ -64,7 +64,16 @@ export function EditForm({ loaded, onClose }: ChangeFormProps) {
       return;
     }
     void save(
-      () => saveAppointment({ data }),
+      async () => {
+        if (values.receptionNote !== opened.receptionNote) {
+          return saveAppointment({ data });
+        }
+        // Nor a note they did not change: the server saves it whole, so it goes as it is now.
+        const now = await getAppointmentRecord({ data: { appointmentId: appointment.id } });
+        return now.ok
+          ? saveAppointment({ data: { ...data, receptionNote: now.appointment.receptionNote } })
+          : now;
+      },
       async () => {
         await refresh();
         onClose();

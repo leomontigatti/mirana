@@ -2,7 +2,7 @@ import { documentTypeToSave, personProblems } from "#/components/person-form.ts"
 import { phoneFieldValue } from "#/lib/argentine-phone.ts";
 import { patientInputSchema } from "#/lib/patients.ts";
 import type { PatientInput } from "#/lib/patients.ts";
-import { phoneEntryOf } from "#/lib/phones.ts";
+import { parsePhone, phoneEntryOf } from "#/lib/phones.ts";
 import { withEdits } from "#/lib/with-edits.ts";
 import type { Patient } from "#/organization/patients.ts";
 
@@ -28,10 +28,11 @@ export function typedPatient(typed: string): PatientValues {
     const [firstName = "", ...lastName] = text.split(/\s+/);
     return { ...empty, firstName, lastName: lastName.join(" ") };
   }
-  const digits = text.replace(/[\s.-]/g, "");
-  if (/^\d{10}$/.test(digits)) {
-    return { ...empty, phone: digits };
+  const phone = parsePhone(text);
+  if (phone?.startsWith("+54")) {
+    return { ...empty, phone: phoneFieldValue(phone) };
   }
+  const digits = text.replace(/[\s.-]/g, "");
   return /^\d{6,9}$/.test(digits)
     ? { ...empty, documentType: "dni", documentNumber: digits }
     : empty;

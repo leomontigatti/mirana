@@ -426,6 +426,11 @@ describe("rescheduling", () => {
       ok: false,
       reason: "patientInactive",
     });
+    // The screens offer the change by the same two.
+    const read = () => w.organization.getAppointment(adminCaller, { appointmentId: id });
+    expect(await read()).toMatchObject({
+      appointment: { patientActive: false, practitionerActive: true },
+    });
 
     await w.organization.setPatientActive(adminCaller, { id: w.maria.id, active: true });
     const deactivated = await w.organization.setMemberActive(adminCaller, {
@@ -436,6 +441,9 @@ describe("rescheduling", () => {
     expect(await w.reschedule({ appointmentId: id, start: at("13:00") })).toEqual({
       ok: false,
       reason: "practitionerInactive",
+    });
+    expect(await read()).toMatchObject({
+      appointment: { patientActive: true, practitionerActive: false },
     });
   });
 

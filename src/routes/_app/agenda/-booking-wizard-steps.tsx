@@ -6,7 +6,12 @@ import { Combobox } from "#/components/ui/combobox.tsx";
 import { Field } from "#/components/ui/field.tsx";
 import { Input } from "#/components/ui/input.tsx";
 import type { WorkingTime } from "#/lib/availability.ts";
-import { overbookingRoomId, typedStart } from "#/lib/booking-draft.ts";
+import {
+  overbookingRoomId,
+  typedStart,
+  withPractitioner,
+  withService,
+} from "#/lib/booking-draft.ts";
 import type { BookingStep, BookingValues, PickedPatient } from "#/lib/booking-draft.ts";
 import { formatDayHeading, formatTime, practiceTimeZone } from "#/lib/dates.ts";
 import { getMedicalServices } from "#/server/medical-services.functions.ts";
@@ -144,13 +149,7 @@ function PractitionerStep({ setup, booking }: StepProps) {
         value={booking.values.practitionerId || null}
         emptyText="Ningún profesional coincide con la búsqueda."
         onValueChange={(practitionerId) => {
-          // The services and the free times are each practitioner's own.
-          const held = booking.change({
-            practitionerId: practitionerId ?? "",
-            medicalServiceId: "",
-            durationMinutes: "",
-            start: null,
-          });
+          const held = booking.change(withPractitioner(booking.values, practitionerId ?? ""));
           if (practitionerId) {
             booking.advance(held);
           }
@@ -164,8 +163,8 @@ function PractitionerStep({ setup, booking }: StepProps) {
 function ServiceStep({ setup, booking }: StepProps) {
   const { values, problems } = booking;
   const { services } = booking.answers;
-  // A start picked for another duration may not fit; a clicked cell's stays, and the server checks it.
-  const keptStart = values.start?.start === setup.from?.start ? values.start : null;
+  const change = (changed: Parameters<typeof withService>[1]) =>
+    booking.change(withService(values, changed, setup.from));
   return (
     <>
       <Field label="Prestación" size="half" problem={problems.get("medicalServiceId")}>
@@ -183,10 +182,9 @@ function ServiceStep({ setup, booking }: StepProps) {
           }
           onValueChange={(medicalServiceId) => {
             const chosen = services?.find(({ id }) => id === medicalServiceId);
-            booking.change({
+            change({
               medicalServiceId: medicalServiceId ?? "",
               durationMinutes: chosen ? String(chosen.durationMinutes) : "",
-              start: keptStart,
             });
           }}
         />
@@ -196,7 +194,7 @@ function ServiceStep({ setup, booking }: StepProps) {
           inputMode="numeric"
           autoComplete="off"
           value={values.durationMinutes}
-          onValueChange={(durationMinutes) => booking.change({ durationMinutes, start: keptStart })}
+          onValueChange={(durationMinutes) => change({ durationMinutes })}
         />
       </Field>
     </>

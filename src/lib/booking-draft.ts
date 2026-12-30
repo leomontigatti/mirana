@@ -91,6 +91,29 @@ export function initialBookingValues(
   };
 }
 
+/** Another practitioner picked: the services and the free times are each one's own. */
+export const withPractitioner = (values: BookingValues, practitionerId: string): BookingValues => ({
+  ...values,
+  practitionerId,
+  medicalServiceId: "",
+  durationMinutes: "",
+  start: null,
+});
+
+/**
+ * Another service or duration. A start picked for the last one may not fit, so it goes; a clicked
+ * cell's, `from`, stays, and the server checks it.
+ */
+export const withService = (
+  values: BookingValues,
+  changed: Partial<Pick<BookingValues, "medicalServiceId" | "durationMinutes">>,
+  from: PickedStart | null,
+): BookingValues => ({
+  ...values,
+  ...changed,
+  start: values.start?.start === from?.start ? values.start : null,
+});
+
 function partialInputOf(values: BookingValues) {
   return {
     patientId: values.patient?.id,
@@ -243,7 +266,7 @@ export function bookingSteps(
 }
 
 /** A field a step asks, while it has no answer. */
-export type UnansweredField =
+type UnansweredField =
   | "patient"
   | "practitionerId"
   | "medicalServiceId"

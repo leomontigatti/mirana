@@ -142,6 +142,8 @@ test("moves an appointment a time off left outside working time", async ({ page,
   await start.getByRole("button", { name: "10:00" }).click();
   await dialog.getByRole("button", { name: "Reprogramar" }).click();
   await expect(dialog).toHaveCount(0);
+  // Its row is gone, maybe the last one: the focus stays on the page.
+  await expect(page.locator(":focus")).toBeVisible();
 
   await expect(page.getByRole("listitem").filter({ hasText: patient })).toHaveCount(0);
   await visit(page, `/agenda?fecha=${moveTo}`);
@@ -149,7 +151,9 @@ test("moves an appointment a time off left outside working time", async ({ page,
   await expect(freeCell(page, moveTo, "10:00")).toHaveCount(0);
 });
 
-test("drops a warning's confirmation pressed while the booking closes", async ({ page }) => {
+test("a press where the warning's confirmation was, once it is discarded, books nothing", async ({
+  page,
+}) => {
   const date = nextWeek(1);
   const patient = "Fabio Cerrado";
   await openBooking(page, date, "14:00");
@@ -179,7 +183,9 @@ test("drops a warning's confirmation pressed while the booking closes", async ({
   await expect(freeCell(page, date, "15:00")).toBeVisible();
 });
 
-test("reads the practitioners again on each opening, never the last one's", async ({ page }) => {
+test("an opening that cannot read the practitioners says so, and never shows the last one's booking", async ({
+  page,
+}) => {
   const date = nextWeek(1);
   await openBooking(page, date, "11:00");
   await page.keyboard.press("Escape");
