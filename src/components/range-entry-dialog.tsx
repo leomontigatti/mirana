@@ -22,6 +22,7 @@ import { useToastAction } from "#/hooks/use-toast-action.ts";
 import { requiredText } from "#/lib/form-text.ts";
 import { rangeEntrySchema } from "#/lib/time-ranges.ts";
 import type { AffectsAppointments, Notice, RangeEntry } from "#/lib/time-ranges.ts";
+import { isListStale } from "#/lib/changed-meanwhile.ts";
 
 // The dialog of a closure or a time off: when it is, in whole days or by hours, and `Eliminar`.
 
@@ -117,7 +118,7 @@ function RangeEntryForm<Entry extends Listed, Reason extends string>({
       if (answer.ok) {
         return { ok: true as const, asked: null };
       }
-      if (answer.reason === "changed") {
+      if (isListStale(answer.reason)) {
         // The list shows it as it is now, to open it again.
         await refresh();
       }

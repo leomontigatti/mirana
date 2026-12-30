@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useRefresh } from "#/hooks/use-refresh.ts";
 import { serverAnswer, shownPath } from "#/components/save-failure.ts";
 import { toast } from "#/components/ui/toast.ts";
+import { isListStale } from "#/lib/changed-meanwhile.ts";
 
 /**
  * An action that is no form's submit, such as `Archivar`: a refusal, or a call that failed, is told in
@@ -25,7 +26,7 @@ export function useToastAction<Reason extends string>(
     if (answer?.ok) {
       await then(answer);
     } else if (answer) {
-      if (answer.reason === "changed") {
+      if (isListStale(answer.reason)) {
         // The list shows it as it is now, to open it again.
         await refresh();
       }

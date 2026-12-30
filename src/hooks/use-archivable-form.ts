@@ -7,6 +7,7 @@ import { useSave } from "#/hooks/use-save.ts";
 import type { Problems } from "#/hooks/use-save.ts";
 import { useToastAction } from "#/hooks/use-toast-action.ts";
 import { upcomingAppointmentsNotice } from "#/lib/appointments.ts";
+import { isListStale } from "#/lib/changed-meanwhile.ts";
 
 type Refused<Reason> = { ok: false; reason: Reason };
 
@@ -54,7 +55,7 @@ export function useArchivableForm<Reason extends string>(form: {
       }
       void save(async () => {
         const answer = await call();
-        if (!answer.ok && answer.reason === "changed") {
+        if (!answer.ok && isListStale(answer.reason)) {
           // The list shows it as it is now, to open it again.
           await refresh();
         }

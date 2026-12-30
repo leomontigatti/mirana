@@ -16,7 +16,7 @@ import { useRefresh } from "#/hooks/use-refresh.ts";
 import { useSave } from "#/hooks/use-save.ts";
 import type { Problems } from "#/hooks/use-save.ts";
 import { useToastAction } from "#/hooks/use-toast-action.ts";
-import { changedMeanwhile } from "#/lib/changed-meanwhile.ts";
+import { changedMeanwhile, isListStale } from "#/lib/changed-meanwhile.ts";
 import { practiceTimeZone } from "#/lib/dates.ts";
 import {
   scheduleChangeSchema,
@@ -147,7 +147,7 @@ function ScheduleForm(props: Edited & { onClose: () => void }) {
     } else if (isChanged) {
       void saving.save(async () => {
         const answer = await save();
-        if (!answer.ok && answer.reason === "changed") {
+        if (!answer.ok && isListStale(answer.reason)) {
           // The list shows it as it is now, to open it again.
           await refresh();
         }
