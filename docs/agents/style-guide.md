@@ -16,7 +16,7 @@ What is settled already:
   ([ADR-0001](../adr/0001-stack.md)). A screen that has moved follows the shared guide; this page holds
   what is mirana's, and the rules of the screens still on shadcn/ui ([shadcn.md](./shadcn.md)).
   Moved so far: the frame, sign-in, the password, `Consultorios`, `Cierres`, `Obras sociales`,
-  `Personal`, `Horarios`, `Prestaciones`, `Licencias`, `Disponibilidad` and `Pacientes` ([Screens on the shared components](#screens-on-the-shared-components)).
+  `Personal`, `Horarios`, `Prestaciones`, `Licencias`, `Disponibilidad`, `Pacientes`, `Agenda` and `A reprogramar` ([Screens on the shared components](#screens-on-the-shared-components)).
 - **The palette is neutral greys with a near-black `primary`** (`src/theme.css`). Colour carries a
   meaning and nothing else: focus is a grey ring (`ring`), for the keyboard only, since a
   click focuses too (`ui/focus-visible`), and the semantic tokens (`destructive`, `warning`,
@@ -78,6 +78,14 @@ What mirana adds to the shared parts, for the screens that have moved:
 - **A patient's form has every field**, new or not (`PatientDialog`). Another patient's phone or document
   warns under the field; saving one who may be registered already asks `¿Ya está registrado?`, whose
   rows open them (`PossibleDuplicates`); a document someone has is refused with a link to them.
+- **An appointment opens from any point of its card** in a dialog to read (`AppointmentDialog`), whose
+  buttons change its status or open its forms: `Editar`, `Reprogramar`, `Cancelar turno`, which closes by
+  `Volver`, and a `Sobreturno` over it. A dialog whose form starts from what the server holds reads it
+  before it opens, and a refusal is a toast (`useReadDialog`).
+- **Booking goes in steps** (`BookingWizard`): an answered one folds into its answer with `Editar`. The new
+  patient's form, starting from what was typed looking for them, and `¿Darle otro turno ese día?` each
+  take its place.
+- **The calendar's week moves with two arrows and a date**, beside its filters; `Cancelados y ausentes` is one.
 - **A badge that an alert under it repeats hides on a phone** (`patientBadges`' `hasAlert`).
 - **A form is `SaveForm` with `useSave`**, in a dialog with `useDialogForm`. A question asked from it is
   `DialogQuestion` (`src/components/dialog-question.tsx`), in the form's place. A second form,
@@ -103,7 +111,7 @@ A screen is used, not read: its words are the ones a person needs to act. What a
 add beyond them reads as generated and buries the rest.
 
 - **A line under a heading says what the heading does not.** A dialog's `description` says what
-  Form dialogs give it to say, never the title again or an order to manage it. A page has no
+  the title does not, such as which appointment it is, never an order to manage it. A page has no
   subtitle (Page shell). A section, a card or a menu item gets no line of its own unless it
   carries a fact.
 - **No text narrates the screen or how it was built**: no `Hacé clic en el botón para empezar`,
@@ -208,7 +216,7 @@ duration is a step of shadcn's scale, on Tailwind's easings and `tw-animate-css`
   start**: `Todavía no hay consultorios. Empezá creando el primero.` Without the permission to
   start, the first sentence stands alone.
 - **What to do next is a button in it**, as shadcn's `Empty` shows: `CreateButton` for a create,
-  `EmptyStateLink` for a way elsewhere, the main action first and the rest `outline`, even when the
+  a link button for a way elsewhere, the main action first and the rest `outline`, even when the
   page header has the same button. Pass only the buttons the viewer may use.
 - **A list with no records has no search, filters or footer** (`DataTable`'s `noRecords`): the
   empty state's buttons are all there is to do. A search that finds nothing keeps them, and says
@@ -245,7 +253,7 @@ duration is a step of shadcn's scale, on Tailwind's easings and `tw-animate-css`
 ## Form pages
 
 - **By default, a create or an edit is a page of its own**, `FormPage` (`ui/no-raw-form`), never
-  in a list, a card or a side panel. The exceptions are [Form dialogs](#form-dialogs).
+  in a list, a card or a side panel. What has moved to the shared parts opens in a dialog instead ([Screens on the shared components](#screens-on-the-shared-components)).
   `CreateButton` opens a create, with a leading plus: in the `PageHeader`'s
   `actions`, at the end of the top bar, and again in the list's `EmptyState`.
 - **A warning about a form goes in `lead`**, above it.
@@ -270,7 +278,7 @@ duration is a step of shadcn's scale, on Tailwind's easings and `tw-animate-css`
 - **A record has one form for its own fields**: its page shows values in `RecordSection`s
   (`src/components/record-section.tsx`), and one `Editar` opens them all, saved together in one
   transaction, until the record's page becomes its form (below). A record of its own, such as a
-  coverage, keeps its own page unless it is a form dialog's; a one-off action, such as a starting
+  coverage, keeps its own page unless it opens in a dialog; a one-off action, such as a starting
   password, opens a dialog.
 - **A page of settings is `RecordSection`s**, one per setting, each showing its values; its
   `Editar` opens that setting's own form page, saved apart from the rest, and a section that
@@ -296,37 +304,6 @@ duration is a step of shadcn's scale, on Tailwind's easings and `tw-animate-css`
   list's name cell links only for someone who may open the page, and is plain text otherwise.
 - **A page that is only its form stays as it is**: `/ingresar` and
   `/cambiar-contrasena`.
-
-## Form dialogs
-
-The exception to a page of its own: a create and an edit in a `FormDialog`
-(`src/components/form-dialog.tsx`) over the list the record lives in. Only the records listed
-here take one; a new one is a product decision, added to this list first.
-
-- **A record qualifies when it is small and lives only in its parent's list**: a few short fields,
-  no list of its own, no history worth a page, nothing that links to it. Anything bigger stays a page:
-  a dialog cannot hold tabs, a long form, or a list, and a page can be linked and gone back to.
-- **Today: an appointment's forms** (`Nuevo turno`, `Sobreturno`,
-  `Editar`, `Reprogramar`, `Cancelar turno`) over `/agenda` and `/a-reprogramar`, whose
-  descriptions name the appointment.
-- **A long one goes in steps** (`advance`), as booking: an answered one folds into its answer with
-  `Editar`, and the submit is `Siguiente` until the last.
-- **`Cancelar turno` closes by `Volver`** (`closeLabel`).
-- **The list opens it**: the row's name is a button (`RowName`'s `onOpen`) that looks like the
-  other lists' links, and `CreateButton`'s `onClick` opens an empty one. No URL changes.
-- **Its title is the record's name with its state badge**, like a record's page, and a create's
-  is the thing (`Nuevo consultorio`). The description says what it holds.
-- **The fields stack in one column**, in the create's order; a `wide` one pairs its halves.
-- **The footer holds every action**: the record's state action (`Archivar` in red or
-  `Restaurar`) on the left; `Cancelar` and the submit, named as on a page, on the right. No
-  `Acciones` menu: there is room for the one action a small record has.
-- **A question asked from it replaces its content**, never a second dialog over it
-  (`FormDialog`'s `question`): `Cancelar` goes back to the form as it was left.
-- **Closing drops what it holds**, by `Cancelar`, Escape or the close button, with no question
-  first: it holds a few fields, and nothing else is lost. A click outside does not close it.
-- **A save or a state change closes it**, and the list reloads behind it. Focus goes back to what
-  opened it, or to its card's title when that is gone (`useFormDialog`). A refusal shows above
-  the fields, or under the field it names, with focus on the first problem, as on a page.
 
 ## Forms
 
@@ -359,8 +336,8 @@ carried over from en-escena.
   `Otro` has the hint `Con el código de país, como en WhatsApp: +59899123456.`, since every phone is reached
   by WhatsApp. Only the hint and the refusal of a wrong Argentine number name the `0` and the
   `15`; everywhere else a phone reads `351 555-1234` (`formatPhone`).
-  The booking's quick registration and the organization's `Teléfono para urgencias` take it until they
-  move to the shared `PhoneInput`; only a search box reads a phone typed as text.
+  The organization's `Teléfono para urgencias` takes it until it
+  moves to the shared `PhoneInput`; only a search box reads a phone typed as text.
 - **A form's fields sit in rows of up to twelve columns, by the form's own width** (`FormGrid`,
   `src/components/app-form.tsx`, which `FormPage` holds its fields in, a container query rather
   than the window's breakpoints): one column below 448px, as on a phone; six from 448px, where a
@@ -451,7 +428,7 @@ submit. There is no summary of the fields' errors: on forms this short it only r
 A server refusal about one field shows the same way, under that field: `useFormAction`'s second
 argument names them (`emailTaken`). A refusal about no field is the only error above the form, in an
 `ErrorAlert`, and takes the focus. A refusal the page must link from keeps its own `Alert` and marks
-the field: `DocumentTakenAlert`.
+the field.
 
 The pages already on the shared parts (`/ingresar`, `/cambiar-contrasena`) follow [ui-forms.md](ui-forms.md) instead.
 
@@ -565,16 +542,16 @@ draws that variant's one icon itself.
 
 Which channel carries a message, and where the user lands.
 
-| What happened                                         | Channel                                                                                                     |
-| ----------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
-| The form's own check failed                           | The error display above ([Forms](#forms)).                                                                  |
-| The server refused the submit                         | The same display, with copy that says what to fix and names and links what blocks it: `DocumentTakenAlert`. |
-| A likely duplicate, which may be legitimate           | A confirmation that lists the matches and saves only when confirmed: `DuplicateWarning`.                    |
-| Saved, and the change shows on the screen             | No message: the page it goes back to, with the updated row or value, is the answer.                         |
-| Saved, and nothing on the screen shows it             | An `Alert` that stays: the starting password's `Listo.`                                                     |
-| A field locked by the record's state                  | An `Alert` above the form with every reason and what unlocks it; a lock icon alone explains nothing.        |
-| A condition to know before acting, found by the app   | A `warning` `Alert` on the page.                                                                            |
-| An action with no form failed, or the network dropped | A toast (`toast`, or `serverAnswer` for a submit's throw): it goes on its own, so never what to fix.        |
+| What happened                                         | Channel                                                                                              |
+| ----------------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
+| The form's own check failed                           | The error display above ([Forms](#forms)).                                                           |
+| The server refused the submit                         | The same display, with copy that says what to fix and names and links what blocks it.                |
+| A likely duplicate, which may be legitimate           | A confirmation that lists the matches and saves only when confirmed: `PossibleDuplicates`.           |
+| Saved, and the change shows on the screen             | No message: the page it goes back to, with the updated row or value, is the answer.                  |
+| Saved, and nothing on the screen shows it             | An `Alert` that stays: the starting password's `Listo.`                                              |
+| A field locked by the record's state                  | An `Alert` above the form with every reason and what unlocks it; a lock icon alone explains nothing. |
+| A condition to know before acting, found by the app   | A `warning` `Alert` on the page.                                                                     |
+| An action with no form failed, or the network dropped | A toast (`toast`, or `serverAnswer` for a submit's throw): it goes on its own, so never what to fix. |
 
 - **After a save, a form page goes back**, and the screen's data reloads (`useFormAction`). A
   create whose next step is on the new record goes there: a registered patient opens their page.

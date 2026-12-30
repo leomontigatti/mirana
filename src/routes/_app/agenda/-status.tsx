@@ -23,7 +23,12 @@ const statusIcons: Record<AppointmentStatus, LucideIcon> = {
   cancelled: BanIcon,
 };
 
-export function StatusIcon({ status }: { status: AppointmentStatus }) {
-  const Icon = statusIcons[status];
-  return <Icon role="img" aria-label={appointmentStatusLabels[status]} />;
+/** `isNamed` when its label is beside it. */
+export function StatusIcon(props: { status: AppointmentStatus; isNamed?: boolean }) {
+  const Icon = statusIcons[props.status];
+  return props.isNamed ? (
+    <Icon aria-hidden="true" />
+  ) : (
+    <Icon role="img" aria-label={appointmentStatusLabels[props.status]} />
+  );
 }

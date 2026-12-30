@@ -4,7 +4,7 @@ import { useRef } from "react";
 import { FieldHint, FormFieldLabel, joinIds, useFieldContext } from "#/components/form-fields.tsx";
 import { placeAttributes } from "#/components/field-size.ts";
 import type { FieldPlace } from "#/components/field-size.ts";
-import { FieldProblemText, useFieldId, useFieldProblem } from "#/components/field-problem.tsx";
+import { FieldProblemText, useFieldProblem } from "#/components/field-problem.tsx";
 import { OptionSelect } from "#/components/option-select.tsx";
 import { ButtonGroup } from "#/components/shadcn/button-group.tsx";
 import { Field } from "#/components/shadcn/field.tsx";
@@ -48,7 +48,7 @@ export function PhoneField(
   const numberInput = useRef<HTMLInputElement>(null);
   const entry = field.state.value;
   const { problem, errorId, invalid } = useFieldProblem(field.name);
-  const id = useFieldId(field.name);
+  const id = field.name;
   const hintId = `${id}-hint`;
   const country: PhoneCountry = entry.country === "AR" ? "AR" : "other";
   const argentine = country === "AR";

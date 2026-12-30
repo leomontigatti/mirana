@@ -1,4 +1,3 @@
-import type { ComboboxSearch } from "#/components/combobox-fields.tsx";
 import {
   patientSearchMatches,
   patientSearchMore,
@@ -16,13 +15,12 @@ export const pickedPatient = (patient: PatientIdentity): PickedPatient => ({
   document: documentLabel(patient),
 });
 
-/** The patients the text in the box finds, as the combobox lists them. */
-export function usePatientMatches(query: string): ComboboxSearch<PickedPatient> {
-  const search = usePatientSearch(query);
+/** The patients the text in the box finds: none for no text, and undefined while they are read. */
+export function usePatientMatches(typed: string) {
+  const search = usePatientSearch(typed);
   return {
-    items: patientSearchMatches(search)?.map(pickedPatient),
-    waiting: search.waiting,
-    problem: patientSearchProblem(search),
+    matches: search.searching ? patientSearchMatches(search)?.map(pickedPatient) : [],
+    failure: patientSearchProblem(search),
     note: patientSearchMore(search),
   };
 }

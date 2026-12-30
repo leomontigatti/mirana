@@ -6,7 +6,7 @@ import { useState } from "react";
 import { comboboxTextChange } from "#/components/combobox-text.ts";
 import { placeAttributes } from "#/components/field-size.ts";
 import type { FieldPlace } from "#/components/field-size.ts";
-import { FieldProblemText, useFieldId, useFieldProblem } from "#/components/field-problem.tsx";
+import { FieldProblemText, useFieldProblem } from "#/components/field-problem.tsx";
 import {
   FormFieldLabel,
   joinIds,
@@ -36,7 +36,7 @@ import { normalizeText } from "#/lib/search-text.ts";
 // server search or a list the page holds, and several picked from a list the page holds.
 
 /** What a `ComboboxField` finds for the text in its box. */
-export interface ComboboxSearch<Item> {
+interface ComboboxSearch<Item> {
   /** The answer to the text in the box; none until there is one. */
   items: Item[] | undefined;
   /** Whether that answer is still on its way. */
@@ -156,7 +156,7 @@ function ComboboxBox<Item>(
   const { search, box, value } = props;
   const [open, setOpen] = useState(false);
   const { problem, errorId, searchErrorId, marked } = useComboboxProblem(props.name, search);
-  const id = useFieldId(props.name);
+  const id = props.name;
   // The list takes the box's whole width, not the bare input's.
   const anchor = useComboboxAnchor();
 
@@ -206,7 +206,7 @@ function ComboboxBox<Item>(
 /** The field's own problem and a failed search, which marks the field like one. */
 function useComboboxProblem(name: string, search: ComboboxSearch<unknown>) {
   const { problem, errorId, invalid } = useFieldProblem(name);
-  const id = useFieldId(name);
+  const id = name;
   const searchErrorId = search.problem ? `${id}-search-error` : undefined;
   return { problem, errorId, searchErrorId, marked: invalid ?? (searchErrorId ? true : undefined) };
 }
@@ -306,7 +306,7 @@ export function MultiComboboxField(
   const field = useFieldContext<string[]>();
   const submitting = useSubmitting(field.form);
   const { problem, errorId, invalid } = useFieldProblem(field.name);
-  const id = useFieldId(field.name);
+  const id = field.name;
   const [query, setQuery] = useState("");
   // The list takes the box's whole width, not the bare input's.
   const anchor = useComboboxAnchor();

@@ -1,8 +1,9 @@
+import { Button as ButtonPart } from "@ui-sdk/react/button";
 import { cn } from "cn";
 import { ZapIcon } from "lucide-react";
 import type { ReactNode } from "react";
 
-import { Button } from "#/components/shadcn/button.tsx";
+import { Button } from "#/components/ui/button.tsx";
 import { layoutCells, layoutDay } from "#/lib/calendar-layout.ts";
 import type { PlacedBlock } from "#/lib/calendar-layout.ts";
 import { activeAppointmentStatuses } from "#/lib/appointments.ts";
@@ -169,6 +170,7 @@ function AppointmentCard(props: {
       block={block}
       color={card.color}
       className={cn(
+        "hover:bg-muted",
         card.overbooking && "border-dashed",
         !activeStatuses.includes(card.status) && "opacity-50",
       )}
@@ -228,17 +230,15 @@ function CardFrame(props: {
   );
 }
 
-/** The button that opens the appointment: its status, overbooking mark, time and patient. */
+/** The button that opens the appointment, from any point of its card: its status, overbooking mark, time and patient. */
 function CardHeading(props: {
   appointment: CalendarAppointment;
   onOpen: (appointment: CalendarAppointment) => void;
 }) {
   const { appointment: card } = props;
   return (
-    <Button
-      variant="link"
-      size="xs"
-      className="max-w-full justify-start"
+    <ButtonPart
+      className="flex max-w-full items-center gap-1 font-medium outline-none after:absolute after:inset-0 after:rounded-md focus-visible:after:ring-3 focus-visible:after:ring-ring/50 focus-visible:after:ring-inset [&_svg]:size-3 [&_svg]:shrink-0"
       onClick={() => props.onOpen(card)}
     >
       <StatusIcon status={card.status} />
@@ -246,6 +246,6 @@ function CardHeading(props: {
       <span className="truncate">
         {formatTime(card.start, practiceTimeZone)} {card.patientName}
       </span>
-    </Button>
+    </ButtonPart>
   );
 }

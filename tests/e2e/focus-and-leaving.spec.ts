@@ -35,11 +35,11 @@ const filterButton = (page: Page, name: string | RegExp) => page.getByRole("butt
 
 /** Applies the first value of the filter `label`, from its own button's popover. */
 async function applyFirst(page: Page, label: string) {
-  await filterButton(page, label).click();
-  const first = page.getByRole("dialog").getByRole("button").first();
+  await filterButton(page, `Filtrar por ${label}`).click();
+  const first = page.getByRole("dialog").getByRole("option").first();
   await expect(first).toBeFocused();
   await first.click();
-  await expect(filterButton(page, new RegExp(`^${label}: `))).toBeFocused();
+  await expect(filterButton(page, new RegExp(`^Filtrar por ${label}: `))).toBeFocused();
 }
 
 test.describe("the filter bar", () => {
@@ -48,20 +48,20 @@ test.describe("the filter bar", () => {
   }) => {
     await openAgenda(page);
     await applyFirst(page, "Profesional");
-    await filterButton(page, /^Profesional: /).click();
+    await filterButton(page, /^Filtrar por Profesional: /).click();
     await page.getByRole("dialog").getByRole("button", { name: "Limpiar filtro" }).click();
-    await expect(filterButton(page, /^Profesional: /)).toHaveCount(0);
-    await expect(filterButton(page, "Profesional")).toBeFocused();
+    await expect(filterButton(page, /^Filtrar por Profesional: /)).toHaveCount(0);
+    await expect(filterButton(page, "Filtrar por Profesional")).toBeFocused();
   });
 
   test("clears one filter and keeps the others applied", async ({ page }) => {
     await openAgenda(page);
     await applyFirst(page, "Profesional");
     await applyFirst(page, "Prestación");
-    await filterButton(page, /^Prestación: /).click();
+    await filterButton(page, /^Filtrar por Prestación: /).click();
     await page.getByRole("dialog").getByRole("button", { name: "Limpiar filtro" }).click();
-    await expect(filterButton(page, "Prestación")).toBeFocused();
-    await expect(filterButton(page, /^Profesional: /)).toBeVisible();
+    await expect(filterButton(page, "Filtrar por Prestación")).toBeFocused();
+    await expect(filterButton(page, /^Filtrar por Profesional: /)).toBeVisible();
   });
 });
 
@@ -75,12 +75,10 @@ test("clearing a list's search puts focus back in its box", async ({ page }) => 
 });
 
 test("picking a phone's country moves focus to its number", async ({ page }) => {
-  await openBooking(page, nextWeek(4), "11:30");
-  await page.getByRole("combobox", { name: "Paciente" }).fill("Nadie Extranjero");
-  await page.getByRole("button", { name: "Crear uno nuevo." }).click();
+  await openEdit(page);
   await page.getByRole("combobox", { name: /^País: / }).click();
   await page.getByRole("option", { name: "Otro" }).click();
-  await expect(page.getByRole("textbox", { name: "Teléfono" })).toBeFocused();
+  await expect(page.getByRole("textbox", { name: /^Teléfono/ })).toBeFocused();
 });
 
 test("a variable's chip leaves focus in the template's text", async ({ page }) => {
@@ -309,9 +307,11 @@ test("the booking's quick registration focuses the first refused field", async (
   await openBooking(page, nextWeek(4), "11:30");
   const patientBox = page.getByRole("combobox", { name: "Paciente" });
   await patientBox.fill("Nadie Todavía");
-  await page.getByRole("button", { name: "Crear uno nuevo." }).click();
+  await page.getByRole("option", { name: "Crear uno nuevo" }).click();
+  // The name comes from what was typed.
+  await expect(page.getByLabel("Apellido")).toHaveValue("Todavía");
   await page.getByRole("button", { name: "Registrar paciente" }).click();
-  await expect(page.getByLabel("Nombre", { exact: true })).toBeFocused();
+  await expect(page.getByLabel("Teléfono")).toBeFocused();
 });
 
 test("the quick registration keeps the focus once the booking it covers is gone, and hands it back to the booking", async ({
@@ -320,7 +320,7 @@ test("the quick registration keeps the focus once the booking it covers is gone,
   await openBooking(page, nextWeek(4), "11:30");
   const dialogs = page.locator("[role=dialog]");
   await page.getByRole("combobox", { name: "Paciente" }).fill("Nadie Cubierto");
-  await page.getByRole("button", { name: "Crear uno nuevo." }).click();
+  await page.getByRole("option", { name: "Crear uno nuevo" }).click();
   const firstName = page.getByLabel("Nombre", { exact: true });
   await expect(firstName).toBeVisible();
   await expect(dialogs).toHaveCount(1);
@@ -352,7 +352,7 @@ test("the assistant's sandbox focuses a refused message", async ({ page }) => {
   // a day no other spec books or puts a time off on.
   await openBooking(page, nextWeek(6), "12:00");
   await fillBooking(page, fullName(patient));
-  await page.getByRole("button", { name: "Dar turno" }).click();
+  await page.getByRole("button", { name: "Dar turno", exact: true }).click();
   await expect(appointmentCard(page, "12:00", fullName(patient))).toBeVisible();
 
   await visit(page, "/whatsapp/configuracion/prueba");

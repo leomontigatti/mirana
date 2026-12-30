@@ -2,7 +2,11 @@ import { skipToken, useQuery } from "@tanstack/react-query";
 import { useRouteContext } from "@tanstack/react-router";
 import { useState } from "react";
 
-import { isLocalDate } from "#/components/date-time-text.ts";
+import { DateInput, TimeInput } from "#/components/ui/date-time-input.tsx";
+import { Field } from "#/components/ui/field.tsx";
+import { Select } from "#/components/ui/select.tsx";
+import { isDate } from "#/components/ui/typed-text.ts";
+import type { Problems } from "#/hooks/use-save.ts";
 import type { WorkingTime } from "#/lib/availability.ts";
 import {
   dayBlock,
@@ -15,8 +19,6 @@ import type { BookingValues } from "#/lib/booking-draft.ts";
 import { practiceTimeZone } from "#/lib/dates.ts";
 import { today } from "#/lib/schedules.ts";
 import { getPractitionerWorkingTime } from "#/server/availability.functions.ts";
-
-import type { Booking } from "#/routes/_app/agenda/-booking.tsx";
 
 // An overbooking's date, time and room. A day already gone, or one a time off
 // or a closure takes whole, cannot be picked; any other day can, outside the
@@ -38,7 +40,7 @@ function hoursHint(working: WorkingTime, date: string): string {
   const block = dayBlock(working, date);
   if (block) {
     return block === "timeOff"
-      ? "Tiene una ausencia todo el día."
+      ? "Tiene una licencia todo el día."
       : "La sede está cerrada ese día.";
   }
   const hours = hoursOn(working, date).map(({ start, end }) => `de ${start} a ${end}`);
@@ -48,13 +50,12 @@ function hoursHint(working: WorkingTime, date: string): string {
 }
 
 export function OverbookingWhen(props: {
-  booking: Booking;
   values: BookingValues;
   rooms: { id: string; name: string }[];
+  problems: Problems;
+  onChange: (next: Partial<BookingValues>) => void;
 }) {
-  const { values, rooms } = props;
-  const { form } = props.booking;
-  const todayDate = today(practiceTimeZone);
+  const { values, rooms, problems, onChange } = props;
   const working = useWorkingTime(values.practitionerId, values.date);
   // The calendar turns its months apart from the date typed.
   const [shownMonth, setShownMonth] = useState(values.date);
@@ -62,57 +63,52 @@ export function OverbookingWhen(props: {
   const hasTime = typedStart(values) !== null;
   const scheduleRoomId = working ? typedRoomId(values, working) : null;
   const scheduleRoom = rooms.find((room) => room.id === scheduleRoomId);
-  const outside = working !== undefined && hasTime && scheduleRoomId === null;
+  const isOutside = working !== undefined && hasTime && scheduleRoomId === null;
   const isBlocked = (date: string) => {
     const month = date.slice(0, 7) === shownMonth.slice(0, 7) ? shownWorking : working;
     return month !== undefined && dayBlock(month, date) !== null;
   };
   return (
     <>
-      <form.AppField name="date">
-        {(field) => (
-          <field.DateField
-            label="Fecha"
-            required
-            calendar={{
-              disabledDate: (date) => date < todayDate || isBlocked(date),
-              onMonthShown: setShownMonth,
-            }}
-          />
-        )}
-      </form.AppField>
-      <form.AppField name="time">
-        {(field) => (
-          <field.TimeField
-            label="Hora"
-            required
-            hint={working && isLocalDate(values.date) ? hoursHint(working, values.date) : undefined}
-          />
-        )}
-      </form.AppField>
-      <form.AppField name="roomId">
-        {(field) => (
-          <field.SelectField
-            label="Consultorio"
-            size="full"
-            hint={
-              outside
-                ? "No atiende a esa hora: elegí un consultorio con lugar."
-                : "El de su horario, salvo que elijas otro con lugar a esa hora."
-            }
-            options={[
-              { value: "", label: defaultRoomLabel(outside, scheduleRoom?.name) },
-              ...rooms.map((room) => ({ value: room.id, label: room.name })),
-            ]}
-          />
-        )}
-      </form.AppField>
+      <Field label="Fecha" size="half" problem={problems.get("date")}>
+        <DateInput
+          value={values.date}
+          onValueChange={(date) => onChange({ date })}
+          calendar={{
+            min: today(practiceTimeZone),
+            unavailable: isBlocked,
+            onMonthChange: (month) => setShownMonth(`${month.slice(0, 7)}-01`),
+          }}
+        />
+      </Field>
+      <Field
+        label="Hora"
+        size="half"
+        hint={working && isDate(values.date) ? hoursHint(working, values.date) : undefined}
+        problem={problems.get("time")}
+      >
+        <TimeInput value={values.time} onValueChange={(time) => onChange({ time })} />
+      </Field>
+      <Field
+        label="Consultorio"
+        hint={isOutside ? "No atiende a esa hora: elegí un consultorio con lugar." : undefined}
+        problem={problems.get("roomId")}
+      >
+        <Select
+          options={[
+            { value: "", label: defaultRoomLabel(isOutside, scheduleRoom?.name) },
+            ...rooms.map((room) => ({ value: room.id, label: room.name })),
+          ]}
+          value={values.roomId}
+          onValueChange={(roomId) => onChange({ roomId })}
+        />
+      </Field>
     </>
   );
 }
 
-function defaultRoomLabel(outside: boolean, scheduleRoom: string | undefined): string {
-  if (outside) {
+function defaultRoomLabel(isOutside: boolean, scheduleRoom: string | undefined): string {
+  if (isOutside) {
     return "Elegí un consultorio";
   }
   return scheduleRoom ? `El de su horario (${scheduleRoom})` : "El de su horario";

@@ -1,84 +1,86 @@
-import { useFormAction } from "#/components/admin-form.tsx";
-import { useAppForm } from "#/components/app-form.tsx";
-import { FormDialog } from "#/components/form-dialog.tsx";
-import { fieldProblems, messageIn } from "#/components/form-problems.ts";
+import { useState } from "react";
+
+import { schemaProblems } from "#/components/form-problems.ts";
+import { SaveForm } from "#/components/save-form.tsx";
+import { useDialogForm } from "#/components/ui/dialog-form.ts";
+import { DialogHeader } from "#/components/ui/dialog.tsx";
+import { Field } from "#/components/ui/field.tsx";
+import { Input } from "#/components/ui/input.tsx";
+import { Select } from "#/components/ui/select.tsx";
+import { useRefresh } from "#/hooks/use-refresh.ts";
+import { useSave } from "#/hooks/use-save.ts";
 import { cancellerLabels } from "#/lib/appointment-statuses.ts";
 import {
   appointmentCancellers,
   cancellationReasonMaxLength,
   cancellationSchema,
 } from "#/lib/appointments.ts";
+import { isOneOf } from "#/lib/is-one-of.ts";
 import { markAppointmentCancelled } from "#/server/appointments.functions.ts";
 
-import { WithAppointment, appointmentLine } from "#/routes/_app/agenda/-appointment-record.tsx";
-import type {
-  AppointmentDialogProps,
-  LoadedAppointment,
-} from "#/routes/_app/agenda/-appointment-record.tsx";
-import { statusRefusalMessages } from "#/routes/_app/agenda/-appointment-status.tsx";
+import { appointmentLine } from "#/routes/_app/agenda/-appointment-line.ts";
+import type { ChangeFormProps } from "#/routes/_app/agenda/-appointment-line.ts";
+import { statusRefusals } from "#/routes/_app/agenda/-status-refusals.ts";
 
-// `Cancelar turno`: who cancels, and why if the user says.
+/** `Cancelar turno`: who cancels, and why if the user says. */
+export function CancelForm({ loaded, onClose }: ChangeFormProps) {
+  const [cancelledBy, setCancelledBy] = useState<(typeof appointmentCancellers)[number]>("patient");
+  const [reason, setReason] = useState("");
+  const refresh = useRefresh();
+  const { problems, setProblems, isSaving, save } = useSave("appointment-cancel", statusRefusals);
+  const leave = useDialogForm({ values: { cancelledBy, reason }, isSaving });
 
-const fieldMessages = {
-  cancelledBy: "Elegí quién cancela.",
-  reason: `El motivo puede tener hasta ${cancellationReasonMaxLength} caracteres.`,
-};
+  function submit() {
+    const data = { appointmentId: loaded.appointment.id, cancelledBy, reason };
+    const wrong = schemaProblems(cancellationSchema, data);
+    if (wrong.size > 0) {
+      setProblems(wrong);
+      return;
+    }
+    void save(
+      () => markAppointmentCancelled({ data }),
+      async () => {
+        await refresh();
+        onClose();
+      },
+    );
+  }
 
-export function CancelDialog(props: AppointmentDialogProps) {
   return (
-    <WithAppointment {...props} title="Cancelar turno">
-      {(loaded) => <CancelForm {...props} loaded={loaded} />}
-    </WithAppointment>
-  );
-}
-
-function CancelForm(props: AppointmentDialogProps & { loaded: LoadedAppointment }) {
-  const { dialog, loaded } = props;
-  const action = useFormAction(statusRefusalMessages, { invalidInput: "reason" });
-  const form = useAppForm({
-    defaultValues: { cancelledBy: "patient", reason: "" },
-    onSubmit: async ({ value }) => {
-      const input = cancellationSchema.safeParse(
-        { ...value, appointmentId: loaded.appointment.id },
-        { reportInput: true },
-      );
-      if (!input.success) {
-        dialog.showProblems(fieldProblems(input.error.issues, messageIn(fieldMessages)));
-        return;
-      }
-      if (await action.save(() => markAppointmentCancelled({ data: input.data }))) {
-        dialog.hide();
-        props.onDone();
-      }
-    },
-  });
-  return (
-    <FormDialog
-      dialog={dialog}
-      form={form}
-      action={action}
-      title="Cancelar turno"
-      description={appointmentLine(loaded.appointment)}
-      submitLabel="Cancelar turno"
-      closeLabel="Volver"
-    >
-      <form.AppField name="cancelledBy">
-        {(field) => (
-          <field.SelectField
-            label="¿Quién cancela?"
-            required
-            options={appointmentCancellers.map((canceller) => ({
-              value: canceller,
-              label: cancellerLabels[canceller],
+    <>
+      <DialogHeader title="Cancelar turno" description={appointmentLine(loaded.appointment)} />
+      <SaveForm
+        problems={problems}
+        failedTitle="No se canceló"
+        isSaving={isSaving}
+        submitLabel="Cancelar turno"
+        cancelLabel="Volver"
+        onSubmit={submit}
+        onCancel={() => leave(onClose)}
+      >
+        <Field label="¿Quién cancela?" problem={problems.get("cancelledBy")}>
+          <Select
+            options={appointmentCancellers.map((value) => ({
+              value,
+              label: cancellerLabels[value],
             }))}
+            value={cancelledBy}
+            onValueChange={(value) => {
+              if (isOneOf(appointmentCancellers, value)) {
+                setCancelledBy(value);
+              }
+            }}
           />
-        )}
-      </form.AppField>
-      <form.AppField name="reason">
-        {(field) => (
-          <field.TextField label="Motivo" optional maxLength={cancellationReasonMaxLength} />
-        )}
-      </form.AppField>
-    </FormDialog>
+        </Field>
+        <Field optional label="Motivo" problem={problems.get("reason")}>
+          <Input
+            autoComplete="off"
+            maxLength={cancellationReasonMaxLength}
+            value={reason}
+            onValueChange={setReason}
+          />
+        </Field>
+      </SaveForm>
+    </>
   );
 }

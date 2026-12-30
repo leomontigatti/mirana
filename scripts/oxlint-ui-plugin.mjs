@@ -9,7 +9,7 @@
 // - `no-bare-label`: `Label` where `FieldLabel` belongs.
 // - `no-raw-table`: a `<table>` or the ui `Table` where `DataTable` belongs.
 // - `no-raw-empty`: the ui `Empty` where `EmptyState` belongs.
-// - `no-raw-form`: a `<form>` where `FormPage`, or for an exception `FormDialog`, belongs.
+// - `no-raw-form`: a `<form>` where `SaveForm` or `FormPage` belongs.
 // - `no-status-column`: a list column headed `Estado`.
 // - `use-archived-badge`: a `Badge` hand-written as a record's state (`Archivado`, `Activo`…).
 // - `create-names-thing`: a create's submit button labelled with a bare verb.
@@ -289,7 +289,7 @@ const noRawForm = {
       description: "A create or an edit is a FormPage.",
     },
     messages: {
-      form: "Use FormPage from #/components/form-page.tsx, or for one of the style guide's exceptions FormDialog from #/components/form-dialog.tsx: they own the actions, the spinner and the refusals, so a hand-made form drifts from them (style guide, Form pages).",
+      form: "Use SaveForm from #/components/save-form.tsx, in a dialog, or for a page still on the old kit FormPage from #/components/form-page.tsx: they own the actions, the spinner and the refusals, so a hand-made form drifts from them (docs/agents/ui-forms.md).",
     },
     schema: [],
   },
@@ -375,7 +375,7 @@ const createNamesThing = {
     docs: { description: "A create's submit button names what it makes." },
     messages: {
       label:
-        "Name the thing on a create's submit button, as `Crear sede` or `Agregar cobertura`, not a bare verb (style guide, Form pages).",
+        "Name the thing on a create's submit button, as `Crear sede` or `Agregar cobertura`, not a bare verb (docs/agents/ui-forms.md).",
     },
     schema: [],
   },

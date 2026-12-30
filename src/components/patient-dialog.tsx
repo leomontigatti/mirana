@@ -12,6 +12,7 @@ import {
   patientInputOf,
   patientProblems,
   patientValues,
+  typedPatient,
 } from "#/components/patient-values.ts";
 import type { PatientValues } from "#/components/patient-values.ts";
 import { SaveForm } from "#/components/save-form.tsx";
@@ -80,13 +81,17 @@ type Sent =
 /** What the form holds, and its save, which can turn into a question about `candidates`. */
 function usePatientForm(props: {
   patient: Patient | null;
+  /** What was typed looking for someone who is not registered: a new one starts from it. */
+  typed?: string;
   onPick: (patient: PatientIdentity) => void;
   onClose: () => void;
 }) {
   const { onClose, onPick } = props;
   // As it opened: the page behind reads them again while it saves.
   const [patient] = useState(props.patient);
-  const [opened] = useState(() => patientValues(patient));
+  const [opened] = useState(() =>
+    patient ? patientValues(patient) : typedPatient(props.typed ?? ""),
+  );
   const [values, setValues] = useState<PatientValues>(opened);
   const [editorId, setEditorId] = useState("");
   /** Who has the document a save was refused for. */
@@ -179,7 +184,8 @@ function usePatientForm(props: {
   };
 }
 
-function PatientForm(props: Parameters<typeof usePatientForm>[0]) {
+/** The form alone, for a dialog that already holds something else, such as a booking. */
+export function PatientForm(props: Parameters<typeof usePatientForm>[0]) {
   const form = usePatientForm(props);
   const whatsappOn = useWhatsappOn();
   const isNew = props.patient === null;

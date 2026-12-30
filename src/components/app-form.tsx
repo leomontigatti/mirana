@@ -19,7 +19,7 @@ import {
 } from "#/components/form-fields.tsx";
 import { placeAttributes } from "#/components/field-size.ts";
 import type { FieldPlace } from "#/components/field-size.ts";
-import { FieldProblemText, useFieldId, useFieldProblem } from "#/components/field-problem.tsx";
+import { FieldProblemText, useFieldProblem } from "#/components/field-problem.tsx";
 import { InsertChips } from "#/components/insert-chips.tsx";
 import { OptionSelect } from "#/components/option-select.tsx";
 import type { SelectOption } from "#/components/option-select.tsx";
@@ -101,7 +101,7 @@ function TextField(props: InputProps & FieldPlace & Labelled) {
   const { label, hint, optional, size, startsRow, ...input } = props;
   const field = useFieldContext<string>();
   const { problem, errorId, invalid } = useFieldProblem(field.name);
-  const id = useFieldId(field.name);
+  const id = field.name;
   const hintId = hint ? `${id}-hint` : undefined;
   const Box = input.type === "password" ? PasswordInput : Input;
   return (
@@ -153,7 +153,7 @@ function typedField(Box: typeof DateInput | typeof TimeInput) {
   ) {
     const field = useFieldContext<string>();
     const { problem, errorId, invalid } = useFieldProblem(field.name);
-    const id = useFieldId(field.name);
+    const id = field.name;
     const hintId = props.hint ? `${id}-hint` : undefined;
     return (
       <Field {...placeAttributes(props, "quarter")} data-invalid={invalid}>
@@ -197,7 +197,7 @@ function TextareaField(
   const { label, hint, optional, required, preview, inserts } = props;
   const field = useFieldContext<string>();
   const { problem, errorId, invalid } = useFieldProblem(field.name);
-  const id = useFieldId(field.name);
+  const id = field.name;
   const hintId = hint ? `${id}-hint` : undefined;
   const box = useRef<HTMLTextAreaElement>(null);
 
@@ -248,7 +248,7 @@ function SelectField(
   const field = useFieldContext<string>();
   const submitting = useSubmitting(field.form);
   const { problem, errorId, invalid } = useFieldProblem(field.name);
-  const id = useFieldId(field.name);
+  const id = field.name;
   const hintId = props.hint ? `${id}-hint` : undefined;
   return (
     <Field {...placeAttributes(props, "quarter")} data-invalid={invalid}>
@@ -288,7 +288,7 @@ function MarkedSelectField(props: FieldPlace & { label: string; options: MarkedO
   const field = useFieldContext<string>();
   const submitting = useSubmitting(field.form);
   const { problem, errorId, invalid } = useFieldProblem(field.name);
-  const id = useFieldId(field.name);
+  const id = field.name;
   const shown = (value: unknown) => props.options.find((option) => option.value === value);
   return (
     <Field {...placeAttributes(props, "quarter")} data-invalid={invalid}>
@@ -339,7 +339,7 @@ function CheckboxField(
   const field = useFieldContext<boolean>();
   const submitting = useSubmitting(field.form);
   const { problem, errorId, invalid } = useFieldProblem(field.name);
-  const id = useFieldId(field.name);
+  const id = field.name;
   const hintId = props.hint ? `${id}-hint` : undefined;
   return (
     <Field {...placeAttributes(props, "quarter")} data-invalid={invalid}>
@@ -368,7 +368,7 @@ function CheckboxGroupField(
   const field = useFieldContext<string[]>();
   const submitting = useSubmitting(field.form);
   const { problem, errorId, invalid } = useFieldProblem(field.name);
-  const id = useFieldId(field.name);
+  const id = field.name;
   const picked = field.state.value;
 
   function toggle(value: string, checked: boolean) {

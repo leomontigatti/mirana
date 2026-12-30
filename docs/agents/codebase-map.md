@@ -22,9 +22,8 @@ src/
 │   │                  `form-page.tsx` (a create or an edit on its own page),
 │   │                  `admin-form.tsx` (the admin screens' submit step and controls), `confirm-dialog.tsx` (the question before a destructive
 │   │                  action), `range-entry-dialog.tsx` (the time-off and closure dialog),
-│   │                  `patient-dialog.tsx` (a patient's create and edit), `possible-duplicates.tsx` (its
+│   │                  `patient-dialog.tsx` (a patient's create and edit, a booking's new one too), `possible-duplicates.tsx` (its
 │   │                  question when they may be registered already),
-│   │                  `patient-form.tsx` and `patient-duplicates.tsx` (the booking's quick registration),
 │   │                  `patient-coverages.tsx` (the patient page's coverage),
 │   │                  `patient-guardians.tsx` (the patient page's guardians and message contact),
 │   │                  `app-nav.ts` and `app-menu.tsx` (the shell's menu), `app-top-bar.tsx` and `page-header.tsx`

@@ -1,8 +1,7 @@
 import type { LucideIcon } from "lucide-react";
 import { Children } from "react";
-import type { ReactElement, ReactNode } from "react";
+import type { ReactNode } from "react";
 
-import { Button } from "#/components/shadcn/button.tsx";
 import {
   Empty,
   EmptyContent,
@@ -39,21 +38,5 @@ export function EmptyState(props: {
         </EmptyContent>
       )}
     </Empty>
-  );
-}
-
-/**
- * A button of an `EmptyState` that goes somewhere; `link` is its `Link`. The
- * first one is the main action, the rest are `outline`.
- */
-export function EmptyStateLink(props: {
-  link: ReactElement;
-  variant?: "default" | "outline";
-  children: ReactNode;
-}) {
-  return (
-    <Button nativeButton={false} variant={props.variant} render={props.link}>
-      {props.children}
-    </Button>
   );
 }
