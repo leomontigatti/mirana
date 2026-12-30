@@ -35,7 +35,7 @@ describe("patientProblems", () => {
     expect(problemsOf({ documentNumber: "" })).toEqual({ documentNumber: "Falta el número." });
   });
 
-  it("keeps a foreign phone as it was saved", () => {
+  it("takes a foreign phone, saved before", () => {
     expect(problemsOf({ phone: "+59899123456" })).toEqual({});
   });
 

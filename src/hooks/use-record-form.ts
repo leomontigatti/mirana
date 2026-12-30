@@ -47,13 +47,13 @@ export function useRecordForm<Reason extends string>(form: {
     /** Runs the record's own action, and `done` closes the dialog after it. */
     action,
     done,
-    /** Saves with `call`, unless a field is `wrong` or, but for one that `isHalfSaved`, nothing changed. */
-    submit: (wrong: Problems, call: () => Promise<Answer<Reason>>, isHalfSaved = false) => {
+    /** Saves with `call`, unless a field is `wrong` or, but after a try that failed (`hasTried`), nothing changed. */
+    submit: (wrong: Problems, call: () => Promise<Answer<Reason>>, hasTried = false) => {
       if (wrong.size > 0) {
         setProblems(wrong);
         return;
       }
-      if (!isChanged && !isHalfSaved) {
+      if (!isChanged && !hasTried) {
         form.onClose();
         return;
       }

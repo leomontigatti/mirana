@@ -3,7 +3,7 @@ import { useState } from "react";
 import { AddButton } from "#/components/add-button.tsx";
 import { DialogQuestion } from "#/components/dialog-question.tsx";
 import { DocumentFields } from "#/components/document-fields.tsx";
-import { documentTypeToSave, personProblems } from "#/components/person-form.ts";
+import { documentTypeToSave, personProblems, phoneHintOf } from "#/components/person-form.ts";
 import { RecipientMark } from "#/components/recipient-mark.tsx";
 import { RemoveButton } from "#/components/remove-button.tsx";
 import { SaveForm } from "#/components/save-form.tsx";
@@ -19,7 +19,7 @@ import { useRecordDialog } from "#/hooks/use-record-dialog.ts";
 import { useRefresh } from "#/hooks/use-refresh.ts";
 import { useRemovableForm } from "#/hooks/use-removable-form.ts";
 import { useWhatsappOn } from "#/hooks/use-whatsapp-on.ts";
-import { formatPhone, phoneFieldValue, phoneHint } from "#/lib/argentine-phone.ts";
+import { formatPhone, phoneFieldValue } from "#/lib/argentine-phone.ts";
 import { changedMeanwhile } from "#/lib/changed-meanwhile.ts";
 import {
   guardianRelationshipLabel,
@@ -134,6 +134,12 @@ const guardianInputOf = ({
   documentType: documentTypeToSave(values.documentType),
 });
 
+/** What a save leaves of them, as the server reads it. */
+function savedValues(patientId: string, values: GuardianValues): Partial<Guardian> {
+  const read = guardianInputSchema.safeParse({ ...guardianInputOf(values), patientId });
+  return { ...read.data, messageContact: values.messageContact };
+}
+
 const receives = (guardians: Guardian[], guardianId: string) =>
   guardians.some((one) => one.id === guardianId && one.messageContact);
 
@@ -141,28 +147,29 @@ const receives = (guardians: Guardian[], guardianId: string) =>
  * A guardian's save: their own fields and, when `Recibe los mensajes` changed, who the messages go
  * to. Each is a request of its own, so the order matters: the messages leave a guardian before their
  * phone changes, and reach one only once their phone is saved, so no reminder due in between goes to a
- * number nobody meant. After one failed halfway (`isHalfSaved`), the next try edits the guardian it
- * added, never adds them twice, and settles who the messages go to even when the box is back as it
- * opened.
+ * number nobody meant. After a try that failed, maybe halfway, the next one edits the guardian it
+ * added, never adds them twice, settles who the messages go to even when the box is back as it opened,
+ * and saves over what was `sent` but never over what someone else changed.
  */
 function useGuardianSave(patientId: string, guardian: Guardian | null) {
   const refresh = useRefresh();
-  const [addedId, setAddedId] = useState<string | null>(null);
+  const [added, setAdded] = useState<Guardian | null>(null);
   const [contactTried, setContactTried] = useState(false);
-  const [isHalfSaved, setHalfSaved] = useState(false);
-  const savedId = guardian?.id ?? addedId;
+  const [sent, setSent] = useState<Partial<Guardian>[]>([]);
+  const opened = guardian ?? added;
+  const savedId = opened?.id;
 
   async function saveFields(fields: Omit<GuardianInput, "patientId">) {
     if (savedId) {
       const edited = await editGuardian({ data: { ...fields, guardianId: savedId } });
       return edited.ok ? { ok: true as const, id: savedId } : edited;
     }
-    const added = await addPatientGuardian({ data: { ...fields, patientId } });
-    if (!added.ok) {
-      return added;
+    const answer = await addPatientGuardian({ data: { ...fields, patientId } });
+    if (!answer.ok) {
+      return answer;
     }
-    setAddedId(added.guardian.id);
-    return { ok: true as const, id: added.guardian.id };
+    setAdded(answer.guardian);
+    return { ok: true as const, id: answer.guardian.id };
   }
 
   async function moveMessages(guardianId: string, toGuardian: boolean) {
@@ -184,13 +191,13 @@ function useGuardianSave(patientId: string, guardian: Guardian | null) {
     });
   }
 
-  /** Refuses one that someone else changed since it opened; what a first try left is not that. */
+  /** Refuses one that someone else changed since it opened; what an earlier try left is not that. */
   async function unchanged() {
-    if (!guardian || isHalfSaved) {
+    if (!opened) {
       return null;
     }
     const now = await getGuardians({ data: { patientId } });
-    return now.ok ? changedMeanwhile(guardian, now.guardians) : now;
+    return now.ok ? changedMeanwhile(opened, now.guardians, sent) : now;
   }
 
   async function save(values: GuardianValues) {
@@ -198,7 +205,7 @@ function useGuardianSave(patientId: string, guardian: Guardian | null) {
     if (refused) {
       return refused;
     }
-    setHalfSaved(true);
+    setSent((tries) => [...tries, savedValues(patientId, values)]);
     return saveInOrder(values);
   }
 
@@ -230,7 +237,7 @@ function useGuardianSave(patientId: string, guardian: Guardian | null) {
   const remove = async (listed: Guardian) =>
     (await unchanged()) ?? deleteGuardian({ data: { guardianId: listed.id } });
 
-  return { save, remove, isHalfSaved };
+  return { save, remove, hasTried: sent.length > 0 };
 }
 
 /** A guardian added (`null`) or edited; an existing one has `Quitar`, which asks first. */
@@ -244,7 +251,7 @@ function GuardianForm(props: {
   const { patientId, guardian, otherContact, onClose } = props;
   const whatsappOn = useWhatsappOn();
   const [values, setValues] = useState(() => (guardian ? guardianValues(guardian) : blankGuardian));
-  const { save, remove, isHalfSaved } = useGuardianSave(patientId, guardian);
+  const { save, remove, hasTried } = useGuardianSave(patientId, guardian);
   const form = useRemovableForm({ tag: "guardian", refusals, values, onClose });
   const { problems } = form;
   const change = (changed: Partial<GuardianValues>) =>
@@ -254,7 +261,7 @@ function GuardianForm(props: {
     form.submit(
       personProblems(guardianInputSchema, { ...guardianInputOf(values), patientId }, values),
       () => save(values),
-      isHalfSaved,
+      hasTried,
     );
 
   return (
@@ -309,7 +316,12 @@ function GuardianForm(props: {
               }}
             />
           </Field>
-          <Field label="Teléfono" size="half" hint={phoneHint} problem={problems.get("phone")}>
+          <Field
+            label="Teléfono"
+            size="half"
+            hint={phoneHintOf(values.phone)}
+            problem={problems.get("phone")}
+          >
             <PhoneInput
               autoComplete="off"
               value={values.phone}

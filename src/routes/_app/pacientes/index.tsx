@@ -9,7 +9,7 @@ import { MorePatientMatches } from "#/components/patient-search-more.tsx";
 import { patientSearchProblem } from "#/components/patient-search.ts";
 import { usePatientSearch } from "#/components/use-patient-search.ts";
 import type { PatientSearch } from "#/components/use-patient-search.ts";
-import { Alert, AlertTitle } from "#/components/ui/alert.tsx";
+import { Alert, AlertDescription, AlertTitle } from "#/components/ui/alert.tsx";
 import { Badge } from "#/components/ui/badge.tsx";
 import { DataTable } from "#/components/ui/data-table.tsx";
 import type { Column, ListState } from "#/components/ui/data-table.tsx";
@@ -128,7 +128,8 @@ function shownPatients(
     rows: [],
     instead: problem && (
       <Alert variant="destructive">
-        <AlertTitle>{problem}</AlertTitle>
+        <AlertTitle>No pudimos buscar</AlertTitle>
+        <AlertDescription>{search.failed ? "Probá de nuevo." : problem}</AlertDescription>
       </Alert>
     ),
   };

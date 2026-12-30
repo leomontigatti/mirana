@@ -4,6 +4,7 @@ import { documentTypeToSave } from "#/components/person-form.ts";
 import { usePatientSearch } from "#/components/use-patient-search.ts";
 import { phoneToSave } from "#/lib/argentine-phone.ts";
 import { documentSchema } from "#/lib/patients.ts";
+import { phoneSpellings } from "#/lib/phones.ts";
 import { listedInFull } from "#/organization/patients.ts";
 
 const everyone = { includeInactive: true, withoutActiveEditor: false };
@@ -16,6 +17,10 @@ function writtenDocument({ documentType, documentNumber }: PatientValues) {
   });
   return read.success && read.data.documentNumber !== null ? read.data : null;
 }
+
+/** What the search finds a document by: it matches digits alone, so the most of them written together. */
+const searchedDigits = (documentNumber: string) =>
+  (documentNumber.match(/\d+/g) ?? []).toSorted((one, other) => other.length - one.length)[0] ?? "";
 
 /**
  * Who else has the phone or the document being written, for their form to say it, among the patients
@@ -30,13 +35,14 @@ export function useSamePatient(
   const changesDocument =
     values.documentType !== opened.documentType || values.documentNumber !== opened.documentNumber;
   const document = changesDocument ? writtenDocument(values) : null;
+  const spellings = phone === null ? [] : phoneSpellings(phone);
   const byPhone = patientSearchMatches(usePatientSearch(phone ?? "", everyone));
   const byDocument = patientSearchMatches(
-    usePatientSearch(document?.documentNumber ?? "", everyone),
+    usePatientSearch(searchedDigits(document?.documentNumber ?? ""), everyone),
   );
   return {
     phone: byPhone?.find(
-      (other) => other.id !== ownId && listedInFull(other) && other.phone === phone,
+      (other) => other.id !== ownId && listedInFull(other) && spellings.includes(other.phone),
     ),
     document: byDocument?.find(
       (other) =>

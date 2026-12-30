@@ -40,15 +40,9 @@ export function DialogQuestion(props: {
   );
 }
 
-function Asked(props: Question & { onCancel: () => void }) {
-  const { alternative } = props;
+/** What a question says, and its answers: read out by its title. */
+export function QuestionFrame(props: { title: string; description: string; children: ReactNode }) {
   const id = useId();
-  const [running, setRunning] = useState<"alternative" | "confirm" | null>(null);
-  async function answer(which: "alternative" | "confirm", act: () => Promise<void>) {
-    setRunning(which);
-    await act();
-    setRunning(null);
-  }
   return (
     <div
       role="group"
@@ -64,6 +58,21 @@ function Asked(props: Question & { onCancel: () => void }) {
           {props.description}
         </p>
       </div>
+      {props.children}
+    </div>
+  );
+}
+
+function Asked(props: Question & { onCancel: () => void }) {
+  const { alternative } = props;
+  const [running, setRunning] = useState<"alternative" | "confirm" | null>(null);
+  async function answer(which: "alternative" | "confirm", act: () => Promise<void>) {
+    setRunning(which);
+    await act();
+    setRunning(null);
+  }
+  return (
+    <QuestionFrame title={props.title} description={props.description}>
       <DialogFooter>
         <Button
           autoFocus
@@ -92,6 +101,6 @@ function Asked(props: Question & { onCancel: () => void }) {
           {props.confirmLabel}
         </Button>
       </DialogFooter>
-    </div>
+    </QuestionFrame>
   );
 }

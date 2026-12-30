@@ -1,6 +1,5 @@
-import { useId } from "react";
-
 import { ArchivedBadge } from "#/components/archived.tsx";
+import { QuestionFrame } from "#/components/dialog-question.tsx";
 import { Button } from "#/components/ui/button.tsx";
 import { DialogFooter } from "#/components/ui/dialog.tsx";
 import { RecordRow, RecordRows } from "#/components/ui/record-row.tsx";
@@ -35,23 +34,11 @@ export function PossibleDuplicates(props: {
   onCancel: () => void;
 }) {
   const { isSaving } = props;
-  const id = useId();
   return (
-    <div
-      role="group"
-      aria-labelledby={`${id}-title`}
-      aria-describedby={`${id}-description`}
-      className="flex flex-col gap-4"
+    <QuestionFrame
+      title="¿Ya está registrado?"
+      description="Si es la misma persona, abrí su ficha. Si es otra, como un hermano que comparte el teléfono, seguí igual."
     >
-      <div className="flex flex-col gap-2 pr-8">
-        <h2 id={`${id}-title`} className="text-base leading-snug font-medium">
-          ¿Ya está registrado?
-        </h2>
-        <p id={`${id}-description`} className="text-muted-foreground">
-          Si es la misma persona, abrí su ficha. Si es otra, como un hermano que comparte el
-          teléfono, seguí igual.
-        </p>
-      </div>
       <div inert={isSaving}>
         <RecordRows>
           {props.candidates.map((candidate) => {
@@ -78,6 +65,6 @@ export function PossibleDuplicates(props: {
           {props.confirmLabel}
         </Button>
       </DialogFooter>
-    </div>
+    </QuestionFrame>
   );
 }

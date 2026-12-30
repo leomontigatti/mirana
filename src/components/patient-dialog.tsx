@@ -5,6 +5,7 @@ import { useState } from "react";
 import { DocumentFields } from "#/components/document-fields.tsx";
 import { PossibleDuplicates } from "#/components/possible-duplicates.tsx";
 import { patientRefusals } from "#/components/patient-problems.ts";
+import { phoneHintOf } from "#/components/person-form.ts";
 import { patientSearchQueries } from "#/components/patient-search.ts";
 import {
   editedPatient,
@@ -28,7 +29,6 @@ import { useSamePatient } from "#/hooks/use-same-patient.ts";
 import { useSave } from "#/hooks/use-save.ts";
 import type { Problems } from "#/hooks/use-save.ts";
 import { useWhatsappOn } from "#/hooks/use-whatsapp-on.ts";
-import { phoneHint } from "#/lib/argentine-phone.ts";
 import { requiredText } from "#/lib/form-text.ts";
 import { patientName } from "#/lib/patients.ts";
 import type { DuplicateCandidate, Patient, PatientIdentity } from "#/organization/patients.ts";
@@ -250,7 +250,7 @@ function PatientFields(props: {
         label="Teléfono"
         size="half"
         startsRow
-        hint={phoneHint}
+        hint={phoneHintOf(values.phone)}
         warning={same.phone && `${patientName(same.phone)} tiene el mismo teléfono.`}
         problem={problems.get("phone")}
       >
@@ -266,7 +266,9 @@ function PatientFields(props: {
         onNumberChange={change("documentNumber")}
         typeProblem={problems.get("documentType")}
         warning={
-          !holder && same.document && `${patientName(same.document)} tiene el mismo documento.`
+          same.document &&
+          same.document.id !== holder?.id &&
+          `${patientName(same.document)} tiene el mismo documento.`
         }
         numberProblem={holder ? <TakenBy holder={holder} /> : problems.get("documentNumber")}
       />

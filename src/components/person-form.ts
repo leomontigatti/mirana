@@ -1,7 +1,7 @@
 import type * as z from "zod";
 
 import { schemaProblems } from "#/components/form-problems.ts";
-import { phoneProblem } from "#/lib/argentine-phone.ts";
+import { isForeignPhone, phoneHint, phoneProblem } from "#/lib/argentine-phone.ts";
 import { requiredText } from "#/lib/form-text.ts";
 import { isOneOf } from "#/lib/is-one-of.ts";
 import { documentSchema, documentTypeLabels, documentTypes } from "#/lib/patients.ts";
@@ -66,3 +66,7 @@ export function personProblems(schema: z.ZodType, input: unknown, written: Perso
   const document = { documentType, documentNumber: written.documentNumber };
   return new Map([...problems, ...schemaProblems(documentSchema, document, texts)]);
 }
+
+/** Under a person's phone: how to write it or, for one from another country, why it cannot change. */
+export const phoneHintOf = (phone: string) =>
+  isForeignPhone(phone) ? "Es de otro país y no se cambia acá." : phoneHint;
