@@ -21,7 +21,7 @@ src/
 │   │                  `date-time-input.tsx` and `date-time-text.ts` (a date typed as `dd/mm/aaaa`, a time as `HH:mm`),
 │   │                  `form-page.tsx` (a create or an edit on its own page),
 │   │                  `admin-form.tsx` (the admin screens' submit step and controls), `confirm-dialog.tsx` (the question before a destructive
-│   │                  action), `range-entry.tsx` (the time-off and closure forms and rows),
+│   │                  action), `range-entry-dialog.tsx` (the time-off and closure dialog),
 │   │                  `patient-form.tsx` (patient registration, for any screen that registers one),
 │   │                  `patient-duplicates.tsx` (the duplicate check's refusal and warning),
 │   │                  `patient-coverages.tsx` (the patient page's coverage),

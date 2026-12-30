@@ -15,3 +15,8 @@ export function loaded<Answer extends { ok: boolean; reason?: string }>(
   }
   return answer;
 }
+
+/** The same for one record's page: `null` when it is not there, which the page says itself. */
+export function loadedOrMissing<Answer extends { ok: boolean; reason?: string }>(answer: Answer) {
+  return !answer.ok && answer.reason === "notFound" ? null : loaded(answer);
+}

@@ -2,6 +2,7 @@ import { tz } from "@date-fns/tz";
 import { format } from "date-fns";
 import * as z from "zod";
 
+import { requiredText } from "#/lib/form-text.ts";
 import { formatLocalDate, formatTime, practiceTimeZone } from "#/lib/dates.ts";
 import { shiftDate, shortTime, weekdayLabels, weekdayOf } from "#/lib/schedules.ts";
 import type { WeeklySlot } from "#/lib/schedules.ts";
@@ -92,17 +93,19 @@ export interface AvailabilitySearch {
   duracion?: number;
 }
 
-export function availabilitySearchProblem(search: AvailabilitySearch): string | null {
+/** What a search lacks, by its name in the URL. */
+export function availabilityProblems(search: AvailabilitySearch) {
+  const problems = new Map<keyof AvailabilitySearch, string>();
   if (!search.profesional) {
-    return "Elegí un profesional.";
+    problems.set("profesional", requiredText);
   }
   if (!search.fecha) {
-    return "Ingresá la fecha.";
+    problems.set("fecha", "Revisá la fecha.");
   }
   if (search.duracion === undefined) {
-    return "Ingresá una duración de 1 a 720 minutos.";
+    problems.set("duracion", "De 1 a 720.");
   }
-  return null;
+  return problems;
 }
 
 export function availabilityViewOf(

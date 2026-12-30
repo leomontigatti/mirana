@@ -16,6 +16,8 @@ export function SaveForm(props: {
   onSubmit: (form: FormData) => void;
   /** For a form in a dialog. */
   onCancel?: () => void;
+  /** On a computer the button keeps its own width, under fields as wide as the page. */
+  isWide?: boolean;
   /** At the start of a dialog's footer: the record's own action, such as `Archivar`. */
   aside?: ReactNode;
   /** The record's own action is running, so nothing else can. */
@@ -26,7 +28,12 @@ export function SaveForm(props: {
   const isLocked = props.isSaving || isBusy;
   const form = useFocusFirstProblem(problems);
   const submit = (
-    <Button type="submit" pending={props.isSaving} disabled={isBusy}>
+    <Button
+      type="submit"
+      pending={props.isSaving}
+      disabled={isBusy}
+      className={props.isWide ? "sm:self-start" : undefined}
+    >
       {props.submitLabel}
     </Button>
   );

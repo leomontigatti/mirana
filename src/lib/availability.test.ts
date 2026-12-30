@@ -3,7 +3,7 @@ import { describe, expect, it } from "vite-plus/test";
 
 import {
   availabilityQuerySchema,
-  availabilitySearchProblem,
+  availabilityProblems,
   availabilityViewOf,
   coveringSchedule,
   findFreeStarts,
@@ -428,15 +428,15 @@ describe("the query form's own check", () => {
   const complete = { profesional: "p", fecha: "2099-01-05", duracion: 30 };
 
   it("accepts a complete query", () => {
-    expect(availabilitySearchProblem(complete)).toBeNull();
+    expect(availabilityProblems(complete).size).toBe(0);
   });
 
   it.each([
-    ["the practitioner", { ...complete, profesional: undefined }],
-    ["the date", { ...complete, fecha: undefined }],
-    ["the duration", { ...complete, duracion: undefined }],
-  ])("refuses a query missing %s", (_missing, search) => {
-    expect(availabilitySearchProblem(search)).not.toBeNull();
+    ["profesional", { ...complete, profesional: undefined }],
+    ["fecha", { ...complete, fecha: undefined }],
+    ["duracion", { ...complete, duracion: undefined }],
+  ] as const)("refuses a query missing %s, under its field", (missing, search) => {
+    expect([...availabilityProblems(search).keys()]).toEqual([missing]);
   });
 });
 

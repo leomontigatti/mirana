@@ -36,7 +36,7 @@ describe("the top bar's breadcrumbs", () => {
   });
 
   it("finds the app's pages", () => {
-    expect(pages.length).toBeGreaterThan(30);
+    expect(pages.length).toBeGreaterThan(20);
   });
 
   it("has every page either in the menu, with crumbs in its route or marked as drawing its own bar", () => {

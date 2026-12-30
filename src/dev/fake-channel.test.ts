@@ -9,7 +9,7 @@ describe("the fake channel of the browser suite", () => {
     expect(fakesChannel({})).toBe(false);
   });
 
-  it("accepts each message with an id of its own, and refuses templates", async () => {
+  it("accepts each message with an id of its own, and keeps a template waiting for review", async () => {
     const send = async () => {
       const sent = await fakeChannel.sendText("dev-organization", {
         to: { phone: "+5493514000001" },
@@ -30,7 +30,7 @@ describe("the fake channel of the browser suite", () => {
       examples: [],
       buttons: [],
     });
-    expect(created).toMatchObject({ ok: false, reason: "metaRefused" });
+    expect(created).toMatchObject({ ok: true, status: "PENDING" });
   });
 
   it("serves the made-up media it names, and refuses any other", async () => {

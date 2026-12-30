@@ -1,38 +1,25 @@
-import { ClockIcon } from "lucide-react";
 import { createFileRoute } from "@tanstack/react-router";
+import { ClockIcon } from "lucide-react";
 
-import { NoPractitioners } from "#/components/empty-state.tsx";
-import { PractitionerTable, practitionerColumns } from "#/components/practitioner-table.tsx";
+import { PractitionerList } from "#/components/practitioner-list.tsx";
+import { loaded } from "#/lib/loaded.ts";
 import { getSchedulePractitioners } from "#/server/schedules.functions.ts";
-
-import { RefusalAlert } from "#/routes/_app/horarios/-shared.tsx";
-
-const columns = practitionerColumns("/horarios/$practitionerId");
 
 export const Route = createFileRoute("/_app/horarios/")({
   head: () => ({ meta: [{ title: "Horarios · mirana" }] }),
-  loader: () => getSchedulePractitioners(),
-  component: SchedulePractitioners,
+  staticData: { hasOwnTopBar: true },
+  loader: async () => loaded(await getSchedulePractitioners()),
+  component: Practitioners,
 });
 
-function SchedulePractitioners() {
-  const result = Route.useLoaderData();
-
-  if (!result.ok) {
-    return <RefusalAlert reason={result.reason} />;
-  }
-
+function Practitioners() {
+  const { practitioners } = Route.useLoaderData();
   return (
-    <div className="flex flex-col gap-6">
-      {result.practitioners.length === 0 ? (
-        <NoPractitioners />
-      ) : (
-        <PractitionerTable
-          practitioners={result.practitioners}
-          columns={columns}
-          icon={ClockIcon}
-        />
-      )}
-    </div>
+    <PractitionerList
+      title="Horarios"
+      icon={ClockIcon}
+      to="/horarios/$practitionerId"
+      practitioners={practitioners}
+    />
   );
 }

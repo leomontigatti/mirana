@@ -6,8 +6,8 @@ import { fakeMedia } from "#/dev/fake-channel-media.ts";
 // the dev server, which run with no channel and no Meta account
 // (`playwright.config.ts`): signup connects a made-up number, a message sent
 // is accepted with an id of its own, made-up media is served for the ids
-// `fake-channel-media.ts` names, and templates are refused as Meta refuses an
-// unknown call. Nothing leaves the Worker.
+// `fake-channel-media.ts` names, and a template sent for review waits for a
+// verdict that never comes. Nothing leaves the Worker.
 
 /** Whether the Worker answers the channel's calls itself: only with `WHATSAPP_FAKE_CHANNEL` and no Better Auth secret, which every deployed Worker has. */
 export function fakesChannel(env: { WHATSAPP_FAKE_CHANNEL?: string; BETTER_AUTH_SECRET?: string }) {
@@ -21,10 +21,10 @@ export const fakeChannelNumber = {
   displayNumber: "+54 9 351 555-0100",
 };
 
-const unknownCall: MetaRefusal = {
+const noVerdict: MetaRefusal = {
   ok: false,
   reason: "metaRefused",
-  metaError: { code: 100, message: "The fake channel answers only signup, messages and media" },
+  metaError: { code: 100, message: "The fake channel gives no verdict on a template" },
 };
 
 function accepted(to: { phone: string } | { userId: string }): Promise<SendResult> {
@@ -78,7 +78,12 @@ export const fakeChannel: WhatsappChannel = {
       contentRange: null,
     };
   },
-  createTemplate: () => Promise.resolve(unknownCall),
-  readTemplate: () => Promise.resolve(unknownCall),
+  createTemplate: () =>
+    Promise.resolve({
+      ok: true,
+      templateId: `fake-template-${crypto.randomUUID()}`,
+      status: "PENDING",
+    }),
+  readTemplate: () => Promise.resolve(noVerdict),
   templateNames: () => Promise.resolve({ ok: true, names: [] }),
 };

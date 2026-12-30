@@ -115,16 +115,17 @@ test("moves an appointment a time off left outside working time", async ({ page,
 
   // The admin adds a time off over the practitioner's whole day, telling nobody.
   const admin = await pageAs(browser, "admin");
-  await visit(admin, "/licencias/nueva");
+  await visit(admin, "/licencias");
+  await admin.getByRole("button", { name: "Nueva licencia" }).first().click();
   await pickOption(admin, "Profesional", people.practitioner.name);
   await admin.getByLabel("Desde").fill(formatLocalDate(date));
   await admin.getByLabel("Hasta (inclusive)").fill(formatLocalDate(date));
   await admin.getByRole("button", { name: "Crear licencia" }).click();
   // It asks first, counting the appointment it leaves outside working time.
-  const question = admin.getByRole("alertdialog");
+  const question = admin.getByRole("group", { name: "¿Avisar a los pacientes por WhatsApp?" });
   await expect(question).toContainText("deja 1 turno fuera de horario");
   await question.getByRole("button", { name: "Guardar sin avisar" }).click();
-  await expect(admin).toHaveURL(/\/licencias$/);
+  await expect(admin.getByRole("dialog")).toHaveCount(0);
   await admin.context().close();
 
   await visit(page, "/a-reprogramar");

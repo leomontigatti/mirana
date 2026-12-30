@@ -16,9 +16,14 @@ const succeeded = <Answer extends { ok: boolean }>(
 /**
  * A form's submit: `save` makes the call, and `done` follows while the form still says it is saving.
  * A refusal, or a call that failed, is a problem of the form, which keeps what it holds. `isHere` says
- * whether the page it was sent from is still open: only then may `done` go on to another.
+ * whether the page it was sent from is still open: only then may `done` go on to another. `tell` words
+ * a refusal by what came with it, such as what a schedule collides with.
  */
-export function useSave<Reason extends string>(tag: string, refusals: Refusals<Reason>) {
+export function useSave<Reason extends string>(
+  tag: string,
+  refusals: Refusals<Reason>,
+  tell?: (answer: { ok: false; reason: Reason }) => string | null,
+) {
   const router = useRouter();
   const [problems, setProblems] = useState<Problems>(new Map());
   const [isSaving, setSaving] = useState(false);
@@ -43,7 +48,7 @@ export function useSave<Reason extends string>(tag: string, refusals: Refusals<R
       await done(answer, isHere);
     } else if (answer && !answer.ok) {
       const { field = "form", text } = refusals[answer.reason];
-      setProblems(new Map([[field, text]]));
+      setProblems(new Map([[field, tell?.(answer) ?? text]]));
     } else {
       setProblems(new Map([["form", failedText]]));
     }

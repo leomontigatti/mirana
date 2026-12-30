@@ -1,19 +1,22 @@
-import { CalendarSearchIcon } from "lucide-react";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import { CalendarSearchIcon } from "lucide-react";
 import { useState } from "react";
-import type { FormEvent } from "react";
 import * as z from "zod";
 
-import { OptionSelect } from "#/components/option-select.tsx";
-import { EmptyState, NoPractitioners } from "#/components/empty-state.tsx";
-import { ErrorAlert, RefusalMessage } from "#/components/admin-form.tsx";
-import { DateInput } from "#/components/date-time-input.tsx";
-import { Button } from "#/components/shadcn/button.tsx";
-import { Card, CardContent, CardHeader, CardTitle } from "#/components/shadcn/card.tsx";
-import { Input } from "#/components/shadcn/input.tsx";
-import { Field, FieldLabel } from "#/components/shadcn/field.tsx";
+import { NoPractitioners } from "#/components/practitioner-list.tsx";
+import { SaveForm } from "#/components/save-form.tsx";
+import { Alert, AlertDescription, AlertTitle } from "#/components/ui/alert.tsx";
+import { Card, CardContent } from "#/components/ui/card.tsx";
+import { DateInput } from "#/components/ui/date-time-input.tsx";
+import { EmptyState } from "#/components/ui/empty-state.tsx";
+import { Field } from "#/components/ui/field.tsx";
+import { Input } from "#/components/ui/input.tsx";
+import { RecordCard } from "#/components/ui/record-card.tsx";
+import { ListPage } from "#/components/ui/record-page.tsx";
+import { Select } from "#/components/ui/select.tsx";
+import type { Problems } from "#/hooks/use-save.ts";
 import {
-  availabilitySearchProblem,
+  availabilityProblems,
   availabilityViewOf,
   durationMinutesSchema,
   freeStartsByDay,
@@ -21,8 +24,11 @@ import {
 } from "#/lib/availability.ts";
 import type { AvailabilityView } from "#/lib/availability.ts";
 import { practiceTimeZone } from "#/lib/dates.ts";
+import { loaded } from "#/lib/loaded.ts";
+import { commonRefusals } from "#/lib/refusal-text.ts";
 import { today } from "#/lib/schedules.ts";
 import type { AvailableStart } from "#/organization/availability.ts";
+import type { SchedulePractitioner } from "#/organization/practitioners.ts";
 import { getAvailabilityPractitioners, getFreeTimes } from "#/server/availability.functions.ts";
 
 // What is being viewed lives in the URL, so a view can be reloaded and shared.
@@ -36,160 +42,132 @@ const searchSchema = z.object({
 
 export const Route = createFileRoute("/_app/disponibilidad/")({
   head: () => ({ meta: [{ title: "Disponibilidad · mirana" }] }),
+  staticData: { hasOwnTopBar: true },
   validateSearch: searchSchema,
   loaderDeps: ({ search }) => search,
   loader: async ({ deps }) => {
-    const listed = await getAvailabilityPractitioners();
-    if (!listed.ok) {
-      return listed;
-    }
-    const query = availabilityViewOf(deps, listed.practitioners, today(practiceTimeZone));
+    const { practitioners } = loaded(await getAvailabilityPractitioners());
+    const query = availabilityViewOf(deps, practitioners, today(practiceTimeZone));
     const window = freeTimesQueryOf(query);
-    return {
-      ok: true as const,
-      practitioners: listed.practitioners,
-      query,
-      freeTimes: window ? await getFreeTimes({ data: window }) : null,
-    };
+    return { practitioners, query, free: window ? await getFreeTimes({ data: window }) : null };
   },
   component: Availability,
 });
 
-/** The copy for every refusal the availability server functions return. */
-const refusalMessages = {
-  unauthenticated: "Tu sesión terminó. Ingresá de nuevo.",
-  forbidden:
-    "Solo recepción, un administrador o el propio profesional pueden ver su disponibilidad.",
-  mustChangePassword: "Elegí una contraseña nueva para continuar.",
-  invalidInput: "Revisá la fecha y la duración.",
-  notFound: "No encontramos ese profesional.",
+/** What an address with someone else's practitioner, or none, is answered. */
+const refusals = {
+  ...commonRefusals,
+  forbidden: {
+    text: "Solo recepción, un administrador o el propio profesional pueden ver su disponibilidad.",
+  },
+  notFound: { text: "No encontramos a este profesional." },
 };
 
 function Availability() {
-  const result = Route.useLoaderData();
-
-  if (!result.ok) {
-    return <RefusalMessage message={refusalMessages[result.reason]} />;
-  }
-
+  const { practitioners, query, free } = Route.useLoaderData();
   return (
-    <div className="mx-auto flex max-w-3xl flex-col gap-6">
-      {result.practitioners.length === 0 ? (
+    <ListPage title="Disponibilidad">
+      {practitioners.length === 0 ? (
         <NoPractitioners />
       ) : (
         <QueryForm
-          // Remounting on a new query resets the fields and any error to what is being viewed.
-          key={JSON.stringify(result.query)}
-          practitioners={result.practitioners}
-          query={result.query}
+          // Another query starts its fields and their errors anew.
+          key={JSON.stringify(query)}
+          practitioners={practitioners}
+          query={query}
         />
       )}
-      {result.freeTimes && <FreeTimesResult result={result.freeTimes} />}
-    </div>
+      {free?.ok === false && (
+        <Alert variant="destructive">
+          <AlertTitle>Sin disponibilidad para mostrar</AlertTitle>
+          <AlertDescription>{refusals[free.reason].text}</AlertDescription>
+        </Alert>
+      )}
+      {free?.ok && <FreeTimes starts={free.freeStarts} />}
+    </ListPage>
   );
 }
 
-function FreeTimesResult(props: {
-  result:
-    | { ok: true; freeStarts: AvailableStart[] }
-    | { ok: false; reason: keyof typeof refusalMessages };
-}) {
-  if (!props.result.ok) {
-    return <RefusalMessage message={refusalMessages[props.result.reason]} />;
-  }
-  return <FreeTimes starts={props.result.freeStarts} />;
-}
+const views = [
+  { value: "dia", label: "El día" },
+  { value: "semana", label: "7 días desde la fecha" },
+];
 
-function QueryForm(props: {
-  practitioners: { id: string; displayName: string }[];
-  query: AvailabilityView;
-}) {
+function QueryForm(props: { practitioners: SchedulePractitioner[]; query: AvailabilityView }) {
   const navigate = useNavigate();
-  const [error, setError] = useState<string | null>(null);
   const { query } = props;
-  const [firstDate, setFirstDate] = useState(query.firstDate);
+  const [problems, setProblems] = useState<Problems>(new Map());
+  const [values, setValues] = useState({
+    profesional: query.practitionerId ?? "",
+    fecha: query.firstDate,
+    vista: query.week ? "semana" : "dia",
+    duracion: String(query.durationMinutes),
+  });
+  const change = (next: Partial<typeof values>) => setValues((held) => ({ ...held, ...next }));
 
-  function submit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const form = new FormData(event.currentTarget);
-    const search = searchSchema.parse({
-      profesional: form.get("practitionerId") || undefined,
-      fecha: form.get("firstDate") || undefined,
-      vista: form.get("view"),
-      duracion: Number(form.get("durationMinutes")),
-    });
-    const problem = availabilitySearchProblem(search);
-    setError(problem);
-    if (problem) {
-      return;
+  function submit() {
+    const search = searchSchema.parse({ ...values, duracion: Number(values.duracion) });
+    const wrong = availabilityProblems(search);
+    setProblems(wrong);
+    if (wrong.size === 0) {
+      void navigate({ to: "/disponibilidad", search });
     }
-    void navigate({ to: "/disponibilidad", search });
   }
 
   return (
     <Card>
       <CardContent>
-        <form method="post" onSubmit={submit} noValidate className="grid gap-4 sm:grid-cols-2">
-          {error && (
-            <div className="sm:col-span-2">
-              <ErrorAlert message={error} />
-            </div>
-          )}
-          <Field>
-            <FieldLabel htmlFor="practitionerId">Profesional</FieldLabel>
-            <OptionSelect
-              id="practitionerId"
-              name="practitionerId"
-              defaultValue={query.practitionerId ?? ""}
-              required
-              placeholder="Elegí un profesional"
-              options={props.practitioners.map((practitioner) => ({
-                value: practitioner.id,
-                label: practitioner.displayName,
-              }))}
-            />
-          </Field>
-          <Field>
-            <FieldLabel htmlFor="firstDate">Fecha</FieldLabel>
-            <DateInput
-              id="firstDate"
-              name="firstDate"
-              value={firstDate}
-              onChange={setFirstDate}
-              required
-            />
-          </Field>
-          <Field>
-            <FieldLabel htmlFor="view">Ver</FieldLabel>
-            <OptionSelect
-              id="view"
-              name="view"
-              defaultValue={query.week ? "semana" : "dia"}
-              options={[
-                { value: "dia", label: "El día" },
-                { value: "semana", label: "7 días desde la fecha" },
-              ]}
-            />
-          </Field>
-          <Field>
-            <FieldLabel htmlFor="durationMinutes">Duración (minutos)</FieldLabel>
-            <Input
-              id="durationMinutes"
-              name="durationMinutes"
-              type="number"
-              min={1}
-              max={720}
-              defaultValue={query.durationMinutes}
-              required
-            />
-          </Field>
-          <div>
-            <Button type="submit">Ver disponibilidad</Button>
+        <SaveForm
+          problems={problems}
+          isSaving={false}
+          isWide
+          submitLabel="Ver disponibilidad"
+          onSubmit={submit}
+        >
+          <div className="grid items-start gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            <Field label="Profesional" problem={problems.get("profesional")}>
+              <Select
+                options={props.practitioners.map(({ id, displayName }) => ({
+                  value: id,
+                  label: displayName,
+                }))}
+                value={values.profesional}
+                placeholder="Elegí un profesional"
+                onValueChange={(profesional) => change({ profesional })}
+              />
+            </Field>
+            <Field label="Fecha" problem={problems.get("fecha")}>
+              <DateInput value={values.fecha} onValueChange={(fecha) => change({ fecha })} />
+            </Field>
+            <Field label="Ver">
+              <Select
+                options={views}
+                value={values.vista}
+                onValueChange={(vista) => change({ vista })}
+              />
+            </Field>
+            <Field label="Duración (minutos)" problem={problems.get("duracion")}>
+              <Input
+                inputMode="numeric"
+                value={values.duracion}
+                onValueChange={(duracion) => change({ duracion })}
+              />
+            </Field>
           </div>
-        </form>
+        </SaveForm>
       </CardContent>
     </Card>
   );
+}
+
+type DayStart = ReturnType<typeof freeStartsByDay>[number]["starts"][number];
+
+function byRoom(starts: DayStart[]) {
+  const rooms = new Map<string, DayStart[]>();
+  for (const start of starts) {
+    rooms.set(start.roomName, [...(rooms.get(start.roomName) ?? []), start]);
+  }
+  return [...rooms];
 }
 
 function FreeTimes({ starts }: { starts: AvailableStart[] }) {
@@ -197,29 +175,28 @@ function FreeTimes({ starts }: { starts: AvailableStart[] }) {
     return (
       <EmptyState
         icon={CalendarSearchIcon}
-        title="No hay horarios libres en esas fechas"
-        description="Probá con otra búsqueda."
+        title="Sin horarios libres"
+        description="No hay ninguno en esas fechas. Probá con otras."
       />
     );
   }
   return (
-    <div className="flex flex-col gap-4">
+    <div className="grid items-start gap-4 sm:grid-cols-2 xl:grid-cols-4">
       {freeStartsByDay(starts).map((day) => (
-        <Card key={day.date}>
-          <CardHeader>
-            <CardTitle>{day.label}</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <ul className="flex flex-col gap-1">
-              {day.starts.map((free) => (
-                <li key={+free.start} className="flex gap-3">
-                  <span className="font-medium">{free.time}</span>
-                  <span className="text-muted-foreground">{free.roomName}</span>
-                </li>
-              ))}
-            </ul>
-          </CardContent>
-        </Card>
+        <RecordCard key={day.date} title={day.label}>
+          <div className="flex flex-col gap-3">
+            {byRoom(day.starts).map(([room, free]) => (
+              <section key={room} className="flex flex-col gap-1">
+                <h3 className="text-muted-foreground">{room}</h3>
+                <ul className="flex flex-wrap gap-x-3 gap-y-1 font-medium">
+                  {free.map(({ start, time }) => (
+                    <li key={+start}>{time}</li>
+                  ))}
+                </ul>
+              </section>
+            ))}
+          </div>
+        </RecordCard>
       ))}
     </div>
   );

@@ -18,9 +18,15 @@ import type { Parent } from "#/components/ui/top-bar.tsx";
 // What a list of records and a record's own page are made of.
 
 /** A list's page: its name and its create in the top bar, and under it the `DataTable`. */
-export const ListPage = (props: { title: string; action?: ReactNode; children: ReactNode }) => (
+export const ListPage = (props: {
+  title: string;
+  /** What the list is in, such as the person whose schedules it lists. */
+  parent?: Parent;
+  action?: ReactNode;
+  children: ReactNode;
+}) => (
   <>
-    <TopBar title={props.title} actions={props.action} />
+    <TopBar title={props.title} parents={props.parent && [props.parent]} actions={props.action} />
     <div className="flex flex-1 flex-col gap-4 p-4 has-data-[slot=empty]:pb-4 pb-20">
       {props.children}
     </div>

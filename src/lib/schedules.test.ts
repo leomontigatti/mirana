@@ -9,6 +9,7 @@ import {
   sharedDates,
   shiftDate,
   validityLabel,
+  weekdaysLabel,
   weekdayOf,
 } from "#/lib/schedules.ts";
 import type { WeeklySlot } from "#/lib/schedules.ts";
@@ -50,6 +51,13 @@ describe("a schedule's labels", () => {
     expect(validityLabel({ firstDate: "2026-10-05", lastDate: "2026-10-30" })).toBe(
       "Desde el 05/10/2026 hasta el 30/10/2026",
     );
+  });
+
+  it("names its days as a run or one by one", () => {
+    expect(weekdaysLabel([1, 2, 3, 4, 5])).toBe("Lunes a viernes");
+    expect(weekdaysLabel([1, 3, 5])).toBe("Lunes, miércoles y viernes");
+    expect(weekdaysLabel([6, 7])).toBe("Sábado y domingo");
+    expect(weekdaysLabel([2])).toBe("Martes");
   });
 
   it("tells the schedule a save collides with", () => {

@@ -1,5 +1,3 @@
-import { Link, useRouteContext } from "@tanstack/react-router";
-import { UserCogIcon } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { Children } from "react";
 import type { ReactElement, ReactNode } from "react";
@@ -57,23 +55,5 @@ export function EmptyStateLink(props: {
     <Button nativeButton={false} variant={props.variant} render={props.link}>
       {props.children}
     </Button>
-  );
-}
-
-/** Screens about practitioners, before there are any: an admin adds them in Personal. */
-export function NoPractitioners() {
-  const isAdmin = useRouteContext({ from: "/_app" }).viewer.roles.includes("admin");
-  return (
-    <EmptyState
-      icon={UserCogIcon}
-      title="Sin profesionales activos"
-      description={
-        isAdmin
-          ? "Todavía no hay profesionales activos. Empezá agregando uno en Personal."
-          : "Todavía no hay profesionales activos."
-      }
-    >
-      {isAdmin && <EmptyStateLink link={<Link to="/personal" />}>Ir a Personal</EmptyStateLink>}
-    </EmptyState>
   );
 }

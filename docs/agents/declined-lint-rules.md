@@ -33,7 +33,7 @@ These had no findings: `object-shorthand`, `prefer-arrow-callback`, `prefer-rest
 ## Wrong for this repo
 
 - `unicorn/prefer-top-level-await` (29): it reads Zod's `.catch(null)` as a promise chain, as in `src/organization/meta-graph-answers.test-support.ts`.
-- `@nkzw/no-instanceof` (8): it flags checks the code needs, such as `submitted instanceof Promise` in `src/routes/_app/horarios/-schedule-form.tsx`.
+- `@nkzw/no-instanceof` (8): it flags checks the code needs, such as `error instanceof RefusedBooking` in `src/organization/proposals.ts`.
 - `@nkzw/require-use-effect-arguments` (1): effects live only in `src/hooks`, and `useFocusProblem` runs after every render on purpose.
 - `unicorn/no-useless-spread` (10): it flags spreads that group values on purpose (see the comment above the correctness list in `vite.config.ts`).
 - `unicorn/text-encoding-identifier-case` (1): it asks for `utf8` in the HTML `charSet` meta, where the standard name is `utf-8`.

@@ -14,3 +14,6 @@ export function changedMeanwhile<Listed extends { id: string }>(
     ? null
     : ({ ok: false, reason: "changed" } as const);
 }
+
+/** Whether a refusal says the list it was opened from is out of date, and is to be read again. */
+export const isListStale = (reason: string) => reason === "changed" || reason === "notFound";

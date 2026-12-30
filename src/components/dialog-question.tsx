@@ -1,9 +1,9 @@
-import { useId, useRef, useState } from "react";
+import { useId, useState } from "react";
 import type { ReactNode } from "react";
-import { flushSync } from "react-dom";
 
 import { Button } from "#/components/ui/button.tsx";
 import { DialogFooter } from "#/components/ui/dialog.tsx";
+import { useInPlace } from "#/hooks/use-in-place.ts";
 
 // A question a form asks from its dialog, in the form's place and never in a second dialog over it.
 
@@ -20,23 +20,8 @@ interface Question {
 
 /** `drop` goes back to the form, as it was left, and to what had the focus in it. */
 export function useDialogQuestion() {
-  const [question, setQuestion] = useState<Question | null>(null);
-  const focused = useRef<Element | null>(null);
-  return {
-    question,
-    ask: (next: Question) => {
-      // Read before the form hides, which takes the focus from it. Asked again, it stays the form's.
-      focused.current ??= document.activeElement;
-      setQuestion(next);
-    },
-    drop: () => {
-      flushSync(() => setQuestion(null));
-      if (focused.current instanceof HTMLElement) {
-        focused.current.focus();
-      }
-      focused.current = null;
-    },
-  };
+  const { shown: question, show: ask, back: drop } = useInPlace<Question>();
+  return { question, ask, drop };
 }
 
 export function DialogQuestion(props: {

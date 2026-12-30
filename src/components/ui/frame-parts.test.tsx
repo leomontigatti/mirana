@@ -345,6 +345,16 @@ test("a list's page has its name, its create and the links to its records", asyn
   expect(onClick).toHaveBeenCalledOnce();
 });
 
+test("a list inside a record's section has the way back to it", async () => {
+  await open(
+    <ListPage title="Ana Prueba" parent={{ label: "Clientes", to: "/" }}>
+      <RecordLink to="/">Lunes a viernes</RecordLink>
+    </ListPage>,
+  );
+  expect(screen.getByRole("heading", { level: 1, name: "Ana Prueba" })).toBeTruthy();
+  expect(screen.getAllByRole("link", { name: /Clientes/ }).length).toBeGreaterThan(0);
+});
+
 test("a record's page has the way back to its list, its actions and its narrow column", async () => {
   const onArchive = vi.fn();
   const onEdit = vi.fn();
