@@ -54,10 +54,15 @@ function Schedules(props: NonNullable<Awaited<ReturnType<typeof load>>>) {
       id: "weekdays",
       header: "Días",
       cell: (schedule) => (
-        <RecordName
-          name={weekdaysLabel(schedule.weekdays)}
-          onOpen={canEdit && !hasEnded(schedule) ? () => edit(schedule) : undefined}
-        />
+        <span className="flex flex-col items-start whitespace-normal">
+          <RecordName
+            name={weekdaysLabel(schedule.weekdays)}
+            onOpen={canEdit && !hasEnded(schedule) ? () => edit(schedule) : undefined}
+          />
+          {/* On a phone, in place of their columns: not everyone can open it to see them. */}
+          <span className="text-muted-foreground text-xs sm:hidden">{schedule.roomName}</span>
+          <span className="text-muted-foreground text-xs sm:hidden">{validityLabel(schedule)}</span>
+        </span>
       ),
       badge: (schedule) => hasEnded(schedule) && <Badge variant="secondary">Terminado</Badge>,
     },
