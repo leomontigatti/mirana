@@ -106,8 +106,10 @@ export function DayColumn(props: {
   const dateLabel = `${weekdayLabels.get(weekdayOf(day.date))} ${formatLocalDate(day.date)}`;
 
   return (
-    <div className="min-w-28 flex-1 border-r last:border-r-0">
-      <div className="flex h-10 items-center border-b px-2 text-sm font-medium">{props.title}</div>
+    <div className="min-w-32 flex-1 border-r last:border-r-0">
+      <div className="flex h-10 items-center border-b px-2 text-sm font-medium whitespace-nowrap">
+        {props.title}
+      </div>
       <div className="relative h-(--height)" style={{ "--height": px(offsetOf(view.end, view)) }}>
         {placed.cells.map(({ start, top, height, free: [free], lane, lanes }) => (
           <div

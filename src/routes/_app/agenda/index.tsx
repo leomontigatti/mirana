@@ -222,7 +222,7 @@ function WeekNavigation(props: { search: DatedSearch }) {
           icon={ChevronLeftIcon}
           search={linkTo(shiftDate(search.fecha, -7))}
         />
-        <span className="text-center font-medium">
+        <span className="text-center text-sm font-medium">
           {formatLocalDate(search.fecha)} al {formatLocalDate(shiftDate(search.fecha, 6))}
         </span>
         <WeekLink
