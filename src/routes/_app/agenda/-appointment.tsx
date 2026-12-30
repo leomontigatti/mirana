@@ -26,6 +26,8 @@ import { statusRefusals } from "#/routes/_app/agenda/-status-refusals.ts";
 
 interface AppointmentActions {
   onClose: () => void;
+  /** Its status changed: closes it, unless another one is open by then. */
+  onChanged: (appointmentId: string) => void;
   /** Closes this dialog and opens the change's, or the overbooking's, in its place. */
   onChange: (change: AppointmentChange, appointmentId: string) => void;
   onOverbook: (appointment: CalendarAppointment) => void;
@@ -56,7 +58,7 @@ function AppointmentDetails(props: AppointmentActions & { appointment: CalendarA
   const refresh = useRefresh();
   const statusChange = useToastAction("appointment-status", statusRefusals);
   const { isRunning } = statusChange;
-  // Nothing closes the dialog while a status saves: it would close the next one opened.
+  // Nothing closes the dialog while a status saves.
   useDialogForm({ values: null, isSaving: isRunning });
   return (
     <>
@@ -83,7 +85,7 @@ function AppointmentDetails(props: AppointmentActions & { appointment: CalendarA
         run={(call) =>
           void statusChange.run(call, async () => {
             await refresh();
-            props.onClose();
+            props.onChanged(appointment.id);
           })
         }
       />

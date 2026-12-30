@@ -198,7 +198,7 @@ function moveToRoom(
 }
 
 /**
- * Saves the appointment's reception note, and moves it to `roomId` when
+ * Saves the appointment's reception note, when given, and moves it to `roomId` when
  * given. A new room, at the same time, is for an active appointment, and
  * needs space; when it is refused, the note is not saved either.
  */
@@ -230,7 +230,9 @@ export function updateAppointment(
         return moved;
       }
     }
-    const changed = changedFields({ receptionNote: placed.receptionNote }, { receptionNote });
+    const changed =
+      receptionNote !== undefined &&
+      changedFields({ receptionNote: placed.receptionNote }, { receptionNote });
     if (changed) {
       tx.update(appointment).set({ receptionNote }).where(eq(appointment.id, appointmentId)).run();
       recordAudit(tx, acting.userId, {

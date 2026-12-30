@@ -86,7 +86,7 @@ async function world() {
 
   const edit = (
     appointmentId: string,
-    receptionNote: string,
+    receptionNote: string | undefined,
     caller: Caller = receptionist,
     roomId?: string,
   ) => organization.updateAppointment(caller, { appointmentId, roomId, receptionNote });
@@ -244,6 +244,18 @@ describe("moving an appointment to another room", () => {
     expect(await w.appointmentOf(id)).toMatchObject({
       roomId: w.otherRoom.id,
       receptionNote: "Llega tarde",
+    });
+  });
+
+  it("keeps the note it has now when only the room is sent", async () => {
+    const w = await world();
+    const id = await w.bookJuan(at("12:00"), w.maria.id, "Trae estudios");
+
+    expect(await w.edit(id, undefined, w.receptionist, w.otherRoom.id)).toEqual({ ok: true });
+
+    expect(await w.appointmentOf(id)).toMatchObject({
+      roomId: w.otherRoom.id,
+      receptionNote: "Trae estudios",
     });
   });
 

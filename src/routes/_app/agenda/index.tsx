@@ -191,6 +191,7 @@ function Calendar(props: {
       <AppointmentDialog
         appointment={picked ?? null}
         onClose={() => setPickedId(null)}
+        onChanged={(id) => setPickedId((last) => (last === id ? null : last))}
         onChange={(kind, appointmentId) => {
           setPickedId(null);
           change.open({ change: kind, appointmentId });
