@@ -19,7 +19,7 @@ As a receptionist with booked appointments next week: add time off over one on `
 
 Paths: `src/components/shadcn/field.tsx`, `src/components/shadcn/input-group.tsx`, `src/components/shadcn/select.tsx`, `src/components/shadcn/combobox.tsx`, `src/components/form-fields.tsx`, `src/components/form-problems.ts`, `src/components/field-problem.tsx`, `src/components/password-input.tsx`, `src/components/phone-field.tsx`, `src/components/date-time-input.tsx`, `src/components/date-time-text.ts`, `src/lib/dates.ts`.
 
-On `/pacientes/nuevo`, `Agregar más datos`, then `Registrar paciente` empty: `Este campo es obligatorio.` after an alert mark under `Nombre`, `Apellido` and `Teléfono`, the phone's country button red with the number, and `Opcional` on the rest; `/cambiar-contrasena`'s three passwords each show and hide with their eye. A form with fields in a `flex` row keeps them on one line: `/horarios/<practitioner>` `Nuevo horario`, `/licencias` `Nueva licencia`, `/disponibilidad`, the filters on `/agenda`.
+In the booking dialog's new patient, submitted empty: `Este campo es obligatorio.` after an alert mark under `Nombre`, `Apellido` and `Teléfono`, the phone's country button red with the number; `/cambiar-contrasena`'s three passwords each show and hide with their eye. A form with fields in a `flex` row keeps them on one line: `/horarios/<practitioner>` `Nuevo horario`, `/licencias` `Nueva licencia`, `/disponibilidad`, the filters on `/agenda`.
 
 ### Empty states
 

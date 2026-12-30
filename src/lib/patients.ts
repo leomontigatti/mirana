@@ -1,5 +1,6 @@
 import * as z from "zod";
 
+import { formatPhone } from "#/lib/argentine-phone.ts";
 import { appointmentStatusLabels, cancellerLabels } from "#/lib/appointment-statuses.ts";
 import { practiceTimeZone } from "#/lib/dates.ts";
 import { guardianRelationshipLabel } from "#/lib/guardian-relationships.ts";
@@ -101,6 +102,9 @@ export function normalizeDocument<T extends DocumentFields>(
   return { ...fields, documentNumber };
 }
 
+/** A document alone, which may be none: its type and its number go together. */
+export const documentSchema = z.object(documentFields).transform(normalizeDocument);
+
 export const patientInputSchema = patientFields.transform(normalizeDocument);
 
 export const patientUpdateSchema = patientFields
@@ -168,17 +172,23 @@ function birthDateProblem(
   return birthDate < oldest ? "birthDateTooOld" : null;
 }
 
-/** The badges a patient shows by their name. */
+/** The badges a patient shows by their name; `hasAlert` when their page says the same in an alert. */
 export function patientBadges(patient: {
   incompletePatient: boolean;
   minor: boolean;
   whatsappConsent: boolean;
 }) {
   return [
-    ...(patient.incompletePatient ? [{ label: "Incompleto", variant: "warning" as const }] : []),
-    ...(patient.minor ? [{ label: "Menor de edad", variant: "info" as const }] : []),
+    ...(patient.incompletePatient
+      ? [{ label: "Incompleto", variant: "warning" as const, hasAlert: true }]
+      : []),
+    ...(patient.minor
+      ? [{ label: "Menor de edad", variant: "info" as const, hasAlert: false }]
+      : []),
     // `info`, like the alert its page shows.
-    ...(patient.whatsappConsent ? [] : [{ label: "Sin WhatsApp", variant: "info" as const }]),
+    ...(patient.whatsappConsent
+      ? []
+      : [{ label: "Sin WhatsApp", variant: "info" as const, hasAlert: true }]),
   ];
 }
 
@@ -260,6 +270,7 @@ const localDateTime = (instant: string, context: HistoryContext) =>
 const formatters = new Map<string, (text: string, context: HistoryContext) => string>(
   Object.entries({
     birthDate: formatLocalDate,
+    phone: formatPhone,
     documentType: (text) => documentTypeLabels[text as DocumentType] ?? text,
     relationship: guardianRelationshipLabel,
     start: localDateTime,

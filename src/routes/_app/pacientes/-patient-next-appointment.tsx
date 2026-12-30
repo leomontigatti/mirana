@@ -5,9 +5,10 @@ import { useRef, useState } from "react";
 import type { RefObject } from "react";
 
 import { useFormDialog } from "#/components/form-dialog.tsx";
-import { Badge } from "#/components/shadcn/badge.tsx";
-import { Button } from "#/components/shadcn/button.tsx";
-import { Card, CardContent } from "#/components/shadcn/card.tsx";
+import { Badge } from "#/components/ui/badge.tsx";
+import { Button } from "#/components/ui/button.tsx";
+import { Card, CardAction, CardContent, CardHeader, CardTitle } from "#/components/ui/card.tsx";
+import { HeaderButton } from "#/components/ui/record-page.tsx";
 import { useRefresh } from "#/hooks/use-refresh.ts";
 import { formatDayHeading, formatTime, practiceTimeZone } from "#/lib/dates.ts";
 import { patientName } from "#/lib/patients.ts";
@@ -43,21 +44,27 @@ export function NextAppointment(props: { appointment: PatientAppointment | null;
   const heading = useRef<HTMLHeadingElement>(null);
   return (
     <Card>
+      <CardHeader>
+        <CardTitle ref={heading} tabIndex={-1} className="outline-none">
+          Próximo turno
+          {appointment && (
+            <span className="text-muted-foreground font-normal">
+              {" "}
+              · {howFar(appointment.start, now)}
+            </span>
+          )}
+        </CardTitle>
+        {appointment && (
+          <CardAction>
+            <AppointmentBadges appointment={appointment} />
+          </CardAction>
+        )}
+      </CardHeader>
       <CardContent className="flex flex-col gap-3">
-        <div className="flex flex-wrap items-start justify-between gap-2">
-          <h2
-            ref={heading}
-            tabIndex={-1}
-            className="text-muted-foreground text-xs font-medium uppercase outline-none"
-          >
-            Próximo turno{appointment && ` · ${howFar(appointment.start, now)}`}
-          </h2>
-          {appointment && <AppointmentBadges appointment={appointment} />}
-        </div>
         {appointment ? (
           <AppointmentSummary appointment={appointment} />
         ) : (
-          <p className="text-muted-foreground text-sm">No tiene turnos próximos.</p>
+          <p className="text-muted-foreground">No tiene turnos próximos.</p>
         )}
         <AppointmentChanges appointment={appointment} heading={heading} />
       </CardContent>
@@ -77,18 +84,15 @@ function AppointmentBadges({ appointment }: { appointment: PatientAppointment })
 
 function AppointmentSummary({ appointment }: { appointment: PatientAppointment }) {
   return (
-    <>
-      <div className="flex flex-col gap-1">
-        <p className="text-xl font-semibold">
-          {formatDayHeading(appointment.start, practiceTimeZone)},{" "}
-          {formatTime(appointment.start, practiceTimeZone)}
-        </p>
-        <p className="text-muted-foreground text-sm">
-          {appointment.medicalServiceName} con {appointment.practitionerName} ·{" "}
-          {appointment.roomName}
-        </p>
-      </div>
-    </>
+    <div className="flex flex-col gap-1">
+      <p className="text-lg leading-snug font-semibold">
+        {formatDayHeading(appointment.start, practiceTimeZone)},{" "}
+        {formatTime(appointment.start, practiceTimeZone)}
+      </p>
+      <p className="text-muted-foreground">
+        {appointment.medicalServiceName} con {appointment.practitionerName} · {appointment.roomName}
+      </p>
+    </div>
   );
 }
 
@@ -147,8 +151,7 @@ function AppointmentChanges(props: {
             Cancelar turno
           </Button>
           <Button variant="outline" onClick={() => open(reschedule)}>
-            <CalendarClockIcon data-icon="inline-start" aria-hidden />
-            Reprogramar
+            <CalendarClockIcon aria-hidden="true" /> Reprogramar
           </Button>
         </div>
       )}
@@ -166,10 +169,7 @@ export function NewAppointmentButton({ patient }: { patient: PatientIdentity }) 
   const refresh = useRefresh();
   return (
     <>
-      <Button onClick={() => dialog.show()}>
-        <CalendarPlusIcon data-icon="inline-start" aria-hidden />
-        <span className="max-sm:sr-only max-lg:group-data-inside/bar:sr-only">Nuevo turno</span>
-      </Button>
+      <HeaderButton icon={CalendarPlusIcon} label="Nuevo turno" onClick={() => dialog.show()} />
       {dialog.mounted && (
         <NewBookingDialog
           key={dialog.opening}

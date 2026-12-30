@@ -1,5 +1,3 @@
-import { useState } from "react";
-
 import {
   AlertDialog,
   AlertDialogAction,
@@ -10,7 +8,6 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "#/components/shadcn/alert-dialog.tsx";
-import { upcomingAppointmentsNotice } from "#/lib/appointments.ts";
 
 /**
  * Asks before a destructive action; `confirmLabel` repeats the action's name.
@@ -69,64 +66,4 @@ export function ConfirmDialog(props: {
       </AlertDialogContent>
     </AlertDialog>
   );
-}
-
-export interface Deactivation {
-  question: string;
-  countUpcoming: () => Promise<{ ok: true; count: number } | { ok: false }>;
-}
-
-/**
- * A deactivation that asks first when it sends appointments to the list, saying
- * how many, and deactivates at once when it sends none. A refused count
- * deactivates too: the deactivation is refused the same way, and shows why.
- * `dialog` goes outside whatever starts it, such as a menu that closes on a pick;
- * a dialog that starts it asks `question` itself.
- */
-export function useDeactivation(deactivation: Deactivation, onDeactivate: () => void) {
-  const [checking, setChecking] = useState(false);
-  const [upcoming, setUpcoming] = useState(0);
-  const [open, setOpen] = useState(false);
-
-  async function request() {
-    setChecking(true);
-    const result = await deactivation.countUpcoming().finally(() => setChecking(false));
-    if (result.ok && result.count > 0) {
-      setUpcoming(result.count);
-      setOpen(true);
-    } else {
-      onDeactivate();
-    }
-  }
-
-  return {
-    checking,
-    request: () => void request(),
-    /**
-     * The same question, for a dialog that asks it in place of its own
-     * content (`FormDialog`'s `question`) instead of stacking `dialog` on it.
-     */
-    question: open
-      ? {
-          title: deactivation.question,
-          description: upcomingAppointmentsNotice(upcoming),
-          confirmLabel: "Archivar",
-          onConfirm: () => {
-            setOpen(false);
-            onDeactivate();
-          },
-          onCancel: () => setOpen(false),
-        }
-      : null,
-    dialog: (
-      <ConfirmDialog
-        open={open}
-        onOpenChange={setOpen}
-        title={deactivation.question}
-        description={upcomingAppointmentsNotice(upcoming)}
-        confirmLabel="Archivar"
-        onConfirm={onDeactivate}
-      />
-    ),
-  };
 }

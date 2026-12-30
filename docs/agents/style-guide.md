@@ -16,7 +16,7 @@ What is settled already:
   ([ADR-0001](../adr/0001-stack.md)). A screen that has moved follows the shared guide; this page holds
   what is mirana's, and the rules of the screens still on shadcn/ui ([shadcn.md](./shadcn.md)).
   Moved so far: the frame, sign-in, the password, `Consultorios`, `Cierres`, `Obras sociales`,
-  `Personal`, `Horarios`, `Prestaciones`, `Licencias` and `Disponibilidad` ([Screens on the shared components](#screens-on-the-shared-components)).
+  `Personal`, `Horarios`, `Prestaciones`, `Licencias`, `Disponibilidad` and `Pacientes` ([Screens on the shared components](#screens-on-the-shared-components)).
 - **The palette is neutral greys with a near-black `primary`** (`src/theme.css`). Colour carries a
   meaning and nothing else: focus is a grey ring (`ring`), for the keyboard only, since a
   click focuses too (`ui/focus-visible`), and the semantic tokens (`destructive`, `warning`,
@@ -46,10 +46,8 @@ What is settled already:
   archivado` (GLOSSARY.md, `inactive`). A list shows only active records; its `Archivados` (or
   `Archivadas`) filter, off by default, adds the archived ones (`archivedFilter`,
   `src/components/filter-groups.ts`). An archived record's page says so in an `info` alert
-  above the form (`Paciente archivado`, `ArchivedAlert`), with `Restaurar` as its action for whoever
-  may restore it, and what someone else can do instead for the rest. Every record page has it,
-  through `activeRecord`'s `archived` (its title and what
-  archiving it changes); a form dialog's record shows `Restaurar` in its footer instead.
+  above the form (`Paciente archivado`), with `Restaurar` as its action for whoever
+  may restore it, and what someone else can do instead for the rest. Every record page has it; a form dialog's record shows `Restaurar` in its footer instead.
 
 - **An existing component before new markup.** Look in `src/components/shadcn` and the shared
   components in `src/components/` ([codebase-map.md](./codebase-map.md#layout)) before writing
@@ -70,6 +68,17 @@ What mirana adds to the shared parts, for the screens that have moved:
   (`src/hooks/use-record-dialog.ts`) says which one is open, and `Archivar`, `Restaurar` (`ArchiveButton`) or
   `Eliminar` is at the start of the dialog's footer. The office has no page either: `Acciones` >
   `Datos de la sede` in `Consultorios` opens its dialog. A person has a page, `/personal/$memberId`.
+- **A patient's page is to read**, each card edited in a dialog over it: `Próximo turno` and `Actividad`,
+  then `Datos`, `Cobertura` (the one they have, or `Particular`), `Responsables` and `Editores`, in
+  that order on a phone too. A card's one action sits at its title's right: `Editar`, or a `+` named by
+  its tooltip (`AddButton`). A coverage or a guardian is a row that opens its dialog, with `Quitar`
+  (`RemoveButton`) in its footer; an editor, with nothing to edit, has an `✕` for an admin.
+  `Actividad` scrolls by itself, and an admin's `Cambios` open on what changed. A check or an X after a
+  phone says whether the messages go to it (`RecipientMark`).
+- **A patient's form has every field**, new or not (`PatientDialog`). Another patient's phone or document
+  warns under the field; saving one who may be registered already asks `¿Ya está registrado?`, whose
+  rows open them (`PossibleDuplicates`); a document someone has is refused with a link to them.
+- **A badge that an alert under it repeats hides on a phone** (`patientBadges`' `hasAlert`).
 - **A form is `SaveForm` with `useSave`**, in a dialog with `useDialogForm`. A question asked from it is
   `DialogQuestion` (`src/components/dialog-question.tsx`), in the form's place. A second form,
   such as a schedule's last day, does the same (`useInPlace`).
@@ -257,8 +266,7 @@ duration is a step of shadcn's scale, on Tailwind's easings and `tw-animate-css`
 - **Leaving with unsaved changes asks**, by any way out: `Volver`, the sidebar, the browser's back,
   a closed tab, on a create as on an edit. `Descartar cambios` asks the same question, because it
   cannot be undone.
-- **A successful save goes back**, unless what comes next is on the new record: a registered patient
-  opens their page. A save the page must confirm stays: the starting password's `Listo`.
+- **A successful save goes back**, unless what comes next is on the new record. A save the page must confirm stays: the starting password's `Listo`.
 - **A record has one form for its own fields**: its page shows values in `RecordSection`s
   (`src/components/record-section.tsx`), and one `Editar` opens them all, saved together in one
   transaction, until the record's page becomes its form (below). A record of its own, such as a
@@ -274,29 +282,16 @@ duration is a step of shadcn's scale, on Tailwind's easings and `tw-animate-css`
   its description. The number's details and its button sit in the number's item, and the handoff
   contacts have no section of their own: their item links to their page.
 - **A record's page is its edit form**, the model being a template's
-  (`/whatsapp/plantillas/$templateId`); the patient's, to read, is the exception (below). The list's name opens it: no `Editar`. Its fields are
+  (`/whatsapp/plantillas/$templateId`). The list's name opens it: no `Editar`. Its fields are
   the create's, in the same order, so a create and an edit look alike.
 - **The breadcrumbs name the record, with its state badge after them** when there is one
   (`ArchivedBadge`, which shows none on an active record),
-  and its actions at the end of the top bar in one `Acciones` menu (`activeRecord`'s `menu`,
-  `src/components/admin-form.tsx`), only its icon on a phone or, on a record's page, below 1024px: what else it does first, such as
+  and its actions at the end of the top bar in one `Acciones` menu (`ActionsMenu`), only its icon on a phone or, on a record's page, below 1024px: what else it does first, such as
   `Ver conversación`, then, past a separator, `Archivar` in red or `Restaurar`, or `Eliminar`. Its
   items each lead with a `lucide` icon: `PlusIcon` for a create, `ArchiveIcon` and
   `ArchiveRestoreIcon`, `Trash2Icon` for `Eliminar` or `Quitar`. One
-  that asks first keeps asking: its dialog sits outside the menu (`useDeactivation`). The browser tab
+  that asks first keeps asking: its dialog sits outside the menu. The browser tab
   names the page as its breadcrumbs do: the record's name on its page (`pageHead`, `src/lib/page-title.ts`).
-- **A patient's page is to read**, in cards (`RecordCard`, `src/components/record-card.tsx`), each
-  edited in a [form dialog](#form-dialogs) over it: on the left `Próximo turno`, with
-  `Cancelar turno` and `Reprogramar`, then `Actividad`; on the right `Datos`, `Cobertura` (the one
-  they have, or `Particular`), `Responsables` and `Editores`, whose rows open the question that
-  removes one for an admin only. On a phone they stack, `Actividad` last. A card's
-  one action sits at its title's right: `Editar`, or a `+` named by its tooltip (`AddButton`). A
-  small record in a card is a row that opens its dialog whole (`RecordRow`), whose footer has
-  `Quitar`. `Actividad` lists the `Turnos`, upcoming first, and for an admin, in a second tab, the
-  `Cambios`, each a line of `Trace` opening on its detail; a cleared value is `sin dato`. A missing
-  value says so in muted text (`Sin documento`), and a check or an X after a phone says whether
-  the messages go to it (`RecipientMark`). `Nuevo turno` sits beside `Acciones`, also an icon on a
-  phone.
 - **Who can't edit the record sees its badge and its lists**, with no form. Its
   list's name cell links only for someone who may open the page, and is plain text otherwise.
 - **A page that is only its form stays as it is**: `/ingresar` and
@@ -313,7 +308,7 @@ here take one; a new one is a product decision, added to this list first.
   a dialog cannot hold tabs, a long form, or a list, and a page can be linked and gone back to.
 - **Today: an appointment's forms** (`Nuevo turno`, `Sobreturno`,
   `Editar`, `Reprogramar`, `Cancelar turno`) over `/agenda` and `/a-reprogramar`, whose
-  descriptions name the appointment, and **a patient's** data, coverage and guardians.
+  descriptions name the appointment.
 - **A long one goes in steps** (`advance`), as booking: an answered one folds into its answer with
   `Editar`, and the submit is `Siguiente` until the last.
 - **`Cancelar turno` closes by `Volver`** (`closeLabel`).
@@ -363,11 +358,9 @@ carried over from en-escena.
   international number, checked only as E.164 (a `+` and 8 to 15 digits). In this project
   `Otro` has the hint `Con el código de país, como en WhatsApp: +59899123456.`, since every phone is reached
   by WhatsApp. Only the hint and the refusal of a wrong Argentine number name the `0` and the
-  `15`; everywhere else a phone shows as stored, in E.164 with no spaces (`+5493515551234`).
-  Every phone a person is reached at takes it: a
-  patient's, a guardian's and the organization's `Teléfono para urgencias`; only a search box
-  reads a phone typed as text. In a patient's `Contacto` it is a `half` beside the address, with
-  `Ver conversación` after the number once their number has a conversation the reader may open.
+  `15`; everywhere else a phone reads `351 555-1234` (`formatPhone`).
+  The booking's quick registration and the organization's `Teléfono para urgencias` take it until they
+  move to the shared `PhoneInput`; only a search box reads a phone typed as text.
 - **A form's fields sit in rows of up to twelve columns, by the form's own width** (`FormGrid`,
   `src/components/app-form.tsx`, which `FormPage` holds its fields in, a container query rather
   than the window's breakpoints): one column below 448px, as on a phone; six from 448px, where a
@@ -376,8 +369,8 @@ carried over from en-escena.
   (three columns; four to a row at twelve), `third` (four; three to a row at twelve), `half`
   (six; two to a row at twelve) or `full` (the row). A field is a `quarter` unless what it holds
   needs more, judged by its content and the form's layout, not by its kind. A row's fields share
-  its width evenly when the row is a subject of its own: two to a row are `half`, three `third`,
-  as a patient's (below). Otherwise:
+  its width evenly when the row is a subject of its own: two to a row are `half`, three `third`.
+  Otherwise:
   - `full`: a text area, a group of checkboxes, the patient search, the free times, a block such
     as a template's text beside its preview (the form kit's text area, checkbox group and both
     comboboxes default to it);
@@ -386,13 +379,10 @@ carried over from en-escena.
   - `quarter`: the rest, names, a phone, a document's type and number, dates, times, durations,
     a checkbox whose label fits.
 - **Related fields share a row; a field that starts a new subject starts a new row**
-  (`startsRow`). A patient's: `Nombre` · `Apellido`, then `Apodo` · `Fecha de
-  nacimiento`, then `Tipo de documento` · `Número de documento`, then `Domicilio` · `Teléfono`
-  (in `Contacto`); a quick registration has only `Nombre` · `Apellido` · `Teléfono`. A
+  (`startsRow`). A
   child that is no field (a section, an alert, a line of text) takes the whole row; a section is a
   `FormGrid` of its own, inside the form's. What a missing
-  field means for the record is an `Alert` above the form, not a section's description: a
-  patient with no birth date (`IncompleteAlert`).
+  field means for the record is an `Alert` above the form, not a section's description.
 - **An option that needs a mark, such as a colour's swatch, is a `MarkedSelectField`**, which
   shows the mark beside each option and inside the box; any other choice from a list is a
   `SelectField` (`ui/use-option-select`), its options as data, its list opening below the box,
@@ -556,8 +546,8 @@ draws that variant's one icon itself.
   every screen has one.
 - **A page's alerts stack under its header, above what it holds** (`AlertStack`,
   `src/components/alert-stack.tsx`), one gap apart, in a fixed order: the server's refusal
-  (`ErrorAlert`), then the record's own state (`ArchivedAlert`, `RecordHeader`'s `alert`), then
-  the page's own (`FormPage`'s `alerts`: why a field is locked, `IncompleteAlert`). An alert is
+  (`ErrorAlert`), then the record's own state (archived), then
+  the page's own (`FormPage`'s `alerts`: why a field is locked). An alert is
   never inside the form or between its fields, and a page with none shows no gap.
 - **One look per state**, in `alertTones` (`src/components/shadcn/alert.tsx`), shared by the `Badge`
   of a state and the toast of its `type`: every title and description keeps 4.5:1 on its tint,
@@ -617,7 +607,7 @@ the loss goes beyond the record being deleted.
 | Action                                     | Treatment                                                                                                                              |
 | ------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------- |
 | `Eliminar`                                 | Always confirmed: `¿Eliminar este horario?`. A record that must stay is archived, never deleted.                                       |
-| `Archivar` with consequences               | Confirmed, saying what happens, such as the count of future appointments (`useDeactivation`); from a form dialog, in its place.        |
+| `Archivar` with consequences               | Confirmed, saying what happens, such as the count of future appointments; from a form dialog, in its place.                            |
 | `Archivar` with none, `Restaurar`          | At once: it can be reversed the same way.                                                                                              |
 | A save that sends appointments to the list | Asked with the count and two answers, neither destructive: `Avisar por WhatsApp`, `Guardar sin avisar` (`alternative`).                |
 | A hand-over that loses nothing             | Asked once, its button the default one, not destructive: a handoff's `Pasar al profesional` (`ConfirmDialog`'s `destructive={false}`). |
