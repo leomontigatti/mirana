@@ -31,6 +31,13 @@ async function saveTimeOff(timeOff: TimeOff | null, data: TimeOffInput) {
   );
 }
 
+async function deleteTimeOff(timeOff: TimeOff) {
+  const now = await getTimeOff();
+  return now.ok
+    ? (changedMeanwhile(timeOff, now.timeOff) ?? removeTimeOff({ data: { timeOffId: timeOff.id } }))
+    : now;
+}
+
 const subject: RangeEntrySubject<TimeOff, keyof typeof refusals> = {
   tag: "time-off",
   noun: "timeOff",
@@ -43,7 +50,7 @@ const subject: RangeEntrySubject<TimeOff, keyof typeof refusals> = {
   removal: {
     question: "¿Eliminar esta licencia?",
     lost: "La licencia se borra y no se puede recuperar.",
-    call: (timeOffId) => removeTimeOff({ data: { timeOffId } }),
+    call: deleteTimeOff,
   },
 };
 

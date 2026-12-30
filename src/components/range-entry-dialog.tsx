@@ -57,7 +57,7 @@ export interface RangeEntrySubject<Entry, Reason extends string> {
   removal: {
     question: string;
     lost: string;
-    call: (id: string) => Promise<{ ok: true } | Refused<Reason>>;
+    call: (record: Entry) => Promise<{ ok: true } | Refused<Reason>>;
   };
 }
 
@@ -172,13 +172,13 @@ function RangeEntryForm<Entry extends Listed, Reason extends string>({
     }
   }
 
-  const askToRemove = ({ id }: Entry) =>
+  const askToRemove = (listed: Entry) =>
     ask({
       title: subject.removal.question,
       description: subject.removal.lost,
       confirmLabel: "Eliminar",
       onConfirm: async () => {
-        const isGone = await removing.run(() => subject.removal.call(id), done);
+        const isGone = await removing.run(() => subject.removal.call(listed), done);
         // Once it is gone the question stays as it is while the dialog closes.
         if (!isGone) {
           drop();

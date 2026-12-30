@@ -33,6 +33,14 @@ async function saveClosure(closure: Closure | null, data: ClosureInput) {
   );
 }
 
+async function deleteClosure(closure: Closure) {
+  const now = await getClosures();
+  return now.ok
+    ? (changedMeanwhile(closure, now.closures) ??
+        removeClosure({ data: { closureId: closure.id } }))
+    : now;
+}
+
 const subject: RangeEntrySubject<Closure, keyof typeof refusals> = {
   tag: "closure",
   noun: "closure",
@@ -44,7 +52,7 @@ const subject: RangeEntrySubject<Closure, keyof typeof refusals> = {
   removal: {
     question: "¿Eliminar este cierre?",
     lost: "El cierre se borra y no se puede recuperar.",
-    call: (closureId) => removeClosure({ data: { closureId } }),
+    call: deleteClosure,
   },
 };
 

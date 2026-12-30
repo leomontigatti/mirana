@@ -6,11 +6,13 @@ import { DateInput } from "#/components/ui/date-time-input.tsx";
 import { useDialogForm } from "#/components/ui/dialog-form.ts";
 import { DialogHeader } from "#/components/ui/dialog.tsx";
 import { Field } from "#/components/ui/field.tsx";
+import { useRefresh } from "#/hooks/use-refresh.ts";
 import { useSave } from "#/hooks/use-save.ts";
+import { changedMeanwhile } from "#/lib/changed-meanwhile.ts";
 import { formatLocalDate, practiceTimeZone } from "#/lib/dates.ts";
 import { scheduleEndSchema, scheduleState, today } from "#/lib/schedules.ts";
 import type { Schedule } from "#/organization/schedules.ts";
-import { finishSchedule } from "#/server/schedules.functions.ts";
+import { finishSchedule, getSchedules } from "#/server/schedules.functions.ts";
 
 import { scheduleRefusals } from "#/routes/_app/horarios/-refusals.ts";
 
@@ -21,13 +23,15 @@ const refusals = {
 
 /** The last day of a schedule that has started, asked in its form's place. */
 export function EndSchedule(props: {
+  practitionerId: string;
   schedule: Schedule;
   /** Its form holds changes, which ending it does not save. */
   losesChanges: boolean;
   onBack: () => void;
   onDone: () => Promise<void>;
 }) {
-  const { schedule } = props;
+  const { practitionerId, schedule } = props;
+  const refresh = useRefresh();
   const [lastDate, setLastDate] = useState(
     () => scheduleState(schedule, today(practiceTimeZone)).endDefault,
   );
@@ -44,7 +48,18 @@ export function EndSchedule(props: {
       setProblems(wrong);
       return;
     }
-    void save(() => finishSchedule({ data }), props.onDone);
+    void save(async () => {
+      const now = await getSchedules({ data: { practitionerId } });
+      if (!now.ok) {
+        return now;
+      }
+      const changed = changedMeanwhile(schedule, now.schedules);
+      if (changed) {
+        // The list shows it as it is now, to open it again.
+        await refresh();
+      }
+      return changed ?? finishSchedule({ data });
+    }, props.onDone);
   }
 
   return (

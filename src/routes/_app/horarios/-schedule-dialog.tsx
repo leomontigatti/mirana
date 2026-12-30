@@ -158,14 +158,22 @@ function ScheduleForm(props: Edited & { onClose: () => void }) {
     }
   }
 
-  const askToRemove = ({ id }: Schedule) =>
+  async function remove(listed: Schedule) {
+    const now = await getSchedules({ data: { practitionerId } });
+    return now.ok
+      ? (changedMeanwhile(listed, now.schedules) ??
+          removeSchedule({ data: { scheduleId: listed.id } }))
+      : now;
+  }
+
+  const askToRemove = (listed: Schedule) =>
     ask({
       title: "¿Eliminar este horario?",
       description:
         "El horario se borra y no se puede recuperar. Si tiene turnos, salvo sobreturnos, pasan a Turnos a reprogramar.",
       confirmLabel: "Eliminar",
       onConfirm: async () => {
-        const isGone = await removing.run(() => removeSchedule({ data: { scheduleId: id } }), done);
+        const isGone = await removing.run(() => remove(listed), done);
         // Once it is gone the question stays as it is while the dialog closes.
         if (!isGone) {
           drop();
@@ -212,6 +220,7 @@ function ScheduleForm(props: Edited & { onClose: () => void }) {
       </div>
       {ending.shown && (
         <EndSchedule
+          practitionerId={practitionerId}
           schedule={ending.shown}
           losesChanges={isChanged}
           onBack={ending.back}
