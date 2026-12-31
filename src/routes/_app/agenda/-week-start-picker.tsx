@@ -1,16 +1,14 @@
-import { ChevronLeftIcon, ChevronRightIcon } from "lucide-react";
+import { ChevronLeftIcon, ChevronRightIcon, CircleAlertIcon } from "lucide-react";
 import { skipToken, useQuery } from "@tanstack/react-query";
 import { useRouteContext } from "@tanstack/react-router";
 import { tz } from "@date-fns/tz";
 import { format } from "date-fns";
-import { useState } from "react";
+import { useId, useState } from "react";
 import type { ReactNode } from "react";
 
-import { ErrorAlert } from "#/components/admin-form.tsx";
-import { FormGrid } from "#/components/app-form.tsx";
-import { FieldProblemText, useFieldProblem } from "#/components/field-problem.tsx";
-import { Alert, AlertAction, AlertDescription, AlertTitle } from "#/components/shadcn/alert.tsx";
-import { Button } from "#/components/shadcn/button.tsx";
+import { Alert, AlertAction, AlertDescription, AlertTitle } from "#/components/ui/alert.tsx";
+import { Button } from "#/components/ui/button.tsx";
+import { IconTooltip } from "#/components/ui/icon-tooltip.tsx";
 import { useHiddenEdges } from "#/hooks/use-hidden-edges.ts";
 import { firstFreeWeek, freeWeekOf, freeWeekQueryOf, shownFreeDay } from "#/lib/booking-draft.ts";
 import type { PickedStart } from "#/lib/booking-draft.ts";
@@ -55,6 +53,8 @@ interface WeekStartPickerProps {
   /** The date the first week shown holds. */
   fromDate: string;
   picked: PickedStart | null;
+  /** Why the form was refused about its time. */
+  problem: string | undefined;
   onPick: (start: PickedStart) => void;
 }
 
@@ -94,13 +94,11 @@ type FreeWeek = ReturnType<typeof useFreeWeek>;
 
 export function WeekStartPicker(props: WeekStartPickerProps) {
   const free = useFreeWeek(props);
-  if (free.unknown) {
-    return <ErrorAlert message="No encontramos los horarios libres de ese profesional." />;
-  }
+  const failed = free.failed || free.unknown;
   return (
-    <StartGroup>
+    <StartGroup problem={props.problem}>
       <WeekHeading free={free} />
-      {free.failed ? (
+      {failed ? (
         <FailedWeek onRetry={free.retry} />
       ) : (
         <WeekDays free={free} picked={props.picked} onPick={props.onPick} />
@@ -116,7 +114,7 @@ function FailedWeek({ onRetry }: { onRetry: () => void }) {
       <AlertTitle>No pudimos cargar los horarios libres</AlertTitle>
       <AlertDescription>Revisá la conexión y probá de nuevo.</AlertDescription>
       <AlertAction>
-        <Button type="button" size="sm" variant="link" onClick={onRetry}>
+        <Button variant="link" onClick={onRetry}>
           Reintentar
         </Button>
       </AlertAction>
@@ -160,28 +158,36 @@ function WeekHeading({ free }: { free: FreeWeek }) {
     <div className="flex items-center justify-between gap-2">
       <span className="text-sm font-medium">Horarios libres</span>
       <div className="flex items-center gap-1">
-        <Button
-          type="button"
-          size="icon-sm"
-          variant="ghost"
-          aria-label="Semana anterior"
-          disabled={free.first}
-          onClick={() => free.move(-7)}
+        <IconTooltip
+          label="Semana anterior"
+          render={
+            <Button
+              size="icon-sm"
+              variant="ghost"
+              aria-label="Semana anterior"
+              disabled={free.first}
+              onClick={() => free.move(-7)}
+            />
+          }
         >
-          <ChevronLeftIcon aria-hidden />
-        </Button>
+          <ChevronLeftIcon aria-hidden="true" />
+        </IconTooltip>
         <span className="text-muted-foreground min-w-24 text-center text-sm">
           {weekLabel(free.week, free.days.at(-1)?.date ?? free.week)}
         </span>
-        <Button
-          type="button"
-          size="icon-sm"
-          variant="ghost"
-          aria-label="Semana siguiente"
-          onClick={() => free.move(7)}
+        <IconTooltip
+          label="Semana siguiente"
+          render={
+            <Button
+              size="icon-sm"
+              variant="ghost"
+              aria-label="Semana siguiente"
+              onClick={() => free.move(7)}
+            />
+          }
         >
-          <ChevronRightIcon aria-hidden />
-        </Button>
+          <ChevronRightIcon aria-hidden="true" />
+        </IconTooltip>
       </div>
     </div>
   );
@@ -192,7 +198,6 @@ function DayButton(props: { day: FreeDay; shown: boolean; loading: boolean; onSh
   const full = day.starts.length === 0;
   return (
     <Button
-      type="button"
       variant={props.shown ? "secondary" : "outline"}
       size="lg"
       disabled={full}
@@ -223,7 +228,6 @@ function DayStarts(props: {
         return (
           <Button
             key={+start.start}
-            type="button"
             variant={picked ? "default" : "outline"}
             aria-pressed={picked}
             className="min-w-16"
@@ -239,21 +243,24 @@ function DayStarts(props: {
 }
 
 /** The form's `start`: what picks it, and its problem. Focus comes here when it is refused, as to a field. */
-function StartGroup({ children }: { children: ReactNode }) {
-  const { problem, errorId, invalid } = useFieldProblem("start");
+function StartGroup(props: { problem: string | undefined; children: ReactNode }) {
+  const id = useId();
   return (
     <div
       role="group"
       aria-label="Horario"
       tabIndex={-1}
-      aria-invalid={invalid}
-      aria-describedby={errorId}
-      className="outline-none"
+      aria-invalid={props.problem !== undefined}
+      aria-describedby={props.problem && id}
+      className="flex min-w-0 flex-col gap-4 outline-none"
     >
-      <FormGrid>
-        {children}
-        <FieldProblemText id={errorId}>{problem}</FieldProblemText>
-      </FormGrid>
+      {props.children}
+      {props.problem && (
+        <p id={id} className="text-destructive flex items-start gap-1.5 text-sm">
+          <CircleAlertIcon aria-hidden="true" className="mt-0.75 size-3.5 shrink-0" />
+          {props.problem}
+        </p>
+      )}
     </div>
   );
 }

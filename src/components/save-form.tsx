@@ -16,6 +16,8 @@ export function SaveForm(props: {
   onSubmit: (form: FormData) => void;
   /** For a form in a dialog. */
   onCancel?: () => void;
+  /** What that button says, for a form whose own action is to cancel something. */
+  cancelLabel?: string;
   /** On a computer the button keeps its own width, under fields as wide as the page. */
   isWide?: boolean;
   /** At the start of a dialog's footer: the record's own action, such as `Archivar`. */
@@ -24,7 +26,12 @@ export function SaveForm(props: {
   isBusy?: boolean;
   children: ReactNode;
 }) {
-  const { problems, failedTitle = "No se guardó", isBusy = false } = props;
+  const {
+    problems,
+    failedTitle = "No se guardó",
+    isBusy = false,
+    cancelLabel = "Cancelar",
+  } = props;
   const isLocked = props.isSaving || isBusy;
   const form = useFocusFirstProblem(problems);
   const submit = (
@@ -61,7 +68,7 @@ export function SaveForm(props: {
       {props.onCancel ? (
         <DialogFooter aside={props.aside}>
           <Button variant="outline" disabled={isLocked} onClick={props.onCancel}>
-            Cancelar
+            {cancelLabel}
           </Button>
           {submit}
         </DialogFooter>

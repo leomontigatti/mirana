@@ -1,37 +1,42 @@
-import { CalendarDaysIcon, CalendarPlusIcon, PlusIcon } from "lucide-react";
+import {
+  CalendarDaysIcon,
+  CalendarPlusIcon,
+  ChevronLeftIcon,
+  ChevronRightIcon,
+  PlusIcon,
+} from "lucide-react";
+import type { LucideIcon } from "lucide-react";
 import { ClientOnly, Link, createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useSuspenseQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import * as z from "zod";
 
-import { EmptyState, EmptyStateLink } from "#/components/empty-state.tsx";
-import { RefusalMessage } from "#/components/admin-form.tsx";
 import { PageHeader } from "#/components/page-header.tsx";
-import { DateInput } from "#/components/date-time-input.tsx";
-import { isLocalDate } from "#/components/date-time-text.ts";
-import { Button } from "#/components/shadcn/button.tsx";
+import { Button } from "#/components/ui/button.tsx";
+import { DateInput } from "#/components/ui/date-time-input.tsx";
+import { EmptyState } from "#/components/ui/empty-state.tsx";
+import { IconTooltip } from "#/components/ui/icon-tooltip.tsx";
+import { MissingRecord } from "#/components/ui/page-notice.tsx";
+import { HeaderButton } from "#/components/ui/record-page.tsx";
+import { isDate } from "#/components/ui/typed-text.ts";
 import { mondayOf } from "#/lib/appointments.ts";
 import { visibleWeekHours } from "#/lib/calendar-layout.ts";
-import { practiceTimeZone } from "#/lib/dates.ts";
-import { formatLocalDate } from "#/lib/dates.ts";
+import { formatLocalDate, practiceTimeZone } from "#/lib/dates.ts";
+import { loadedOrMissing } from "#/lib/loaded.ts";
 import { shiftDate, today, weekdayLabels, weekdayOf } from "#/lib/schedules.ts";
 import type { CalendarAppointment, CalendarWeek } from "#/organization/calendar-week.ts";
 
-import { useFormDialog } from "#/components/form-dialog.tsx";
-import type { FormDialogControl } from "#/components/form-dialog.tsx";
-import { useRefresh } from "#/hooks/use-refresh.ts";
-import type { BookingStart } from "#/lib/booking-draft.ts";
-import { NewBookingDialog } from "#/routes/_app/agenda/-new-booking.tsx";
-import { CancelDialog } from "#/routes/_app/agenda/-cancel.tsx";
-import { EditDialog } from "#/routes/_app/agenda/-edit.tsx";
-import { RescheduleDialog } from "#/routes/_app/agenda/-reschedule.tsx";
+import {
+  AppointmentChangeDialog,
+  useAppointmentChange,
+} from "#/routes/_app/agenda/-appointment-change.tsx";
 import { AppointmentDialog } from "#/routes/_app/agenda/-appointment.tsx";
-import type { AppointmentChange, PickedAppointment } from "#/routes/_app/agenda/-appointment.tsx";
 import { DayColumn, TimeAxis, WeekGridFrame } from "#/routes/_app/agenda/-calendar.tsx";
 import type { PickedCell } from "#/routes/_app/agenda/-calendar.tsx";
-import type { CalendarSearch } from "#/routes/_app/agenda/-filter-changes.ts";
 import { calendarWeekQuery } from "#/routes/_app/agenda/-calendar-query.ts";
+import type { CalendarSearch } from "#/routes/_app/agenda/-filter-changes.ts";
 import { CalendarFilters } from "#/routes/_app/agenda/-filters.tsx";
+import { NewBookingDialog, useNewBooking } from "#/routes/_app/agenda/-new-booking.tsx";
 
 // The calendar (docs/domain/appointments.md § Calendar): one room's week,
 // narrowed to a practitioner or a medical service. What is viewed lives in
@@ -80,40 +85,21 @@ export const Route = createFileRoute("/_app/agenda/")({
   component: Agenda,
 });
 
-const refusalMessages = {
-  unauthenticated: "Tu sesión terminó. Ingresá de nuevo.",
-  forbidden: "Solo recepción, un administrador o un profesional pueden ver la agenda.",
-  mustChangePassword: "Elegí una contraseña nueva para continuar.",
-  invalidInput: "Revisá el consultorio y la fecha.",
-  notFound: "No encontramos ese consultorio.",
-};
-
 function Agenda() {
   const { params, search } = Route.useLoaderData();
   const { viewer } = Route.useRouteContext();
-  const { data: result } = useSuspenseQuery(calendarWeekQuery(viewer, params));
-  const isAdmin = viewer.roles.includes("admin");
-  if (!result.ok) {
-    return <RefusalMessage message={refusalMessages[result.reason]} />;
+  const { data } = useSuspenseQuery(calendarWeekQuery(viewer, params));
+  const result = loadedOrMissing(data);
+  if (!result) {
+    return (
+      <MissingRecord
+        title="No encontramos este consultorio"
+        list={{ label: "Agenda", to: "/agenda" }}
+      />
+    );
   }
   if (!result.week) {
-    return (
-      <div className="flex flex-col gap-6">
-        <EmptyState
-          icon={CalendarDaysIcon}
-          title="Sin consultorios activos"
-          description={
-            isAdmin
-              ? "Todavía no hay consultorios activos. Empezá agregando uno en Consultorios."
-              : "Todavía no hay consultorios activos."
-          }
-        >
-          {isAdmin && (
-            <EmptyStateLink link={<Link to="/consultorios" />}>Ir a Consultorios</EmptyStateLink>
-          )}
-        </EmptyState>
-      </div>
-    );
+    return <NoRooms isAdmin={viewer.roles.includes("admin")} />;
   }
   return (
     <Calendar
@@ -124,14 +110,19 @@ function Agenda() {
   );
 }
 
-/** What a booking opens with: a clicked cell or appointment, or nothing. */
-interface BookingOpening {
-  from: BookingStart | null;
-  practitionerId: string | null;
-  overbooking: boolean;
-}
-
-const blankBooking: BookingOpening = { from: null, practitionerId: null, overbooking: false };
+const NoRooms = ({ isAdmin }: { isAdmin: boolean }) => (
+  <EmptyState
+    icon={CalendarDaysIcon}
+    title="Sin consultorios activos"
+    description={
+      isAdmin
+        ? "Todavía no hay consultorios activos. Empezá creando uno en Consultorios."
+        : "Todavía no hay consultorios activos."
+    }
+  >
+    {isAdmin && <Button render={<Link to="/consultorios" />}>Ir a Consultorios</Button>}
+  </EmptyState>
+);
 
 function Calendar(props: {
   week: CalendarWeek;
@@ -141,28 +132,27 @@ function Calendar(props: {
   const { week, search } = props;
   const [pickedId, setPickedId] = useState<string | null>(null);
   // The dialog shows the appointment as the week now has it, and closes when it left the week.
-  const current = week.days.flatMap((day) => day.cards).find((card) => card.id === pickedId);
-  if (pickedId && !current) {
+  const picked = week.days.flatMap((day) => day.cards).find((card) => card.id === pickedId);
+  if (pickedId && !picked) {
     setPickedId(null);
   }
-  const picked: PickedAppointment | null = current
-    ? {
-        appointment: current,
-        practitioner: { id: current.practitionerId, displayName: current.practitionerName },
-      }
-    : null;
   // `Nuevo turno`, `Sobreturno`, a free cell and an appointment's `Dar sobreturno a esta hora` open
   // the booking dialog; its `Editar`, `Reprogramar` and `Cancelar turno` each open theirs in its place.
-  const booking = useFormDialog();
-  const [opening, setOpening] = useState(blankBooking);
-  const change = useFormDialog();
-  const [changed, setChanged] = useState<ChangedAppointment | null>(null);
-  const openBooking = (next: BookingOpening) => {
-    setOpening(next);
-    booking.show();
+  const booking = useNewBooking();
+  const change = useAppointmentChange();
+  const todayDate = today(practiceTimeZone);
+  const blank = {
+    from: null,
+    patient: null,
+    practitionerId: null,
+    // The viewed week's first day, or today when that is gone already.
+    defaultDate: search.fecha < todayDate ? todayDate : search.fecha,
+    overbooking: null,
   };
+  const overbooking = { rooms: week.office.rooms };
   const openCell = (cell: PickedCell) =>
-    openBooking({
+    booking.open({
+      ...blank,
       from: {
         start: cell.start,
         roomName: week.room.name,
@@ -170,105 +160,53 @@ function Calendar(props: {
         medicalService: week.medicalServices.find((one) => one.id === week.filter.medicalServiceId),
       },
       practitionerId: cell.practitionerId,
-      overbooking: false,
     });
 
   return (
-    <div className="flex flex-col gap-6">
+    <div className="flex flex-col gap-4">
       <PageHeader
         actions={
           <>
-            <Button
+            <HeaderButton
               variant="outline"
-              onClick={() => openBooking({ ...blankBooking, overbooking: true })}
-            >
-              <CalendarPlusIcon data-icon="inline-start" aria-hidden />
-              Sobreturno
-            </Button>
-            <Button onClick={() => openBooking(blankBooking)}>
-              <PlusIcon data-icon="inline-start" aria-hidden />
-              Nuevo turno
-            </Button>
+              icon={CalendarPlusIcon}
+              label="Sobreturno"
+              onClick={() => booking.open({ ...blank, overbooking })}
+            />
+            <HeaderButton icon={PlusIcon} label="Nuevo turno" onClick={() => booking.open(blank)} />
           </>
         }
       />
-      <CalendarFilters week={week} roomChoices={props.roomChoices} search={search} />
-      <WeekNavigation search={search} />
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <CalendarFilters week={week} roomChoices={props.roomChoices} search={search} />
+        <WeekNavigation search={search} />
+      </div>
       <WeekGrid
         week={week}
         onPick={openCell}
         onOpen={(appointment) => setPickedId(appointment.id)}
       />
-      <BookingOverWeek dialog={booking} opening={opening} week={week} fecha={search.fecha} />
-      <ChangeOverWeek dialog={change} changed={changed} />
+      <NewBookingDialog booking={booking} />
+      <AppointmentChangeDialog change={change} />
       <AppointmentDialog
-        picked={picked}
+        appointment={picked ?? null}
         onClose={() => setPickedId(null)}
-        onChange={(kind, id) => {
+        onChanged={(id) => setPickedId((last) => (last === id ? null : last))}
+        onChange={(kind, appointmentId) => {
           setPickedId(null);
-          setChanged({ change: kind, id });
-          change.show();
+          change.open({ change: kind, appointmentId });
         }}
         onOverbook={(appointment) => {
           setPickedId(null);
-          openBooking({
+          booking.open({
+            ...blank,
             from: { start: appointment.start, roomName: appointment.roomName },
             practitionerId: appointment.practitionerId,
-            overbooking: true,
+            overbooking,
           });
         }}
       />
     </div>
-  );
-}
-
-function BookingOverWeek(props: {
-  dialog: FormDialogControl;
-  opening: BookingOpening;
-  week: CalendarWeek;
-  fecha: string;
-}) {
-  const { opening, fecha } = props;
-  const refresh = useRefresh();
-  const todayDate = today(practiceTimeZone);
-  if (!props.dialog.mounted) {
-    return null;
-  }
-  return (
-    <NewBookingDialog
-      key={props.dialog.opening}
-      dialog={props.dialog}
-      from={opening.from}
-      practitionerId={opening.practitionerId}
-      // The viewed week's first day, or today when that is gone already.
-      defaultDate={fecha < todayDate ? todayDate : fecha}
-      overbooking={opening.overbooking ? { rooms: props.week.office.rooms } : null}
-      onBooked={() => void refresh()}
-    />
-  );
-}
-
-const changeDialogs = { edit: EditDialog, reschedule: RescheduleDialog, cancel: CancelDialog };
-
-interface ChangedAppointment {
-  change: AppointmentChange;
-  id: string;
-}
-
-function ChangeOverWeek(props: { dialog: FormDialogControl; changed: ChangedAppointment | null }) {
-  const { dialog, changed } = props;
-  const refresh = useRefresh();
-  if (!dialog.mounted || !changed) {
-    return null;
-  }
-  const ChangeDialog = changeDialogs[changed.change];
-  return (
-    <ChangeDialog
-      key={dialog.opening}
-      appointmentId={changed.id}
-      dialog={dialog}
-      onDone={() => void refresh()}
-    />
   );
 }
 
@@ -279,23 +217,21 @@ function WeekNavigation(props: { search: DatedSearch }) {
   const linkTo = (fecha: string) => ({ ...search, fecha });
   return (
     <div className="flex flex-wrap items-center gap-2">
-      <Button
-        variant="ghost"
-        nativeButton={false}
-        render={<Link to="/agenda" search={linkTo(shiftDate(search.fecha, -7))} />}
-      >
-        Semana anterior
-      </Button>
-      <span className="text-sm font-medium">
-        Semana del {formatLocalDate(search.fecha)} al {formatLocalDate(shiftDate(search.fecha, 6))}
-      </span>
-      <Button
-        variant="ghost"
-        nativeButton={false}
-        render={<Link to="/agenda" search={linkTo(shiftDate(search.fecha, 7))} />}
-      >
-        Semana siguiente
-      </Button>
+      <div className="flex items-center gap-1">
+        <WeekLink
+          label="Semana anterior"
+          icon={ChevronLeftIcon}
+          search={linkTo(shiftDate(search.fecha, -7))}
+        />
+        <span className="text-center text-sm font-medium">
+          {formatLocalDate(search.fecha)} al {formatLocalDate(shiftDate(search.fecha, 6))}
+        </span>
+        <WeekLink
+          label="Semana siguiente"
+          icon={ChevronRightIcon}
+          search={linkTo(shiftDate(search.fecha, 7))}
+        />
+      </div>
       <DateJump
         // A new week starts it over from that week.
         key={search.fecha}
@@ -306,18 +242,33 @@ function WeekNavigation(props: { search: DatedSearch }) {
   );
 }
 
+const WeekLink = (props: { label: string; icon: LucideIcon; search: DatedSearch }) => (
+  <IconTooltip
+    label={props.label}
+    render={
+      <Button
+        variant="ghost"
+        size="icon-sm"
+        aria-label={props.label}
+        render={<Link to="/agenda" search={props.search} />}
+      />
+    }
+  >
+    <props.icon aria-hidden="true" />
+  </IconTooltip>
+);
+
 /** A date to jump to, which holds what is typed until it is a whole date. */
 function DateJump(props: { date: string; onJump: (date: string) => void }) {
   const [typed, setTyped] = useState(props.date);
   return (
-    <div className="w-40">
+    <div className="w-36">
       <DateInput
-        id="ir-a-la-fecha"
         aria-label="Ir a la fecha"
         value={typed}
-        onChange={(value) => {
+        onValueChange={(value) => {
           setTyped(value);
-          if (isLocalDate(value)) {
+          if (isDate(value) && value !== props.date) {
             props.onJump(value);
           }
         }}
@@ -348,7 +299,7 @@ function WeekGrid(props: {
   // The server sends the week's data and an empty frame of the grid's height.
   return (
     <ClientOnly fallback={<WeekGridFrame view={firstView} />}>
-      <div className="flex overflow-x-auto rounded-xl border">
+      <div className="flex overflow-x-auto rounded-xl ring-1 ring-foreground/10">
         <TimeAxis view={firstView} />
         {week.days.flatMap((day, index) => {
           const view = views[index];

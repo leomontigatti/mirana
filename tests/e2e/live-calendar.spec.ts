@@ -30,7 +30,7 @@ test("an appointment the admin books shows on the calendar reception has open", 
   const admin = await pageAs(browser, "admin");
   await openBooking(admin, date, time);
   await fillBooking(admin, patient);
-  await admin.getByRole("button", { name: "Dar turno" }).click();
+  await admin.getByRole("button", { name: "Dar turno", exact: true }).click();
   await expect(appointmentCard(admin, time, patient)).toBeVisible();
   await admin.context().close();
 

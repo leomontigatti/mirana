@@ -1,4 +1,4 @@
-import { patientRefusalMessages } from "#/components/patient-save.ts";
+import { patientRefusals } from "#/components/patient-problems.ts";
 
 // The patient search, as the patient list and the booking's patient picker run
 // it (`usePatientSearch`). The query client's cache outlives a sign-out, so each
@@ -56,7 +56,7 @@ export function patientSearchState<Found>(
     : { searching: true, waiting: answer.data === undefined, found: answer.data, failed: false };
 }
 
-type PatientRefusal = keyof typeof patientRefusalMessages;
+type PatientRefusal = keyof typeof patientRefusals;
 
 /** The patients the answer to the text in the box found; nothing until there is one. */
 export function patientSearchMatches<Match>(
@@ -87,7 +87,7 @@ export function patientSearchProblem(
   search: PatientSearchState<{ ok: true } | { ok: false; reason: PatientRefusal }>,
 ) {
   if (search.found && !search.found.ok) {
-    return patientRefusalMessages[search.found.reason];
+    return patientRefusals[search.found.reason].text;
   }
   return search.failed ? "No pudimos buscar. Probá de nuevo." : null;
 }

@@ -86,7 +86,7 @@ async function world() {
 
   const edit = (
     appointmentId: string,
-    receptionNote: string,
+    receptionNote: string | undefined,
     caller: Caller = receptionist,
     roomId?: string,
   ) => organization.updateAppointment(caller, { appointmentId, roomId, receptionNote });
@@ -244,6 +244,18 @@ describe("moving an appointment to another room", () => {
     expect(await w.appointmentOf(id)).toMatchObject({
       roomId: w.otherRoom.id,
       receptionNote: "Llega tarde",
+    });
+  });
+
+  it("keeps the note it has now when only the room is sent", async () => {
+    const w = await world();
+    const id = await w.bookJuan(at("12:00"), w.maria.id, "Trae estudios");
+
+    expect(await w.edit(id, undefined, w.receptionist, w.otherRoom.id)).toEqual({ ok: true });
+
+    expect(await w.appointmentOf(id)).toMatchObject({
+      roomId: w.otherRoom.id,
+      receptionNote: "Trae estudios",
     });
   });
 
@@ -426,6 +438,11 @@ describe("rescheduling", () => {
       ok: false,
       reason: "patientInactive",
     });
+    // The screens offer the change by the same two.
+    const read = () => w.organization.getAppointment(adminCaller, { appointmentId: id });
+    expect(await read()).toMatchObject({
+      appointment: { patientActive: false, practitionerActive: true },
+    });
 
     await w.organization.setPatientActive(adminCaller, { id: w.maria.id, active: true });
     const deactivated = await w.organization.setMemberActive(adminCaller, {
@@ -436,6 +453,9 @@ describe("rescheduling", () => {
     expect(await w.reschedule({ appointmentId: id, start: at("13:00") })).toEqual({
       ok: false,
       reason: "practitionerInactive",
+    });
+    expect(await read()).toMatchObject({
+      appointment: { patientActive: true, practitionerActive: false },
     });
   });
 

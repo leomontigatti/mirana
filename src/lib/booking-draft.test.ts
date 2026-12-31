@@ -21,6 +21,8 @@ import {
   stepStateOf,
   typedRoomId,
   unansweredField,
+  withPractitioner,
+  withService,
   workingMonthQueryOf,
 } from "#/lib/booking-draft.ts";
 import type { WorkingTime } from "#/lib/availability.ts";
@@ -83,6 +85,35 @@ const ready: BookingValues = {
 function refusedPaths(result: { success: boolean; error?: { issues: { path: PropertyKey[] }[] } }) {
   return result.error?.issues.map((issue) => issue.path.join(".")) ?? [];
 }
+
+describe("an answer changed", () => {
+  const picked = { start: new Date("2099-01-05T13:00:00Z"), roomName: "Consultorio 1" };
+  const answered: BookingValues = {
+    ...initialBookingValues({ ...nine, medicalService: consulta }, [juan], "2099-01-05"),
+    start: picked,
+  };
+
+  it("drops what belongs to the practitioner before", () => {
+    expect(withPractitioner(answered, lucia)).toEqual({
+      ...answered,
+      practitionerId: lucia,
+      medicalServiceId: "",
+      durationMinutes: "",
+      start: null,
+    });
+  });
+
+  it("drops a time picked for another duration, but a clicked cell's stays", () => {
+    expect(withService(answered, { durationMinutes: "60" }, nine)).toEqual({
+      ...answered,
+      durationMinutes: "60",
+      start: null,
+    });
+    expect(withService({ ...answered, start: nine }, { durationMinutes: "60" }, nine).start).toBe(
+      nine,
+    );
+  });
+});
 
 describe("what a booking form books", () => {
   it("books the patient, practitioner, medical service, duration and start", () => {

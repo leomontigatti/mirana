@@ -378,14 +378,11 @@ export default defineConfig({
       },
       {
         // The two places a form is drawn, a page's and a dialog's; the pages that are only their form, with
-        // no list to return to; the patient's quick registration, a form of its
-        // own inside booking; the reply to a patient, under the conversation it answers;
+        // no list to return to; the reply to a patient, under the conversation it answers;
         // and the sandbox's scenario and patient's message, around its conversation.
         files: [
           "src/components/form-page.tsx",
-          "src/components/form-dialog.tsx",
           "src/components/save-form.tsx",
-          "src/components/patient-form.tsx",
           "src/routes/_app/disponibilidad/index.tsx",
           "src/routes/_app/conversaciones/-hold.tsx",
           "src/routes/_app/whatsapp/configuracion/prueba.tsx",

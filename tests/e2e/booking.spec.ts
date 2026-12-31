@@ -22,7 +22,7 @@ test.use({ storageState: storageStateOf("receptionist") });
 async function registerFromPicker(page: Page, firstName: string, lastName: string, phone: string) {
   // The search finds no one, and offers to create them.
   await page.getByRole("combobox", { name: "Paciente" }).fill(`${firstName} ${lastName}`);
-  await page.getByRole("button", { name: "Crear uno nuevo." }).click();
+  await page.getByRole("option", { name: "Crear uno nuevo" }).click();
   await page.getByLabel("Nombre", { exact: true }).fill(firstName);
   await page.getByLabel("Apellido").fill(lastName);
   await page.getByLabel("Teléfono").fill(phone);
@@ -37,7 +37,7 @@ async function registerFromPicker(page: Page, firstName: string, lastName: strin
 async function book(page: Page, date: string, time: string, patient: string) {
   await openBooking(page, date, time);
   await fillBooking(page, patient);
-  await page.getByRole("button", { name: "Dar turno" }).click();
+  await page.getByRole("button", { name: "Dar turno", exact: true }).click();
   await expect(appointmentCard(page, time, patient)).toBeVisible();
 }
 
@@ -51,7 +51,7 @@ test("books a new patient from the agenda and shows them on the calendar", async
   await openBooking(page, date, "09:00");
   await registerFromPicker(page, "Bruno", "Agenda", "3514000201");
   await selectMedicalService(page);
-  await page.getByRole("button", { name: "Dar turno" }).click();
+  await page.getByRole("button", { name: "Dar turno", exact: true }).click();
 
   await expect(page).toHaveURL(new RegExp(`/agenda\\?fecha=${date}`));
   await expect(appointmentCard(page, "09:00", "Bruno Agenda")).toBeVisible();
@@ -63,6 +63,8 @@ test("refuses a second booking of the practitioner's same start, and offers the 
   page,
   browser,
 }) => {
+  // Two registrations and three bookings: near the usual limit on a machine with no trouble.
+  test.setTimeout(60_000);
   const date = nextWeek(2);
   const first = "Carla Doble";
   const second = "Diego Doble";
@@ -82,7 +84,7 @@ test("refuses a second booking of the practitioner's same start, and offers the 
   const other = await pageAs(browser, "receptionist");
   await book(other, date, "09:00", first);
 
-  await page.getByRole("button", { name: "Dar turno" }).click();
+  await page.getByRole("button", { name: "Dar turno", exact: true }).click();
   // The form stays and goes back to its time, with the problem on the start it asked for.
   const start = page.getByRole("group", { name: "Horario" });
   await expect(start).toHaveAttribute("aria-invalid", "true");
@@ -94,7 +96,7 @@ test("refuses a second booking of the practitioner's same start, and offers the 
   await expect(start.getByRole("button", { name: "09:30" })).toBeVisible();
   await expect(start.getByRole("button", { name: "09:00" })).toHaveCount(0);
   await start.getByRole("button", { name: "09:30" }).click();
-  await page.getByRole("button", { name: "Dar turno" }).click();
+  await page.getByRole("button", { name: "Dar turno", exact: true }).click();
 
   await expect(page).toHaveURL(new RegExp(`/agenda\\?fecha=${date}`));
   await expect(appointmentCard(page, "09:00", first)).toBeVisible();
@@ -110,7 +112,7 @@ test("moves an appointment a time off left outside working time", async ({ page,
   await openBooking(page, date, "10:00");
   await registerFromPicker(page, "Elena", "Licencia", "3514000401");
   await selectMedicalService(page);
-  await page.getByRole("button", { name: "Dar turno" }).click();
+  await page.getByRole("button", { name: "Dar turno", exact: true }).click();
   await expect(appointmentCard(page, "10:00", patient)).toBeVisible();
 
   // The admin adds a time off over the practitioner's whole day, telling nobody.
@@ -140,6 +142,8 @@ test("moves an appointment a time off left outside working time", async ({ page,
   await start.getByRole("button", { name: "10:00" }).click();
   await dialog.getByRole("button", { name: "Reprogramar" }).click();
   await expect(dialog).toHaveCount(0);
+  // Its row is gone, maybe the last one: the focus stays on the page.
+  await expect(page.locator(":focus")).toBeVisible();
 
   await expect(page.getByRole("listitem").filter({ hasText: patient })).toHaveCount(0);
   await visit(page, `/agenda?fecha=${moveTo}`);
@@ -147,35 +151,41 @@ test("moves an appointment a time off left outside working time", async ({ page,
   await expect(freeCell(page, moveTo, "10:00")).toHaveCount(0);
 });
 
-test("drops a warning's confirmation pressed while the booking closes", async ({ page }) => {
+test("a press where the warning's confirmation was, once it is discarded, books nothing", async ({
+  page,
+}) => {
   const date = nextWeek(1);
   const patient = "Fabio Cerrado";
   await openBooking(page, date, "14:00");
   await registerFromPicker(page, "Fabio", "Cerrado", "3514000501");
   await selectMedicalService(page);
-  await page.getByRole("button", { name: "Dar turno" }).click();
+  await page.getByRole("button", { name: "Dar turno", exact: true }).click();
   await expect(appointmentCard(page, "14:00", patient)).toBeVisible();
 
   await openBooking(page, date, "15:00");
   await fillBooking(page, patient);
-  await page.getByRole("button", { name: "Dar turno" }).click();
+  await page.getByRole("button", { name: "Dar turno", exact: true }).click();
   const confirm = page.getByRole("button", { name: "Dar turno igual" });
   await expect(confirm).toBeVisible();
   const box = (await confirm.boundingBox())!;
   // The closing animation, long enough to press the button in it.
   await page.addStyleTag({
-    content: "[data-slot=dialog-content][data-closed] { animation-duration: 2s !important; }",
+    content: "[role=dialog] { transition-duration: 2s !important; }",
   });
   await page.keyboard.press("Escape");
+  await page.getByRole("button", { name: "Descartar" }).click();
   await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
-  await expect(page.getByRole("dialog")).toHaveCount(0);
+  // The press may reach the calendar behind and start another booking: it books nothing.
+  await expect(confirm).toHaveCount(0);
 
   await visit(page, `/agenda?fecha=${date}`);
   await expect(appointmentCard(page, "14:00", patient)).toBeVisible();
   await expect(freeCell(page, date, "15:00")).toBeVisible();
 });
 
-test("reads the practitioners again on each opening, never the last one's", async ({ page }) => {
+test("an opening that cannot read the practitioners says so, and never shows the last one's booking", async ({
+  page,
+}) => {
   const date = nextWeek(1);
   await openBooking(page, date, "11:00");
   await page.keyboard.press("Escape");
@@ -183,9 +193,6 @@ test("reads the practitioners again on each opening, never the last one's", asyn
 
   await page.route("**/_serverFn/**", (route) => route.abort());
   await freeCell(page, date, "11:00").click();
-  // The read is tried a few times before it gives up.
-  await expect(page.getByText("No pudimos cargar los profesionales.")).toBeVisible({
-    timeout: 20_000,
-  });
+  await expect(page.getByText("No pudimos completar la acción.")).toBeVisible();
   await expect(page.getByRole("combobox", { name: "Paciente" })).toHaveCount(0);
 });

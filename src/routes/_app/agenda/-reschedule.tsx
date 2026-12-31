@@ -1,232 +1,146 @@
 import { tz } from "@date-fns/tz";
 import { useQueryClient } from "@tanstack/react-query";
-import { useRouter } from "@tanstack/react-router";
-import { useStore } from "@tanstack/react-form";
 import { format } from "date-fns";
 import { useState } from "react";
 
-import { useAppForm } from "#/components/app-form.tsx";
 import { fieldProblems, messageIn } from "#/components/form-problems.ts";
-import type { FieldProblem } from "#/components/form-problems.ts";
-import { FormDialog, refusalAction } from "#/components/form-dialog.tsx";
-import { serverAnswer, shownPath } from "#/components/save-failure.ts";
+import { SaveForm } from "#/components/save-form.tsx";
+import { useDialogForm } from "#/components/ui/dialog-form.ts";
+import { DialogHeader } from "#/components/ui/dialog.tsx";
+import { useInPlace } from "#/hooks/use-in-place.ts";
+import { useRefresh } from "#/hooks/use-refresh.ts";
+import { useSave } from "#/hooks/use-save.ts";
 import { rescheduleRequestOf } from "#/lib/booking-draft.ts";
 import type { BookingWarning, RescheduleValues } from "#/lib/booking-draft.ts";
+import { practiceTimeZone } from "#/lib/dates.ts";
 import { moveAppointment } from "#/server/appointments.functions.ts";
 
-import { WithAppointment, appointmentLine } from "#/routes/_app/agenda/-appointment-record.tsx";
-import type {
-  AppointmentDialogProps,
-  LoadedAppointment,
-} from "#/routes/_app/agenda/-appointment-record.tsx";
-import { PatientWarnings, durationMessage } from "#/routes/_app/agenda/-booking.tsx";
+import { appointmentLine } from "#/routes/_app/agenda/-appointment-line.ts";
+import type { ChangeFormProps, LoadedAppointment } from "#/routes/_app/agenda/-appointment-line.ts";
+import {
+  appointmentTexts,
+  timeRefusalTexts,
+  appointmentRefusals,
+} from "#/routes/_app/agenda/-booking-request.ts";
+import { SameDayQuestion } from "#/routes/_app/agenda/-same-day-question.tsx";
 import { WeekStartPicker } from "#/routes/_app/agenda/-week-start-picker.tsx";
-import { practiceTimeZone } from "#/lib/dates.ts";
 
-// Rescheduling an appointment through the free-times picker: a new free time
-// of the same practitioner, a week from a date, which brings its schedule's
-// room and office. The appointment's own time counts as free.
-
-const refusalMessages = {
-  unauthenticated: "Tu sesión terminó. Ingresá de nuevo.",
-  forbidden: "Solo recepción, un administrador o el propio profesional pueden reprogramar.",
-  mustChangePassword: "Elegí una contraseña nueva para continuar.",
-  invalidInput: "Revisá la duración.",
-  notFound: "Solo se reprograma un turno reservado o confirmado.",
-  practitionerInactive: "Ese profesional está archivado. Un administrador puede restaurarlo.",
-  patientInactive: "Ese paciente está archivado. Un administrador puede restaurarlo.",
-  medicalServiceInactive: "Esa prestación está archivada.",
-  notFree: "Ese horario ya no está libre para esa duración. Elegí otro.",
-  roomRequired: "Ese horario está fuera de los horarios del profesional.",
-  timeOff: "El profesional no atiende a esa hora: tiene una ausencia cargada.",
-  closed: "La sede está cerrada a esa hora.",
-  past: "Esa hora ya pasó. Elegí una que no haya pasado.",
-  roomInactive: "Ese consultorio está archivado.",
-  roomFull: "Ese consultorio no tiene lugar a esa hora.",
+const refusals = {
+  ...appointmentRefusals,
+  invalidInput: { field: "start", text: appointmentTexts.start },
+  notFound: { text: "Solo se reprograma un turno reservado o confirmado." },
+  practitionerInactive: {
+    text: "Ese profesional está archivado. Un administrador puede restaurarlo.",
+  },
+  patientInactive: { text: "Ese paciente está archivado. Un administrador puede restaurarlo." },
+  medicalServiceInactive: { text: "Esa prestación está archivada." },
+  notFree: { field: "start", text: timeRefusalTexts.notFree },
+  roomRequired: { field: "start", text: "Está fuera de los horarios del profesional." },
+  timeOff: { field: "start", text: timeRefusalTexts.timeOff },
+  closed: { field: "start", text: timeRefusalTexts.closed },
+  past: { field: "start", text: timeRefusalTexts.past },
+  roomInactive: { field: "start", text: "Ese consultorio está archivado." },
+  roomFull: { field: "start", text: "El consultorio no tiene lugar a esa hora." },
 };
 
-type RefusalReason = keyof typeof refusalMessages;
-
-/** The refusals about no field: who or what is inactive, or the request itself. */
-const generalRefusals: readonly RefusalReason[] = [
-  "unauthenticated",
-  "forbidden",
-  "mustChangePassword",
-  "notFound",
-  "practitionerInactive",
-  "patientInactive",
-  "medicalServiceInactive",
-];
-
-function refusalOf(reason: RefusalReason): FieldProblem {
-  if (reason === "invalidInput") {
-    return { field: "durationMinutes", message: refusalMessages.invalidInput };
-  }
-  return {
-    field: generalRefusals.includes(reason) ? "" : "start",
-    message: refusalMessages[reason],
-  };
-}
-
-/** What the last attempt answered: warnings to confirm past, or a refusal. */
-interface Answer {
-  warnings: BookingWarning[] | null;
-  refusal: FieldProblem | null;
-}
-
-const noAnswer: Answer = { warnings: null, refusal: null };
-
-/** What the form's check refused, under each field. */
-function problemsOf(issues: Parameters<typeof fieldProblems>[0], values: RescheduleValues) {
-  return fieldProblems(
-    issues,
-    messageIn({
-      start: "Elegí un horario libre.",
-      durationMinutes: durationMessage(values.durationMinutes),
-    }),
-  );
-}
-
 /** The appointment's own duration, and its free times from its own day, nothing picked yet. */
-function initialValues({ appointment }: LoadedAppointment): RescheduleValues {
-  return {
-    durationMinutes: String((+appointment.end - +appointment.start) / 60_000),
-    freeFrom: format(appointment.start, "yyyy-MM-dd", { in: tz(practiceTimeZone) }),
-    start: null,
-  };
-}
+const initialValues = ({ appointment }: LoadedAppointment): RescheduleValues => ({
+  durationMinutes: String((+appointment.end - +appointment.start) / 60_000),
+  freeFrom: format(appointment.start, "yyyy-MM-dd", { in: tz(practiceTimeZone) }),
+  start: null,
+});
 
-/** Where the reschedule's form lives: it shows the form's problems and closes once done. */
-interface RescheduleHost {
-  showProblems: (problems: FieldProblem[]) => void;
-  clearProblems: () => void;
-  done: () => void;
-}
-
-/** The reschedule's form, its last answer and its submit. */
-function useReschedule(loaded: LoadedAppointment, host: RescheduleHost) {
+/** What the form holds, and its save, which can turn into a question. */
+function useReschedule({ loaded, onClose }: ChangeFormProps) {
   const { appointment } = loaded;
+  const [values, setValues] = useState(() => initialValues(loaded));
+  const refresh = useRefresh();
   const queryClient = useQueryClient();
-  const router = useRouter();
-  const [answer, setAnswer] = useState<Answer>(noAnswer);
-  const [pending, setPending] = useState(false);
+  const { problems, setProblems, isSaving, save } = useSave("reschedule", refusals);
+  const warned = useInPlace<BookingWarning[]>();
+  const leave = useDialogForm({ values, isSaving });
 
-  async function reschedule(values: RescheduleValues, confirmWarnings: boolean) {
-    host.clearProblems();
-    setAnswer(noAnswer);
+  function submit(confirmWarnings: boolean) {
     const request = rescheduleRequestOf(values, appointment.id);
     if (!request.success) {
-      host.showProblems(problemsOf(request.error.issues, values));
+      const wrong = fieldProblems(request.error.issues, messageIn(appointmentTexts));
+      // The time is picked, not written: with none, it says what to do.
+      setProblems(new Map(wrong.map(() => ["start", appointmentTexts.start])));
       return;
     }
-    setPending(true);
-    const result = await serverAnswer("reschedule", shownPath(router), () =>
-      moveAppointment({ data: { ...request.data, confirmWarnings } }),
+    void save(
+      async () => {
+        try {
+          const sent = await moveAppointment({ data: { ...request.data, confirmWarnings } });
+          if ("warnings" in sent) {
+            return { ok: true, warnings: sent.warnings };
+          }
+          if (!sent.ok) {
+            // Back to the form before it says what is wrong; the pick goes, and the free times are read again.
+            warned.back();
+            setValues((held) => ({ ...held, start: null }));
+            void queryClient.invalidateQueries({ queryKey: ["freeTimes"] });
+          }
+          return sent;
+        } catch (error) {
+          warned.back();
+          throw error;
+        }
+      },
+      async ({ warnings }: { ok: true; warnings?: BookingWarning[] }) => {
+        if (warnings) {
+          warned.show(warnings);
+          return;
+        }
+        await refresh();
+        onClose();
+      },
     );
-    setPending(false);
-    if (!result) {
-      return;
-    }
-    if (result.ok) {
-      host.done();
-    } else {
-      await settle(result);
-    }
   }
 
-  async function settle(
-    refusal: Exclude<Awaited<ReturnType<typeof moveAppointment>>, { ok: true }>,
-  ) {
-    if (refusal.reason === "patientWarning") {
-      setAnswer({ warnings: refusal.warnings, refusal: null });
-      return;
-    }
-    // A refusal drops the pick, and the picker reloads the free times.
-    form.setFieldValue("start", null);
-    setAnswer({ warnings: null, refusal: refusalOf(refusal.reason) });
-    await queryClient.invalidateQueries({ queryKey: ["freeTimes"] });
-  }
-
-  const form = useAppForm({
-    defaultValues: initialValues(loaded),
-    // A warning confirmed after a change would move it where it never warned about.
-    // A refusal stays until the next submit.
-    listeners: { onChange: () => setAnswer((last) => ({ ...last, warnings: null })) },
-    onSubmit: ({ value }) => reschedule(value, false),
-  });
-  return {
-    form,
-    appointment,
-    answer,
-    pending,
-    clearAnswer: () => setAnswer(noAnswer),
-    confirm: () => void reschedule(form.state.values, true),
-  };
+  return { appointment, values, setValues, problems, isSaving, warned, submit, leave };
 }
 
-type Reschedule = ReturnType<typeof useReschedule>;
-
 /**
- * The week of free times from the appointment's own week, for its
- * own duration, and the patient's warnings to confirm past.
+ * `Reprogramar turno`: a new free time of the same practitioner, for the
+ * appointment's own duration, from its own week, whose own time counts as free.
  */
-function RescheduleFields({ reschedule }: { reschedule: Reschedule }) {
-  const { form, appointment } = reschedule;
-  const values = useStore(form.store, (state) => state.values);
+export function RescheduleForm(props: ChangeFormProps) {
+  const form = useReschedule(props);
+  const { appointment, values, warned } = form;
   return (
     <>
-      <form.Field name="start">
-        {(field) => (
+      {/* Hidden, not taken away: it keeps what was picked. */}
+      <div className={warned.shown ? "hidden" : "contents"}>
+        <DialogHeader title="Reprogramar turno" description={appointmentLine(appointment)} />
+        <SaveForm
+          problems={form.problems}
+          failedTitle="No se reprogramó"
+          isSaving={form.isSaving}
+          submitLabel="Reprogramar"
+          onSubmit={() => form.submit(false)}
+          onCancel={() => form.leave(props.onClose)}
+        >
           <WeekStartPicker
             practitionerId={appointment.practitionerId}
             durationMinutes={values.durationMinutes}
             appointmentId={appointment.id}
             fromDate={values.freeFrom}
-            picked={field.state.value}
-            onPick={field.handleChange}
+            picked={values.start}
+            problem={form.problems.get("start")}
+            onPick={(start) => form.setValues((held) => ({ ...held, start }))}
           />
-        )}
-      </form.Field>
-      <PatientWarnings
-        warnings={reschedule.answer.warnings}
-        pending={reschedule.pending}
-        onConfirm={reschedule.confirm}
-        confirmLabel="Reprogramar igual"
-      />
+        </SaveForm>
+      </div>
+      {warned.shown && (
+        <SameDayQuestion
+          warnings={warned.shown}
+          confirmLabel="Reprogramar igual"
+          isSaving={form.isSaving}
+          onConfirm={() => form.submit(true)}
+          onCancel={warned.back}
+        />
+      )}
     </>
-  );
-}
-
-/** `Reprogramar`, over the calendar or the `A reprogramar` list. Rendered while `dialog` is `mounted`. */
-export function RescheduleDialog(props: AppointmentDialogProps) {
-  return (
-    <WithAppointment {...props} title="Reprogramar turno">
-      {(loaded) => <RescheduleForm {...props} loaded={loaded} />}
-    </WithAppointment>
-  );
-}
-
-function RescheduleForm(props: AppointmentDialogProps & { loaded: LoadedAppointment }) {
-  const { dialog } = props;
-  const reschedule = useReschedule(props.loaded, {
-    showProblems: (problems) => dialog.showProblems(problems),
-    clearProblems: () => dialog.clearProblems(),
-    done: () => {
-      dialog.hide();
-      props.onDone();
-    },
-  });
-  return (
-    <FormDialog
-      dialog={dialog}
-      form={reschedule.form}
-      action={refusalAction(reschedule.pending, reschedule.answer.refusal, reschedule.clearAnswer)}
-      title="Reprogramar turno"
-      description={appointmentLine(props.loaded.appointment)}
-      submitLabel="Reprogramar"
-      wide
-    >
-      <RescheduleFields reschedule={reschedule} />
-    </FormDialog>
   );
 }

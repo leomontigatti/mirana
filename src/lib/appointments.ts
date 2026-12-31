@@ -37,13 +37,14 @@ export const appointmentCancellers = ["patient", "business"] as const;
 /** The longest reception note: a practical line, never clinical text. */
 export const receptionNoteMaxLength = 200;
 
-const receptionNoteSchema = z
+const writtenNoteSchema = z
   .string()
   .trim()
   .max(receptionNoteMaxLength)
   .transform((note) => note || null)
-  .nullable()
-  .default(null);
+  .nullable();
+
+const receptionNoteSchema = writtenNoteSchema.default(null);
 
 /** A booking at a free time, shared by the form and the service. */
 export const bookingInputSchema = z.object({
@@ -120,12 +121,13 @@ export type CancellationInput = z.input<typeof cancellationSchema>;
 /**
  * An appointment's own fields, saved together: its reception note, and a new
  * room, another of its office at the same time, only when the user picked
- * one. With none, it stays where it is now, though moved since the form loaded.
+ * one. With none, it stays where it is now, though moved since the form loaded;
+ * and so does a note not sent, though written since.
  */
 export const appointmentUpdateSchema = z.object({
   appointmentId: z.uuid(),
   roomId: z.uuid().optional(),
-  receptionNote: receptionNoteSchema,
+  receptionNote: writtenNoteSchema.optional(),
 });
 
 export type AppointmentUpdate = z.input<typeof appointmentUpdateSchema>;

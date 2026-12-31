@@ -2,7 +2,7 @@ import { documentTypeToSave, personProblems } from "#/components/person-form.ts"
 import { phoneFieldValue } from "#/lib/argentine-phone.ts";
 import { patientInputSchema } from "#/lib/patients.ts";
 import type { PatientInput } from "#/lib/patients.ts";
-import { phoneEntryOf } from "#/lib/phones.ts";
+import { parsePhone, phoneEntryOf } from "#/lib/phones.ts";
 import { withEdits } from "#/lib/with-edits.ts";
 import type { Patient } from "#/organization/patients.ts";
 
@@ -19,6 +19,24 @@ export const patientValues = (patient: Patient | null) => ({
 });
 
 export type PatientValues = Record<keyof ReturnType<typeof patientValues>, string>;
+
+/** A new patient from what was `typed` looking for them: a name, a phone or a DNI. */
+export function typedPatient(typed: string): PatientValues {
+  const text = typed.trim();
+  const empty = patientValues(null);
+  if (!/\d/.test(text)) {
+    const [firstName = "", ...lastName] = text.split(/\s+/);
+    return { ...empty, firstName, lastName: lastName.join(" ") };
+  }
+  const phone = parsePhone(text);
+  if (phone?.startsWith("+54")) {
+    return { ...empty, phone: phoneFieldValue(phone) };
+  }
+  const digits = text.replace(/[\s.-]/g, "");
+  return /^\d{6,9}$/.test(digits)
+    ? { ...empty, documentType: "dni", documentNumber: digits }
+    : empty;
+}
 
 /** What the server takes of what the form holds. */
 export const patientInputOf = (values: PatientValues): PatientInput => ({

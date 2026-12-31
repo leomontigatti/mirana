@@ -26,7 +26,7 @@ test("a time off the admin saves changes the count of appointments to reschedule
   const date = nextWeek(7);
   await openBooking(page, date, "09:00");
   await fillBooking(page, fullName(seededPatients[0]));
-  await page.getByRole("button", { name: "Dar turno" }).click();
+  await page.getByRole("button", { name: "Dar turno", exact: true }).click();
   await expect(page).toHaveURL(new RegExp(`/agenda\\?fecha=${date}`));
 
   const menuItem = (target: typeof page) =>

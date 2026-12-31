@@ -1,44 +1,17 @@
-import { Link, useNavigate } from "@tanstack/react-router";
-import { BuildingIcon, StethoscopeIcon, UserRoundIcon } from "lucide-react";
+import { useNavigate } from "@tanstack/react-router";
+import { BanIcon, BuildingIcon, StethoscopeIcon, UserRoundIcon } from "lucide-react";
 
-import { FilterBar } from "#/components/filter-bar.tsx";
-import type { FilterGroup } from "#/components/filter-groups.ts";
-import { Button } from "#/components/shadcn/button.tsx";
+import { FilterButton } from "#/components/ui/filter-button.tsx";
 import type { CalendarWeek, RoomChoice } from "#/organization/calendar-week.ts";
 
 import { filterChange, roomOptions, serviceOptions } from "#/routes/_app/agenda/-filter-changes.ts";
 import type { CalendarFilterId, CalendarSearch } from "#/routes/_app/agenda/-filter-changes.ts";
 
-// The calendar's filters, in their order: the room, required; then the
-// practitioner and the medical service, each optional. Each change navigates.
-
-function filterGroups(week: CalendarWeek, roomChoices: RoomChoice[]): FilterGroup[] {
-  return [
-    {
-      id: "consultorio",
-      label: "Consultorio",
-      icon: BuildingIcon,
-      required: true,
-      value: week.room.id,
-      options: roomOptions(week.room, roomChoices),
-    },
-    {
-      id: "profesional",
-      label: "Profesional",
-      icon: UserRoundIcon,
-      value: week.filter.practitionerId,
-      options: week.practitioners.map((one) => ({ value: one.id, label: one.displayName })),
-    },
-    {
-      id: "prestacion",
-      label: "Prestación",
-      icon: StethoscopeIcon,
-      value: week.filter.medicalServiceId,
-      options: serviceOptions(week),
-    },
-  ];
-}
-
+/**
+ * The calendar's filters, in their order: the room, which it always has; the
+ * practitioner and the medical service; and what no longer takes its time.
+ * Each change navigates.
+ */
 export function CalendarFilters(props: {
   week: CalendarWeek;
   roomChoices: RoomChoice[];
@@ -46,34 +19,46 @@ export function CalendarFilters(props: {
 }) {
   const navigate = useNavigate();
   const { week, search } = props;
-  const change = (id: string, value: string | null) =>
-    void navigate({
-      to: "/agenda",
-      search: { ...search, ...filterChange(id as CalendarFilterId, value, week) },
-    });
+  const go = (change: CalendarSearch) =>
+    void navigate({ to: "/agenda", search: { ...search, ...change } });
+  const pick = (id: CalendarFilterId) => (value: string | null) =>
+    go(filterChange(id, value, week));
+  const services = serviceOptions(week);
   return (
     <div className="flex flex-wrap items-center gap-2">
-      <FilterBar
-        groups={filterGroups(week, props.roomChoices)}
-        onPick={change}
-        onRemove={(id) => change(id, null)}
+      <FilterButton
+        required
+        label="Consultorio"
+        icon={BuildingIcon}
+        value={week.room.id}
+        options={roomOptions(week.room, props.roomChoices)}
+        onPick={pick("consultorio")}
       />
-      <CancelledToggle search={search} />
+      {week.practitioners.length > 0 && (
+        <FilterButton
+          label="Profesional"
+          icon={UserRoundIcon}
+          value={week.filter.practitionerId}
+          options={week.practitioners.map((one) => ({ value: one.id, label: one.displayName }))}
+          onPick={pick("profesional")}
+        />
+      )}
+      {services.length > 0 && (
+        <FilterButton
+          label="Prestación"
+          icon={StethoscopeIcon}
+          value={week.filter.medicalServiceId}
+          options={services}
+          onPick={pick("prestacion")}
+        />
+      )}
+      <FilterButton
+        label="Cancelados y ausentes"
+        icon={BanIcon}
+        value={search.cancelados ? "included" : null}
+        options={[{ value: "included", label: "Incluidos" }]}
+        onPick={(value) => go({ cancelados: value === null ? undefined : true })}
+      />
     </div>
-  );
-}
-
-function CancelledToggle(props: { search: CalendarSearch }) {
-  const shown = props.search.cancelados === true;
-  return (
-    <Button
-      variant="ghost"
-      nativeButton={false}
-      render={
-        <Link to="/agenda" search={{ ...props.search, cancelados: shown ? undefined : true }} />
-      }
-    >
-      {shown ? "Ocultar cancelados y ausentes" : "Mostrar cancelados y ausentes"}
-    </Button>
   );
 }

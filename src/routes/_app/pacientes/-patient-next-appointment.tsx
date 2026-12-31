@@ -1,23 +1,21 @@
 import { tz } from "@date-fns/tz";
 import { CalendarClockIcon, CalendarPlusIcon } from "lucide-react";
 import { differenceInCalendarDays } from "date-fns";
-import { useRef, useState } from "react";
-import type { RefObject } from "react";
 
-import { useFormDialog } from "#/components/form-dialog.tsx";
 import { Badge } from "#/components/ui/badge.tsx";
 import { Button } from "#/components/ui/button.tsx";
 import { Card, CardAction, CardContent, CardHeader, CardTitle } from "#/components/ui/card.tsx";
 import { HeaderButton } from "#/components/ui/record-page.tsx";
-import { useRefresh } from "#/hooks/use-refresh.ts";
 import { formatDayHeading, formatTime, practiceTimeZone } from "#/lib/dates.ts";
-import { patientName } from "#/lib/patients.ts";
 import { today } from "#/lib/schedules.ts";
 import type { PatientAppointment } from "#/organization/appointments.ts";
 import type { PatientIdentity } from "#/organization/patients.ts";
-import { CancelDialog } from "#/routes/_app/agenda/-cancel.tsx";
-import { NewBookingDialog } from "#/routes/_app/agenda/-new-booking.tsx";
-import { RescheduleDialog } from "#/routes/_app/agenda/-reschedule.tsx";
+import {
+  AppointmentChangeDialog,
+  useAppointmentChange,
+} from "#/routes/_app/agenda/-appointment-change.tsx";
+import { NewBookingDialog, useNewBooking } from "#/routes/_app/agenda/-new-booking.tsx";
+import { pickedPatient } from "#/routes/_app/agenda/-patient-picker.tsx";
 
 // The patient page's appointment dialogs: the next appointment's `Reprogramar`
 // and `Cancelar turno`, and the header's `Nuevo turno`.
@@ -41,11 +39,10 @@ function howFar(start: Date, now: Date): string {
 /** The next appointment, large, with its two most used changes, each in a dialog. */
 export function NextAppointment(props: { appointment: PatientAppointment | null; now: Date }) {
   const { appointment, now } = props;
-  const heading = useRef<HTMLHeadingElement>(null);
   return (
     <Card>
       <CardHeader>
-        <CardTitle ref={heading} tabIndex={-1} className="outline-none">
+        <CardTitle>
           Próximo turno
           {appointment && (
             <span className="text-muted-foreground font-normal">
@@ -66,7 +63,7 @@ export function NextAppointment(props: { appointment: PatientAppointment | null;
         ) : (
           <p className="text-muted-foreground">No tiene turnos próximos.</p>
         )}
-        <AppointmentChanges appointment={appointment} heading={heading} />
+        <AppointmentChanges appointment={appointment} />
       </CardContent>
     </Card>
   );
@@ -100,88 +97,60 @@ function AppointmentSummary({ appointment }: { appointment: PatientAppointment }
 const changeableStatuses: PatientAppointment["status"][] = ["booked", "confirmed"];
 
 /**
- * `Cancelar turno` and `Reprogramar`, and their dialogs, which outlive the
+ * `Cancelar turno` and `Reprogramar`, and their dialog, which outlives the
  * buttons: a change can leave another appointment as the next, or none, while
- * its dialog still closes. The focus then goes to the card's heading.
+ * it still closes.
  */
-function AppointmentChanges(props: {
-  appointment: PatientAppointment | null;
-  heading: RefObject<HTMLHeadingElement | null>;
-}) {
-  const { appointment, heading } = props;
-  const reschedule = useFormDialog(heading);
-  const cancel = useFormDialog(heading);
-  const refresh = useRefresh();
-  // The one a dialog opened on, not the one that is next by the time it closes.
-  const [openedId, setOpenedId] = useState("");
-  const changeable =
+function AppointmentChanges({ appointment }: { appointment: PatientAppointment | null }) {
+  const change = useAppointmentChange();
+  const isChangeable =
     appointment !== null &&
     appointment.mayChange &&
     changeableStatuses.includes(appointment.status);
-
-  // The dialog can close, and give the focus to its button, before the page
-  // reads the change that takes the button away.
-  const handOver = (buttons: HTMLDivElement | null) => () => {
-    if (buttons?.contains(document.activeElement)) {
-      queueMicrotask(() => {
-        if (!buttons.isConnected) {
-          heading.current?.focus();
-        }
-      });
-    }
-  };
-
-  const open = (dialog: typeof cancel) => {
-    if (appointment) {
-      setOpenedId(appointment.id);
-      dialog.show();
-    }
-  };
-  const common = {
-    appointmentId: openedId,
-    onDone: () => void refresh(),
-  };
   return (
     <>
-      {changeable && (
+      {isChangeable && (
         // Keyed: another appointment's buttons are new ones, so a button pressed
         // for one never keeps the focus while it comes to mean the next.
-        <div key={appointment.id} ref={handOver} className="flex flex-wrap justify-end gap-2">
-          <Button variant="destructive" onClick={() => open(cancel)}>
+        <div key={appointment.id} className="flex flex-wrap justify-end gap-2">
+          <Button
+            variant="destructive"
+            onClick={() => change.open({ change: "cancel", appointmentId: appointment.id })}
+          >
             Cancelar turno
           </Button>
-          <Button variant="outline" onClick={() => open(reschedule)}>
+          <Button
+            variant="outline"
+            onClick={() => change.open({ change: "reschedule", appointmentId: appointment.id })}
+          >
             <CalendarClockIcon aria-hidden="true" /> Reprogramar
           </Button>
         </div>
       )}
-      {reschedule.mounted && (
-        <RescheduleDialog key={reschedule.opening} {...common} dialog={reschedule} />
-      )}
-      {cancel.mounted && <CancelDialog key={cancel.opening} {...common} dialog={cancel} />}
+      <AppointmentChangeDialog change={change} />
     </>
   );
 }
 
 /** The header's `Nuevo turno`: the booking dialog, for this patient. */
 export function NewAppointmentButton({ patient }: { patient: PatientIdentity }) {
-  const dialog = useFormDialog();
-  const refresh = useRefresh();
+  const booking = useNewBooking();
   return (
     <>
-      <HeaderButton icon={CalendarPlusIcon} label="Nuevo turno" onClick={() => dialog.show()} />
-      {dialog.mounted && (
-        <NewBookingDialog
-          key={dialog.opening}
-          dialog={dialog}
-          from={null}
-          patient={{ id: patient.id, name: patientName(patient) }}
-          practitionerId={null}
-          defaultDate={today(practiceTimeZone)}
-          overbooking={null}
-          onBooked={() => void refresh()}
-        />
-      )}
+      <HeaderButton
+        icon={CalendarPlusIcon}
+        label="Nuevo turno"
+        onClick={() =>
+          booking.open({
+            from: null,
+            patient: pickedPatient(patient),
+            practitionerId: null,
+            defaultDate: today(practiceTimeZone),
+            overbooking: null,
+          })
+        }
+      />
+      <NewBookingDialog booking={booking} />
     </>
   );
 }

@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import { editedPatient, patientProblems, patientValues } from "#/components/patient-values.ts";
+import {
+  editedPatient,
+  patientProblems,
+  patientValues,
+  typedPatient,
+} from "#/components/patient-values.ts";
 
 const ana = {
   ...patientValues(null),
@@ -60,5 +65,27 @@ describe("editedPatient", () => {
       ...ana,
       documentNumber: "30999888",
     });
+  });
+});
+
+describe("typedPatient", () => {
+  const written = (typed: string) =>
+    Object.fromEntries(Object.entries(typedPatient(typed)).filter(([, value]) => value !== ""));
+
+  it("starts a new patient from the name typed looking for them", () => {
+    expect(written(" Ana María Prueba ")).toEqual({ firstName: "Ana", lastName: "María Prueba" });
+    expect(written("Ana")).toEqual({ firstName: "Ana" });
+  });
+
+  it("tells a phone from a DNI by its digits", () => {
+    expect(written("351 555-1234")).toEqual({ phone: "3515551234" });
+    expect(written("0351 15 555-1234")).toEqual({ phone: "3515551234" });
+    expect(written("+54 9 351 555-1234")).toEqual({ phone: "3515551234" });
+    expect(written("30.123.456")).toEqual({ documentType: "dni", documentNumber: "30123456" });
+  });
+
+  it("starts empty from a blank text, or one that mixes letters and digits", () => {
+    expect(written("")).toEqual({});
+    expect(written("AAA123")).toEqual({});
   });
 });

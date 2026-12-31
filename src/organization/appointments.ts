@@ -27,6 +27,7 @@ import { findPractitioner } from "#/organization/practitioners.ts";
 import {
   appointment,
   medicalService,
+  member,
   office,
   patient,
   practitioner,
@@ -239,7 +240,10 @@ export interface DayAppointment {
   id: string;
   practitionerId: string;
   practitionerName: string;
+  /** An archived one's appointment is not edited, moved or booked over, nor an archived patient's moved. */
+  practitionerActive: boolean;
   patientId: string;
+  patientActive: boolean;
   start: Date;
   end: Date;
   status: AppointmentStatus;
@@ -272,6 +276,9 @@ export function selectDayAppointments(writer: Writer) {
       patientId: appointment.patientId,
       practitionerId: appointment.practitionerId,
       practitionerName: practitioner.displayName,
+      practitionerRoles: member.roles,
+      memberActive: member.active,
+      patientActive: patient.active,
       practitionerUserId: practitioner.memberId,
       startsAt: appointment.startsAt,
       endsAt: appointment.endsAt,
@@ -293,6 +300,7 @@ export function selectDayAppointments(writer: Writer) {
     })
     .from(appointment)
     .innerJoin(practitioner, eq(practitioner.id, appointment.practitionerId))
+    .innerJoin(member, eq(member.userId, practitioner.memberId))
     .innerJoin(room, eq(room.id, appointment.roomId))
     .innerJoin(office, eq(office.id, room.officeId))
     .innerJoin(patient, eq(patient.id, appointment.patientId))
@@ -317,7 +325,9 @@ export function toDayAppointment(
     id: booked.id,
     practitionerId: booked.practitionerId,
     practitionerName: booked.practitionerName,
+    practitionerActive: booked.memberActive && booked.practitionerRoles.includes("practitioner"),
     patientId: booked.patientId,
+    patientActive: booked.patientActive,
     start,
     end: new Date(booked.endsAt),
     status: booked.status,
