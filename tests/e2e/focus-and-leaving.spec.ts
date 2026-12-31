@@ -378,13 +378,20 @@ test("an appointment stays open while its status saves, and cancelling the next 
   const dialog = page.getByRole("dialog", { name: "Turno Enfocado" });
   await holdServerFunctions(page, 1000);
   await dialog.getByRole("button", { name: "Confirmar" }).click();
+  const close = dialog.getByRole("button", { name: "Cerrar" });
+  await expect(close).toBeDisabled();
   await page.keyboard.press("Escape");
-  await expect(dialog.getByRole("button", { name: "Cerrar" })).toBeDisabled();
+  // Past the time a closing dialog takes to go, and before the save ends.
+  await page.waitForTimeout(400);
+  await expect(close).toBeDisabled();
   await expect(dialog).toHaveCount(0);
   await page.unroute("**/_serverFn/**");
 
   await appointmentCard(page, "16:00", "Turno Enfocado").click();
   await dialog.getByRole("link", { name: "Ver paciente" }).click();
+  // The appointment's dialog has a `Cancelar turno` too: past it first.
+  await expect(page).toHaveURL(/\/pacientes\//);
+  await expect(dialog).toHaveCount(0);
   await page.getByRole("button", { name: "Cancelar turno" }).click();
   const cancelling = page.getByRole("dialog", { name: "Cancelar turno" });
   await cancelling.getByRole("button", { name: "Cancelar turno" }).click();
