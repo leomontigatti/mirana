@@ -29,7 +29,7 @@ export function NewPatientDialog(props: {
       wide
     >
       <PatientSaveFeedback save={save} confirmLabel="Registrar igual" onUse={props.onRegistered} />
-      <PatientFields form={form} full />
+      <PatientFields form={form} />
       <FirstEditorField form={form} />
     </FormDialog>
   );

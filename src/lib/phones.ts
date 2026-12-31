@@ -22,6 +22,12 @@ export interface PhoneEntry {
 
 export const emptyPhoneEntry: PhoneEntry = { country: "AR", number: "" };
 
+/** What `PhoneInput` holds, its ten digits or a foreign number whole, as the server takes a phone. */
+export const phoneEntryOf = (value: string): PhoneEntry => ({
+  country: value.startsWith("+") ? "other" : "AR",
+  number: value,
+});
+
 /** The 10 digits of an Argentine number: the area code without its `0`, the number without its `15`. */
 const argentineNumber = /^(?:11\d{8}|[23]\d{9})$/;
 

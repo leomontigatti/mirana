@@ -22,11 +22,11 @@ src/
 │   │                  `form-page.tsx` (a create or an edit on its own page),
 │   │                  `admin-form.tsx` (the admin screens' submit step and controls), `confirm-dialog.tsx` (the question before a destructive
 │   │                  action), `range-entry-dialog.tsx` (the time-off and closure dialog),
-│   │                  `patient-form.tsx` (patient registration, for any screen that registers one),
-│   │                  `patient-duplicates.tsx` (the duplicate check's refusal and warning),
+│   │                  `patient-dialog.tsx` (a patient's create and edit), `possible-duplicates.tsx` (its
+│   │                  question when they may be registered already),
+│   │                  `patient-form.tsx` and `patient-duplicates.tsx` (the booking's quick registration),
 │   │                  `patient-coverages.tsx` (the patient page's coverage),
 │   │                  `patient-guardians.tsx` (the patient page's guardians and message contact),
-│   │                  `record-card.tsx` (a read view's cards and rows),
 │   │                  `app-nav.ts` and `app-menu.tsx` (the shell's menu), `app-top-bar.tsx` and `page-header.tsx`
 │   │                  (a page's status and actions in the top bar)
 │   └── ui/            shadcn/ui components (see shadcn.md); add with the CLI, edit by hand

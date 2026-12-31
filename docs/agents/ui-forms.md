@@ -28,7 +28,7 @@ two fit the project's own [style-guide.md](style-guide.md).
   goes back to the form as it was left. A record created on the way, such as a quote's new customer,
   does the same.
 - **A save closes it**, the page behind shows the change, and focus goes back to what opened it, or to
-  the card's title when that is gone. A create whose record has a page of its own opens that page.
+  the control nearest to it when that is gone. A create whose record has a page of its own opens that page.
 
 ## Form pages
 

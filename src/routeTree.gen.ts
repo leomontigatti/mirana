@@ -32,7 +32,6 @@ import { Route as AppNotificacionesIndexRouteImport } from './routes/_app/notifi
 import { Route as AppObrasSocialesIndexRouteImport } from './routes/_app/obras-sociales/index'
 import { Route as AppPacientesIndexRouteImport } from './routes/_app/pacientes/index'
 import { Route as AppPacientesPatientIdRouteImport } from './routes/_app/pacientes/$patientId'
-import { Route as AppPacientesNuevoRouteImport } from './routes/_app/pacientes/nuevo'
 import { Route as AppPersonalIndexRouteImport } from './routes/_app/personal/index'
 import { Route as AppPersonalMemberIdRouteImport } from './routes/_app/personal/$memberId'
 import { Route as AppPrestacionesIndexRouteImport } from './routes/_app/prestaciones/index'
@@ -164,11 +163,6 @@ const AppPacientesPatientIdRoute = AppPacientesPatientIdRouteImport.update({
   path: '/pacientes/$patientId',
   getParentRoute: () => AppRoute,
 } as any)
-const AppPacientesNuevoRoute = AppPacientesNuevoRouteImport.update({
-  id: '/pacientes/nuevo',
-  path: '/pacientes/nuevo',
-  getParentRoute: () => AppRoute,
-} as any)
 const AppPersonalIndexRoute = AppPersonalIndexRouteImport.update({
   id: '/personal/',
   path: '/personal/',
@@ -262,7 +256,6 @@ export interface FileRoutesByFullPath {
   '/conversaciones/$conversationId': typeof AppConversacionesConversationIdRoute
   '/horarios/$practitionerId': typeof AppHorariosPractitionerIdRoute
   '/pacientes/$patientId': typeof AppPacientesPatientIdRoute
-  '/pacientes/nuevo': typeof AppPacientesNuevoRoute
   '/personal/$memberId': typeof AppPersonalMemberIdRoute
   '/prestaciones/$practitionerId': typeof AppPrestacionesPractitionerIdRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
@@ -301,7 +294,6 @@ export interface FileRoutesByTo {
   '/conversaciones/$conversationId': typeof AppConversacionesConversationIdRoute
   '/horarios/$practitionerId': typeof AppHorariosPractitionerIdRoute
   '/pacientes/$patientId': typeof AppPacientesPatientIdRoute
-  '/pacientes/nuevo': typeof AppPacientesNuevoRoute
   '/personal/$memberId': typeof AppPersonalMemberIdRoute
   '/prestaciones/$practitionerId': typeof AppPrestacionesPractitionerIdRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
@@ -342,7 +334,6 @@ export interface FileRoutesById {
   '/_app/conversaciones/$conversationId': typeof AppConversacionesConversationIdRoute
   '/_app/horarios/$practitionerId': typeof AppHorariosPractitionerIdRoute
   '/_app/pacientes/$patientId': typeof AppPacientesPatientIdRoute
-  '/_app/pacientes/nuevo': typeof AppPacientesNuevoRoute
   '/_app/personal/$memberId': typeof AppPersonalMemberIdRoute
   '/_app/prestaciones/$practitionerId': typeof AppPrestacionesPractitionerIdRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
@@ -383,7 +374,6 @@ export interface FileRouteTypes {
     | '/conversaciones/$conversationId'
     | '/horarios/$practitionerId'
     | '/pacientes/$patientId'
-    | '/pacientes/nuevo'
     | '/personal/$memberId'
     | '/prestaciones/$practitionerId'
     | '/api/auth/$'
@@ -422,7 +412,6 @@ export interface FileRouteTypes {
     | '/conversaciones/$conversationId'
     | '/horarios/$practitionerId'
     | '/pacientes/$patientId'
-    | '/pacientes/nuevo'
     | '/personal/$memberId'
     | '/prestaciones/$practitionerId'
     | '/api/auth/$'
@@ -462,7 +451,6 @@ export interface FileRouteTypes {
     | '/_app/conversaciones/$conversationId'
     | '/_app/horarios/$practitionerId'
     | '/_app/pacientes/$patientId'
-    | '/_app/pacientes/nuevo'
     | '/_app/personal/$memberId'
     | '/_app/prestaciones/$practitionerId'
     | '/api/auth/$'
@@ -664,13 +652,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppPacientesPatientIdRouteImport
       parentRoute: typeof AppRoute
     }
-    '/_app/pacientes/nuevo': {
-      id: '/_app/pacientes/nuevo'
-      path: '/pacientes/nuevo'
-      fullPath: '/pacientes/nuevo'
-      preLoaderRoute: typeof AppPacientesNuevoRouteImport
-      parentRoute: typeof AppRoute
-    }
     '/_app/personal/': {
       id: '/_app/personal/'
       path: '/personal'
@@ -779,7 +760,6 @@ interface AppRouteChildren {
   AppConversacionesConversationIdRoute: typeof AppConversacionesConversationIdRoute
   AppHorariosPractitionerIdRoute: typeof AppHorariosPractitionerIdRoute
   AppPacientesPatientIdRoute: typeof AppPacientesPatientIdRoute
-  AppPacientesNuevoRoute: typeof AppPacientesNuevoRoute
   AppPersonalMemberIdRoute: typeof AppPersonalMemberIdRoute
   AppPrestacionesPractitionerIdRoute: typeof AppPrestacionesPractitionerIdRoute
   AppAReprogramarIndexRoute: typeof AppAReprogramarIndexRoute
@@ -812,7 +792,6 @@ const AppRouteChildren: AppRouteChildren = {
   AppConversacionesConversationIdRoute: AppConversacionesConversationIdRoute,
   AppHorariosPractitionerIdRoute: AppHorariosPractitionerIdRoute,
   AppPacientesPatientIdRoute: AppPacientesPatientIdRoute,
-  AppPacientesNuevoRoute: AppPacientesNuevoRoute,
   AppPersonalMemberIdRoute: AppPersonalMemberIdRoute,
   AppPrestacionesPractitionerIdRoute: AppPrestacionesPractitionerIdRoute,
   AppAReprogramarIndexRoute: AppAReprogramarIndexRoute,

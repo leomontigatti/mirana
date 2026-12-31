@@ -1,20 +1,13 @@
-import { PencilIcon } from "lucide-react";
+import { Collapsible, CollapsiblePanel, CollapsibleTrigger } from "@ui-sdk/react/collapsible";
+import { cn } from "cn";
+import { ChevronRightIcon, PencilIcon } from "lucide-react";
 import { useState } from "react";
 import type { ReactNode } from "react";
 
-import { Badge } from "#/components/shadcn/badge.tsx";
-import { Card, CardAction, CardContent, CardHeader, CardTitle } from "#/components/shadcn/card.tsx";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "#/components/shadcn/tabs.tsx";
-import {
-  Trace,
-  TraceCollapsible,
-  TraceCollapsibleContent,
-  TraceCollapsibleTrigger,
-  TraceDescription,
-  TraceIcon,
-  TraceLine,
-  TraceTitle,
-} from "#/components/shadcn/trace.tsx";
+import { Badge } from "#/components/ui/badge.tsx";
+import type { BadgeVariant } from "#/components/ui/badge.tsx";
+import { RecordCard } from "#/components/ui/record-card.tsx";
+import { ViewButtons } from "#/components/ui/view-buttons.tsx";
 import { appointmentStatusLabels, cancellationText } from "#/lib/appointment-statuses.ts";
 import type { AppointmentStatus } from "#/lib/appointments.ts";
 import { assistantUserId } from "#/lib/audit-fields.ts";
@@ -28,10 +21,9 @@ import {
 import { historyChanges, historyTitle } from "#/lib/patients.ts";
 import type { PatientAppointment } from "#/organization/appointments.ts";
 import type { HistoryEntry } from "#/organization/patient-history.ts";
-import { cn } from "cn";
 
-// The patient page's `Actividad`: `Turnos`, the upcoming ones soonest first and
-// then the past ones; and, for an admin, `Cambios`, the changes to their data.
+// The patient page's `Actividad`: `Turnos`, the upcoming ones soonest first and then the past ones;
+// and, for an admin, `Cambios`, the changes to their data.
 
 interface Appointments {
   upcoming: PatientAppointment[];
@@ -43,45 +35,43 @@ interface History {
   names: Record<string, string>;
 }
 
+const views = [
+  { value: "appointments", label: "Turnos" },
+  { value: "changes", label: "Cambios" },
+] as const;
+
 /** `Actividad`, its two parts one at a time; `history` is null for who may not read it. */
 export function ActivityCard(props: { appointments: Appointments; history: History | null }) {
-  const [shown, setShown] = useState("turnos");
-  const { history } = props;
+  const { appointments, history } = props;
+  const [view, setView] = useState<(typeof views)[number]["value"]>("appointments");
   return (
-    <Tabs value={shown} onValueChange={(value: string) => setShown(value)}>
-      <Card>
-        <CardHeader>
-          <CardTitle>Actividad</CardTitle>
-          {history && (
-            <CardAction>
-              <TabsList>
-                <TabsTrigger value="turnos">Turnos</TabsTrigger>
-                <TabsTrigger value="cambios">Cambios</TabsTrigger>
-              </TabsList>
-            </CardAction>
-          )}
-        </CardHeader>
-        <CardContent className="max-h-96 overflow-y-auto">
-          {history ? (
-            <>
-              <TabsContent value="turnos">
-                <AppointmentTimeline {...props.appointments} />
-              </TabsContent>
-              <TabsContent value="cambios">
-                <HistoryTrace history={history} />
-              </TabsContent>
-            </>
-          ) : (
-            <AppointmentTimeline {...props.appointments} />
-          )}
-        </CardContent>
-      </Card>
-    </Tabs>
+    <RecordCard
+      title="Actividad"
+      action={
+        history && (
+          <ViewButtons
+            label="Qué actividad mostrar"
+            views={views}
+            value={view}
+            onChange={setView}
+          />
+        )
+      }
+    >
+      {/* It scrolls by itself, so a long one leaves the rest of the page near. */}
+      <div className="-mx-1 max-h-96 overflow-y-auto px-1">
+        {history && view === "changes" ? (
+          <Changes history={history} />
+        ) : (
+          <AppointmentTimeline {...appointments} />
+        )}
+      </div>
+    </RecordCard>
   );
 }
 
 const Empty = (props: { children: ReactNode }) => (
-  <p className="text-muted-foreground text-sm">{props.children}</p>
+  <p className="text-muted-foreground">{props.children}</p>
 );
 
 /** Every appointment, joined by a line down their dots. */
@@ -103,10 +93,7 @@ function AppointmentTimeline({ upcoming, past }: Appointments) {
  * Each status in its own colour: what is still ahead in blue, confirmed in
  * green, in the waiting room in amber, a no-show in red; what is over in grey.
  */
-const statusVariants: Record<
-  AppointmentStatus,
-  "info" | "success" | "warning" | "destructive" | "secondary"
-> = {
+const statusVariants: Record<AppointmentStatus, BadgeVariant> = {
   booked: "info",
   confirmed: "success",
   checkedIn: "warning",
@@ -131,17 +118,17 @@ function AppointmentRow({ appointment }: { appointment: PatientAppointment }) {
   return (
     <li className="group/row relative flex gap-3 pb-4 last:pb-0">
       <span
-        aria-hidden
+        aria-hidden="true"
         className="bg-border absolute top-5 bottom-0 left-1.5 w-px group-last/row:hidden"
       />
       <span
-        aria-hidden
+        aria-hidden="true"
         className={cn(
           "bg-card relative mt-1 size-3 shrink-0 rounded-full border-2",
           appointment.status === "noShow" ? "border-destructive" : "border-border",
         )}
       />
-      <div className="flex min-w-0 flex-1 flex-col gap-0.5 text-sm">
+      <div className="flex min-w-0 flex-1 flex-col gap-0.5">
         <div className="flex items-start gap-2">
           <p className="min-w-0 flex-1">
             <span className="font-medium">{appointment.medicalServiceName}</span>
@@ -160,17 +147,16 @@ function AppointmentRow({ appointment }: { appointment: PatientAppointment }) {
   );
 }
 
-/** `Cambios`, each opening on its fields. */
-function HistoryTrace({ history }: { history: History }) {
+function Changes({ history }: { history: History }) {
   if (history.entries.length === 0) {
     return <Empty>No hay cambios.</Empty>;
   }
   return (
-    <Trace>
+    <ul className="flex flex-col gap-3">
       {history.entries.map((entry) => (
         <ChangeLine key={entry.id} entry={entry} names={history.names} />
       ))}
-    </Trace>
+    </ul>
   );
 }
 
@@ -186,28 +172,37 @@ function authorOf(entry: HistoryEntry) {
 function ChangeLine(props: { entry: HistoryEntry; names: Record<string, string> }) {
   const { entry } = props;
   return (
-    <TraceCollapsible>
-      <TraceCollapsibleTrigger>
-        <TraceLine>
-          <TraceIcon>
-            <PencilIcon />
-          </TraceIcon>
-          <TraceTitle>{historyTitle(entry)}</TraceTitle>
-          <TraceDescription>
-            {formatDateTime(entry.createdAt, practiceTimeZone)} · {authorOf(entry)}
-          </TraceDescription>
-        </TraceLine>
-      </TraceCollapsibleTrigger>
-      <TraceCollapsibleContent>
-        <ul className="text-sm">
-          {historyChanges(entry, props.names).map((change) => (
-            <li key={change.field}>
-              {change.field}: {change.before === null ? "" : `${change.before} → `}
-              {change.after}
-            </li>
-          ))}
-        </ul>
-      </TraceCollapsibleContent>
-    </TraceCollapsible>
+    <li>
+      <Collapsible>
+        <CollapsibleTrigger className="group/change focus-visible:ring-ring/50 flex w-full items-start gap-2 rounded-md text-start outline-none focus-visible:ring-3">
+          <PencilIcon aria-hidden="true" className="text-muted-foreground mt-0.5 size-4 shrink-0" />
+          <span className="min-w-0 flex-1">
+            <span className="font-medium underline-offset-4 group-hover/change:underline">
+              {historyTitle(entry)}
+            </span>
+            <span className="text-muted-foreground block">
+              {formatDateTime(entry.createdAt, practiceTimeZone)} · {authorOf(entry)}
+            </span>
+          </span>
+          <ChevronRightIcon
+            aria-hidden="true"
+            className="text-muted-foreground mt-0.5 size-4 shrink-0 transition-transform duration-150 group-aria-expanded/change:rotate-90 motion-reduce:transition-none"
+          />
+        </CollapsibleTrigger>
+        <CollapsiblePanel>
+          <dl className="mt-2 ml-6 flex flex-col gap-1">
+            {historyChanges(entry, props.names).map((change) => (
+              <div key={change.field} className="flex flex-wrap gap-x-1">
+                <dt className="text-muted-foreground">{change.field}:</dt>
+                <dd className="min-w-0 wrap-anywhere">
+                  {change.before === null ? "" : `${change.before} → `}
+                  {change.after}
+                </dd>
+              </div>
+            ))}
+          </dl>
+        </CollapsiblePanel>
+      </Collapsible>
+    </li>
   );
 }

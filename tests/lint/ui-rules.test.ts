@@ -683,7 +683,7 @@ export const Kept = (props: { open: boolean; shown: Picked }) => (
     existing("src/components/shadcn/input.tsx"),
     existing("src/components/shadcn/select.tsx"),
     existing("src/components/ui/sidebar.tsx"),
-    existing("src/components/shadcn/trace.tsx"),
+    existing("src/components/shadcn/table.tsx"),
   ];
 
   it("leave src/components/shadcn alone: its components own the raw elements", () => {

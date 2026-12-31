@@ -40,6 +40,11 @@ export interface Sort {
 export interface ListState<Row> {
   /** The page's rows. */
   rows: readonly Row[];
+  /**
+   * What takes the rows' place while they are no answer to what is asked: `null` while a server
+   * searches, or an `Alert` that says why it could not.
+   */
+  instead?: ReactNode;
   /** There is no record at all, so nothing to search. */
   isEmpty: boolean;
   /** None for a short fixed list. */
@@ -77,7 +82,9 @@ export function DataTable<Row extends { id: string }>(
           ))}
         </div>
       )}
-      {rows.length === 0 ? (
+      {props.instead !== undefined ? (
+        props.instead
+      ) : rows.length === 0 ? (
         <EmptyState
           icon={props.icon}
           title="Sin resultados"

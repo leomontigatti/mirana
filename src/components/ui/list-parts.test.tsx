@@ -239,6 +239,17 @@ test("a filter that hides while it is off shows the rest once picked", async () 
   expect(names()).toHaveLength(2);
 });
 
+test("while a server searches, the list says nothing of what it finds", () => {
+  const asking = { icon: UsersIcon, columns, rows: [], isEmpty: false };
+  const { rerender } = render(<DataTable {...asking} instead={null} />);
+  expect(screen.queryByText("Sin resultados")).toBeNull();
+  rerender(<DataTable {...asking} instead="No pudimos buscar." />);
+  expect(screen.getByText("No pudimos buscar.")).toBeTruthy();
+  expect(screen.queryByText("Sin resultados")).toBeNull();
+  rerender(<DataTable {...asking} />);
+  expect(screen.getByText("Sin resultados")).toBeTruthy();
+});
+
 test("a filter has a search box past seven values", async () => {
   const { unmount } = render(filterOf(7));
   press(/Mes/);

@@ -15,7 +15,8 @@ test("a practitioner the admin removes from a patient's editors sees their open 
   page,
   browser,
 }) => {
-  await visit(page, "/pacientes/nuevo");
+  await visit(page, "/pacientes");
+  await page.getByRole("button", { name: "Nuevo paciente" }).click();
   await page.getByLabel("Nombre", { exact: true }).fill("Vivo");
   await page.getByLabel("Apellido").fill("Quitado");
   await page.getByLabel("Teléfono").fill("3514000181");

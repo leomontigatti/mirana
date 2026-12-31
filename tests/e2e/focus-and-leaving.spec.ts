@@ -75,7 +75,9 @@ test("clearing a list's search puts focus back in its box", async ({ page }) => 
 });
 
 test("picking a phone's country moves focus to its number", async ({ page }) => {
-  await visit(page, "/pacientes/nuevo");
+  await openBooking(page, nextWeek(4), "11:30");
+  await page.getByRole("combobox", { name: "Paciente" }).fill("Nadie Extranjero");
+  await page.getByRole("button", { name: "Crear uno nuevo." }).click();
   await page.getByRole("combobox", { name: /^País: / }).click();
   await page.getByRole("option", { name: "Otro" }).click();
   await expect(page.getByRole("textbox", { name: "Teléfono" })).toBeFocused();
@@ -198,9 +200,10 @@ test("a patient's edit focuses the refused field, and closing it drops what was 
   await edit.click();
   const dialog = page.getByRole("dialog", { name: "Editar datos" });
   await dialog.getByLabel("Nombre", { exact: true }).fill("");
-  await dialog.getByRole("button", { name: "Guardar" }).click();
+  await dialog.getByRole("button", { name: "Guardar cambios" }).click();
   await expect(dialog.getByLabel("Nombre", { exact: true })).toBeFocused();
   await dialog.getByRole("button", { name: "Cancelar" }).click();
+  await dialog.getByRole("button", { name: "Descartar" }).click();
   await expect(dialog).toHaveCount(0);
   await expect(edit).toBeFocused();
   // What was typed went with the dialog.
@@ -208,10 +211,32 @@ test("a patient's edit focuses the refused field, and closing it drops what was 
   await expect(dialog.getByLabel("Nombre", { exact: true })).toHaveValue(patient.firstName);
 });
 
-test("a small record's dialog gives focus back to what opened it, or to its card once that is gone", async ({
+test("the question about a possible duplicate gives the form back as it was, and its focus", async ({
   page,
 }) => {
-  await visit(page, "/pacientes/nuevo");
+  await visit(page, "/pacientes");
+  await page.getByRole("button", { name: "Nuevo paciente" }).click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByLabel("Nombre", { exact: true }).fill("Otra");
+  await dialog.getByLabel("Apellido").fill("Persona");
+  await dialog.getByLabel("Teléfono").fill(patient.phone.number);
+  await pickOption(page, "Editor", people.practitioner.name);
+  const register = dialog.getByRole("button", { name: "Registrar paciente" });
+  await register.click();
+  const cancel = dialog
+    .getByRole("group", { name: "¿Ya está registrado?" })
+    .getByRole("button", { name: "Cancelar" });
+  await expect(cancel).toBeFocused();
+  await cancel.click();
+  await expect(register).toBeFocused();
+  await expect(dialog.getByLabel("Apellido")).toHaveValue("Persona");
+});
+
+test("a small record's dialog gives focus back to what opened it, or to its card's button once that is gone", async ({
+  page,
+}) => {
+  await visit(page, "/pacientes");
+  await page.getByRole("button", { name: "Nuevo paciente" }).click();
   await page.getByLabel("Nombre", { exact: true }).fill("Foco");
   await page.getByLabel("Apellido").fill("Devuelto");
   await page.getByLabel("Teléfono").fill("3514000177");
@@ -234,7 +259,7 @@ test("a small record's dialog gives focus back to what opened it, or to its card
   const messages = editing.getByRole("checkbox", { name: "Recibe los mensajes" });
   await expect(messages).toBeChecked();
   await messages.click();
-  await editing.getByRole("button", { name: "Guardar" }).click();
+  await editing.getByRole("button", { name: "Guardar cambios" }).click();
   await expect(editing).toHaveCount(0);
   await expect(row).toBeFocused();
 
@@ -245,13 +270,14 @@ test("a small record's dialog gives focus back to what opened it, or to its card
   await editing.getByRole("button", { name: "Quitar" }).click();
   await expect(editing).toHaveCount(0);
   await expect(row).toHaveCount(0);
-  await expect(page.getByText("Responsables", { exact: true })).toBeFocused();
+  await expect(add).toBeFocused();
 });
 
-test("the editors' dialogs give focus back to what opened them, or to the card once the row is gone", async ({
+test("the editors' dialogs give focus back to what opened them, or to the card's button once the row is gone", async ({
   page,
 }) => {
-  await visit(page, "/pacientes/nuevo");
+  await visit(page, "/pacientes");
+  await page.getByRole("button", { name: "Nuevo paciente" }).click();
   await page.getByLabel("Nombre", { exact: true }).fill("Editor");
   await page.getByLabel("Apellido").fill("Enfocado");
   await page.getByLabel("Teléfono").fill("3514000180");
@@ -276,7 +302,7 @@ test("the editors' dialogs give focus back to what opened them, or to the card o
   await row.click();
   await question.getByRole("button", { name: "Quitar" }).click();
   await expect(row).toHaveCount(0);
-  await expect(page.getByText("Editores", { exact: true })).toBeFocused();
+  await expect(add).toBeFocused();
 });
 
 test("the booking's quick registration focuses the first refused field", async ({ page }) => {

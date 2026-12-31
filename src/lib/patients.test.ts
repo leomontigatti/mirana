@@ -39,7 +39,7 @@ describe("historyChanges", () => {
         after: { phone: "+541155551234", birthDate: "2015-06-01", whatsappConsent: false },
       }),
     ).toEqual([
-      { field: "Teléfono", before: "+5493515551234", after: "+541155551234" },
+      { field: "Teléfono", before: "351 555-1234", after: "11 5555-1234" },
       { field: "Fecha de nacimiento", before: null, after: "01/06/2015" },
       { field: "Acepta WhatsApp", before: "Sí", after: "No" },
     ]);
@@ -92,7 +92,7 @@ describe("historyChanges", () => {
     ).toEqual([
       { field: "Nombre", before: null, after: "Laura Gómez" },
       { field: "Relación", before: null, after: "Padre/madre" },
-      { field: "Teléfono", before: null, after: "+543514123456" },
+      { field: "Teléfono", before: null, after: "351 412-3456" },
     ]);
   });
 
@@ -102,7 +102,7 @@ describe("historyChanges", () => {
         before: { phone: "+5493515551234", address: null, chosenName: "" },
         after: { phone: null, address: null, chosenName: null },
       }),
-    ).toEqual([{ field: "Teléfono", before: "+5493515551234", after: "sin dato" }]);
+    ).toEqual([{ field: "Teléfono", before: "351 555-1234", after: "sin dato" }]);
   });
 
   it("leaves out an email an entry recorded before patients and guardians had none", () => {

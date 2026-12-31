@@ -1,45 +1,41 @@
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQueryClient } from "@tanstack/react-query";
 import { useStore } from "@tanstack/react-form";
-import { useRouteContext, useRouter } from "@tanstack/react-router";
-import { useReducer, useState } from "react";
+import { useRouter } from "@tanstack/react-router";
+import { useReducer } from "react";
 import type * as z from "zod";
 
 import { useAppForm } from "#/components/app-form.tsx";
-import type { SelectOption } from "#/components/option-select.tsx";
 import { fieldProblems, messageIn } from "#/components/form-problems.ts";
-import { Alert, AlertDescription, AlertTitle } from "#/components/shadcn/alert.tsx";
 import type { FieldProblem } from "#/components/form-problems.ts";
-import { FormPage, useFormPage } from "#/components/form-page.tsx";
 import { DocumentTakenAlert, DuplicateWarning } from "#/components/patient-duplicates.tsx";
 import { initialSaveState, saveReducer } from "#/components/patient-save.ts";
 import { phoneMessages } from "#/components/phone-field.tsx";
 import { patientSearchQueries } from "#/components/patient-search.ts";
 import { serverAnswer, shownPath } from "#/components/save-failure.ts";
 import type { RefusalState, SaveResult } from "#/components/patient-save.ts";
-import { Button } from "#/components/shadcn/button.tsx";
-import { isOneOf } from "#/lib/is-one-of.ts";
+import { documentNumberPlaceholder, documentTypeOptions } from "#/components/person-form.ts";
+import { useEditorChoices, useNamesEditor } from "#/hooks/use-editor-choices.ts";
 import { useRefresh } from "#/hooks/use-refresh.ts";
-import { documentTypeLabels, documentTypes, patientInputSchema } from "#/lib/patients.ts";
+import { patientInputSchema } from "#/lib/patients.ts";
 import type {
   DocumentType,
   DuplicateConfirmation,
   FirstEditor,
   PatientInput,
 } from "#/lib/patients.ts";
-import { emptyPhoneEntry, splitPhone } from "#/lib/phones.ts";
-import { getEditorChoices } from "#/server/patient-editors.functions.ts";
+import { emptyPhoneEntry } from "#/lib/phones.ts";
 import { addPatient } from "#/server/patients.functions.ts";
 import type { Patient, PatientIdentity } from "#/organization/patients.ts";
 
-// The patient's registration fields, shared by quick registration (embedded
-// by the patient list, and later by booking) and the patient page's edit.
+// The patient's registration from a booking, on the old kit until the agenda leaves it;
+// everywhere else it is `patient-dialog.tsx`.
 
 /**
- * The submit step of the registration and edit forms. `send` saves the input;
+ * The submit step of the registration. `send` saves the input;
  * a likely duplicate holds it back until `confirm` sends it again, confirmed.
  * Reloads the route's data and the patient searches, and calls `onSaved` once it is saved.
  */
-export function usePatientSave<I extends object>(
+function usePatientSave<I extends object>(
   send: (input: I & DuplicateConfirmation) => Promise<SaveResult>,
   onSaved: (patient: Patient) => void,
 ) {
@@ -127,9 +123,6 @@ const fieldMessages = {
   birthDate: "La fecha de nacimiento no es válida.",
   address: "El domicilio es demasiado largo.",
   editorId: "Elegí el profesional que lo atiende.",
-  // A guardian's.
-  name: "Ingresá el nombre.",
-  relationship: "Elegí la relación con el paciente.",
 };
 
 // The refusals a schema reports as the issue's message rather than by field.
@@ -143,8 +136,8 @@ const refusalMessages = new Map(
   }),
 );
 
-/** The copy for a patient's or guardian's field: the phone and the document carry their own. */
-export const patientMessage = (issue: z.core.$ZodIssue) =>
+/** The copy for a field: the phone and the document carry their own. */
+const patientMessage = (issue: z.core.$ZodIssue) =>
   refusalMessages.get(issue.message) ?? messageIn(fieldMessages)(issue);
 
 const noPatient = {
@@ -158,29 +151,14 @@ const noPatient = {
   address: "",
 };
 
-/** What the form opens with: nothing for a registration, the patient's data for an edit. */
-function patientValues(initial?: Patient): typeof noPatient {
-  if (!initial) {
-    return noPatient;
-  }
-  const held = Object.keys(noPatient).map((key) => [
-    key,
-    initial[key as keyof typeof noPatient] ?? "",
-  ]);
-  return { ...(Object.fromEntries(held) as typeof noPatient), phone: splitPhone(initial.phone) };
-}
-
 /**
- * A patient's form. `onSubmit` gets the input as typed, the empty document type
+ * A new patient's form. `onSubmit` gets the input as typed, the empty document type
  * as none: the schema, on both sides, checks it; and the first editor an admin
  * picks when registering (`FirstEditorField`), empty for anyone else.
  */
-export function usePatientForm(
-  initial: Patient | undefined,
-  onSubmit: (input: PatientInput, editorId: string) => Promise<void>,
-) {
+function usePatientForm(onSubmit: (input: PatientInput, editorId: string) => Promise<void>) {
   return useAppForm({
-    defaultValues: { ...patientValues(initial), editorId: "" },
+    defaultValues: { ...noPatient, editorId: "" },
     onSubmit: ({ value: { editorId, ...value } }) =>
       onSubmit(
         { ...value, documentType: (value.documentType || null) as DocumentType | null },
@@ -189,52 +167,24 @@ export function usePatientForm(
   });
 }
 
-/** An example number for each document type, as its field's placeholder: none until one is picked. */
-export function documentNumberPlaceholder(type: string): string | undefined {
-  return isOneOf(documentTypes, type) ? documentNumberExamples[type] : undefined;
-}
-
-const documentNumberExamples: Record<DocumentType, string> = {
-  dni: "30123456",
-  passport: "AAA123456",
-  other: "A1234567",
-};
-
-export const documentTypeOptions: SelectOption[] = [
-  { value: "", label: "Sin documento" },
-  ...documentTypes.map((type) => ({ value: type, label: documentTypeLabels[type] })),
-];
-
-/**
- * The registration inputs: the names and the phone always, the rest when
- * `full`, in rows: the names; the chosen name and the birth date; the
- * document; the address and the phone. They are rows of a `FormGrid`.
- */
-export function PatientFields({ form, full }: { form: PatientForm; full: boolean }) {
-  return full ? (
-    <>
-      <GeneralFields form={form} />
-      <ContactFields form={form} />
-    </>
-  ) : (
-    <>
-      <NameFields form={form} size={undefined} />
-      <PhoneRow form={form} size={undefined} />
-    </>
-  );
-}
+/** The registration inputs, in rows of a `FormGrid`: the names; the chosen name and the birth date; the document; the address and the phone. */
+export const PatientFields = ({ form }: { form: PatientForm }) => (
+  <>
+    <GeneralFields form={form} />
+    <ContactFields form={form} />
+  </>
+);
 
 type PatientForm = ReturnType<typeof usePatientForm>;
 
-function NameFields(props: { form: PatientForm; size: "half" | undefined }) {
-  const { form, size } = props;
+function NameFields({ form }: { form: PatientForm }) {
   return (
     <>
       <form.AppField name="firstName">
-        {(field) => <field.TextField label="Nombre" size={size} required />}
+        {(field) => <field.TextField label="Nombre" size="half" required />}
       </form.AppField>
       <form.AppField name="lastName">
-        {(field) => <field.TextField label="Apellido" size={size} required />}
+        {(field) => <field.TextField label="Apellido" size="half" required />}
       </form.AppField>
     </>
   );
@@ -245,7 +195,7 @@ function GeneralFields({ form }: { form: PatientForm }) {
   const documentType = useStore(form.store, (state) => state.values.documentType);
   return (
     <>
-      <NameFields form={form} size="half" />
+      <NameFields form={form} />
       <form.AppField name="chosenName">
         {(field) => <field.TextField label="Apodo" size="half" startsRow optional />}
       </form.AppField>
@@ -292,29 +242,10 @@ function ContactFields({ form }: { form: PatientForm }) {
           />
         )}
       </form.AppField>
-      <PhoneRow form={form} size="half" />
+      <form.AppField name="phone">
+        {(field) => <field.PhoneField label="Teléfono" required size="half" />}
+      </form.AppField>
     </>
-  );
-}
-
-function PhoneRow(props: { form: PatientForm; size: "half" | undefined }) {
-  const { form, size } = props;
-  return (
-    <form.AppField name="phone">
-      {(field) => <field.PhoneField label="Teléfono" required size={size} />}
-    </form.AppField>
-  );
-}
-
-/** On the page of a patient with no birth date: what that means for the record. */
-export function IncompleteAlert() {
-  return (
-    <Alert variant="warning">
-      <AlertTitle>Paciente incompleto</AlertTitle>
-      <AlertDescription>
-        Falta la fecha de nacimiento para completar la información básica del paciente.
-      </AlertDescription>
-    </Alert>
   );
 }
 
@@ -331,7 +262,7 @@ export function usePatientRegistration(
     (data: PatientInput & DuplicateConfirmation & FirstEditor) => addPatient({ data }),
     onRegistered,
   );
-  const form = usePatientForm(undefined, async (raw, editorId) => {
+  const form = usePatientForm(async (raw, editorId) => {
     const problems = registrationProblems(raw, namesEditor && !editorId);
     if (problems.length > 0) {
       showProblems(problems);
@@ -350,23 +281,6 @@ function registrationProblems(raw: PatientInput, lacksEditor: boolean): FieldPro
   return lacksEditor
     ? [...problems, { field: "editorId", message: fieldMessages.editorId }]
     : problems;
-}
-
-/** Whether the viewer names a patient's first editor when registering one: an admin does. */
-function useNamesEditor() {
-  const { viewer } = useRouteContext({ from: "/_app" });
-  return viewer.roles.includes("admin");
-}
-
-/** The active practitioners, read anew for each form or dialog that asks. */
-export function useEditorChoices() {
-  const { viewer } = useRouteContext({ from: "/_app" });
-  const { data } = useQuery({
-    queryKey: ["editorChoices", viewer.organizationId, viewer.userId],
-    gcTime: 0,
-    queryFn: () => getEditorChoices(),
-  });
-  return data?.ok ? data.practitioners : [];
 }
 
 /** For an admin registering a patient, the practitioner who keeps them: their first editor. */
@@ -394,48 +308,5 @@ function FirstEditorSelect({ form }: { form: PatientForm }) {
         />
       )}
     </form.AppField>
-  );
-}
-
-/**
- * A name and a phone, so a first booking by phone takes seconds, or the whole
- * record when the patient is in front of reception.
- */
-function RegistrationFields({ form }: { form: ReturnType<typeof usePatientForm> }) {
-  const [full, setFull] = useState(false);
-  return (
-    <>
-      <PatientFields form={form} full={full} />
-      <FirstEditorField form={form} />
-      {!full && (
-        <div>
-          <Button type="button" variant="link" onClick={() => setFull(true)}>
-            Agregar más datos
-          </Button>
-        </div>
-      )}
-    </>
-  );
-}
-
-/** Registers a patient on a page of its own; `Nuevo paciente` then opens their record. */
-export function PatientRegistrationPage() {
-  const page = useFormPage({ to: "/pacientes" });
-  const showPatient = (patient: PatientIdentity) =>
-    page.leave({ to: "/pacientes/$patientId", params: { patientId: patient.id } });
-  const { save, form } = usePatientRegistration(showPatient, page.showProblems);
-  return (
-    <FormPage
-      page={page}
-      form={form}
-      submitLabel="Registrar paciente"
-      creates
-      pending={save.pending}
-      refusals={patientRefusals(save)}
-      onClear={save.dismiss}
-    >
-      <PatientSaveFeedback save={save} confirmLabel="Registrar igual" onUse={showPatient} />
-      <RegistrationFields form={form} />
-    </FormPage>
   );
 }
