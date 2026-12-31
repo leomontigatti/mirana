@@ -1,10 +1,8 @@
 import { useState } from "react";
 
-import { Alert, AlertAction, AlertDescription, AlertTitle } from "#/components/shadcn/alert.tsx";
-import { Button } from "#/components/shadcn/button.tsx";
-import { Spinner } from "#/components/shadcn/spinner.tsx";
-import { formatDateTime } from "#/lib/dates.ts";
-import { practiceTimeZone } from "#/lib/dates.ts";
+import { Alert, AlertAction, AlertDescription, AlertTitle } from "#/components/ui/alert.tsx";
+import { Button } from "#/components/ui/button.tsx";
+import { formatDateTime, practiceTimeZone } from "#/lib/dates.ts";
 import { useRefresh } from "#/hooks/use-refresh.ts";
 import type { ConversationSummary } from "#/organization/inbox.ts";
 import type { ShownOptOut } from "#/organization/opt-out-holds.ts";
@@ -59,20 +57,21 @@ export function OptOutRows({
   }
 
   const button = (one: ShownOptOut, keep: boolean, label: string) => (
-    <DecisionButton
-      saving={saving === `${one.patient.id}-${keep}`}
+    <Button
+      variant="link"
+      pending={saving === `${one.patient.id}-${keep}`}
       // Until the page has reloaded after a refusal too.
       disabled={saving !== null}
       onClick={() => void decide(one, keep)}
     >
       {label}
-    </DecisionButton>
+    </Button>
   );
 
   return (
     <>
       {pending.map((one) => (
-        <Alert key={one.patient.id} variant="warning" className="w-full">
+        <Alert key={one.patient.id} variant="warning" role="status">
           <AlertTitle>
             {namedByHeader({ patients }, one.patient.id)
               ? "Parece un pedido de baja"
@@ -88,26 +87,11 @@ export function OptOutRows({
       {optOuts.map(
         (one) =>
           one.decision && (
-            <p key={one.patient.id} className="text-muted-foreground text-xs">
+            <p key={one.patient.id} className="px-3 text-xs text-muted-foreground">
               {`${one.decision.by} decidió ${one.decision.kept ? "seguir enviando" : "dejar de enviar"}${namedByHeader({ patients }, one.patient.id) ? "" : ` a ${one.patient.name}`} · ${formatDateTime(one.decision.at, practiceTimeZone)}`}
             </p>
           ),
       )}
     </>
-  );
-}
-
-/** One of the two decisions, with the spinner while it saves. */
-function DecisionButton(props: {
-  saving: boolean;
-  disabled: boolean;
-  onClick: () => void;
-  children: string;
-}) {
-  return (
-    <Button variant="link" size="sm" disabled={props.disabled} onClick={props.onClick}>
-      {props.saving && <Spinner data-icon="inline-start" aria-hidden />}
-      {props.children}
-    </Button>
   );
 }

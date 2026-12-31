@@ -1,35 +1,21 @@
+import { ImageIcon, VideoIcon } from "lucide-react";
 import { useState } from "react";
 
-import { Button } from "#/components/shadcn/button.tsx";
+import { Button } from "#/components/ui/button.tsx";
+import { ChatFile, ChatPhoto, VoiceNote } from "#/components/ui/chat-media.tsx";
 import { toast } from "#/components/ui/toast.ts";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-  DialogTrigger,
-} from "#/components/shadcn/dialog.tsx";
 import type { MessageMedia } from "#/lib/message-media.ts";
 import type { InboxMessage } from "#/organization/inbox.ts";
+import { mediaAction } from "#/routes/_app/conversaciones/-labels.ts";
 
-import { mediaAction, messageTime } from "#/routes/_app/conversaciones/-labels.ts";
-
-// A patient's voice note, photo, video or file, opened from Meta on each
-// press through the media route (`src/server/message-media.ts`): nothing is
-// fetched before the press, and nothing is kept after it.
-
-const unavailableText = "Ya no está disponible en WhatsApp (pasaron más de 7 días)";
-const failedText = "WhatsApp no entregó el archivo. Probá de nuevo en un rato.";
-
-function mediaUrl(conversationId: string, messageId: string) {
-  return `/api/conversaciones/${conversationId}/mensajes/${messageId}`;
-}
+// A patient's voice note, photo, video or file, in the chat where they sent it, asked of Meta at
+// each press through the media route (`src/server/message-media.ts`): nothing is fetched before
+// the press, and nothing is kept after it.
 
 /**
- * What opens the media of `message`, read at `now`; the line that says it is
- * gone once Meta deleted it, also when that happened while the page was open.
- * A press Meta did not serve is a toast, and the button stays for a retry.
+ * What opens the media of `message`, read at `now`; the line that says it is gone once Meta deleted
+ * it, also when that happened while the page was open. A press Meta did not serve is a toast, and
+ * the button stays for a retry.
  */
 export function MessageMediaControl(props: {
   conversationId: string;
@@ -37,103 +23,56 @@ export function MessageMediaControl(props: {
   now: number;
 }) {
   const { conversationId, message } = props;
-  const [gone, setGone] = useState(false);
-  const action = gone ? null : mediaAction(message.media, props.now);
+  const [isGone, setGone] = useState(false);
+  const [isOpen, setOpen] = useState(false);
+  const action = isGone ? null : mediaAction(message.media, props.now);
   if (action === null) {
-    return <p className="text-muted-foreground text-xs">{unavailableText}</p>;
+    return (
+      <p className="px-3 text-xs text-muted-foreground">
+        Ya no está disponible en WhatsApp (pasaron más de 7 días)
+      </p>
+    );
   }
-  function failed() {
+  function fail() {
+    setOpen(false);
     if (Date.now() >= message.media.availableUntil) {
       setGone(true);
     } else {
-      toast.destructive(failedText);
+      toast.destructive("WhatsApp no entregó el archivo.", {
+        description: "Probá de nuevo en un rato.",
+      });
     }
   }
-  const url = mediaUrl(conversationId, message.id);
+  const url = `/api/conversaciones/${conversationId}/mensajes/${message.id}`;
   switch (message.media.kind) {
     case "audio":
-      return <VoiceNotePlayer url={url} action={action} onFailed={failed} />;
-    case "image":
-    case "video":
-      return <MediaViewer url={url} action={action} message={message} onFailed={failed} />;
+      return <VoiceNote side="theirs" src={url} seconds={null} isLazy onFailed={fail} />;
     case "document":
-      return (
-        <Button
-          variant="outline"
-          size="sm"
-          nativeButton={false}
-          render={<a href={url} target="_blank" rel="noreferrer" />}
-        >
-          {action}
-        </Button>
+      return <ChatFile href={url} name={message.media.filename ?? "Archivo"} />;
+    case "image":
+    case "video": {
+      const isPhoto = message.media.kind === "image";
+      if (!isOpen) {
+        return (
+          <Button variant="outline" data-chat-part="" onClick={() => setOpen(true)}>
+            {isPhoto ? <ImageIcon aria-hidden="true" /> : <VideoIcon aria-hidden="true" />}
+            {action}
+          </Button>
+        );
+      }
+      return isPhoto ? (
+        <ChatPhoto src={url} onFailed={fail} />
+      ) : (
+        <video
+          controls
+          autoPlay
+          data-chat-part=""
+          aria-label="Video"
+          src={url}
+          onError={fail}
+          className="max-h-80 min-h-24 w-64 max-w-4/5 rounded-xl bg-muted"
+        />
       );
+    }
   }
-}
-
-/** `Escuchar`, then the player, which asks the route for the audio only once pressed. */
-function VoiceNotePlayer(props: { url: string; action: string; onFailed: () => void }) {
-  const [playing, setPlaying] = useState(false);
-  if (!playing) {
-    return (
-      <Button variant="outline" size="sm" onClick={() => setPlaying(true)}>
-        {props.action}
-      </Button>
-    );
-  }
-  return (
-    <audio
-      controls
-      autoPlay
-      src={props.url}
-      onError={() => {
-        setPlaying(false);
-        props.onFailed();
-      }}
-      className="w-64 max-w-full"
-    />
-  );
-}
-
-/** A photo or a video, in a dialog over the conversation, which closes when Meta does not serve it. */
-function MediaViewer(props: {
-  url: string;
-  action: string;
-  message: InboxMessage;
-  onFailed: () => void;
-}) {
-  const [open, setOpen] = useState(false);
-  const photo = props.message.media?.kind === "image";
-  function failed() {
-    setOpen(false);
-    props.onFailed();
-  }
-  return (
-    <Dialog open={open} onOpenChange={setOpen}>
-      <DialogTrigger render={<Button variant="outline" size="sm" />}>{props.action}</DialogTrigger>
-      <DialogContent className="sm:max-w-3xl">
-        <DialogHeader>
-          <DialogTitle>{photo ? "Foto" : "Video"}</DialogTitle>
-          <DialogDescription>
-            Enviada por WhatsApp el {messageTime(props.message.sentAt)}
-          </DialogDescription>
-        </DialogHeader>
-        {photo ? (
-          <img
-            src={props.url}
-            alt="Foto enviada por WhatsApp"
-            onError={failed}
-            className="max-h-128 w-full rounded-md object-contain"
-          />
-        ) : (
-          <video
-            controls
-            autoPlay
-            src={props.url}
-            onError={failed}
-            className="max-h-128 w-full rounded-md"
-          />
-        )}
-      </DialogContent>
-    </Dialog>
-  );
 }

@@ -2,13 +2,7 @@ import { describe, expect, it } from "vite-plus/test";
 
 import type { InboxMessage } from "#/organization/inbox.ts";
 
-import {
-  chatDays,
-  chatItems,
-  chatRows,
-  dayAbove,
-  runHolding,
-} from "#/routes/_app/conversaciones/-chat-items.ts";
+import { chatDays, chatItems, chatRows } from "#/routes/_app/conversaciones/-chat-items.ts";
 import type { ChatItem } from "#/routes/_app/conversaciones/-chat-items.ts";
 
 function message(id: string, sentAt: number, from: Partial<InboxMessage> = {}): ChatItem {
@@ -104,7 +98,8 @@ describe("the chat's runs", () => {
     const lateAgain: ChatItem = { ...late, at: 3, reply: { ...late.reply, id: "late again" } };
 
     expect(shape([late, lateAgain])).toEqual([["late", "late again"]]);
-    expect(shape([sentAgain, failed])).toEqual([["sent again", "failed"]]);
+    // Why it did not go is not the same, and a run shows one status.
+    expect(shape([sentAgain, failed])).toEqual([["sent again"], ["failed"]]);
     // A stored message is never queued, so the reopen template shares no run.
     expect(shape([sent, reopen, late])).toEqual([["sent"], ["reopen"], ["late"]]);
   });
@@ -145,6 +140,16 @@ describe("the chat's runs", () => {
     ).toEqual([["a", "b"], ["c"], ["late"]]);
   });
 
+  it("ends a run at an edited message, whose footer says it was edited", () => {
+    const rows = shape([
+      message("a", 1, patient),
+      message("b", 2, { ...patient, edited: true }),
+      message("c", 3, patient),
+    ]);
+
+    expect(rows).toEqual([["a", "b"], ["c"]]);
+  });
+
   it("breaks a run at a withdrawn reply's line", () => {
     expect(
       shape([
@@ -178,20 +183,6 @@ describe("what the chat shows, in order", () => {
   });
 });
 
-describe("the run a link points into", () => {
-  it("names the run holding the message, by its first item", () => {
-    const rows = chatRows([
-      message("a", 1, patient),
-      message("b", 2),
-      message("c", 3),
-      message("d", 4, patient),
-    ]);
-
-    expect(runHolding(rows, "c")).toBe("message-b");
-    expect(runHolding(rows, "missing")).toBeNull();
-  });
-});
-
 describe("the chat's days", () => {
   it("starts another run at midnight, even minutes after the same sender's last", () => {
     const days = chatDays(
@@ -203,23 +194,5 @@ describe("the chat's days", () => {
     );
 
     expect(days.map((day) => day.rows.length)).toEqual([1, 1]);
-  });
-});
-
-describe("the day floating over the chat", () => {
-  const separators = [
-    { label: "Sábado", top: -900 },
-    { label: "Ayer", top: -300 },
-    { label: "Hoy", top: 200 },
-  ];
-
-  it("names the day of the last separator scrolled past the top", () => {
-    expect(dayAbove(separators, 0)).toBe("Ayer");
-    expect(dayAbove(separators, -600)).toBe("Sábado");
-  });
-
-  it("names the one at the top itself, which it covers, and none above the first", () => {
-    expect(dayAbove(separators, -300)).toBe("Ayer");
-    expect(dayAbove(separators, -1000)).toBeNull();
   });
 });

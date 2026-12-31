@@ -245,6 +245,11 @@ Every WhatsApp conversation of the `organization` in the app, where staff read t
 role and take one over from the `assistant`.
 _Avoid_: chat, messages, handoff view
 
+**`unread`** — ui: "Sin leer"
+A `patient`'s message nobody at the practice has had in front of them, whether or not
+the `assistant` answered it. One count for everyone who reads the conversation.
+_Avoid_: new, pending, unanswered
+
 **`proposal`** — ui: "Propuesta"
 A change the `assistant` puts to a person, who accepts it before it is made, such
 as a new time for an `appointment`. It holds every fact of the change, though the

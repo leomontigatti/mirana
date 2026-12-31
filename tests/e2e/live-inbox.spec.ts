@@ -17,6 +17,8 @@ const firstText = "Hola, ¿tienen turno para el viernes?";
 const heldNumber = "5493514777002";
 const secondText = "Y también el sábado, si hay lugar";
 const searchedNumber = "5493514777003";
+const draftNumber = "5493514777004";
+const otherNumber = "5493514777005";
 
 /**
  * A patient's text message, delivered to the dev organization as the channel delivers it; with
@@ -68,14 +70,17 @@ test("a patient's message shows in another member's open inbox and open conversa
 
   await visit(page, "/conversaciones");
   const lastDigits = patientNumber.slice(-4);
-  const row = page.getByRole("row").filter({ hasText: new RegExp(lastDigits, "u") });
+  const row = page.getByRole("link", { name: new RegExp(lastDigits, "u") });
   await expect(row).toContainText(firstText);
+  await expect(row).toContainText("1 sin leer");
 
   const admin = await pageAs(browser, "admin");
   await visit(admin, "/conversaciones");
   await admin.getByRole("link", { name: new RegExp(lastDigits, "u") }).click();
   const chat = admin.getByRole("region", { name: "Mensajes" });
   await expect(chat).toContainText(firstText);
+  // One member has it on their screen: it is read for everyone.
+  await expect(row).not.toContainText("sin leer");
 
   await patientWrites(request, secondText);
 
@@ -128,12 +133,43 @@ test("a patient's message shows in a member's open search results", async ({ pag
   await visit(page, "/conversaciones");
   const lastDigits = searchedNumber.slice(-4);
   await page.getByRole("textbox", { name: "Buscar conversación" }).fill(lastDigits);
-  const row = page.getByRole("row").filter({ hasText: new RegExp(lastDigits, "u") });
+  const row = page.getByRole("link", { name: new RegExp(lastDigits, "u") });
   await expect(row).toContainText(firstText);
 
   await patientWrites(request, secondText, searchedNumber);
 
   await expect(row).toContainText(secondText);
+});
+
+test("a draft stays with its conversation, and a read one leaves the unread view", async ({
+  page,
+  request,
+}) => {
+  const draft = "Te confirmo en un rato";
+  await patientWrites(request, firstText, draftNumber);
+  await patientWrites(request, firstText, otherNumber);
+  await visit(page, "/conversaciones");
+  const list = page.getByRole("region", { name: "Conversaciones", exact: true });
+  const rowOf = (number: string) =>
+    list.getByRole("link", { name: new RegExp(number.slice(-4), "u") });
+  const replyBox = page.getByRole("textbox", { name: "Respuesta" });
+
+  await rowOf(draftNumber).click();
+  await replyBox.fill(draft);
+  await expect(rowOf(draftNumber)).toContainText("Sin enviar");
+  await list.getByRole("button", { name: /Sin leer/u }).click();
+  await expect(rowOf(otherNumber)).toBeVisible();
+  await expect(rowOf(draftNumber)).toHaveCount(0);
+
+  // The other's box has none of it.
+  await rowOf(otherNumber).click();
+  await expect(
+    page.getByRole("heading", { name: new RegExp(otherNumber.slice(-4), "u") }),
+  ).toBeVisible();
+  await expect(replyBox).toHaveValue("");
+  await list.getByRole("button", { name: "Todas" }).click();
+  await rowOf(draftNumber).click();
+  await expect(replyBox).toHaveValue(draft);
 });
 
 test("a handoff to reception shows on an open notifications page of a member it goes to", async ({

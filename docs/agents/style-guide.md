@@ -16,7 +16,7 @@ What is settled already:
   ([ADR-0001](../adr/0001-stack.md)). A screen that has moved follows the shared guide; this page holds
   what is mirana's, and the rules of the screens still on shadcn/ui ([shadcn.md](./shadcn.md)).
   Moved so far: the frame, sign-in, the password, `Consultorios`, `Cierres`, `Obras sociales`,
-  `Personal`, `Horarios`, `Prestaciones`, `Licencias`, `Disponibilidad`, `Pacientes`, `Agenda` and `A reprogramar` ([Screens on the shared components](#screens-on-the-shared-components)).
+  `Personal`, `Horarios`, `Prestaciones`, `Licencias`, `Disponibilidad`, `Pacientes`, `Agenda`, `A reprogramar` and `Conversaciones` ([Screens on the shared components](#screens-on-the-shared-components)).
 - **The palette is neutral greys with a near-black `primary`** (`src/theme.css`). Colour carries a
   meaning and nothing else: focus is a grey ring (`ring`), for the keyboard only, since a
   click focuses too (`ui/focus-visible`), and the semantic tokens (`destructive`, `warning`,
@@ -99,6 +99,13 @@ What mirana adds to the shared parts, for the screens that have moved:
 - **The form's texts come from the server's schema** (`schemaProblems`, `src/components/form-problems.ts`),
   and an edit of a record others may be editing sends only what changed (`withEdits`, `src/lib/with-edits.ts`).
   One opened from a list's row is refused when it changed since (`changedMeanwhile`, `src/lib/changed-meanwhile.ts`).
+- **`Conversaciones` is the shared inbox** ([ui-guide.md](./ui-guide.md#conversations)), with three views:
+  `Todas`, `Sin leer` and `Derivadas`. A row shows one badge: `Sin enviar`, a draft left in it, before `Derivada`.
+- **A conversation's `Detalles` are** whose number it is, `Quién responde`, with `Devolver al asistente`,
+  `Ventana de conversación` and `Derivaciones`, whose actions are a `⋯` menu on each. A closed window is said
+  over the reply box, where what sending does changes. An opt-out to decide is an alert under the run that asked.
+- **A patient's media is Meta's, never kept**: nothing loads before its press, and a muted line takes the
+  button's place once Meta deleted it.
 - **`Archivar`, `Restaurar` and `Eliminar` tell a refusal in a toast** (`useToastAction`), and the first
   two ask before losing what was typed (`useArchivableForm`).
 - **A list of records that are archived is `useArchivableList`**, which adds the `Archivados` filter,
@@ -222,7 +229,7 @@ duration is a step of shadcn's scale, on Tailwind's easings and `tw-animate-css`
   page header has the same button. Pass only the buttons the viewer may use.
 - **A list with no records has no search, filters or footer** (`DataTable`'s `noRecords`): the
   empty state's buttons are all there is to do. A search that finds nothing keeps them, and says
-  so with `NoMatches`.
+  so.
 - **A list that hides archived records says none exist only when that is true.** Its loader
   answers `onlyInactive` when the default list is empty because every record is archived; then
   the empty state says `No hay pacientes activos` and offers `Ver archivados`: `/pacientes` once every
@@ -230,9 +237,8 @@ duration is a step of shadcn's scale, on Tailwind's easings and `tw-animate-css`
 
 ## Tables
 
-- **A list of records is `DataTable`** (`ui/no-raw-table`): `useClientDataTable` when the loader
-  sends the whole list, `useServerDataTable` when a list can grow without limit, so the server
-  searches and pages it.
+- **A list of records is `DataTable`** (`ui/no-raw-table`), with `useClientDataTable`: the loader
+  sends the whole list.
 - **Every list looks alike unless a screen says otherwise**: its first cell is `RowName`
   (`data-table.tsx`), the only way a list links a row: its name or link and its states beside the
   name. An avatar with up to two initials (`avatar`) and a `detail` line under the name (a
@@ -301,7 +307,7 @@ duration is a step of shadcn's scale, on Tailwind's easings and `tw-animate-css`
   items each lead with a `lucide` icon: `PlusIcon` for a create, `ArchiveIcon` and
   `ArchiveRestoreIcon`, `Trash2Icon` for `Eliminar` or `Quitar`. One
   that asks first keeps asking: its dialog sits outside the menu. The browser tab
-  names the page as its breadcrumbs do: the record's name on its page (`pageHead`, `src/lib/page-title.ts`).
+  names the page as its breadcrumbs do: the record's name on its page.
 - **Who can't edit the record sees its badge and its lists**, with no form. Its
   list's name cell links only for someone who may open the page, and is plain text otherwise.
 - **A page that is only its form stays as it is**: `/ingresar` and
@@ -439,52 +445,9 @@ The pages already on the shared parts (`/ingresar`, `/cambiar-contrasena`) follo
 - **A message the patient will read is a `WhatsappBubble` in a `WhatsappChat`**
   (`src/components/whatsapp-bubble.tsx`), with its line breaks kept: the template preview and its
   versions, and the assistant's test chat. A screen that shows what a patient will get, or got, uses
-  them rather than plain text; the inbox's conversation is the chat below. The bubbles use WhatsApp's own light-theme colours, so
+  them rather than plain text; the inbox's conversation is the shared chat ([Screens on the shared components](#screens-on-the-shared-components)). The bubbles use WhatsApp's own light-theme colours, so
   the screen looks like the patient's phone: the clinic's in its outgoing green
   (`whatsapp-outgoing`) with the app's foreground text, the patient's white, on the sidebar's grey.
-- **A conversation reads as a chat on shadcn's `message`, `bubble` and `message-scroller`**
-  (`-chat.tsx`, Leo's pick in [#605](https://github.com/leomontigatti/mirana/issues/605#issuecomment-7714976246)):
-  oldest first, the patient's on the left in a `muted` bubble, the clinic's (templates, the
-  assistant's, staff replies) on the right in the `default` one, opening at the newest message. A
-  run is a `MessageGroup`, with no avatar and no header: one sender's messages in a row, each less
-  than 5 minutes after the last, on one day, and on the clinic's side in one status (Leo's rule).
-  Its last message carries the run's one footer: on the clinic's side who sent it, the `user`,
-  `bot` (the assistant and its templates) or WhatsApp's logo (`WhatsappIcon`, a reply typed in the
-  WhatsApp app) and the name (`Rita Prueba`, `Desde WhatsApp`,
-  `Asistente`), a `dot`, the latest time alone (`17:31`) and the run's status as WhatsApp's ticks,
-  `WhatsappStatus`, named by its label and in a tooltip; on the patient's, the latest time alone.
-  An edited message within a run says `Editado` in a footer of its own. A day's separator is shadcn's `marker`, `separator` variant:
-  `Hoy`, `Ayer`, the weekday within the week, else the date. What
-  has not gone yet shows where the patient will get it, in an `outline` bubble with the clock: a
-  queued template, a reply waiting for the patient. What the patient never reads, such as a late
-  reply's hint, sits under the bubble, outside it; an opt-out's decision is a `warning` alert as wide
-  as the chat, unnamed when the header names that patient alone. A withdrawn reply stays where it
-  was as an `outline` bubble, `Respuesta retirada` with the `ban` icon and its writer's footer.
-- **The chat scrolls inside its card with no scrollbar**, fading at an edge with more past it as
-  the sidebar does, with the day scrolled into held at its top as its separator, so the
-  next one scrolling up meets it. The card
-  grows into what the screen leaves it: the page bounds it, not a `calc` of the chrome.
-- **A patient's media opens from its bubble**: under the words (`Foto`, `Archivo: estudio.pdf`,
-  a voice note's transcript), an `outline` `sm` button names what it does: `Ver foto` and
-  `Ver video` open a dialog over the chat, `Abrir archivo` a new tab, `Escuchar` a player in
-  place. Nothing loads before the press. Once Meta deleted it, a muted line says so in the
-  button's place.
-- **A conversation's state is its `Detalles`**, a card in a fixed column beside the chat
-  (`lg:w-80`), above it on a phone, its sections divided by borders (`divide-y`): who answers,
-  with `Devolver al asistente`; the window as a badge (`success` `Abierta · Quedan 20h 14m`,
-  `secondary` `Cerrada`, and under it, as muted text, that a reply then waits behind the reopen
-  template); the open handoffs. A handoff's actions sit in an icon-only `ghost` `⋯`
-  `DropdownMenu` at the end of its row, each behind its confirm dialog. The side column and the
-  per-row `⋯` are Leo's pick in
-  [#605](https://github.com/leomontigatti/mirana/issues/605#issuecomment-7714976246).
-- **The reply's box is always in the chat card's footer** (#605): a one-row
-  `InputGroupTextarea` that grows, the send icon `Button` beside the group, outside it. A group
-  looks disabled only when its control is, not when its button is. A held reply the reader may
-  send is grey text in the empty box, a `Kbd` (`outline`) `Tab` after it; Tab puts it in, the one
-  key handler outside `src/components/shadcn/` (`ui/no-key-handler` off at that line). The box is
-  the exception to Forms' label and placeholder: no visible label and no description, its name
-  only for a screen reader (`aria-label` `Respuesta`), and its placeholder the instruction
-  `Escribí una respuesta` rather than an example. Leo's call on #605's PR.
 
 ## Badges
 

@@ -9,12 +9,10 @@ import {
 import type { ColumnDef, RowData, Table as TanStackTable } from "@tanstack/react-table";
 import { Link } from "@tanstack/react-router";
 import type { LinkProps } from "@tanstack/react-router";
-import type { LucideIcon } from "lucide-react";
 import { useMemo, useState } from "react";
 import type { ComponentProps, ReactNode } from "react";
 
 import { matchingRows } from "#/components/data-table-rows.ts";
-import { EmptyState } from "#/components/empty-state.tsx";
 import { FilterBar } from "#/components/filter-bar.tsx";
 import { SearchInput } from "#/components/search-input.tsx";
 import { Avatar, AvatarFallback } from "#/components/shadcn/avatar.tsx";
@@ -31,7 +29,7 @@ import { initialsOf } from "#/lib/initials.ts";
 
 // Every list: a toolbar, 40 px rows and a pager. A row has no actions column:
 // its `RowLink` opens the record. `useClientDataTable` is for a list the loader
-// sends whole; `useServerDataTable` for one the server searches and pages.
+// sends whole.
 // Columns are a module constant: a cell is mounted as a component, so a new
 // array each render would remount every cell.
 
@@ -109,17 +107,6 @@ export function useClientDataTable<Row extends RowData>(
       setPage(1);
     },
   };
-}
-
-/** A list the server has already searched and paged: `rows` is the page to draw. */
-export function useServerDataTable<Row extends RowData>(options: DataTableOptions<Row>) {
-  return useTable({
-    features,
-    columns: useColumnDefs(options.columns),
-    data: options.rows,
-    getRowId: options.getRowId,
-    manualPagination: true,
-  });
 }
 
 /**
@@ -210,7 +197,7 @@ export function DataTable<Row extends RowData>(props: {
   search?: Search;
   filters?: ComponentProps<typeof FilterBar>;
   pager?: Pager;
-  /** What shows with no rows: `NoMatches`, or the list's own `EmptyState`. */
+  /** What shows with no rows: the list's own `EmptyState`. */
   empty: ReactNode;
   /**
    * The list has no records at all, or only the inactive ones it hides: with
@@ -229,17 +216,6 @@ export function DataTable<Row extends RowData>(props: {
       {table.getRowModel().rows.length === 0 ? props.empty : <Rows table={table} />}
       <Footer shown={table.getRowModel().rows.length} pager={props.pager} />
     </div>
-  );
-}
-
-/** A search that found nothing, with the icon of the list's concept. */
-export function NoMatches(props: { icon: LucideIcon }) {
-  return (
-    <EmptyState
-      icon={props.icon}
-      title="Ningún resultado coincide con la búsqueda"
-      description="Probá con otra búsqueda."
-    />
   );
 }
 

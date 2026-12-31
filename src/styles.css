@@ -1,10 +1,8 @@
 @import "./theme.css";
 
-/* WhatsApp's own: its outgoing bubble, its blue for read ticks (3:1 on the bubble), and a
-   darker blue for a quick reply's label, so its text keeps 4.5:1 on the bubble. */
+/* WhatsApp's own: its outgoing bubble, and a blue for a quick reply's label, so its text keeps 4.5:1 on the bubble. */
 :root {
   --whatsapp-outgoing: #d9fdd3;
-  --whatsapp-read: #027eb5;
   --whatsapp-link: #0270a1;
   /* The professionals' colours on the calendar. */
   --chart-1: #346be2;
@@ -16,7 +14,6 @@
 
 .dark {
   --whatsapp-outgoing: #005c4b;
-  --whatsapp-read: #53bdeb;
   --whatsapp-link: #7fd0f2;
   --chart-1: #598df9;
   --chart-2: #7dcaeb;
@@ -27,7 +24,6 @@
 
 @theme inline {
   --color-whatsapp-outgoing: var(--whatsapp-outgoing);
-  --color-whatsapp-read: var(--whatsapp-read);
   --color-whatsapp-link: var(--whatsapp-link);
   --color-chart-1: var(--chart-1);
   --color-chart-2: var(--chart-2);
@@ -50,25 +46,7 @@
   }
 }
 
-/* A chat's messages fade at an edge past which they are hidden. */
-[data-slot="message-scroller-viewport"] {
-  --fade-above: 0px;
-  --fade-below: 0px;
-  mask-image: linear-gradient(
-    to bottom,
-    transparent,
-    black var(--fade-above),
-    black calc(100% - var(--fade-below)),
-    transparent
-  );
-}
-[data-slot="message-scroller-viewport"][data-hidden-above] {
-  --fade-above: 2rem;
-}
-[data-slot="message-scroller-viewport"][data-hidden-below] {
-  --fade-below: 2rem;
-}
-/* A row that scrolls sideways fades the same way, at its start and end. */
+/* A row that scrolls sideways fades at an edge past which it goes on. */
 [data-slot="fading-row"] {
   --fade-above: 0px;
   --fade-below: 0px;

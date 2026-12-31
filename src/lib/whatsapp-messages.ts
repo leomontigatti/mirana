@@ -126,12 +126,23 @@ export const messageReferenceSchema = conversationReferenceSchema.extend({ messa
 
 export type MessageReference = z.input<typeof messageReferenceSchema>;
 
+export const conversationReadSchema = conversationReferenceSchema.extend({
+  /** The messages on the member's screen: one that came since is still unread. */
+  messageIds: z.array(z.uuid()),
+});
+
+export type ConversationRead = z.input<typeof conversationReadSchema>;
+
 export const conversationPageSize = 25;
 
+export const longestSearch = 200;
+
 export const conversationListSchema = z.object({
-  page: z.number().int().positive().default(1),
-  query: z.string().trim().max(200).default(""),
+  /** How many to show, latest first: `Ver más` asks for a page more. */
+  limit: z.number().int().positive().max(10_000).default(conversationPageSize),
+  query: z.string().trim().max(longestSearch).default(""),
   withHandoff: z.boolean().default(false),
+  onlyUnread: z.boolean().default(false),
 });
 
 export type ConversationListOptions = z.input<typeof conversationListSchema>;

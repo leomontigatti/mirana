@@ -23,6 +23,9 @@ vi.mock("#/server/account.functions.ts", () => account);
 vi.mock("#/server/appointments.functions.ts", () => ({
   getToRescheduleCount: counts.toReschedule,
 }));
+vi.mock("#/server/inbox.functions.ts", () => ({
+  getUnreadConversationCount: () => Promise.resolve({ ok: true, count: 1 }),
+}));
 vi.mock("#/server/notifications.functions.ts", () => ({
   getUnreadNotificationCount: counts.unread,
   markNotificationRead: vi.fn(),

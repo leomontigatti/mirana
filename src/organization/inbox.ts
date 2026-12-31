@@ -9,11 +9,7 @@ import { patientName } from "#/lib/patients.ts";
 import { parsePhone } from "#/lib/phones.ts";
 import { liveReactions, reactionType } from "#/lib/reactions.ts";
 import { normalizeText, wordsOf } from "#/lib/search-text.ts";
-import {
-  conversationListSchema,
-  conversationPageSize,
-  conversationReferenceSchema,
-} from "#/lib/whatsapp-messages.ts";
+import { conversationListSchema, conversationReferenceSchema } from "#/lib/whatsapp-messages.ts";
 import type {
   ConversationListOptions,
   ConversationReference,
@@ -44,6 +40,12 @@ import { lastIncomingAt } from "#/organization/last-incoming.ts";
 import { optOutsShown } from "#/organization/opt-out-holds.ts";
 import type { ShownOptOut } from "#/organization/opt-out-holds.ts";
 import { byName } from "#/organization/name-order.ts";
+import {
+  countUnread,
+  unreadCount,
+  unreadIdsOf,
+  withUnread,
+} from "#/organization/unread-messages.ts";
 
 // The inbox (ui: "Conversaciones", docs/domain/assistant.md § Inbox), read
 // only. Reception and admins read every conversation; a practitioner only
@@ -77,7 +79,7 @@ export interface InboxMessage {
 }
 
 /** An open handoff, as the inbox names it: why, and to whom. */
-export interface ListedHandoff {
+interface ListedHandoff {
   id: string;
   reason: HandoffReason;
   /** Whether it needs the practitioner, rather than reception. */
@@ -101,6 +103,16 @@ export interface ConversationSummary {
   lastMessage: InboxMessage;
   /** Its open handoffs, oldest first. */
   handoffs: ListedHandoff[];
+  /** How many of the patient's messages nobody at the practice has read. */
+  unread: number;
+}
+
+/** What a member's inbox holds, whatever the list shows of it. */
+export interface InboxCounts {
+  /** The conversations with an unread message. */
+  unread: number;
+  /** The conversations with an open handoff. */
+  withHandoff: number;
 }
 
 /** The open handoffs of each of `conversationIds`, oldest first. */
@@ -248,18 +260,22 @@ function matching(database: Database, query: string): SQL | undefined {
   );
 }
 
+function countConversations(database: Database, where: SQL | undefined) {
+  return database.select({ count: count() }).from(conversation).where(where).get()?.count ?? 0;
+}
+
 /**
- * A page of the conversations `acting` reads, those with an open handoff
+ * The first `limit` conversations `acting` reads, those with an open handoff
  * first, then latest message first, each with its latest message and open
- * handoffs, narrowed to what `query` matches and, when `withHandoff`, to
- * those with an open handoff.
+ * handoffs, narrowed to what `query` matches and, when asked, to those with
+ * an open handoff or an unread message.
  */
 export function listConversations(
   database: Database,
   acting: Acting,
   options: ConversationListOptions,
 ):
-  | { ok: true; conversations: ConversationSummary[]; total: number; page: number }
+  | { ok: true; conversations: ConversationSummary[]; total: number; counts: InboxCounts }
   | { ok: false; reason: "invalidInput" } {
   const parsed = conversationListSchema.safeParse(options);
   if (!parsed.success) {
@@ -270,11 +286,8 @@ export function listConversations(
     reader.visible,
     matching(database, parsed.data.query),
     parsed.data.withHandoff ? withOpenHandoff(database) : undefined,
+    parsed.data.onlyUnread ? withUnread(database) : undefined,
   );
-  const { total } = database.select({ total: count() }).from(conversation).where(shown).get() ?? {
-    total: 0,
-  };
-  const page = Math.min(parsed.data.page, Math.max(1, Math.ceil(total / conversationPageSize)));
   const latestId = database
     .select({ id: latestMessage.id })
     .from(latestMessage)
@@ -288,7 +301,12 @@ export function listConversations(
     .limit(1);
   // A conversation is created with its first message, so each has a latest.
   const rows = database
-    .select({ phone: conversation.phone, username: conversation.username, ...messageColumns })
+    .select({
+      phone: conversation.phone,
+      username: conversation.username,
+      unread: unreadCount(database),
+      ...messageColumns,
+    })
     .from(conversation)
     .innerJoin(whatsappMessage, eq(whatsappMessage.id, sql`(${latestId})`))
     .where(shown)
@@ -297,16 +315,18 @@ export function listConversations(
       desc(whatsappMessage.sentAt),
       desc(sql`${whatsappMessage}.rowid`),
     )
-    .limit(conversationPageSize)
-    .offset((page - 1) * conversationPageSize)
+    .limit(parsed.data.limit)
     .all();
   const conversationIds = rows.map((row) => row.conversationId);
   const patients = patientsOf(database, conversationIds);
   const handoffs = openHandoffsByConversation(database, conversationIds);
   return {
     ok: true,
-    total,
-    page,
+    total: countConversations(database, shown),
+    counts: {
+      unread: countUnread(database, reader.visible),
+      withHandoff: countConversations(database, and(reader.visible, withOpenHandoff(database))),
+    },
     conversations: rows.map((row) => ({
       id: row.conversationId,
       phone: row.phone,
@@ -314,6 +334,7 @@ export function listConversations(
       patients: patients.get(row.conversationId) ?? [],
       lastMessage: asRead(row),
       handoffs: handoffs.get(row.conversationId) ?? [],
+      unread: row.unread,
     })),
   };
 }
@@ -329,8 +350,10 @@ export function readConversation(
 ):
   | {
       ok: true;
-      conversation: Omit<ConversationSummary, "lastMessage" | "handoffs">;
+      conversation: Omit<ConversationSummary, "lastMessage" | "handoffs" | "unread">;
       messages: InboxMessage[];
+      /** The messages nobody has read, which whoever sees them marks (`markConversationRead`). */
+      unreadIds: string[];
       /** Who took the conversation over, until when; `null` while the assistant holds it. */
       hold: ConversationHold | null;
       window: ConversationWindow;
@@ -370,6 +393,7 @@ export function readConversation(
     ok: true,
     conversation: { ...found, patients: patientsOf(database, [found.id]).get(found.id) ?? [] },
     messages: withReactions(messages),
+    unreadIds: unreadIdsOf(database, conversationId),
     hold: holdOf(database, acting, conversationId),
     window: windowOf(lastIncomingAt(database, conversationId)),
     lateReplies: lateRepliesShown(database, conversationId, acting.userId),

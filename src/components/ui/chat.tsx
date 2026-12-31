@@ -72,10 +72,25 @@ function movedBy(viewport: HTMLElement, { part, offset, id, messageOffset }: Anc
   return again ? topOf(again) - topOf(viewport) - messageOffset : null;
 }
 
-function useScrollPlace(children: ReactNode) {
+/** Puts a message in the middle of the view; false when it is not there. */
+function centreOn(viewport: HTMLElement, id: number | string) {
+  const message = viewport.querySelector(`[data-chat-message="${CSS.escape(String(id))}"]`);
+  if (!message) {
+    return false;
+  }
+  const { top, height } = message.getBoundingClientRect();
+  // One taller than the view starts at its top.
+  const room = Math.max(0, (viewport.clientHeight - height) / 2);
+  viewport.scrollTop += top - topOf(viewport) - room;
+  return true;
+}
+
+function useScrollPlace(children: ReactNode, openAt: number | string | undefined) {
   const viewport = useRef<HTMLDivElement>(null);
   const content = useRef<HTMLDivElement>(null);
   const isFollowing = useRef(true);
+  /** The message to open at, until it opened. */
+  const opening = useRef(openAt);
   /** Kept where it is as the rest changes, while not following. */
   const anchor = useRef<Anchor>(null);
   /** On its way to the newest, not there yet. */
@@ -105,7 +120,10 @@ function useScrollPlace(children: ReactNode) {
     if (!element) {
       return;
     }
-    if (!isFollowing.current) {
+    if (opening.current !== undefined && centreOn(element, opening.current)) {
+      isFollowing.current = !placeOf(element).below;
+      anchor.current = anchorOf(element);
+    } else if (!isFollowing.current) {
       if (anchor.current) {
         element.scrollTop += movedBy(element, anchor.current) ?? 0;
       }
@@ -116,6 +134,7 @@ function useScrollPlace(children: ReactNode) {
     } else {
       element.scrollTop = element.scrollHeight;
     }
+    opening.current = undefined;
     lastTop.current = element.scrollTop;
     look(element);
   }, [look, jump]);
@@ -215,6 +234,11 @@ function useArrivals({ messages, hasEarlier }: Shown, isAway: boolean) {
 export function Chat(props: {
   /** Every message, oldest first: the contact's that arrive are counted and announced. */
   messages: readonly Arriving[];
+  /**
+   * The message to open at, such as the one a link names, in place of the newest. Read once: `key`
+   * the chat by it for another link to go there.
+   */
+  openAt?: number | string;
   /** The button that brings the earlier messages, above the oldest; nothing once all are here. */
   before?: ReactNode;
   /** `ChatItem`s, oldest first. */
@@ -222,7 +246,10 @@ export function Chat(props: {
   /** The reply box, told how to show what it sent. */
   footer: (scrollToNewest: () => void) => ReactNode;
 }) {
-  const { viewport, content, place, onScroll, scrollToNewest } = useScrollPlace(props.children);
+  const { viewport, content, place, onScroll, scrollToNewest } = useScrollPlace(
+    props.children,
+    props.openAt,
+  );
   const { unseen, heard } = useArrivals(
     { messages: props.messages, hasEarlier: Boolean(props.before) },
     place?.below ?? false,
@@ -306,11 +333,19 @@ export const ChatItem = (props: { day?: string; children: ReactNode }) => (
 );
 
 /** One message of a run, with all it brings: its words, a photo, reactions. */
-export const ChatMessage = (props: { id: number | string; side: Side; children: ReactNode }) => (
+export const ChatMessage = (props: {
+  id: number | string;
+  side: Side;
+  /** The one a link names: ringed. */
+  isMarked?: boolean;
+  children: ReactNode;
+}) => (
   <div
     data-chat-message={props.id}
     className={cn(
       "flex w-full min-w-0 flex-col gap-2",
+      props.isMarked &&
+        "*:data-chat-part:ring-2 *:data-chat-part:ring-primary *:data-chat-part:ring-offset-2 *:data-chat-part:ring-offset-background",
       props.side === "ours" ? "items-end" : "items-start",
     )}
   >

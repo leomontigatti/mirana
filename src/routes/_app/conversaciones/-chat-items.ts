@@ -1,9 +1,9 @@
-import type { ShownStatus } from "#/components/whatsapp-status.tsx";
 import type { InboxMessage } from "#/organization/inbox.ts";
 import type { QueuedReopen } from "#/organization/late-replies.ts";
 import type { ShownLateReply, WithdrawnReply } from "#/organization/late-replies-shown.ts";
 
 import { byDay, clinicSender } from "#/routes/_app/conversaciones/-labels.ts";
+import type { ShownStatus } from "#/routes/_app/conversaciones/-message-status.tsx";
 
 // What the conversation's chat shows, and how it groups it: the messages,
 // and what has not gone yet where it was written, the reopen template before
@@ -72,7 +72,7 @@ const runGap = 5 * 60_000;
 /** What a late reply's state shows as a message's status. */
 const lateReplyStatuses = {
   waiting: "waiting",
-  notDelivered: "failed",
+  notDelivered: "notDelivered",
   unconfirmed: "unconfirmed",
 } as const satisfies Record<ShownLateReply["state"], ShownStatus>;
 
@@ -87,10 +87,14 @@ export function statusOf(item: RunItem): ShownStatus | null {
   return item.message.status;
 }
 
-/** Whether `item` goes on in the run that `previous` ends: the same sender, soon after, in the same status. */
+/**
+ * Whether `item` goes on in the run that `previous` ends: the same sender, soon after, in the same
+ * status. An edited message ends its run, whose footer says so.
+ */
 function continuesRun(previous: RunItem, item: RunItem) {
   return (
     senderOf(previous) === senderOf(item) &&
+    !(previous.kind === "message" && previous.message.edited && !previous.message.deleted) &&
     item.at - previous.at < runGap &&
     statusOf(previous) === statusOf(item)
   );
@@ -130,30 +134,10 @@ export function chatRows(items: ChatItem[]): ChatRow[] {
   return rows;
 }
 
-/** The id of the run holding message `messageId`, or `null` when no run does. */
-export function runHolding(rows: ChatRow[], messageId: string) {
-  const run = rows.find(
-    (row) =>
-      row.kind === "run" &&
-      row.items.some((item) => item.kind === "message" && item.message.id === messageId),
-  );
-  return run?.kind === "run" ? run.id : null;
-}
-
 /** The chat's items by day, each day's split into rows. */
 export function chatDays(items: ChatItem[], now: number) {
   return byDay(items, (item) => item.at, now).map((day) => ({
     label: day.label,
     rows: chatRows(day.items),
   }));
-}
-
-/**
- * The day floating over the chat: the label of the last day's separator at or
- * past `edge`, the viewport's top, each at its `top` on the same axis; `null`
- * above the first.
- */
-export function dayAbove(separators: { label: string; top: number }[], edge: number) {
-  const past = separators.filter((separator) => separator.top <= edge);
-  return past.at(-1)?.label ?? null;
 }

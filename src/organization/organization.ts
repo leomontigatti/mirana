@@ -60,7 +60,11 @@ import type {
   WhatsappConsentChange,
   OptOutDecision,
 } from "#/lib/patients.ts";
-import type { ConversationListOptions, ConversationReference } from "#/lib/whatsapp-messages.ts";
+import type {
+  ConversationListOptions,
+  ConversationRead,
+  ConversationReference,
+} from "#/lib/whatsapp-messages.ts";
 import type { NotificationReference } from "#/lib/notifications.ts";
 import type {
   ClosureDelete,
@@ -195,6 +199,7 @@ import {
   listToReschedule,
 } from "#/organization/to-reschedule.ts";
 import { listConversations, readConversation } from "#/organization/inbox.ts";
+import { countUnreadConversations, markConversationRead } from "#/organization/unread-messages.ts";
 import { whatsappOn, whileWhatsappOn } from "#/organization/whatsapp-switch.ts";
 import {
   countUnreadNotifications,
@@ -658,6 +663,18 @@ export class Organization extends OrganizationWhatsapp {
   readConversation(caller: Caller, input: ConversationReference) {
     return this.as(caller, staffRoles, (acting) =>
       whileWhatsappOn(() => readConversation(this.database, acting, input)),
+    );
+  }
+
+  countUnreadConversations(caller: Caller) {
+    return this.as(caller, staffRoles, (acting) =>
+      whileWhatsappOn(() => countUnreadConversations(this.database, acting)),
+    );
+  }
+
+  markConversationRead(caller: Caller, input: ConversationRead) {
+    return this.as(caller, staffRoles, (acting) =>
+      whileWhatsappOn(() => markConversationRead(this.database, acting, input)),
     );
   }
 }

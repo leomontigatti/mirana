@@ -4,24 +4,6 @@ import { useState } from "react";
 import { serverAnswer, shownPath } from "#/components/save-failure.ts";
 import { toast } from "#/components/ui/toast.ts";
 import { useRefresh } from "#/hooks/use-refresh.ts";
-import { WhatsappStatus } from "#/components/whatsapp-status.tsx";
-import type { InboxMessage } from "#/organization/inbox.ts";
-
-export const refusalMessages = {
-  unauthenticated: "Tu sesión terminó. Ingresá de nuevo.",
-  forbidden: "Solo el personal puede leer las conversaciones.",
-  mustChangePassword: "Elegí una contraseña nueva para continuar.",
-  invalidInput: "No encontramos esa conversación.",
-  notFound: "No encontramos esa conversación, o no te la derivaron.",
-};
-
-/** An outgoing message's delivery, as its icon; none for the patient's. */
-export function MessageStatus({ message }: { message: InboxMessage }) {
-  if (message.status === null) {
-    return null;
-  }
-  return <WhatsappStatus status={message.status} />;
-}
 
 /**
  * Runs one of the inbox's calls, then reloads the page; a refusal is a toast

@@ -187,9 +187,16 @@ export const whatsappMessage = sqliteTable(
     editedAt: instant("edited_at"),
     /** When Meta says it was deleted on WhatsApp; its words and payload are gone, kept in the audit log only. */
     deletedAt: instant("deleted_at"),
+    /** When a person first had an incoming one in front of them, whoever they were (`unread-messages.ts`). */
+    seenAt: instant("seen_at"),
     ...timestamps,
   },
-  (table) => [index("whatsapp_message_conversation_idx").on(table.conversationId, table.sentAt)],
+  (table) => [
+    index("whatsapp_message_conversation_idx").on(table.conversationId, table.sentAt),
+    index("whatsapp_message_unseen_idx")
+      .on(table.conversationId)
+      .where(sql`${table.direction} = 'incoming' and ${table.seenAt} is null`),
+  ],
 );
 
 /**

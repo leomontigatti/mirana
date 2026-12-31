@@ -1,29 +1,11 @@
 import { useState } from "react";
 
-import { ConfirmDialog } from "#/components/confirm-dialog.tsx";
-import { Button } from "#/components/shadcn/button.tsx";
-import { Spinner } from "#/components/shadcn/spinner.tsx";
-import type { ShownLateReply } from "#/organization/late-replies-shown.ts";
+import { Button } from "#/components/ui/button.tsx";
+import { ConfirmDialog } from "#/components/ui/confirm-dialog.tsx";
+import { useInboxAction } from "#/routes/_app/conversaciones/-messages.tsx";
 import { withdrawLateReply } from "#/server/inbox.functions.ts";
 
-import { ChatMessage } from "#/routes/_app/conversaciones/-chat-message.tsx";
-import type { RunFooter } from "#/routes/_app/conversaciones/-chat-message.tsx";
-import { useInboxAction } from "#/routes/_app/conversaciones/-messages.tsx";
-
-// A reply written after the window closed (ui: "Respuesta en espera"), in
-// the chat where it was written: waiting for the patient to answer the
-// reopen template, which its writer may withdraw until they do, not
-// delivered because they never did, or unconfirmed when its send got no answer.
-
-const lateReplyHints = {
-  waiting: "Se envía cuando el paciente responda.",
-  notDelivered:
-    "No le llegó: el paciente no respondió a tiempo la plantilla para reabrir la conversación, o no se le pudo enviar.",
-  unconfirmed:
-    "Puede que no le haya llegado: la enviamos, pero WhatsApp no confirmó el envío. Antes de enviarla de nuevo, fijate si el paciente la recibió.",
-} as const;
-
-const withdrawRefusals = {
+const refusals = {
   unauthenticated: "Tu sesión terminó. Ingresá de nuevo.",
   forbidden: "Solo el personal puede retirar respuestas.",
   mustChangePassword: "Elegí una contraseña nueva para continuar.",
@@ -33,61 +15,23 @@ const withdrawRefusals = {
   answered: "El paciente ya respondió: la respuesta le llega ahora y no se puede retirar.",
 };
 
-/**
- * The reply as the patient will read it, on the clinic's side: in an outline
- * bubble with a clock while it waits, as a message not sent yet, with what it
- * waits for under it.
- */
-export function LateReplyMessage({
-  reply,
-  footer,
-}: {
-  reply: ShownLateReply;
-  footer: RunFooter | undefined;
-}) {
-  const waiting = reply.state === "waiting";
-  return (
-    <ChatMessage
-      sender={{ kind: "member", name: reply.writer }}
-      pending={waiting}
-      footer={footer}
-      under={
-        <>
-          <p className="text-muted-foreground text-xs">{lateReplyHints[reply.state]}</p>
-          {reply.mine && waiting && <WithdrawButton lateReplyId={reply.id} />}
-        </>
-      }
-    >
-      {reply.text}
-    </ChatMessage>
-  );
-}
-
-/** Withdraws the member's own waiting reply, once they confirm: it never reaches the patient. */
-function WithdrawButton({ lateReplyId }: { lateReplyId: string }) {
-  const withdraw = useInboxAction(withdrawRefusals);
-  const [confirming, setConfirming] = useState(false);
+/** Withdraws the member's own reply that waits for the patient, once they confirm: it never reaches them. */
+export function WithdrawReply({ lateReplyId }: { lateReplyId: string }) {
+  const { running, run } = useInboxAction(refusals);
+  const [isAsking, setAsking] = useState(false);
   return (
     <>
-      <Button
-        variant="ghost"
-        size="sm"
-        disabled={withdraw.running}
-        onClick={() => setConfirming(true)}
-      >
-        {withdraw.running && <Spinner data-icon="inline-start" aria-hidden />}
+      <Button variant="ghost" size="sm" disabled={running} onClick={() => setAsking(true)}>
         Retirar
       </Button>
       <ConfirmDialog
-        open={confirming}
-        onOpenChange={setConfirming}
+        open={isAsking}
+        onOpenChange={setAsking}
         title="¿Retirar la respuesta en espera?"
         description="No le llega al paciente aunque responda la plantilla. Si no queda otra respuesta en espera y la plantilla todavía no salió, tampoco se la enviamos."
         confirmLabel="Retirar respuesta"
         onConfirm={() =>
-          void withdraw.run("withdraw-late-reply", () =>
-            withdrawLateReply({ data: { lateReplyId } }),
-          )
+          run("withdraw-late-reply", () => withdrawLateReply({ data: { lateReplyId } }))
         }
       />
     </>

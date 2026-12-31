@@ -282,14 +282,21 @@ with the patient's editors and the admins is the clinical record
 assistant judges every message a patient sends, also while a person holds the
 conversation.
 
+A patient's message is unread (`Sin leer`) until anyone who reads the conversation
+has it open in front of them, and then it is read for everyone. The assistant
+answering does not read it: what nobody at the practice has seen still counts. A
+reply staff type on the practice's phone reads what came before it. A reaction or a
+message the patient deleted never counts. The menu counts the conversations with
+something unread among those the member reads.
+
 A patient's reaction shows under the message it reacts to, as WhatsApp shows
 it, and goes once they take it back; the list of conversations does not show it as
 the latest message.
 
 A patient's voice note, photo, video or file stays at Meta: mirana keeps the
 message, and a voice note's transcript as its words, never the media. Whoever reads
-the conversation opens it on demand, with `Escuchar`, `Ver foto`, `Ver video` or
-`Abrir archivo`. Each press goes through mirana, which checks the same reading
+the conversation opens it on demand, at a press: a voice note's play button,
+`Ver foto`, `Ver video` or the file's name. Each press goes through mirana, which checks the same reading
 rules, fetches the media from Meta by the id in the message and streams it to the
 browser, never storing, caching or linking it at a public URL. Meta deletes a
 patient's media seven days after it was sent: the button then gives way to

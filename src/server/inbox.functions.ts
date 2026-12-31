@@ -2,7 +2,11 @@ import { createServerFn } from "@tanstack/react-start";
 
 import type { LateReplyReference, PersonalReply } from "#/lib/conversation-holds.ts";
 import type { HandoffReference, OpenHandoffListOptions } from "#/lib/handoffs.ts";
-import type { ConversationListOptions, ConversationReference } from "#/lib/whatsapp-messages.ts";
+import type {
+  ConversationListOptions,
+  ConversationRead,
+  ConversationReference,
+} from "#/lib/whatsapp-messages.ts";
 
 import { withOrganization } from "#/server/with-organization.ts";
 
@@ -12,7 +16,7 @@ import { withOrganization } from "#/server/with-organization.ts";
 // names the type.
 
 export const getConversations = createServerFn({ method: "GET" })
-  .validator((data: Pick<ConversationListOptions, "page">) => data)
+  .validator((data: Omit<ConversationListOptions, "query">) => data)
   .handler(({ data }) =>
     withOrganization((organization, caller) => organization.listConversations(caller, data)),
   );
@@ -28,6 +32,17 @@ export const getConversation = createServerFn({ method: "GET" })
   .validator((data: ConversationReference) => data)
   .handler(({ data }) =>
     withOrganization((organization, caller) => organization.readConversation(caller, data)),
+  );
+
+export const getUnreadConversationCount = createServerFn({ method: "GET" }).handler(() =>
+  withOrganization((organization, caller) => organization.countUnreadConversations(caller)),
+);
+
+// What nobody had read yet, now on the member's screen (`src/organization/unread-messages.ts`).
+export const markConversationRead = createServerFn({ method: "POST" })
+  .validator((data: ConversationRead) => data)
+  .handler(({ data }) =>
+    withOrganization((organization, caller) => organization.markConversationRead(caller, data)),
   );
 
 // The open handoffs the member sees (`src/organization/handoff-inbox.ts`).

@@ -27,14 +27,19 @@ import { toast } from "#/components/ui/toast.ts";
 // What a message brings besides words, shown where it is.
 
 /** A photo in the chat; a press shows it whole, over the page, and another closes it. */
-export const ChatPhoto = ({ src }: { src: string }) => (
+export const ChatPhoto = ({ src, onFailed }: { src: string; onFailed?: () => void }) => (
   <DialogRoot>
     <DialogTrigger
       data-chat-part=""
       aria-label="Ampliar la foto"
       className="w-64 max-w-4/5 cursor-zoom-in overflow-hidden rounded-xl bg-muted outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
     >
-      <img src={src} alt="Foto" className="block max-h-80 min-h-24 w-full object-cover" />
+      <img
+        src={src}
+        alt="Foto"
+        onError={onFailed}
+        className="block max-h-80 min-h-24 w-full object-cover"
+      />
     </DialogTrigger>
     <DialogBackdrop className={cn(backdropClassName, "bg-black/80")} />
     <DialogPart
@@ -88,8 +93,15 @@ export function VoiceNote(props: {
   isWaiting?: boolean;
   src: string;
   seconds: number | null;
+  /** Asks for nothing until it is played, for a file that is not ours to keep. */
+  isLazy?: boolean;
+  /** In place of the toast that it could not be played. */
+  onFailed?: () => void;
 }) {
+  const { onFailed = sayFailed } = props;
   const audio = useRef<HTMLAudioElement>(null);
+  /** Whether this press already said it failed: the player says so twice. */
+  const hasFailed = useRef(false);
   const [isPlaying, setPlaying] = useState(false);
   const [at, setAt] = useState(0);
   const [read, setRead] = useState<number | null>(null);
@@ -109,6 +121,14 @@ export function VoiceNote(props: {
     };
   }, []);
 
+  function fail() {
+    setPlaying(false);
+    if (!hasFailed.current) {
+      hasFailed.current = true;
+      onFailed();
+    }
+  }
+
   function toggle() {
     const element = audio.current;
     if (!element) {
@@ -122,10 +142,15 @@ export function VoiceNote(props: {
       playing?.pause();
     }
     playing = element;
+    hasFailed.current = false;
+    if (element.error) {
+      // One that failed plays again only if it is asked for anew.
+      element.load();
+    }
     element.play().catch((error: unknown) => {
       // Another press, or another note, stopped it before it began.
       if (!(error instanceof DOMException && error.name === "AbortError")) {
-        sayFailed();
+        fail();
       }
     });
   }
@@ -143,15 +168,14 @@ export function VoiceNote(props: {
       <audio
         ref={audio}
         src={props.src}
-        preload="metadata"
+        preload={props.isLazy ? "none" : "metadata"}
         onPlay={() => setPlaying(true)}
         onPause={() => setPlaying(false)}
         onEnded={() => setAt(0)}
         onError={() => {
           // One that was never asked for says so when it is.
           if (isPlaying) {
-            setPlaying(false);
-            sayFailed();
+            fail();
           }
         }}
         onTimeUpdate={({ currentTarget }) =>
