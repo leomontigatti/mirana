@@ -1,4 +1,4 @@
-import { and, count, countDistinct, eq, exists, isNull, gte, lte, ne, sql } from "drizzle-orm";
+import { and, count, countDistinct, eq, exists, gt, isNull, lt, ne, sql } from "drizzle-orm";
 import type { SQL } from "drizzle-orm";
 import { alias } from "drizzle-orm/sqlite-core";
 
@@ -89,9 +89,12 @@ export function markConversationRead(database: Database, acting: Acting, input: 
   });
 }
 
-/** Whoever answers from the practice's phone read there what the patient had sent by then. */
+/**
+ * Whoever answers from the practice's phone read there what the patient had sent before. Meta's times
+ * are whole seconds: one sent in the same second may have come after, so it stays unread.
+ */
 export function markReadOnPhone(tx: Writer, conversationId: string, repliedAt: number) {
-  markSeen(tx, conversationId, lte(whatsappMessage.sentAt, repliedAt));
+  markSeen(tx, conversationId, lt(whatsappMessage.sentAt, repliedAt));
 }
 
 /**
@@ -106,7 +109,7 @@ export function readOnArrival(tx: Writer, conversationId: string, sentAt: number
       and(
         eq(whatsappMessage.conversationId, conversationId),
         eq(whatsappMessage.sentFromPhone, true),
-        gte(whatsappMessage.sentAt, sentAt),
+        gt(whatsappMessage.sentAt, sentAt),
       ),
     )
     .limit(1)

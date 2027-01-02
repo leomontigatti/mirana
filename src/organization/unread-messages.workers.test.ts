@@ -176,6 +176,17 @@ describe("the unread conversations", () => {
     expect(await unreadByPhone()).toEqual({ [martinaPhone]: 1 });
   });
 
+  it("leaves unread a message of the same second as the phone's reply, whichever arrives first", async () => {
+    const { sentAt } = await writes(martinaPhone, "hola");
+    await world.organization.deliverChannelEvents([
+      echoedText("wamid.phone", "¡Hola!", whatsappUser(martinaPhone), sentAt),
+      echoedText("wamid.phone-2", "¡Hola!", whatsappUser(brunoPhone), sentAt + 60_000),
+    ]);
+    await writes(brunoPhone, "buenas");
+
+    expect(await unreadByPhone()).toEqual({ [martinaPhone]: 1, [brunoPhone]: 1 });
+  });
+
   it("refuses a stranger, a deactivated member and one who must change their password, marking nothing", async () => {
     await writes(martinaPhone, "hola");
     const conversationId = await idOf(martinaPhone);
