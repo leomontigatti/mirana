@@ -83,9 +83,7 @@ function Row(props: { row: ChatRow; open: OpenConversation; linked: string | und
   }
   const sender = senderOf(last);
   const status = statusOf(last);
-  const said = new Set(row.items.map((item) => item.kind === "message" && item.message.id));
-  const optOuts = props.open.optOuts.filter((one) => said.has(one.messageId));
-  const run = (
+  return (
     <MessageRun
       side={sender ? "ours" : "theirs"}
       sender={sender ? shownSender(sender) : undefined}
@@ -97,14 +95,6 @@ function Row(props: { row: ChatRow; open: OpenConversation; linked: string | und
         <Item key={itemKey(item)} item={item} open={props.open} linked={props.linked} />
       ))}
     </MessageRun>
-  );
-  return optOuts.length === 0 ? (
-    run
-  ) : (
-    <div className="flex flex-col gap-2">
-      {run}
-      <OptOutRows optOuts={optOuts} patients={props.open.conversation.patients} />
-    </div>
   );
 }
 
@@ -132,6 +122,7 @@ function Item(props: { item: RunItem; open: OpenConversation; linked: string | u
     );
   }
   const { message } = item;
+  const optOuts = open.optOuts.filter((one) => one.messageId === message.id);
   const side = message.direction === "incoming" ? "theirs" : "ours";
   return (
     // The id a link names, not the item's key.
@@ -144,6 +135,8 @@ function Item(props: { item: RunItem; open: OpenConversation; linked: string | u
           {message.reaction !== null && <Reactions emojis={[message.reaction]} />}
         </>
       )}
+      {/* Under its own message, not its run: another of them may have asked too. */}
+      {optOuts.length > 0 && <OptOutRows optOuts={optOuts} patients={open.conversation.patients} />}
     </ChatMessage>
   );
 }

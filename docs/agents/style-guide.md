@@ -103,7 +103,7 @@ What mirana adds to the shared parts, for the screens that have moved:
   `Todas`, `Sin leer` and `Derivadas`. A row shows one badge: `Sin enviar`, a draft left in it, before `Derivada`.
 - **A conversation's `Detalles` are** whose number it is, `Quién responde`, with `Devolver al asistente`,
   `Ventana de conversación` and `Derivaciones`, whose actions are a `⋯` menu on each. A closed window is said
-  over the reply box, where what sending does changes. An opt-out to decide is an alert under the run that asked.
+  over the reply box, where what sending does changes. An opt-out to decide is an alert under the message that asked.
 - **A patient's media is Meta's, never kept**: nothing loads before its press, and a muted line takes the
   button's place once Meta deleted it.
 - **`Archivar`, `Restaurar` and `Eliminar` tell a refusal in a toast** (`useToastAction`), and the first
