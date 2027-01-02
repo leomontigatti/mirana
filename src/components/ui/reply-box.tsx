@@ -142,7 +142,6 @@ export function ReplyBox(props: ReplyBoxProps) {
             id={suggestionId}
             className="max-h-40 min-w-0 flex-1 overflow-y-auto wrap-anywhere whitespace-pre-wrap text-muted-foreground"
           >
-            <span className="sr-only">Respuesta sugerida: </span>
             {suggestion}
           </p>
           <Button

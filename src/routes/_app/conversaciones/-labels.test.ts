@@ -10,7 +10,7 @@ import {
   clinicSender,
   messageText,
   namedByHeader,
-  hasOwnWords,
+  ownWords,
   registeredName,
   rowTime,
   sendsSuggestion,
@@ -234,14 +234,23 @@ describe("the words beside a patient's media", () => {
     reaction: null,
   } as const;
 
-  it("are none while its button says it all, and its kind once Meta deleted it", () => {
-    expect(hasOwnWords(photo, 5)).toBe(false);
-    expect(hasOwnWords(photo, 10)).toBe(true);
+  it("are none beside a photo that can be opened, and its kind once Meta deleted it", () => {
+    expect(ownWords(photo, 5)).toBeNull();
+    expect(ownWords(photo, 10)).toBe("Foto");
   });
 
-  it("are a caption, or a voice note's transcript, always", () => {
-    expect(hasOwnWords({ ...photo, text: "la radiografía" }, 5)).toBe(true);
-    expect(hasOwnWords({ ...photo, type: "audio" }, 5)).toBe(true);
+  it("are a caption, a file's too, or a voice note's transcript", () => {
+    const file = {
+      ...photo,
+      type: "document",
+      text: "¿está bien esto?",
+      media: { kind: "document", filename: "estudio.pdf", availableUntil: 10 },
+    } as const;
+
+    expect(ownWords({ ...photo, text: "la radiografía" }, 5)).toBe("la radiografía");
+    expect(ownWords(file, 5)).toBe("¿está bien esto?");
+    expect(ownWords(file, 10)).toBe("Archivo: estudio.pdf\n¿está bien esto?");
+    expect(ownWords({ ...photo, type: "audio", text: "hola" }, 5)).toBe("Nota de voz: hola");
   });
 });
 

@@ -3,6 +3,7 @@ import { Link, useRouteContext } from "@tanstack/react-router";
 import { MessagesSquareIcon } from "lucide-react";
 import { useState } from "react";
 
+import { Alert, AlertAction, AlertDescription, AlertTitle } from "#/components/ui/alert.tsx";
 import { Badge } from "#/components/ui/badge.tsx";
 import { Button } from "#/components/ui/button.tsx";
 import { ConversationRow, ConversationRows } from "#/components/ui/conversation-row.tsx";
@@ -11,7 +12,7 @@ import { SearchInput } from "#/components/ui/search-input.tsx";
 import { TopBar } from "#/components/ui/top-bar.tsx";
 import { ViewButtons } from "#/components/ui/view-buttons.tsx";
 import { useDebounced } from "#/hooks/use-debounced.ts";
-import { conversationPageSize, longestSearch } from "#/lib/whatsapp-messages.ts";
+import { conversationPageSize, longestList, longestSearch } from "#/lib/whatsapp-messages.ts";
 import type { ConversationSummary, InboxCounts } from "#/organization/inbox.ts";
 import { useInboxMemory } from "#/routes/_app/conversaciones/-inbox-memory.tsx";
 import { conversationListQuery, firstList } from "#/routes/_app/conversaciones/-inbox-queries.ts";
@@ -50,7 +51,7 @@ export function ConversationList() {
   const [{ view, limit }, setList] = useState(firstList);
   const [typed, setTyped] = useState("");
   const search = useDebounced(typed.trim(), 300).slice(0, longestSearch);
-  const { data, isError, isPlaceholderData } = useQuery(
+  const { data, isError, isFetching, isPlaceholderData, refetch } = useQuery(
     conversationListQuery(viewer, { view, search, limit }),
   );
   // Not while `Ver más` brings the rest of the same answer.
@@ -85,9 +86,17 @@ export function ConversationList() {
         />
       </div>
       {isError && (
-        <p role="alert" className="px-4 pb-2 text-sm text-destructive">
-          No pudimos actualizar las conversaciones.
-        </p>
+        <div className="px-3 pb-3">
+          <Alert variant="destructive">
+            <AlertTitle>No pudimos actualizar las conversaciones</AlertTitle>
+            <AlertDescription>Revisá tu conexión y probá de nuevo.</AlertDescription>
+            <AlertAction>
+              <Button variant="link" pending={isFetching} onClick={() => void refetch()}>
+                Reintentar
+              </Button>
+            </AlertAction>
+          </Alert>
+        </div>
       )}
       {/* What was there before answers another question, so none of it stays to be pressed. */}
       {isSearching ? null : data?.conversations.length === 0 ? (
@@ -104,12 +113,18 @@ export function ConversationList() {
           {data?.conversations.map((conversation) => (
             <ConversationItem key={conversation.id} conversation={conversation} now={data.readAt} />
           ))}
-          {data && data.total > data.conversations.length && (
+          {data && data.total > data.conversations.length && limit < longestList && (
             <li className="flex flex-col">
               <Button
                 variant="ghost"
                 pending={isPlaceholderData}
-                onClick={() => setList({ ...firstList, view, limit: limit + conversationPageSize })}
+                onClick={() =>
+                  setList({
+                    ...firstList,
+                    view,
+                    limit: Math.min(limit + conversationPageSize, longestList),
+                  })
+                }
               >
                 Ver más
               </Button>

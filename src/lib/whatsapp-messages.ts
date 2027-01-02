@@ -137,9 +137,12 @@ export const conversationPageSize = 25;
 
 export const longestSearch = 200;
 
+/** The most conversations one list shows. */
+export const longestList = 10_000;
+
 export const conversationListSchema = z.object({
   /** How many to show, latest first: `Ver más` asks for a page more. */
-  limit: z.number().int().positive().max(10_000).default(conversationPageSize),
+  limit: z.number().int().positive().max(longestList).default(conversationPageSize),
   query: z.string().trim().max(longestSearch).default(""),
   withHandoff: z.boolean().default(false),
   onlyUnread: z.boolean().default(false),

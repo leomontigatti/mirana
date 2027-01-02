@@ -3,6 +3,7 @@ import type { QueuedReopen } from "#/organization/late-replies.ts";
 import type { ShownLateReply, WithdrawnReply } from "#/organization/late-replies-shown.ts";
 
 import { byDay, clinicSender } from "#/routes/_app/conversaciones/-labels.ts";
+import type { ClinicSender } from "#/routes/_app/conversaciones/-labels.ts";
 import type { ShownStatus } from "#/routes/_app/conversaciones/-message-status.tsx";
 
 // What the conversation's chat shows, and how it groups it: the messages,
@@ -93,26 +94,27 @@ export function statusOf(item: RunItem): ShownStatus | null {
  */
 function continuesRun(previous: RunItem, item: RunItem) {
   return (
-    senderOf(previous) === senderOf(item) &&
+    isSameSender(senderOf(previous), senderOf(item)) &&
     !(previous.kind === "message" && previous.message.edited && !previous.message.deleted) &&
     item.at - previous.at < runGap &&
     statusOf(previous) === statusOf(item)
   );
 }
 
-/** Who sent the item, as its footer names them: the patient, a member, the phone, or the assistant, its templates included. */
-function senderOf(item: RunItem) {
-  if (item.kind === "reopen") {
-    return "assistant";
+/** Who sent the item from the practice's side, as its footer names them; none for the patient's. */
+export function senderOf(item: RunItem): ClinicSender | null {
+  switch (item.kind) {
+    case "message":
+      return clinicSender(item.message);
+    case "reopen":
+      return { kind: "assistant", name: "Asistente" };
+    case "lateReply":
+      return { kind: "member", name: item.reply.writer };
   }
-  if (item.kind === "lateReply") {
-    return `member:${item.reply.writer}`;
-  }
-  const sender = clinicSender(item.message);
-  if (sender === null) {
-    return "patient";
-  }
-  return sender.kind === "member" ? `member:${sender.name}` : sender.kind;
+}
+
+function isSameSender(one: ClinicSender | null, other: ClinicSender | null) {
+  return one?.kind === other?.kind && one?.name === other?.name;
 }
 
 /** A day's `items`, in their order, split into runs where one does not go on, and around each withdrawn line. */

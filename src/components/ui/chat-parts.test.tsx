@@ -278,7 +278,7 @@ test("a suggested reply goes in with Tab or its button, only while the box is em
   expect(document.activeElement).toBe(field);
 });
 
-test("a voice note asked for only when played says once that it failed, and can be played again", async () => {
+test("a lazy voice note gets its file at the press, says once that it failed, and tries again at the next", async () => {
   const onFailed = vi.fn();
   const play = vi.spyOn(HTMLMediaElement.prototype, "play").mockImplementation(function (
     this: HTMLMediaElement,
@@ -291,8 +291,9 @@ test("a voice note asked for only when played says once that it failed, and can 
     <VoiceNote side="theirs" src="/a" seconds={null} isLazy onFailed={onFailed} />,
   );
   const audio = container.querySelector("audio");
-  expect(audio?.preload).toBe("none");
+  expect(audio?.hasAttribute("src")).toBe(false);
   await act(async () => button("Escuchar").click());
+  expect(audio?.getAttribute("src")).toBe("/a");
   fireEvent.error(audio!);
   expect(onFailed).toHaveBeenCalledTimes(1);
   await act(async () => button("Escuchar").click());

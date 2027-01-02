@@ -19,6 +19,8 @@ const secondText = "Y también el sábado, si hay lugar";
 const searchedNumber = "5493514777003";
 const draftNumber = "5493514777004";
 const otherNumber = "5493514777005";
+const shortNumber = "5493514777006";
+const longNumber = "5493514777007";
 
 /**
  * A patient's text message, delivered to the dev organization as the channel delivers it; with
@@ -170,6 +172,70 @@ test("a draft stays with its conversation, and a read one leaves the unread view
   await list.getByRole("button", { name: "Todas" }).click();
   await rowOf(draftNumber).click();
   await expect(replyBox).toHaveValue(draft);
+});
+
+test("a reply on its way cannot be sent again by leaving its conversation and coming back", async ({
+  page,
+  request,
+}) => {
+  await patientWrites(request, firstText, draftNumber);
+  await patientWrites(request, firstText, otherNumber);
+  await visit(page, "/conversaciones");
+  const rowOf = (number: string) =>
+    page
+      .getByRole("region", { name: "Conversaciones", exact: true })
+      .getByRole("link", { name: new RegExp(number.slice(-4), "u") });
+  const replyBox = page.getByRole("textbox", { name: "Respuesta" });
+  const sendButton = page.getByRole("button", { name: "Enviar", exact: true });
+  await rowOf(draftNumber).click();
+  await replyBox.fill("Sí, el viernes a las 10");
+
+  let answer = () => {};
+  const isAnswered = new Promise<void>((resolve) => {
+    answer = resolve;
+  });
+  await page.route("**/_serverFn/**", async (route) => {
+    if (route.request().method() === "POST") {
+      await isAnswered;
+    }
+    await route.continue();
+  });
+  await sendButton.click();
+  await rowOf(otherNumber).click();
+  await expect(replyBox).toHaveValue("");
+  await rowOf(draftNumber).click();
+  await expect(replyBox).toHaveValue("Sí, el viernes a las 10");
+  await expect(sendButton).toHaveAttribute("aria-busy", "true");
+
+  answer();
+  await expect(replyBox).toHaveValue("");
+  await expect(page.getByRole("region", { name: "Mensajes" })).toContainText(
+    "Sí, el viernes a las 10",
+  );
+});
+
+test("each conversation opens at its newest message, whatever the last one was scrolled to", async ({
+  page,
+  request,
+}) => {
+  for (const [number, count] of [
+    [shortNumber, 22],
+    [longNumber, 45],
+  ] as const) {
+    for (let index = 1; index <= count; index += 1) {
+      await patientWrites(request, `Mensaje ${index} de ${count}`, number);
+    }
+  }
+  await visit(page, "/conversaciones");
+  const list = page.getByRole("region", { name: "Conversaciones", exact: true });
+  const chat = page.getByRole("region", { name: "Mensajes" });
+
+  await list.getByRole("link", { name: new RegExp(shortNumber.slice(-4), "u") }).click();
+  await expect(chat.getByText("Mensaje 22 de 22")).toBeInViewport();
+  await list.getByRole("link", { name: new RegExp(longNumber.slice(-4), "u") }).click();
+  await expect(chat.getByText("Mensaje 45 de 45")).toBeInViewport();
+  // Still there once the router has put back what it keeps of the page.
+  await expect(page.getByRole("button", { name: "Ir al último mensaje" })).toHaveCount(0);
 });
 
 test("a handoff to reception shows on an open notifications page of a member it goes to", async ({

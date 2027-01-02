@@ -140,7 +140,7 @@ describe("the chat's runs", () => {
     ).toEqual([["a", "b"], ["c"], ["late"]]);
   });
 
-  it("ends a run at an edited message, whose footer says it was edited", () => {
+  it("ends a run at an edited message", () => {
     const rows = shape([
       message("a", 1, patient),
       message("b", 2, { ...patient, edited: true }),

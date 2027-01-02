@@ -1,4 +1,4 @@
-import { and, count, countDistinct, eq, exists, isNull, lte, ne, sql } from "drizzle-orm";
+import { and, count, countDistinct, eq, exists, isNull, gte, lte, ne, sql } from "drizzle-orm";
 import type { SQL } from "drizzle-orm";
 import { alias } from "drizzle-orm/sqlite-core";
 
@@ -92,6 +92,26 @@ export function markConversationRead(database: Database, acting: Acting, input: 
 /** Whoever answers from the practice's phone read there what the patient had sent by then. */
 export function markReadOnPhone(tx: Writer, conversationId: string, repliedAt: number) {
   markSeen(tx, conversationId, lte(whatsappMessage.sentAt, repliedAt));
+}
+
+/**
+ * When a message sent at `sentAt` and stored now was read: now, if someone already answered from the
+ * practice's phone after it, whose reply can arrive first; `null` while nobody did.
+ */
+export function readOnArrival(tx: Writer, conversationId: string, sentAt: number) {
+  const later = tx
+    .select({ id: whatsappMessage.id })
+    .from(whatsappMessage)
+    .where(
+      and(
+        eq(whatsappMessage.conversationId, conversationId),
+        eq(whatsappMessage.sentFromPhone, true),
+        gte(whatsappMessage.sentAt, sentAt),
+      ),
+    )
+    .limit(1)
+    .get();
+  return later ? Date.now() : null;
 }
 
 function markSeen(tx: Writer, conversationId: string, which: SQL) {

@@ -143,7 +143,10 @@ export function VoiceNote(props: {
     }
     playing = element;
     hasFailed.current = false;
-    if (element.error) {
+    if (props.isLazy && element.getAttribute("src") !== props.src) {
+      // Given at the press: with one from the start, asking early is up to the browser.
+      element.setAttribute("src", props.src);
+    } else if (element.error) {
       // One that failed plays again only if it is asked for anew.
       element.load();
     }
@@ -167,7 +170,7 @@ export function VoiceNote(props: {
     >
       <audio
         ref={audio}
-        src={props.src}
+        src={props.isLazy ? undefined : props.src}
         preload={props.isLazy ? "none" : "metadata"}
         onPlay={() => setPlaying(true)}
         onPause={() => setPlaying(false)}

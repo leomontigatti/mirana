@@ -47,14 +47,23 @@ export function ConversationReply(props: {
 }) {
   const { open, suggestion } = props;
   const { id: conversationId } = open.conversation;
-  const { drafts, setDraft, addSentSuggestion } = useInboxMemory();
+  const { drafts, setDraft, sending, setSending, addSentSuggestion } = useInboxMemory();
   const text = drafts.get(conversationId) ?? "";
-  const { running, run } = useInboxAction(refusals);
+  const { run } = useInboxAction(refusals);
   const [isAsking, setAsking] = useState(false);
   const holder = takenFrom(open.hold);
   const isWindowOpen = windowOpenAt(open.window, useNow(30_000));
 
   async function send(takeOver: boolean) {
+    setSending(conversationId, true);
+    try {
+      await sendReply(takeOver);
+    } finally {
+      setSending(conversationId, false);
+    }
+  }
+
+  async function sendReply(takeOver: boolean) {
     let isUnconfirmed = false;
     const isSent = await run("reply-to-conversation", async () => {
       const result = await replyToConversation({ data: { conversationId, text, takeOver } });
@@ -90,7 +99,7 @@ export function ConversationReply(props: {
         onTextChange={(next) => setDraft(conversationId, () => next)}
         maxLength={maxReplyLength}
         suggestion={suggestion?.text}
-        isSending={running}
+        isSending={sending.has(conversationId)}
         sendConfirm="Le manda la respuesta al paciente"
         onSend={() => {
           if (holder === null) {

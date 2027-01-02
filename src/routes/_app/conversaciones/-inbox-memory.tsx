@@ -10,6 +10,9 @@ interface InboxMemory {
   drafts: ReadonlyMap<string, string>;
   /** Changes a conversation's draft from what it is by then: a send that ends later may clear it. */
   setDraft: (conversationId: string, change: (last: string) => string) => void;
+  /** The conversations with a reply on its way, whose box sends no other, left and opened again too. */
+  sending: ReadonlySet<string>;
+  setSending: (conversationId: string, isSending: boolean) => void;
   sentSuggestions: readonly Suggestion[];
   addSentSuggestion: (suggestion: Suggestion) => void;
 }
@@ -18,6 +21,7 @@ const InboxMemoryContext = createContext<InboxMemory | null>(null);
 
 export function InboxMemoryProvider({ children }: { children: ReactNode }) {
   const [drafts, setDrafts] = useState<ReadonlyMap<string, string>>(new Map());
+  const [sending, setSending] = useState<ReadonlySet<string>>(new Set());
   const [sentSuggestions, setSentSuggestions] = useState<readonly Suggestion[]>([]);
   return (
     <InboxMemoryContext
@@ -27,6 +31,17 @@ export function InboxMemoryProvider({ children }: { children: ReactNode }) {
           setDrafts((last) =>
             new Map(last).set(conversationId, change(last.get(conversationId) ?? "")),
           ),
+        sending,
+        setSending: (conversationId, isSending) =>
+          setSending((last) => {
+            const next = new Set(last);
+            if (isSending) {
+              next.add(conversationId);
+            } else {
+              next.delete(conversationId);
+            }
+            return next;
+          }),
         sentSuggestions,
         addSentSuggestion: (suggestion) => setSentSuggestions((sent) => [...sent, suggestion]),
       }}

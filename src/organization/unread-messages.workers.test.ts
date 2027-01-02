@@ -5,6 +5,7 @@ import { userWithPhone } from "#/lib/whatsapp-messages.ts";
 import type { IncomingWhatsappMessage } from "#/lib/whatsapp-messages.ts";
 
 import {
+  addRefusedAdmin,
   adminCaller,
   expectOk,
   fakeChannel,
@@ -161,10 +162,56 @@ describe("the unread conversations", () => {
     expect(await unreadByPhone()).toEqual({ [martinaPhone]: 1 });
   });
 
+  it("has as read a message that arrives after the phone's reply to it", async () => {
+    // Just after the first message below, which is delivered second.
+    const repliedAt = Date.UTC(2098, 11, 1, 12, 1, 30);
+    await world.organization.deliverChannelEvents([
+      echoedText("wamid.phone", "Sí, ¿qué día?", whatsappUser(martinaPhone), repliedAt),
+    ]);
+
+    await writes(martinaPhone, "hay turnos?");
+    expect(await inMenu()).toBe(0);
+
+    await writes(martinaPhone, "el jueves");
+    expect(await unreadByPhone()).toEqual({ [martinaPhone]: 1 });
+  });
+
+  it("refuses a stranger, a deactivated member and one who must change their password, marking nothing", async () => {
+    await writes(martinaPhone, "hola");
+    const conversationId = await idOf(martinaPhone);
+    const { unreadIds: messageIds } = expectOk(
+      await world.organization.readConversation(world.receptionist, { conversationId }),
+    );
+    const refused = [
+      { caller: { userId: "user-stranger" }, reason: "unauthenticated" },
+      {
+        caller: await addRefusedAdmin(world.organization, "deactivated"),
+        reason: "unauthenticated",
+      },
+      {
+        caller: await addRefusedAdmin(world.organization, "mustChangePassword"),
+        reason: "mustChangePassword",
+      },
+    ];
+
+    for (const { caller, reason } of refused) {
+      const refusal = { ok: false, reason };
+      expect(await world.organization.countUnreadConversations(caller)).toEqual(refusal);
+      expect(
+        await world.organization.markConversationRead(caller, { conversationId, messageIds }),
+      ).toEqual(refusal);
+    }
+    expect(await inMenu()).toBe(1);
+  });
+
   it("counts for a practitioner only the conversations handed to them, and lets them mark no other", async () => {
     await writes(martinaPhone, "hola");
     await writes(brunoPhone, "buenas");
     const [martina, bruno] = [await idOf(martinaPhone), await idOf(brunoPhone)];
+    const { unreadIds: brunoIds } = expectOk(
+      await world.organization.readConversation(world.receptionist, { conversationId: bruno }),
+    );
+    expect(brunoIds).toHaveLength(1);
     await inStorage(world.organization, (database) => {
       const opened = database
         .insert(handoff)
@@ -182,7 +229,7 @@ describe("the unread conversations", () => {
     expect(
       await world.organization.markConversationRead(world.juan.caller, {
         conversationId: bruno,
-        messageIds: [],
+        messageIds: brunoIds,
       }),
     ).toEqual({ ok: false, reason: "notFound" });
 

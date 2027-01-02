@@ -119,7 +119,10 @@ export function MessageStatus(props: {
   const { state, label, hint, isShort = false } = props;
   const { icon: Icon, tone } = looks[state];
   const isWritten = !isShort && (state === "failed" || state === "unconfirmed");
-  const className = cn("inline-flex shrink-0 items-center gap-1", tone);
+  const className = cn(
+    "inline-flex shrink-0 items-center gap-1 rounded-sm outline-none focus-visible:ring-3 focus-visible:ring-ring/50",
+    tone,
+  );
   const mark = (
     <>
       <Icon aria-hidden="true" className="size-4 shrink-0" />
@@ -129,7 +132,15 @@ export function MessageStatus(props: {
   const tip = isWritten ? hint : label;
   // A screen reader hears the hint too: what is written alone says nothing of it.
   const name = isWritten && hint !== undefined ? `${label}. ${hint}` : label;
-  const root = <span role={isWritten ? "note" : "img"} aria-label={name} className={className} />;
+  const root = (
+    <span
+      role={isWritten ? "note" : "img"}
+      aria-label={name}
+      // Its advice is nowhere else, so the keyboard gets there; a tick is no stop on the way.
+      tabIndex={isWritten && hint !== undefined ? 0 : undefined}
+      className={className}
+    />
+  );
   if (isShort || tip === undefined) {
     return cloneElement(root, undefined, mark);
   }

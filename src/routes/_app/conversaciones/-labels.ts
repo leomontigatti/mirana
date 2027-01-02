@@ -100,12 +100,20 @@ export function rowTime(at: number, now: number) {
 export const deletedText = "Mensaje eliminado";
 
 /**
- * Whether a message with media has words to show beside it: a voice note's transcript, a caption, or
- * its kind once Meta deleted what it brought.
+ * What a message says in words of its own: all it says without media, and beside media, a voice
+ * note's transcript or a caption, with its kind or name first once Meta deleted what it brought.
  */
-export function hasOwnWords(message: InboxMessage & { media: MessageMedia | null }, now: number) {
-  const isGone = message.media === null || mediaAction(message.media, now) === null;
-  return isGone || message.type === "audio" || (message.text ?? "") !== "";
+export function ownWords(message: InboxMessage, now: number): string | null {
+  const { media, text } = message;
+  if (media === null || message.type === "audio") {
+    return messageText(message);
+  }
+  const caption = text === null || text === "" ? null : text;
+  if (mediaAction(media, now) !== null) {
+    return caption;
+  }
+  const named = messageText(message);
+  return caption === null || named === caption ? named : `${named}\n${caption}`;
 }
 
 /** The message's words, or what stands in their place: a voice note's are its transcript. */

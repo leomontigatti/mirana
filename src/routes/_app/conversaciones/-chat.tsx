@@ -9,17 +9,12 @@ import {
   chatDays,
   chatItems,
   itemKey,
+  senderOf,
   statusOf,
 } from "#/routes/_app/conversaciones/-chat-items.ts";
 import type { ChatRow, RunItem } from "#/routes/_app/conversaciones/-chat-items.ts";
 import type { OpenConversation } from "#/routes/_app/conversaciones/-inbox-queries.ts";
-import {
-  clinicSender,
-  deletedText,
-  hasOwnWords,
-  messageClock,
-  messageText,
-} from "#/routes/_app/conversaciones/-labels.ts";
+import { deletedText, messageClock, ownWords } from "#/routes/_app/conversaciones/-labels.ts";
 import type { ClinicSender } from "#/routes/_app/conversaciones/-labels.ts";
 import { WithdrawReply } from "#/routes/_app/conversaciones/-late-replies.tsx";
 import { MessageMediaControl } from "#/routes/_app/conversaciones/-media.tsx";
@@ -113,17 +108,6 @@ function Row(props: { row: ChatRow; open: OpenConversation; linked: string | und
   );
 }
 
-function senderOf(item: RunItem): ClinicSender | null {
-  switch (item.kind) {
-    case "message":
-      return clinicSender(item.message);
-    case "reopen":
-      return { kind: "assistant", name: "Asistente" };
-    case "lateReply":
-      return { kind: "member", name: item.reply.writer };
-  }
-}
-
 /** One item of a run: a stored message, the queued reopen template, or a late reply. */
 function Item(props: { item: RunItem; open: OpenConversation; linked: string | undefined }) {
   const { item, open } = props;
@@ -164,9 +148,10 @@ function Item(props: { item: RunItem; open: OpenConversation; linked: string | u
   );
 }
 
-/** What a message says: its media, with words of its own if it has them, or its words. */
+/** What a message says: its media, its words, or both. */
 function Said({ message, open }: { message: InboxMessage; open: OpenConversation }) {
   const { media } = message;
+  const words = ownWords(message, open.readAt);
   return (
     <>
       {media && (
@@ -176,10 +161,8 @@ function Said({ message, open }: { message: InboxMessage; open: OpenConversation
           now={open.readAt}
         />
       )}
-      {(!media || hasOwnWords(message, open.readAt)) && (
-        <Bubble side={message.direction === "incoming" ? "theirs" : "ours"}>
-          {messageText(message)}
-        </Bubble>
+      {words !== null && (
+        <Bubble side={message.direction === "incoming" ? "theirs" : "ours"}>{words}</Bubble>
       )}
     </>
   );

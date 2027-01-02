@@ -25,6 +25,7 @@ import {
 } from "#/organization/whatsapp-schema.ts";
 import { settleFailedReplies } from "#/organization/failed-replies.ts";
 import { addsToOpen, openHandoffsOf } from "#/organization/handoffs.ts";
+import { readOnArrival } from "#/organization/unread-messages.ts";
 import { openOrWait } from "#/organization/waiting-handoffs.ts";
 import { recordIfNotOlder } from "#/organization/event-times.ts";
 import { storeNumberEvent } from "#/organization/whatsapp-limits.ts";
@@ -298,6 +299,7 @@ function storeIncoming(tx: Writer, message: IncomingWhatsappMessage) {
       repliesTo: message.repliesTo,
       buttonPayload: message.buttonPayload,
       sentAt: message.sentAt,
+      seenAt: readOnArrival(tx, conversationId, message.sentAt),
       // A user named by no phone is no patient's: reception reads it, the assistant never does.
       judgement: ignored || phone === null ? "notForPractitioner" : undefined,
     })
