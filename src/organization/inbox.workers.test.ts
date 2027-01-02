@@ -343,7 +343,7 @@ describe("reading a conversation in the inbox", () => {
     expect(await search("a ".repeat(100))).toEqual(expect.arrayContaining([martinaPhone]));
   });
 
-  it("pages the list, 25 conversations at a time", async () => {
+  it("shows the latest 25 conversations, and as many more as asked", async () => {
     expectOk(
       await world.organization.storeWhatsappEvents({
         messages: Array.from({ length: 26 }, (_, index) => ({
@@ -361,14 +361,17 @@ describe("reading a conversation in the inbox", () => {
       }),
     );
 
-    const second = expectOk(
-      await world.organization.listConversations(world.receptionist, { page: 2 }),
+    const first = expectOk(await world.organization.listConversations(world.receptionist, {}));
+    const all = expectOk(
+      await world.organization.listConversations(world.receptionist, { limit: 50 }),
     );
 
-    expect(second).toMatchObject({ total: 26, page: 2 });
-    expect(second.conversations.map((conversation) => conversation.phone)).toEqual([
-      "+5491155560000",
-    ]);
+    expect(first.total).toBe(26);
+    expect(first.conversations.map((conversation) => conversation.phone)).toEqual(
+      all.conversations.slice(0, 25).map((conversation) => conversation.phone),
+    );
+    expect(all.conversations).toHaveLength(26);
+    expect(all.conversations.at(-1)?.phone).toBe("+5491155560000");
   });
 
   it("is refused to anyone signed out, deactivated or still holding the starting password", async () => {

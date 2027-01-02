@@ -3,6 +3,7 @@ import { queryOptions } from "@tanstack/react-query";
 import { liveKey } from "#/lib/live-updates.ts";
 import type { LiveViewer } from "#/lib/live-updates.ts";
 import { getToRescheduleCount } from "#/server/appointments.functions.ts";
+import { getUnreadConversationCount } from "#/server/inbox.functions.ts";
 import { getNotifications, getUnreadNotificationCount } from "#/server/notifications.functions.ts";
 
 // The live queries (docs/adr/0016-live-updates-by-signal.md): read through the server
@@ -25,6 +26,18 @@ export function toRescheduleCountQuery(viewer: LiveViewer) {
       return result.ok ? result.count : null;
     },
     staleTime: minuteMs,
+  });
+}
+
+/** The menu's count of conversations with something nobody has read. */
+export function unreadConversationCountQuery(viewer: LiveViewer) {
+  return queryOptions({
+    queryKey: liveKey("inbox", viewer, "unread"),
+    queryFn: async () => {
+      const result = await getUnreadConversationCount();
+      return result.ok ? result.count : 0;
+    },
+    staleTime: Infinity,
   });
 }
 

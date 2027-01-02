@@ -1,135 +1,100 @@
 import { useSuspenseQuery } from "@tanstack/react-query";
-import { createFileRoute } from "@tanstack/react-router";
-import { useState } from "react";
+import { Link, createFileRoute } from "@tanstack/react-router";
+import { SearchXIcon } from "lucide-react";
 import * as z from "zod";
 
-import { ErrorAlert } from "#/components/admin-form.tsx";
-
+import { Badge } from "#/components/ui/badge.tsx";
+import { Button } from "#/components/ui/button.tsx";
+import { ChatDetails, ChatDetailsButton, ChatHeader } from "#/components/ui/chat-header.tsx";
+import { EmptyState } from "#/components/ui/empty-state.tsx";
+import { useMarkRead } from "#/hooks/use-mark-read.ts";
 import { ConversationChat } from "#/routes/_app/conversaciones/-chat.tsx";
-import { DetailsLayout } from "#/routes/_app/conversaciones/-details.tsx";
+import { ConversationDetails } from "#/routes/_app/conversaciones/-details.tsx";
+import { useInboxMemory } from "#/routes/_app/conversaciones/-inbox-memory.tsx";
 import { conversationQuery } from "#/routes/_app/conversaciones/-inbox-queries.ts";
-import { pageHead } from "#/lib/page-title.ts";
+import type { OpenConversation } from "#/routes/_app/conversaciones/-inbox-queries.ts";
 import {
   conversationName,
   registeredName,
   stillSuggested,
   suggestedReply,
 } from "#/routes/_app/conversaciones/-labels.ts";
-import { ReplyBox } from "#/routes/_app/conversaciones/-hold.tsx";
-import { refusalMessages } from "#/routes/_app/conversaciones/-messages.tsx";
-import { PageCrumbs } from "#/components/app-top-bar.tsx";
+import { ConversationReply } from "#/routes/_app/conversaciones/-reply.tsx";
 
-// One conversation in the inbox as a chat (`-chat.tsx`) as tall as the screen
-// leaves it, with the reply's box always in its footer, beside its "Detalles"
-// (`-details.tsx`): who answers it, its window and its open handoffs.
-// Replying takes the conversation over; a reply a check held is the box's
-// suggestion for whoever may send it. `mensaje` marks out the message a
-// notification links to, as an opt-out's, whose decision is under it.
+// One conversation of the inbox: its chat (`-chat.tsx`) over the reply's box, always there, and
+// beside it, or in a sheet, who answers it, its window and its open handoffs (`-details.tsx`).
+// `mensaje` marks out the message a notification links to, as an opt-out's, whose decision is
+// under it.
 
 export const Route = createFileRoute("/_app/conversaciones/$conversationId")({
   validateSearch: z.object({ mensaje: z.uuid().optional().catch(undefined) }),
-  loader: ({ context, params }) =>
-    context.queryClient.fetchQuery(conversationQuery(context.viewer, params.conversationId)),
-  head: ({ loaderData }) =>
-    pageHead(
-      loaderData?.conversation.ok
-        ? (registeredName(loaderData.conversation.conversation) ?? "Sin registrar")
-        : "Conversación",
-    ),
-  staticData: { crumbs: Crumbs },
+  loader: async ({ context, params }) => {
+    await context.queryClient.fetchQuery(conversationQuery(context.viewer, params.conversationId));
+  },
+  // The conversation left behind goes at once: a reply written in haste would go to it.
+  pendingMs: 0,
+  pendingMinMs: 0,
+  pendingComponent: () => null,
+  staticData: { hasOwnTopBar: true },
   component: ConversationPage,
 });
 
 function ConversationPage() {
   const { viewer } = Route.useRouteContext();
   const { conversationId } = Route.useParams();
-  const {
-    data: { conversation: result, handoffs },
-  } = useSuspenseQuery(conversationQuery(viewer, conversationId));
+  const { data: open } = useSuspenseQuery(conversationQuery(viewer, conversationId));
+  useMarkRead(conversationId, open?.unreadIds ?? []);
+  return open ? <Open open={open} /> : <MissingConversation />;
+}
+
+const MissingConversation = () => (
+  <div className="flex flex-1 p-4">
+    <EmptyState
+      icon={SearchXIcon}
+      title="No encontramos esta conversación"
+      description="Puede que el enlace esté mal o que no te la hayan derivado."
+    >
+      <Button render={<Link to="/conversaciones" activeOptions={{ exact: true }} />}>
+        Volver a Conversaciones
+      </Button>
+    </EmptyState>
+  </div>
+);
+
+function Open({ open }: { open: OpenConversation }) {
+  const { conversation, handoffs } = open;
   const { mensaje } = Route.useSearch();
-  const [unsent, setUnsent] = useState({ conversationId: "", text: "" });
-  // The held replies that went, or may have, with their handoffs: none is offered again while the page lives.
-  const [sentSuggestions, setSentSuggestions] = useState<
-    NonNullable<ReturnType<typeof suggestedReply>>[]
-  >([]);
-
-  if (!result.ok) {
-    return (
-      <div className="flex flex-col gap-6">
-        <ErrorAlert message={refusalMessages[result.reason]} />
-      </div>
-    );
-  }
-  const {
-    conversation,
-    messages,
-    hold,
-    window,
-    lateReplies,
-    queuedReopen,
-    withdrawnReplies,
-    optOuts,
-  } = result;
-  const open = handoffs.ok ? handoffs.handoffs : [];
-  const suggestion = stillSuggested(suggestedReply(open), sentSuggestions);
-  const unsentText = unsent.conversationId === conversation.id ? unsent.text : "";
-
+  const { drafts, sentSuggestions } = useInboxMemory();
+  const suggestion = stillSuggested(suggestedReply(handoffs), sentSuggestions);
+  const hasDraft = (drafts.get(conversation.id) ?? "") !== "";
+  const details = (
+    <ConversationDetails open={open} inBox={hasDraft ? null : (suggestion?.handoffId ?? null)} />
+  );
   return (
-    // Grows into the height the app's layout leaves it, which bounds the chat's card.
-    <DetailsLayout
-      conversationId={conversation.id}
-      hold={hold}
-      window={window}
-      handoffs={open}
-      inBox={unsentText === "" ? (suggestion?.handoffId ?? null) : null}
-      chat={
+    <div className="flex min-h-0 flex-1">
+      <div className="flex min-w-0 flex-1 flex-col">
+        <ChatHeader
+          back={<Link to="/conversaciones" activeOptions={{ exact: true }} />}
+          name={registeredName(conversation)}
+          title={conversationName(conversation)}
+          badge={handoffs.length > 0 && <Badge variant="warning">Derivada</Badge>}
+          actions={
+            <ChatDetailsButton label="Ver los detalles" title="Detalles">
+              {details}
+            </ChatDetailsButton>
+          }
+        />
         <ConversationChat
           // Keyed, so each conversation, and each link into one, opens at its newest message or the linked one.
           key={`${conversation.id}:${mensaje ?? ""}`}
-          conversationId={conversation.id}
-          messages={messages}
-          queuedReopen={queuedReopen}
-          lateReplies={lateReplies}
-          withdrawnReplies={withdrawnReplies}
-          optOuts={optOuts}
-          patients={conversation.patients}
-          highlighted={mensaje}
+          open={open}
+          linked={mensaje}
           footer={(showNewest) => (
-            // Keyed, so what was typed never follows a navigation to another conversation.
-            <ReplyBox
-              key={conversation.id}
-              conversationId={conversation.id}
-              hold={hold}
-              suggestion={suggestion?.text ?? null}
-              onSuggestionSent={() => {
-                if (suggestion !== null) {
-                  setSentSuggestions((sent) => [...sent, suggestion]);
-                }
-              }}
-              unsent={unsentText}
-              onUnsent={(text) => setUnsent({ conversationId: conversation.id, text })}
-              onSent={showNewest}
-            />
+            <ConversationReply open={open} suggestion={suggestion} onSent={showNewest} />
           )}
         />
-      }
-    />
-  );
-}
-
-function Crumbs() {
-  const { viewer } = Route.useRouteContext();
-  const { conversationId } = Route.useParams();
-  const {
-    data: { conversation },
-  } = useSuspenseQuery(conversationQuery(viewer, conversationId));
-  return (
-    <PageCrumbs
-      items={[
-        {
-          label: conversation.ok ? conversationName(conversation.conversation) : "Conversación",
-        },
-      ]}
-    />
+      </div>
+      <ChatDetails title="Detalles">{details}</ChatDetails>
+    </div>
   );
 }

@@ -6,7 +6,11 @@ import { isWhatsappPath, passwordChangePath } from "#/components/app-nav.ts";
 import { AppMenu, MemberMenu } from "#/components/app-menu.tsx";
 import { AppTopBar, useHasOwnTopBar } from "#/components/app-top-bar.tsx";
 import { HydrationMark } from "#/components/hydration-mark.tsx";
-import { toRescheduleCountQuery, unreadNotificationCountQuery } from "#/components/live-queries.ts";
+import {
+  toRescheduleCountQuery,
+  unreadConversationCountQuery,
+  unreadNotificationCountQuery,
+} from "#/components/live-queries.ts";
 import { TopBarSlotsContext } from "#/components/page-header.tsx";
 import { AppFrame } from "#/components/ui/sidebar.tsx";
 import { TooltipProvider } from "#/components/shadcn/tooltip.tsx";
@@ -36,7 +40,7 @@ export const Route = createFileRoute("/_app")({
     }
     return { viewer: result.viewer, whatsappOn: result.whatsappOn };
   },
-  // The menu's counts of appointments to reschedule and of unread notifications
+  // The menu's counts of appointments to reschedule, of unread conversations and of unread notifications
   // are live queries (docs/adr/0016-live-updates-by-signal.md): the first render is served
   // from the loader as before, and a signal or a save reads them again, so a
   // reload of the page's loaders waits on neither.
@@ -47,6 +51,7 @@ export const Route = createFileRoute("/_app")({
         ...toRescheduleCountQuery(context.viewer),
         revalidateIfStale: true,
       }),
+      context.queryClient.ensureQueryData(unreadConversationCountQuery(context.viewer)),
       context.queryClient.ensureQueryData(unreadNotificationCountQuery(context.viewer)),
     ]);
     return { startsFolded: sidebarStartsFolded() };
@@ -61,6 +66,7 @@ function AppShell() {
   const { viewer, whatsappOn } = Route.useRouteContext();
   const { startsFolded } = Route.useLoaderData();
   const toReschedule = useSuspenseQuery(toRescheduleCountQuery(viewer));
+  const conversations = useSuspenseQuery(unreadConversationCountQuery(viewer));
   const unread = useSuspenseQuery(unreadNotificationCountQuery(viewer));
   const [status, setStatus] = useState<HTMLElement | null>(null);
   const [actions, setActions] = useState<HTMLElement | null>(null);
@@ -81,7 +87,7 @@ function AppShell() {
         menu={
           <AppMenu
             roles={viewer.roles}
-            counts={{ toReschedule: toReschedule.data }}
+            counts={{ toReschedule: toReschedule.data, unreadConversations: conversations.data }}
             whatsappOn={whatsappOn}
           />
         }

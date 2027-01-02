@@ -1,9 +1,10 @@
-import type { ShownStatus } from "#/components/whatsapp-status.tsx";
 import type { InboxMessage } from "#/organization/inbox.ts";
 import type { QueuedReopen } from "#/organization/late-replies.ts";
 import type { ShownLateReply, WithdrawnReply } from "#/organization/late-replies-shown.ts";
 
 import { byDay, clinicSender } from "#/routes/_app/conversaciones/-labels.ts";
+import type { ClinicSender } from "#/routes/_app/conversaciones/-labels.ts";
+import type { ShownStatus } from "#/routes/_app/conversaciones/-message-status.tsx";
 
 // What the conversation's chat shows, and how it groups it: the messages,
 // and what has not gone yet where it was written, the reopen template before
@@ -72,7 +73,7 @@ const runGap = 5 * 60_000;
 /** What a late reply's state shows as a message's status. */
 const lateReplyStatuses = {
   waiting: "waiting",
-  notDelivered: "failed",
+  notDelivered: "notDelivered",
   unconfirmed: "unconfirmed",
 } as const satisfies Record<ShownLateReply["state"], ShownStatus>;
 
@@ -87,28 +88,33 @@ export function statusOf(item: RunItem): ShownStatus | null {
   return item.message.status;
 }
 
-/** Whether `item` goes on in the run that `previous` ends: the same sender, soon after, in the same status. */
+/**
+ * Whether `item` goes on in the run that `previous` ends: the same sender, soon after, in the same
+ * status. An edited message ends its run, whose footer says so.
+ */
 function continuesRun(previous: RunItem, item: RunItem) {
   return (
-    senderOf(previous) === senderOf(item) &&
+    isSameSender(senderOf(previous), senderOf(item)) &&
+    !(previous.kind === "message" && previous.message.edited && !previous.message.deleted) &&
     item.at - previous.at < runGap &&
     statusOf(previous) === statusOf(item)
   );
 }
 
-/** Who sent the item, as its footer names them: the patient, a member, the phone, or the assistant, its templates included. */
-function senderOf(item: RunItem) {
-  if (item.kind === "reopen") {
-    return "assistant";
+/** Who sent the item from the practice's side, as its footer names them; none for the patient's. */
+export function senderOf(item: RunItem): ClinicSender | null {
+  switch (item.kind) {
+    case "message":
+      return clinicSender(item.message);
+    case "reopen":
+      return { kind: "assistant", name: "Asistente" };
+    case "lateReply":
+      return { kind: "member", name: item.reply.writer };
   }
-  if (item.kind === "lateReply") {
-    return `member:${item.reply.writer}`;
-  }
-  const sender = clinicSender(item.message);
-  if (sender === null) {
-    return "patient";
-  }
-  return sender.kind === "member" ? `member:${sender.name}` : sender.kind;
+}
+
+function isSameSender(one: ClinicSender | null, other: ClinicSender | null) {
+  return one?.kind === other?.kind && one?.name === other?.name;
 }
 
 /** A day's `items`, in their order, split into runs where one does not go on, and around each withdrawn line. */
@@ -130,30 +136,10 @@ export function chatRows(items: ChatItem[]): ChatRow[] {
   return rows;
 }
 
-/** The id of the run holding message `messageId`, or `null` when no run does. */
-export function runHolding(rows: ChatRow[], messageId: string) {
-  const run = rows.find(
-    (row) =>
-      row.kind === "run" &&
-      row.items.some((item) => item.kind === "message" && item.message.id === messageId),
-  );
-  return run?.kind === "run" ? run.id : null;
-}
-
 /** The chat's items by day, each day's split into rows. */
 export function chatDays(items: ChatItem[], now: number) {
   return byDay(items, (item) => item.at, now).map((day) => ({
     label: day.label,
     rows: chatRows(day.items),
   }));
-}
-
-/**
- * The day floating over the chat: the label of the last day's separator at or
- * past `edge`, the viewport's top, each at its `top` on the same axis; `null`
- * above the first.
- */
-export function dayAbove(separators: { label: string; top: number }[], edge: number) {
-  const past = separators.filter((separator) => separator.top <= edge);
-  return past.at(-1)?.label ?? null;
 }

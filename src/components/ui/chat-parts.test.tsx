@@ -217,6 +217,89 @@ test("what is read stays put when its run is split, which makes it anew", () => 
   expect(region().scrollTop).toBe(70);
 });
 
+test("a chat opened at a message has it in the middle, and stays there as others arrive", () => {
+  placeAt(
+    new Map([
+      ["mensaje 1", 20],
+      ["mensaje 2", 200],
+      ["mensaje 3", 500],
+    ]),
+  );
+  const height = vi.spyOn(Element.prototype, "clientHeight", "get").mockReturnValue(100);
+  const all = vi.spyOn(Element.prototype, "scrollHeight", "get").mockReturnValue(600);
+  const opened = (messages: { id: number; fromMe: boolean }[], openAt: number) => (
+    <Chat messages={messages} openAt={openAt} footer={() => null}>
+      {messages.map(({ id }) => (
+        <ChatMessage key={id} id={id} side="theirs">
+          <Bubble side="theirs">{`mensaje ${id}`}</Bubble>
+        </ChatMessage>
+      ))}
+    </Chat>
+  );
+  const { rerender, unmount } = render(opened(theirs(1, 2, 3), 2));
+  expect(region().scrollTop).toBe(170);
+  rerender(opened(theirs(1, 2, 3, 4), 2));
+  expect(region().scrollTop).toBe(170);
+  expect(said()).toBe("1 mensaje nuevo");
+  unmount();
+
+  // One that is not there leaves it at the newest.
+  render(opened(theirs(1, 2, 3), 9));
+  expect(region().scrollTop).toBe(600);
+  height.mockRestore();
+  all.mockRestore();
+});
+
+test("a suggested reply goes in with Tab or its button, only while the box is empty", () => {
+  function Suggested() {
+    const [text, setText] = useState("");
+    return (
+      <ReplyBox
+        text={text}
+        onTextChange={setText}
+        suggestion="Sí, venga a las 9."
+        isSending={false}
+        sendConfirm="Le manda la respuesta"
+        onSend={vi.fn()}
+      />
+    );
+  }
+  render(<Suggested />);
+  const field = screen.getByRole<HTMLTextAreaElement>("textbox", { name: "Respuesta" });
+  fireEvent.keyDown(field, { key: "Tab", shiftKey: true });
+  expect(field.value).toBe("");
+  fireEvent.keyDown(field, { key: "Tab" });
+  expect(field.value).toBe("Sí, venga a las 9.");
+  expect(screen.queryByRole("button", { name: "Usar la respuesta sugerida" })).toBeNull();
+
+  fireEvent.input(field, { target: { value: "" } });
+  fireEvent.click(button("Usar la respuesta sugerida"));
+  expect(field.value).toBe("Sí, venga a las 9.");
+  expect(document.activeElement).toBe(field);
+});
+
+test("a lazy voice note gets its file at the press, says once that it failed, and tries again at the next", async () => {
+  const onFailed = vi.fn();
+  const play = vi.spyOn(HTMLMediaElement.prototype, "play").mockImplementation(function (
+    this: HTMLMediaElement,
+  ) {
+    this.dispatchEvent(new Event("play"));
+    return Promise.reject(new DOMException("No", "NotSupportedError"));
+  });
+  onTestFinished(() => play.mockRestore());
+  const { container } = render(
+    <VoiceNote side="theirs" src="/a" seconds={null} isLazy onFailed={onFailed} />,
+  );
+  const audio = container.querySelector("audio");
+  expect(audio?.hasAttribute("src")).toBe(false);
+  await act(async () => button("Escuchar").click());
+  expect(audio?.getAttribute("src")).toBe("/a");
+  fireEvent.error(audio!);
+  expect(onFailed).toHaveBeenCalledTimes(1);
+  await act(async () => button("Escuchar").click());
+  expect(onFailed).toHaveBeenCalledTimes(2);
+});
+
 function Reply(props: Partial<ReplyBoxProps> & { onSend: () => void; onRecord: () => void }) {
   const [text, setText] = useState("");
   const [isOpen, setOpen] = useState(false);

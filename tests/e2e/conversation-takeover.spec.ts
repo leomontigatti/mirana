@@ -14,7 +14,7 @@ const unknownNumber = seededIncomingMessages.at(-1)!.from;
 
 test("takes a conversation over by replying, and gives it back", async ({ page }) => {
   await visit(page, "/conversaciones");
-  // The number as the inbox writes it, the phone as stored, such as `+5493514999999`.
+  // The number as the inbox writes it, such as `351 499-9999`.
   const lastDigits = unknownNumber.replace(/\D/gu, "").slice(-4);
   await page.getByRole("link", { name: new RegExp(lastDigits, "u") }).click();
   const whoAnswers = page.getByRole("region", { name: "Quién responde" });

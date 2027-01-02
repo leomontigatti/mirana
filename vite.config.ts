@@ -89,6 +89,7 @@ const boundaryModules = {
     "#/server/account.functions.ts",
     "#/server/appointments.functions.ts",
     "#/server/channel-delivery.ts",
+    "#/server/inbox.functions.ts",
     "#/server/notifications.functions.ts",
     "#/server/sign-in.functions.ts",
     "#/server/with-organization.ts",

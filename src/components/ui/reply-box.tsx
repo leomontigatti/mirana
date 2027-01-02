@@ -15,7 +15,7 @@ import {
   Trash2Icon,
   XIcon,
 } from "lucide-react";
-import { useCallback, useEffect, useRef, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useId, useRef, useSyncExternalStore } from "react";
 import type { ComponentProps, ReactNode } from "react";
 
 import { Button } from "#/components/ui/button.tsx";
@@ -59,6 +59,9 @@ type FileInputProps = ComponentProps<typeof FileInput>;
 export interface ReplyBoxProps {
   text: string;
   onTextChange: (text: string) => void;
+  /** An answer already written, offered while the box is empty: Tab or its button puts it in. */
+  suggestion?: string | null;
+  maxLength?: number;
   onSend: () => void;
   isSending: boolean;
   /** What sending does, for an agent that must ask first, such as `Le manda la respuesta al cliente`. */
@@ -100,6 +103,7 @@ export function ReplyBox(props: ReplyBoxProps) {
     () => (isTouch ? attach.current : field.current)?.focus(),
     [isTouch],
   );
+  const suggestionId = useId();
   const isRecording = voice?.isOpen ?? false;
   const wasRecording = useRef(isRecording);
   useEffect(() => {
@@ -125,8 +129,36 @@ export function ReplyBox(props: ReplyBoxProps) {
       }
     }
   };
+  const suggestion = hasContent || props.text !== "" ? null : (props.suggestion ?? null);
+  const accept = (written: string) => {
+    props.onTextChange(written);
+    field.current?.focus();
+  };
   const box = (
     <InputGroup className={groupClassName}>
+      {suggestion !== null && (
+        <div className="flex w-full items-end gap-2 pt-1.5 pr-1 pl-2 text-sm">
+          <p
+            id={suggestionId}
+            className="max-h-40 min-w-0 flex-1 overflow-y-auto wrap-anywhere whitespace-pre-wrap text-muted-foreground"
+          >
+            {suggestion}
+          </p>
+          <Button
+            variant="outline"
+            size="xs"
+            aria-label="Usar la respuesta sugerida"
+            onClick={() => accept(suggestion)}
+          >
+            Usar
+            {!isTouch && (
+              <kbd className="font-sans text-muted-foreground" aria-hidden="true">
+                Tab
+              </kbd>
+            )}
+          </Button>
+        </div>
+      )}
       {file?.chosen && (
         <FileInputList aria-label="Archivo para enviar" className="w-full px-1 pt-1">
           <FileInputItem>{({ file: chosen }) => <ChosenFile file={chosen} />}</FileInputItem>
@@ -155,7 +187,15 @@ export function ReplyBox(props: ReplyBoxProps) {
         submitShortcut={isTouch ? undefined : "enter"}
         onSubmit={send}
         value={props.text}
+        maxLength={props.maxLength}
         onValueChange={props.onTextChange}
+        aria-describedby={suggestion === null ? undefined : suggestionId}
+        onKeyDown={(event) => {
+          if (suggestion !== null && event.key === "Tab" && !event.shiftKey) {
+            event.preventDefault();
+            accept(suggestion);
+          }
+        }}
         className="min-w-0 px-2 py-1.5"
       />
       {voice && !hasContent && !props.isSending ? (

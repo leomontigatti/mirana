@@ -10,7 +10,9 @@ import {
   clinicSender,
   messageText,
   namedByHeader,
+  ownWords,
   registeredName,
+  rowTime,
   sendsSuggestion,
   stillSuggested,
   suggestedReply,
@@ -31,9 +33,9 @@ describe("who a conversation is with", () => {
     );
   });
 
-  it("falls back to the number, as stored, when it stands for no patient", () => {
+  it("falls back to the number, as one reads it, when it stands for no patient", () => {
     expect(conversationName({ phone: "+5493515551234", username: null, patients: [] })).toBe(
-      "+5493515551234",
+      "351 555-1234",
     );
   });
 
@@ -102,7 +104,7 @@ describe("a message's text", () => {
       reaction: null,
     } as const;
 
-    expect(messageText(deleted)).toBe("Se eliminó este mensaje");
+    expect(messageText(deleted)).toBe("Mensaje eliminado");
   });
 
   it("names a message with no words by its kind, such as a photo", () => {
@@ -212,6 +214,54 @@ describe("opening a patient's media", () => {
     expect(
       mediaAction({ kind: "image", filename: null, availableUntil }, availableUntil),
     ).toBeNull();
+  });
+});
+
+describe("the words beside a patient's media", () => {
+  const photo = {
+    id: "1",
+    direction: "incoming",
+    sentAt: 0,
+    type: "image",
+    text: null,
+    status: null,
+    judgement: null,
+    sentBy: null,
+    fromPhone: false,
+    edited: false,
+    deleted: false,
+    media: { kind: "image", filename: null, availableUntil: 10 },
+    reaction: null,
+  } as const;
+
+  it("are none beside a photo that can be opened, and its kind once Meta deleted it", () => {
+    expect(ownWords(photo, 5)).toBeNull();
+    expect(ownWords(photo, 10)).toBe("Foto");
+  });
+
+  it("are a caption, a file's too, or a voice note's transcript", () => {
+    const file = {
+      ...photo,
+      type: "document",
+      text: "¿está bien esto?",
+      media: { kind: "document", filename: "estudio.pdf", availableUntil: 10 },
+    } as const;
+
+    expect(ownWords({ ...photo, text: "la radiografía" }, 5)).toBe("la radiografía");
+    expect(ownWords(file, 5)).toBe("¿está bien esto?");
+    expect(ownWords(file, 10)).toBe("Archivo: estudio.pdf\n¿está bien esto?");
+    expect(ownWords({ ...photo, type: "audio", text: "hola" }, 5)).toBe("Nota de voz: hola");
+  });
+});
+
+describe("when a list's row says its last message was", () => {
+  const now = Date.parse("2026-11-10T15:00:00Z");
+
+  it("is the hour today, the day within the week, and else the date", () => {
+    expect(rowTime(Date.parse("2026-11-10T12:05:00Z"), now)).toBe("09:05");
+    expect(rowTime(Date.parse("2026-11-09T12:05:00Z"), now)).toBe("Ayer");
+    expect(rowTime(Date.parse("2026-11-05T12:05:00Z"), now)).toBe("Jueves");
+    expect(rowTime(Date.parse("2026-11-03T12:05:00Z"), now)).toBe("03/11/2026");
   });
 });
 

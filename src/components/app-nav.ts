@@ -26,6 +26,8 @@ export const passwordChangePath = "/cambiar-contrasena";
 
 const toReschedulePath = "/a-reprogramar";
 
+const conversationsPath = "/conversaciones";
+
 export const notificationsPath = "/notificaciones";
 
 /**
@@ -34,7 +36,7 @@ export const notificationsPath = "/notificaciones";
  * WhatsApp. The app redirects away from them while the deployment has
  * WhatsApp off (`src/lib/whatsapp-switch.ts`).
  */
-const whatsappPaths = ["/conversaciones", "/whatsapp", notificationsPath] as const;
+const whatsappPaths = [conversationsPath, "/whatsapp", notificationsPath] as const;
 
 /** Whether `pathname` is one of the WhatsApp screens, or under one. */
 export function isWhatsappPath(pathname: string) {
@@ -56,7 +58,7 @@ const groups: { label: string; items: ((MenuPage | MenuFolder) & Shown)[] }[] = 
       { label: "Pacientes", to: "/pacientes", icon: UsersIcon },
       {
         label: "Conversaciones",
-        to: "/conversaciones",
+        to: conversationsPath,
         icon: MessagesSquareIcon,
         whatsapp: true,
       },
@@ -92,29 +94,33 @@ const groups: { label: string; items: ((MenuPage | MenuFolder) & Shown)[] }[] = 
   },
 ];
 
-/** What the links count: the appointments to reschedule, `null` when the member may not see the list. */
 export interface NavCounts {
+  /** The appointments to reschedule, `null` when the member may not see the list. */
   toReschedule: number | null;
+  /** The conversations with something nobody has read. */
+  unreadConversations: number;
 }
 
 /** The groups and links `roles` see; no WhatsApp screen's unless the deployment has it on. */
 export function navFor(
   roles: readonly Role[],
-  { toReschedule }: NavCounts,
+  { toReschedule, unreadConversations }: NavCounts,
   { whatsappOn }: { whatsappOn: boolean },
 ): MenuGroup[] {
   const isAdmin = roles.includes("admin");
+  const counts = new Map<string, MenuPage["count"]>([
+    [conversationsPath, { value: unreadConversations, words: "sin leer" }],
+    [toReschedulePath, { value: toReschedule ?? 0, isUrgent: true, words: "por reprogramar" }],
+  ]);
+  const isShown = ({ adminOnly, whatsapp, ...item }: (MenuPage | MenuFolder) & Shown) =>
+    (!adminOnly || isAdmin) &&
+    (!whatsapp || whatsappOn) &&
+    !(toReschedule === null && "to" in item && item.to === toReschedulePath);
   return groups.map(({ label, items }) => ({
     label,
-    items: items.flatMap(({ adminOnly = false, whatsapp = false, ...item }) => {
-      if ((adminOnly && !isAdmin) || (whatsapp && !whatsappOn)) {
-        return [];
-      }
-      if (!("to" in item) || item.to !== toReschedulePath) {
-        return [item];
-      }
-      const count = { value: toReschedule ?? 0, isUrgent: true, words: "por reprogramar" };
-      return toReschedule === null ? [] : [{ ...item, count }];
+    items: items.filter(isShown).map(({ adminOnly: _admin, whatsapp: _whatsapp, ...item }) => {
+      const count = "to" in item ? counts.get(item.to) : undefined;
+      return count ? { ...item, count } : item;
     }),
   }));
 }

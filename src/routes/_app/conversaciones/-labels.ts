@@ -2,14 +2,15 @@ import { tz } from "@date-fns/tz";
 import { format, subDays } from "date-fns";
 
 import {
-  formatDateTime,
+  formatDate,
   formatDayHeading,
   formatDayHeadingWithYear,
   formatTime,
   formatWeekday,
 } from "#/lib/dates.ts";
-import type { MediaKind, MessageMedia } from "#/lib/message-media.ts";
+import { formatPhone } from "#/lib/argentine-phone.ts";
 import { practiceTimeZone } from "#/lib/dates.ts";
+import type { MediaKind, MessageMedia } from "#/lib/message-media.ts";
 import { reactionType } from "#/lib/reactions.ts";
 import type { OpenHandoff } from "#/organization/handoff-inbox.ts";
 import type {
@@ -34,10 +35,6 @@ const inOffices = { in: tz(practiceTimeZone) };
 
 // Organizations have no zone of their own yet, and a message belongs to no
 // office; every office starts in this one.
-export function messageTime(sentAt: number) {
-  return formatDateTime(sentAt, practiceTimeZone);
-}
-
 /** The time a bubble shows, `17:31`: its day is the separator above it. */
 export function messageClock(sentAt: number) {
   return formatTime(sentAt, practiceTimeZone);
@@ -88,10 +85,41 @@ export function byDay<Item>(items: Item[], at: (item: Item) => number, now: numb
   return days;
 }
 
+/** When a list's row says its last message was: the hour today, else the day, short. */
+export function rowTime(at: number, now: number) {
+  const day = dayOf(at);
+  const daysAgo = [0, 1, 2, 3, 4, 5, 6].findIndex(
+    (back) => day === dayOf(subDays(now, back, inOffices).getTime()),
+  );
+  if (daysAgo === 0) {
+    return messageClock(at);
+  }
+  return daysAgo === -1 ? formatDate(at, practiceTimeZone) : dayLabel(at, now);
+}
+
+export const deletedText = "Mensaje eliminado";
+
+/**
+ * What a message says in words of its own: all it says without media, and beside media, a voice
+ * note's transcript or a caption, with its kind or name first once Meta deleted what it brought.
+ */
+export function ownWords(message: InboxMessage, now: number): string | null {
+  const { media, text } = message;
+  if (media === null || message.type === "audio") {
+    return messageText(message);
+  }
+  const caption = text === null || text === "" ? null : text;
+  if (mediaAction(media, now) !== null) {
+    return caption;
+  }
+  const named = messageText(message);
+  return caption === null || named === caption ? named : `${named}\n${caption}`;
+}
+
 /** The message's words, or what stands in their place: a voice note's are its transcript. */
 export function messageText(message: InboxMessage) {
   if (message.deleted) {
-    return "Se eliminó este mensaje";
+    return deletedText;
   }
   if (message.type === "audio") {
     if (message.text === null) {
@@ -171,10 +199,10 @@ export function takenFrom(hold: ConversationHold | null) {
   return hold.fromPhone || hold.holder === null ? "el teléfono del consultorio" : hold.holder;
 }
 
-/** The held reply the reader may send, which the reply's box suggests, with its handoff; `null` when none. */
 /** A held reply the box offers, by its handoff. */
-type Suggestion = { handoffId: string; text: string };
+export type Suggestion = { handoffId: string; text: string };
 
+/** The held reply the reader may send, which the reply's box suggests, with its handoff; `null` when none. */
 export function suggestedReply(
   handoffs: Pick<OpenHandoff, "id" | "heldReply" | "mayUseHeldReply">[],
 ): Suggestion | null {
@@ -228,7 +256,7 @@ export function namedByHeader(
 /** The number a conversation is with, or what names a user Meta gave no number of. */
 export function numberName(conversation: Pick<ConversationSummary, "phone" | "username">) {
   if (conversation.phone !== null) {
-    return conversation.phone;
+    return formatPhone(conversation.phone);
   }
   return conversation.username ? `${conversation.username} (sin número)` : "Sin número";
 }

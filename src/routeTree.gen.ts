@@ -14,6 +14,7 @@ import { Route as IngresarRouteImport } from './routes/ingresar'
 import { Route as AppIndexRouteImport } from './routes/_app/index'
 import { Route as AppSplatRouteImport } from './routes/_app/$'
 import { Route as AppCambiarContrasenaRouteImport } from './routes/_app/cambiar-contrasena'
+import { Route as AppConversacionesRouteRouteImport } from './routes/_app/conversaciones/route'
 import { Route as ApiSplatRouteImport } from './routes/api/$'
 import { Route as ApiFakeChannelRouteImport } from './routes/api/fake-channel'
 import { Route as ApiLiveRouteImport } from './routes/api/live'
@@ -71,6 +72,11 @@ const AppCambiarContrasenaRoute = AppCambiarContrasenaRouteImport.update({
   path: '/cambiar-contrasena',
   getParentRoute: () => AppRoute,
 } as any)
+const AppConversacionesRouteRoute = AppConversacionesRouteRouteImport.update({
+  id: '/conversaciones',
+  path: '/conversaciones',
+  getParentRoute: () => AppRoute,
+} as any)
 const ApiSplatRoute = ApiSplatRouteImport.update({
   id: '/api/$',
   path: '/api/$',
@@ -112,15 +118,15 @@ const AppConsultoriosIndexRoute = AppConsultoriosIndexRouteImport.update({
   getParentRoute: () => AppRoute,
 } as any)
 const AppConversacionesIndexRoute = AppConversacionesIndexRouteImport.update({
-  id: '/conversaciones/',
-  path: '/conversaciones/',
-  getParentRoute: () => AppRoute,
+  id: '/',
+  path: '/',
+  getParentRoute: () => AppConversacionesRouteRoute,
 } as any)
 const AppConversacionesConversationIdRoute =
   AppConversacionesConversationIdRouteImport.update({
-    id: '/conversaciones/$conversationId',
-    path: '/conversaciones/$conversationId',
-    getParentRoute: () => AppRoute,
+    id: '/$conversationId',
+    path: '/$conversationId',
+    getParentRoute: () => AppConversacionesRouteRoute,
   } as any)
 const AppDisponibilidadIndexRoute = AppDisponibilidadIndexRouteImport.update({
   id: '/disponibilidad/',
@@ -247,6 +253,7 @@ const ApiConversacionesConversationIdMensajesMessageIdRoute =
 export interface FileRoutesByFullPath {
   '/': typeof AppIndexRoute
   '/ingresar': typeof IngresarRoute
+  '/conversaciones': typeof AppConversacionesRouteRouteWithChildren
   '/$': typeof AppSplatRoute
   '/cambiar-contrasena': typeof AppCambiarContrasenaRoute
   '/api/$': typeof ApiSplatRoute
@@ -324,6 +331,7 @@ export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/_app': typeof AppRouteWithChildren
   '/ingresar': typeof IngresarRoute
+  '/_app/conversaciones': typeof AppConversacionesRouteRouteWithChildren
   '/_app/$': typeof AppSplatRoute
   '/_app/cambiar-contrasena': typeof AppCambiarContrasenaRoute
   '/api/$': typeof ApiSplatRoute
@@ -365,6 +373,7 @@ export interface FileRouteTypes {
   fullPaths:
     | '/'
     | '/ingresar'
+    | '/conversaciones'
     | '/$'
     | '/cambiar-contrasena'
     | '/api/$'
@@ -441,6 +450,7 @@ export interface FileRouteTypes {
     | '__root__'
     | '/_app'
     | '/ingresar'
+    | '/_app/conversaciones'
     | '/_app/$'
     | '/_app/cambiar-contrasena'
     | '/api/$'
@@ -526,6 +536,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppCambiarContrasenaRouteImport
       parentRoute: typeof AppRoute
     }
+    '/_app/conversaciones': {
+      id: '/_app/conversaciones'
+      path: '/conversaciones'
+      fullPath: '/conversaciones'
+      preLoaderRoute: typeof AppConversacionesRouteRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/api/$': {
       id: '/api/$'
       path: '/api/$'
@@ -584,17 +601,17 @@ declare module '@tanstack/react-router' {
     }
     '/_app/conversaciones/': {
       id: '/_app/conversaciones/'
-      path: '/conversaciones'
+      path: '/'
       fullPath: '/conversaciones/'
       preLoaderRoute: typeof AppConversacionesIndexRouteImport
-      parentRoute: typeof AppRoute
+      parentRoute: typeof AppConversacionesRouteRoute
     }
     '/_app/conversaciones/$conversationId': {
       id: '/_app/conversaciones/$conversationId'
-      path: '/conversaciones/$conversationId'
+      path: '/$conversationId'
       fullPath: '/conversaciones/$conversationId'
       preLoaderRoute: typeof AppConversacionesConversationIdRouteImport
-      parentRoute: typeof AppRoute
+      parentRoute: typeof AppConversacionesRouteRoute
     }
     '/_app/disponibilidad/': {
       id: '/_app/disponibilidad/'
@@ -753,11 +770,27 @@ declare module '@tanstack/react-router' {
   }
 }
 
+interface AppConversacionesRouteRouteChildren {
+  AppConversacionesConversationIdRoute: typeof AppConversacionesConversationIdRoute
+  AppConversacionesIndexRoute: typeof AppConversacionesIndexRoute
+}
+
+const AppConversacionesRouteRouteChildren: AppConversacionesRouteRouteChildren =
+  {
+    AppConversacionesConversationIdRoute: AppConversacionesConversationIdRoute,
+    AppConversacionesIndexRoute: AppConversacionesIndexRoute,
+  }
+
+const AppConversacionesRouteRouteWithChildren =
+  AppConversacionesRouteRoute._addFileChildren(
+    AppConversacionesRouteRouteChildren,
+  )
+
 interface AppRouteChildren {
+  AppConversacionesRouteRoute: typeof AppConversacionesRouteRouteWithChildren
   AppSplatRoute: typeof AppSplatRoute
   AppCambiarContrasenaRoute: typeof AppCambiarContrasenaRoute
   AppIndexRoute: typeof AppIndexRoute
-  AppConversacionesConversationIdRoute: typeof AppConversacionesConversationIdRoute
   AppHorariosPractitionerIdRoute: typeof AppHorariosPractitionerIdRoute
   AppPacientesPatientIdRoute: typeof AppPacientesPatientIdRoute
   AppPersonalMemberIdRoute: typeof AppPersonalMemberIdRoute
@@ -766,7 +799,6 @@ interface AppRouteChildren {
   AppAgendaIndexRoute: typeof AppAgendaIndexRoute
   AppCierresIndexRoute: typeof AppCierresIndexRoute
   AppConsultoriosIndexRoute: typeof AppConsultoriosIndexRoute
-  AppConversacionesIndexRoute: typeof AppConversacionesIndexRoute
   AppDisponibilidadIndexRoute: typeof AppDisponibilidadIndexRoute
   AppHorariosIndexRoute: typeof AppHorariosIndexRoute
   AppLicenciasIndexRoute: typeof AppLicenciasIndexRoute
@@ -786,10 +818,10 @@ interface AppRouteChildren {
 }
 
 const AppRouteChildren: AppRouteChildren = {
+  AppConversacionesRouteRoute: AppConversacionesRouteRouteWithChildren,
   AppSplatRoute: AppSplatRoute,
   AppCambiarContrasenaRoute: AppCambiarContrasenaRoute,
   AppIndexRoute: AppIndexRoute,
-  AppConversacionesConversationIdRoute: AppConversacionesConversationIdRoute,
   AppHorariosPractitionerIdRoute: AppHorariosPractitionerIdRoute,
   AppPacientesPatientIdRoute: AppPacientesPatientIdRoute,
   AppPersonalMemberIdRoute: AppPersonalMemberIdRoute,
@@ -798,7 +830,6 @@ const AppRouteChildren: AppRouteChildren = {
   AppAgendaIndexRoute: AppAgendaIndexRoute,
   AppCierresIndexRoute: AppCierresIndexRoute,
   AppConsultoriosIndexRoute: AppConsultoriosIndexRoute,
-  AppConversacionesIndexRoute: AppConversacionesIndexRoute,
   AppDisponibilidadIndexRoute: AppDisponibilidadIndexRoute,
   AppHorariosIndexRoute: AppHorariosIndexRoute,
   AppLicenciasIndexRoute: AppLicenciasIndexRoute,

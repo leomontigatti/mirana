@@ -4,6 +4,7 @@ import type { PhoneReply } from "#/lib/whatsapp-messages.ts";
 
 import type { Database, Writer } from "#/organization/database.ts";
 import { closeAnswered, returnAfterHours } from "#/organization/personal-replies.ts";
+import { markReadOnPhone } from "#/organization/unread-messages.ts";
 import { messageChange } from "#/organization/webhook-schema.ts";
 import {
   conversationWith,
@@ -124,6 +125,7 @@ function storePhoneReply(tx: Writer, reply: PhoneReply) {
   if (!deletedAlready(tx, reply.whatsappId)) {
     closeReceptionHandoffs(tx, { conversationId, upTo: reply.sentAt, answeredBy: stored.id });
   }
+  markReadOnPhone(tx, conversationId, reply.sentAt);
   holdForThePhone(tx, conversationId, reply.sentAt);
 }
 

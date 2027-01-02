@@ -9,7 +9,7 @@ import {
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { cloneElement } from "react";
-import type { ReactNode } from "react";
+import type { ComponentType, ReactNode } from "react";
 
 import { Tooltip, TooltipContent, TooltipTrigger } from "#/components/ui/tooltip.tsx";
 
@@ -20,7 +20,7 @@ export type Side = "ours" | "theirs";
 export const MessageRun = (props: {
   side: Side;
   /** On our side, who sent them. */
-  sender?: { icon: LucideIcon; name: string };
+  sender?: { icon: ComponentType<{ className?: string }>; name: string };
   isEdited?: boolean;
   time: string;
   /** On our side, a `MessageStatus`. */
@@ -37,7 +37,9 @@ export const MessageRun = (props: {
     >
       {props.sender && (
         <>
-          <props.sender.icon aria-hidden="true" className="size-4 shrink-0" />
+          <span aria-hidden="true" className="contents">
+            <props.sender.icon className="size-4 shrink-0" />
+          </span>
           <span className="min-w-0 truncate">{props.sender.name}</span>
           <span aria-hidden="true">·</span>
         </>
@@ -117,7 +119,10 @@ export function MessageStatus(props: {
   const { state, label, hint, isShort = false } = props;
   const { icon: Icon, tone } = looks[state];
   const isWritten = !isShort && (state === "failed" || state === "unconfirmed");
-  const className = cn("inline-flex shrink-0 items-center gap-1", tone);
+  const className = cn(
+    "inline-flex shrink-0 items-center gap-1 rounded-sm outline-none focus-visible:ring-3 focus-visible:ring-ring/50",
+    tone,
+  );
   const mark = (
     <>
       <Icon aria-hidden="true" className="size-4 shrink-0" />
@@ -127,7 +132,15 @@ export function MessageStatus(props: {
   const tip = isWritten ? hint : label;
   // A screen reader hears the hint too: what is written alone says nothing of it.
   const name = isWritten && hint !== undefined ? `${label}. ${hint}` : label;
-  const root = <span role={isWritten ? "note" : "img"} aria-label={name} className={className} />;
+  const root = (
+    <span
+      role={isWritten ? "note" : "img"}
+      aria-label={name}
+      // Its advice is nowhere else, so the keyboard gets there; a tick is no stop on the way.
+      tabIndex={isWritten && hint !== undefined ? 0 : undefined}
+      className={className}
+    />
+  );
   if (isShort || tip === undefined) {
     return cloneElement(root, undefined, mark);
   }

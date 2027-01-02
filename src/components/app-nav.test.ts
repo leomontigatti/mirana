@@ -3,7 +3,7 @@ import { describe, expect, it } from "vite-plus/test";
 import type { MenuPage } from "#/components/ui/sidebar.tsx";
 import { isCurrentPath, isWhatsappPath, navFor, sectionOf } from "#/components/app-nav.ts";
 
-const counts = (toReschedule: number | null) => ({ toReschedule });
+const counts = (toReschedule: number | null) => ({ toReschedule, unreadConversations: 2 });
 
 const on = { whatsappOn: true };
 
@@ -28,6 +28,14 @@ describe("the menu a member sees", () => {
 
     expect(page(3)?.count?.value).toBe(3);
     expect(page(null)).toBeUndefined();
+  });
+
+  it("counts the unread conversations on the inbox's link, in grey: none waits on someone by itself", () => {
+    const inbox = navFor(["receptionist"], counts(0), on)[0]!.items.find(
+      (item): item is MenuPage => "to" in item && item.to === "/conversaciones",
+    );
+
+    expect(inbox?.count).toEqual({ value: 2, words: "sin leer" });
   });
 
   it("leaves the inbox and the WhatsApp folder out while the deployment has WhatsApp off", () => {
